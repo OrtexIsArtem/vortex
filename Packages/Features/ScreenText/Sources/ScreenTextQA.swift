@@ -99,7 +99,7 @@
       var fixture: [String: [Double]]
 
       struct Message: Encodable {
-        /// copiedLines, copiedLink, copiedCode or nothingFound.
+        /// copiedLines, copiedLink, copiedCode, nothingFound or readFailed.
         var kind: String
         /// The words left and right of the cutout, as the notch shows them.
         var left: [String]

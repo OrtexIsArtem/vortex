@@ -226,6 +226,25 @@ struct ScreenTextFeatureTests {
     await store.send(.stop)
   }
 
+  /// macOS can't read at all, as Vision on macOS 27 with a nearly full startup disk (E5RT code 13): the notch says the
+  /// text couldn't be read, not that there is none, and the pasteboard stays as it was.
+  @Test
+  func aReadThatFailsSaysSoAndLeavesThePasteboardAlone() async {
+    struct ReadFailure: Error {}
+    let store = makeStore()
+    store.dependencies.textRecognitionClient.recognizeAsWritten = { _ in throw ReadFailure() }
+    await store.send(.start)
+    await freeze(store)
+    await frame(store)
+    #expect(copies.value.isEmpty)
+    #expect(store.state.message == .readFailed)
+    #expect(indicator?.trailing.isEmpty == true)
+    await clock.advance(by: .milliseconds(1_500))
+    await store.receive(\.messageExpired)
+    #expect(indicator == nil)
+    await store.send(.stop)
+  }
+
   /// A new message takes the place of the one showing and gets its own time.
   @Test
   func aNewMessageReplacesTheOneShowingWithItsOwnTime() async {

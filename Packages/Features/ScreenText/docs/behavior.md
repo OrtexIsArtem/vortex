@@ -19,6 +19,7 @@
 - A Wi-Fi network (`WIFI:`) or a one-time code's secret (`otpauth://`, `otpauth-migration://`) is copied hidden from clipboard histories (concealed); the notch never shows it.
 - No code: the lines of text, top to bottom, joined by line breaks; a line's pieces on one row (a message and its time, a line number and its line) joined by a space; blank lines and spaces around them go. "Copied · 2 lines" counts these lines, plurals in en and uk.
 - Nothing found: "No text found", and the pasteboard stays as it was.
+- macOS's text recognition failing, as Vision does on macOS 27 when the startup disk is nearly full: "Couldn't read the text", and the pasteboard stays as it was.
 - The copy is the user's own: Clipboard keeps it by its rules, named after the app that was in front when the screen froze; a copy over an app Clipboard ignores isn't kept, but is still on the pasteboard.
 - Text and codes are read on this Mac by Apple Vision (English, Ukrainian, Russian), off the main thread, ahead of other features' reads waiting in the background, as Tasks' and Clipboard's.
 - Text is read without language correction, which would make `Main.swift:42` into `Main.swift: 42`; what Vision itself misreads in small text stays as it read it.

@@ -98,6 +98,17 @@
         }
       }
     },
+    "Couldn't read the text" : {
+      "comment" : "The notch, when macOS's text recognition fails, so nothing could be read or copied",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося прочитати текст"
+          }
+        }
+      }
+    },
     "Esc to cancel" : {
       "comment" : "The hint on the frozen screen",
       "localizations" : {

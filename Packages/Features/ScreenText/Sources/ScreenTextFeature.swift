@@ -17,6 +17,8 @@ extension ScreenTextFeature {
     case qrCode(String)
     /// The lines of text, top to bottom, none blank; none when there is no text.
     case lines([String])
+    /// macOS's text recognition failed, so nothing could be read.
+    case failed
   }
 
   /// What the notch says once the frame is read, for about 1.5 s.
@@ -29,6 +31,8 @@ extension ScreenTextFeature {
     case copiedCode
     /// "No text found": nothing was copied.
     case nothingFound
+    /// "Couldn't read the text": macOS's text recognition failed, and nothing was copied.
+    case readFailed
   }
 
   /// A message the notch showed, with when it came and went (nil while it shows).
@@ -229,17 +233,17 @@ public struct ScreenTextFeature: Sendable {
           } catch {
             logger.error("Reading a QR code failed: \(error, privacy: .public)")
           }
-          let text: String
           do {
             // As written: code, paths and times come as they show, never "Main.swift: 42".
-            text = try await recognition.recognizeAsWritten(part)
+            let text = try await recognition.recognizeAsWritten(part)
+            await send(.read(.lines(Self.lines(of: text))))
           } catch is CancellationError {
             return
           } catch {
+            // As Vision on macOS 27 with a nearly full startup disk: the text may be there, macOS just can't read it.
             logger.error("Reading the text failed: \(error, privacy: .public)")
-            text = ""
+            await send(.read(.failed))
           }
-          await send(.read(.lines(Self.lines(of: text))))
         }
         .cancellable(id: CancelID.reading, cancelInFlight: true)
 
@@ -263,6 +267,8 @@ public struct ScreenTextFeature: Sendable {
         case .lines:
           // Nothing to copy: the pasteboard stays as it was.
           return show(.nothingFound, &state)
+        case .failed:
+          return show(.readFailed, &state)
         }
 
       case .cancelTapped:
@@ -332,6 +338,8 @@ public struct ScreenTextFeature: Sendable {
       trailing = String(localized: "QR code", bundle: .module)
     case .nothingFound:
       leading = String(localized: "No text found", bundle: .module)
+    case .readFailed:
+      leading = String(localized: "Couldn't read the text", bundle: .module)
     }
     return NotchIndicator(leading: [.text(leading)], trailing: trailing.map { [.text($0)] } ?? [], priority: messagePriority)
   }
