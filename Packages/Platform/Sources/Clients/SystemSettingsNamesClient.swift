@@ -6,7 +6,7 @@ import Foundation
 public struct SystemSettingsNames: Equatable, Sendable {
   /// "Privacy & Security".
   public var privacyAndSecurity: String?
-  /// "Accessibility", in Privacy & Security.
+  /// "Accessibility", in Privacy & Security; "Device Control and Data Access" on macOS 27 until 27.3 splits it.
   public var accessibility: String?
   /// "Screen & System Audio Recording" from macOS 15 on, "Screen Recording" before.
   public var screenRecording: String?

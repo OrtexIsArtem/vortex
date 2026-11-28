@@ -114,12 +114,13 @@ struct SystemSettingsNamesTests {
     #expect(SystemSettingsStrings.systemLanguages(globalDomain: ["AppleLanguages": [String]()]) == Locale.preferredLanguages)
   }
 
-  /// This Mac's own System Settings, in English: the names that every supported macOS has.
+  /// This Mac's own System Settings, in English: the names that every supported macOS has. Accessibility's pane, under
+  /// the same key, is "Device Control and Data Access" on macOS 27 until 27.3, which splits it into two.
   @Test
   func thisMacsSystemSettingsHasItsNames() {
     let names = SystemSettingsStrings.names(languages: ["en"])
     #expect(names.privacyAndSecurity == "Privacy & Security")
-    #expect(names.accessibility == "Accessibility")
+    #expect(names.accessibility.map { ["Accessibility", "Device Control and Data Access"].contains($0) } == true)
     #expect(names.notifications == "Notifications")
     #expect(names.screenRecording != nil)
   }

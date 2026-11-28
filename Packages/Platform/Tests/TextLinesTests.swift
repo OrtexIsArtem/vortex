@@ -26,18 +26,23 @@ struct TextLinesTests {
   }
 
   /// A terminal's lines, each a number and a path that Vision reads in up to four pieces: one line each, whole, with
-  /// its number at its start where Vision finds it (it misses some of these short numbers, which is Vision's own).
+  /// its number at its start where Vision finds it (it misses some of these short numbers, which is Vision's own). A
+  /// character it misreads now and then is its own too: macOS 27 reads this picture's File10 as File1ø.
   @Test(.liveVision)
   func aLineNumberAndThePiecesOfALineStayOnItsLine() async throws {
     let lines = try await TextRecognitionClient.liveValue.recognize(Fixture.image("terminal")).split(separator: "\n")
     #expect(lines.count == 10, "\(lines)")
-    for (index, line) in lines.enumerated() {
+    // Each line whole and in order: the number where Vision finds it, the path, the error, its end.
+    let shape = try Regex(#"^(\S+ )?/Users/dev/Projects/App/Sources/Feature/File\S+\.swift:.*error: cannot find .* in scope$"#)
+    for line in lines {
+      #expect(line.wholeMatch(of: shape) != nil, "\(line)")
+    }
+    let asWritten = lines.enumerated().filter { index, line in
       let number = String(format: "%02d", index + 1)
       let path = "/Users/dev/Projects/App/Sources/Feature/File\(number).swift:"
-      #expect(line.hasPrefix(path) || line.hasPrefix("\(number) \(path)"), "\(line)")
-      #expect(line.contains("error: cannot find"), "\(line)")
-      #expect(line.hasSuffix("in scope"), "\(line)")
+      return line.hasPrefix(path) || line.hasPrefix("\(number) \(path)")
     }
+    #expect(asWritten.count >= 9, "\(lines)")
     #expect(lines.filter { $0.hasPrefix("0") }.count >= 2, "\(lines)")
   }
 
