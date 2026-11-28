@@ -85,6 +85,17 @@ struct TextTilesTests {
     #expect(lines(of: [left, right, time]) == ["The quick brown fox jumps over the lazy dog 14:21"])
   }
 
+  /// Two tiles' pieces that only touch, less than a character's width apart, are neighbours joined by a space, never
+  /// one stitched word: on macOS 27 Vision parts a row in one tile, "…server and" and "he retry…", where the next
+  /// tile reads on from "the retry…", its box starting 3 px inside the first piece's.
+  @Test
+  func piecesThatOnlyTouchAreNeighboursJoinedByASpace() {
+    let before = piece("the staging server and", 0.2000, 0.2691, tile: 0)
+    let cut = piece("he retry gave up", 0.2703, 0.3200, tile: 0)
+    let after = piece("the retry gave up", 0.2682, 0.3200, tile: 1)
+    #expect(lines(of: [before, cut, after]) == ["the staging server and the retry gave up"])
+  }
+
   /// Where the two reads don't agree on three letters in a row, each keeps its part up to the overlap's middle.
   @Test
   func readsThatDontAgreeMeetInTheOverlapsMiddle() {

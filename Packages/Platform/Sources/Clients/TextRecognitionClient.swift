@@ -511,7 +511,7 @@ func lines(of pieces: [ReadPiece]) -> [String] {
   readingRows(pieces, box: \.box).compactMap { row in
     var merged: [ReadPiece] = []
     for piece in row {
-      if let last = merged.last, last.tile != piece.tile, piece.box.minX < last.box.maxX {
+      if let last = merged.last, last.tile != piece.tile, readOneStretch(last, piece) {
         merged[merged.count - 1] = VortexPlatform.merged(last, piece)
       } else {
         merged.append(piece)
@@ -520,6 +520,15 @@ func lines(of pieces: [ReadPiece]) -> [String] {
     let line = merged.map(\.text).joined(separator: " ")
     return line.isEmpty ? nil : line
   }
+}
+
+/// Whether two pieces of neighbouring tiles, `a` starting first, read one stretch: they overlap by more than a
+/// character's width, as both tiles read across their overlap. Pieces that only touch are neighbours, as two words
+/// Vision parts within a row, on macOS 27 even where the next tile reads on: "…server and" ends 3 px into "the retry…".
+func readOneStretch(_ a: ReadPiece, _ b: ReadPiece) -> Bool {
+  let overlap = min(a.box.maxX, b.box.maxX) - b.box.minX
+  let character = min(a.box.width / CGFloat(max(a.text.count, 1)), b.box.width / CGFloat(max(b.text.count, 1)))
+  return overlap > character
 }
 
 /// Two reads from neighbouring tiles whose stretches overlap on a row, `a` starting first, as one: of two reads of the
