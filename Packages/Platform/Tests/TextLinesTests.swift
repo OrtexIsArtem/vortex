@@ -26,23 +26,25 @@ struct TextLinesTests {
   }
 
   /// A terminal's lines, each a number and a path that Vision reads in up to four pieces: one line each, whole, with
-  /// its number at its start where Vision finds it (it misses some of these short numbers, which is Vision's own). A
-  /// character it misreads now and then is its own too: macOS 27 reads this picture's File10 as File1ø.
+  /// its own number at its start where Vision finds it (it misses some of these short numbers, which is Vision's own),
+  /// never another line's. One character misread in one path is Vision's own too, as long as it makes no other line's
+  /// path: macOS 27 reads this picture's File10 as File1ø.
   @Test(.liveVision)
   func aLineNumberAndThePiecesOfALineStayOnItsLine() async throws {
     let lines = try await TextRecognitionClient.liveValue.recognize(Fixture.image("terminal")).split(separator: "\n")
-    #expect(lines.count == 10, "\(lines)")
-    // Each line whole and in order: the number where Vision finds it, the path, the error, its end.
-    let shape = try Regex(#"^(\S+ )?/Users/dev/Projects/App/Sources/Feature/File\S+\.swift:.*error: cannot find .* in scope$"#)
-    for line in lines {
-      #expect(line.wholeMatch(of: shape) != nil, "\(line)")
-    }
-    let asWritten = lines.enumerated().filter { index, line in
+    try #require(lines.count == 10, "\(lines)")
+    let paths = (1...10).map { "/Users/dev/Projects/App/Sources/Feature/File\(String(format: "%02d", $0)).swift:" }
+    var misreadPaths = 0
+    for (index, line) in lines.enumerated() {
       let number = String(format: "%02d", index + 1)
-      let path = "/Users/dev/Projects/App/Sources/Feature/File\(number).swift:"
-      return line.hasPrefix(path) || line.hasPrefix("\(number) \(path)")
+      let rest = line.hasPrefix("\(number) ") ? line.dropFirst(number.count + 1) : line
+      let path = String(rest.prefix(paths[index].count))
+      let wrong = zip(path, paths[index]).filter { $0 != $1 }.count + paths[index].count - path.count
+      #expect(wrong == 0 || (wrong == 1 && !paths.contains(path)), "\(line)")
+      misreadPaths += wrong == 0 ? 0 : 1
+      #expect(rest.contains("error: cannot find") && rest.hasSuffix("in scope"), "\(line)")
     }
-    #expect(asWritten.count >= 9, "\(lines)")
+    #expect(misreadPaths <= 1, "\(lines)")
     #expect(lines.filter { $0.hasPrefix("0") }.count >= 2, "\(lines)")
   }
 
