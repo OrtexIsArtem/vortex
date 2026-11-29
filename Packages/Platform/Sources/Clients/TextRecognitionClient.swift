@@ -523,12 +523,14 @@ func lines(of pieces: [ReadPiece]) -> [String] {
 }
 
 /// Whether two pieces of neighbouring tiles, `a` starting first, read one stretch: they overlap by more than a
-/// character's width, as both tiles read across their overlap. Pieces that only touch are neighbours, as two words
-/// Vision parts within a row, on macOS 27 even where the next tile reads on: "…server and" ends 3 px into "the retry…".
+/// character's width, as both tiles read across their overlap, or by half the narrower piece, as two reads of one
+/// character do, which overlap by no more than its width, and a sliver of a letter the next tile's edge cuts. Pieces
+/// that only touch are neighbours, as two words Vision parts within a row, on macOS 27 even where the next tile reads
+/// on: "…server and" ends 3 px into "the retry…".
 func readOneStretch(_ a: ReadPiece, _ b: ReadPiece) -> Bool {
   let overlap = min(a.box.maxX, b.box.maxX) - b.box.minX
   let character = min(a.box.width / CGFloat(max(a.text.count, 1)), b.box.width / CGFloat(max(b.text.count, 1)))
-  return overlap > character
+  return overlap > character || overlap >= min(a.box.width, b.box.width) / 2
 }
 
 /// Two reads from neighbouring tiles whose stretches overlap on a row, `a` starting first, as one: of two reads of the

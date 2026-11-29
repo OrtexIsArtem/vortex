@@ -96,6 +96,20 @@ struct TextTilesTests {
     #expect(lines(of: [before, cut, after]) == ["the staging server and the retry gave up"])
   }
 
+  /// A piece of one character that both tiles read comes once, though its two reads overlap by no more than its width:
+  /// a lone "2" in a table, in the boxes Vision gave on macOS 27 for a row 3,456 px wide in three tiles. So does a
+  /// sliver of a line's last letter, where the next tile's edge cuts it.
+  @Test
+  func aPieceOfOneCharacterBothTilesReadComesOnce() {
+    let row = [
+      piece("Orders this week", 0.0431, 0.0982, tile: 0), piece("7", 0.3459, 0.3513, tile: 0),
+      piece("Returned", 0.5598, 0.5965, tile: 1), piece("2", 0.6649, 0.6702, tile: 1),
+      piece("Returned", 0.5632, 0.5943, tile: 2), piece("2", 0.6649, 0.6703, tile: 2), piece("Total", 0.8674, 0.8843, tile: 2),
+    ]
+    #expect(lines(of: row) == ["Orders this week 7 Returned 2 Total"])
+    #expect(lines(of: [piece("hello world", 0.40, 0.47, tile: 0), piece("l", 0.468, 0.47, tile: 1)]) == ["hello world"])
+  }
+
   /// Where the two reads don't agree on three letters in a row, each keeps its part up to the overlap's middle.
   @Test
   func readsThatDontAgreeMeetInTheOverlapsMiddle() {
