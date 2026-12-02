@@ -130,15 +130,9 @@ private struct AlertRow: View {
         }
       }
       Spacer(minLength: 6)
-      Group {
-        if alert.isLongRunning(at: now) {
-          Text(Duration.seconds(Alert.longRunningAfter), format: .alertDuration) + Text(verbatim: "+")
-        } else {
-          Text(Duration.since(alert.since, now: now), format: .alertDuration)
-        }
-      }
-      .font(.system(size: 11).monospacedDigit())
-      .foregroundStyle(VortexColor.tertiaryText)
+      Text(verbatim: Duration.since(alert.since, now: now).alertText)
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(VortexColor.tertiaryText)
     }
     .font(.system(size: 12))
     .frame(minHeight: 26)

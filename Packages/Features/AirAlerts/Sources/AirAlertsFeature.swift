@@ -181,11 +181,7 @@ struct AirAlertsFeature: Sendable {
       let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
       if let alert, reading != .noData {
-        let style = Duration.UnitsFormatStyle.alertDuration.locale(.vortex)
-        let elapsed = alert.level == .longRunning
-          ? Duration.seconds(Alert.longRunningAfter).formatted(style) + "+"
-          : Duration.since(alert.since, now: now).formatted(style)
-        items = ([.symbol("megaphone.fill")], [.text(elapsed)])
+        items = ([.symbol("megaphone.fill")], [.text(Duration.since(alert.since, now: now).alertText)])
       } else if reading != .live {
         items = ([.symbol(alert == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
       }

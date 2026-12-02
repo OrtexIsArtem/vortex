@@ -94,7 +94,7 @@ extension PlaceStatus {
     guard case let .alert(level) = air else { return nil }
     var detail = Text(verbatim: level.name)
     if let since, level != .longRunning {
-      detail = detail + Text(verbatim: " · ") + Text(Duration.since(since, now: now), format: .alertDuration)
+      detail = detail + Text(verbatim: " · ") + Text(verbatim: Duration.since(since, now: now).alertText)
     }
     if reading == .delayed {
       detail = detail + Text(verbatim: " · ") + Text("as last known", bundle: .module)
@@ -108,13 +108,14 @@ extension Duration {
   static func since(_ date: Date, now: Date) -> Duration {
     .seconds(max(0, now.timeIntervalSince(date)))
   }
-}
 
-extension FormatStyle where Self == Duration.UnitsFormatStyle {
-  /// How long an alert has run, in the app's language: "1 hr 12 min", «1 год 12 хв». The one way the card, the list
-  /// and the notch write it, so an hour reads alike everywhere; an alert of a day or more is the day with a "+",
-  /// "24 hr+".
-  static var alertDuration: Self {
-    .units(allowed: [.hours, .minutes], width: .condensedAbbreviated, maximumUnitCount: 2)
+  /// How long an alert has run, in the language Vortex speaks: "1 hr 12 min", «1 год 12 хв»; a day or more, "24 hr+".
+  /// The one way the card, the list and the notch write it, so an hour reads alike everywhere, whatever the Mac's
+  /// region ("hrs" in en_UA).
+  var alertText: String {
+    let style = Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: .condensedAbbreviated, maximumUnitCount: 2)
+      .locale(.vortex)
+    let day = Duration.seconds(Alert.longRunningAfter)
+    return self < day ? formatted(style) : day.formatted(style) + "+"
   }
 }
