@@ -10,7 +10,7 @@ Stored in `DataFolder/airalerts.json`; a key that can't be read falls back to it
 | alerts.in.ua token | none | In the keychain, not in the file. Shown while the fallback is offered: debug builds, and releases once `fallbackIsReleased`. Save, Remove, "Get a token" (alerts.in.ua/api-request), "Try again" after a refused read. |
 | Use alerts.in.ua | off | Debug builds only, never saved: alerts.in.ua serves whatever siren.pp.ua does, while a token is saved. |
 
-While the notch or notifications are on, the alerts are asked for with the window closed; with both off, only while a
-view of the feature is on screen.
+While the notch or notifications are on and a hromada is chosen, the alerts are asked for with the window closed;
+otherwise only while a view of the feature is on screen.
 
 Settings also link to the sources: siren.pp.ua, and the map's dataset on HDX.

@@ -15,7 +15,7 @@
 - siren.pp.ua tells `X-Snapshot-Age` in every answer, 304s too; one without it, served `STALE`, or over 5 s older than the data shown fails.
 
 ## Sources
-- Asked only while a view on screen, the notch or notifications show the alerts; what fell due meanwhile goes once one does.
+- Asked only while a view is on screen, or the notch or notifications are on with a hromada chosen; what fell due meanwhile goes then.
 - siren.pp.ua's whole list once the region tree is read, then every 10–12 s, with its ETag; a 304 says it holds. Never one region.
 - Errors double the wait to a minute at most; a 429 waits the longer of that and its Retry-After, else 1 min (alerts.in.ua: 10 min).
 - A refusal stops the polling. Asleep, nothing is asked; 3 s after a wake, siren.pp.ua is, and no other check moves.

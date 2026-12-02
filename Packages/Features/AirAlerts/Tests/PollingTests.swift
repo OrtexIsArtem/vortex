@@ -63,6 +63,30 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// The notch and notifications show the alerts of a hromada: with both on and none chosen, nothing is asked until one
+  /// is, then at once.
+  @Test
+  func theNotchAndNotificationsAskOnlyWithAHromada() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
+    let store = harness.makeStore {
+      $0.viewsOnScreen = 0
+      $0.$settings.withLock {
+        $0.hromada = nil
+        $0.showsInNotch = true
+        $0.notifies = true
+      }
+    }
+    await store.send(.start)
+    await harness.pass(60)
+    #expect(harness.requests.value.isEmpty)
+
+    await store.send(.hromadaChosen("1060"))
+    await harness.pass(12)
+    #expect(harness.times(Harness.alerts) == [60, 71])
+    await store.send(.stop)
+  }
+
   /// Opening the window moves no schedule: the weekly list, overdue and failing, is asked for once an hour at most, and
   /// the token's check keeps its 15 minutes, however often the window opens.
   @Test

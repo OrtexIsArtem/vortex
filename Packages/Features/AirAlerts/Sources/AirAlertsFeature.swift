@@ -162,10 +162,10 @@ struct AirAlertsFeature: Sendable {
       offersFallback && token != nil && tokenProblem != .refused
     }
 
-    /// Whether anything shows the alerts: one of the feature's views on screen, the notch or notifications. The sources
-    /// are asked only while something does.
+    /// Whether anything shows the alerts: one of the feature's views on screen, or the notch or notifications, which show
+    /// a hromada's. The sources are asked only while something does.
     var isShown: Bool {
-      viewsOnScreen > 0 || settings.showsInNotch || settings.notifies
+      viewsOnScreen > 0 || hromada != nil && (settings.showsInNotch || settings.notifies)
     }
 
     /// Where the alerts come from now.
