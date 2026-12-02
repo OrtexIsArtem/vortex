@@ -91,6 +91,35 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// A wake moves no schedule either: the weekly list, overdue and failing, waits for its hour, and the token's check
+  /// keeps its 15 minutes, however often the Mac sleeps and wakes.
+  @Test
+  func aWakeMovesNoSchedule() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 503)))
+    harness.answer(Harness.tokenCheck, .answer(InternetResponse(status: 200, body: Data("NNNN".utf8))))
+    let week = Harness.start.addingTimeInterval(-8 * 24 * 60 * 60)
+    let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: week) } }
+    await store.send(.start)
+    await store.receive(\.tokenRead)
+
+    // The Mac sleeps 5 s, three times in five minutes.
+    for _ in 0..<3 {
+      await harness.pass(95)
+      harness.power(.willSleep)
+      await store.receive(\.power)
+      await harness.pass(5)
+      harness.power(.didWake)
+      await store.receive(\.power)
+    }
+    await harness.pass(20 * 60)
+    #expect(harness.times(Harness.regions) == [0])
+    #expect(harness.times(Harness.tokenCheck) == [900])
+    await store.send(.stop)
+  }
+
   /// A refusal, as when the feature is removed and the shell takes its hosts back, ends the loop.
   @Test
   func refusalStopsPolling() async {

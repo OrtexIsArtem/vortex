@@ -403,8 +403,9 @@ struct AirAlertsFeature: Sendable {
         return .none
 
       case .power(.willSleep):
-        // Asleep, nothing is asked; the data ages on, on the clock that counts sleep.
-        return .merge([CancelID.primary, .fallback, .tokenCheck, .regions].map { .cancel(id: $0) })
+        // Asleep, nothing is asked. The sources' loops stop until the wake; the token's and the region list's checks
+        // keep their times, as the data ages on, on the clock that counts sleep.
+        return .merge(.cancel(id: CancelID.primary), .cancel(id: CancelID.fallback))
 
       case .power(.didWake):
         guard state.isRunning else { return .none }
@@ -710,13 +711,11 @@ struct AirAlertsFeature: Sendable {
     return .none
   }
 
-  /// Asks again after a wake, as the sleep cancelled every request and its wait: siren.pp.ua after `wait`, alerts.in.ua
-  /// too while it stands in, else the token 15 minutes on; the region list when due.
+  /// Asks again after a wake, as the sleep stopped the sources' loops: siren.pp.ua after `wait`, and alerts.in.ua too
+  /// while it stands in.
   private func resume(after wait: Duration, _ state: State) -> Effect<Action> {
-    let others = state.source == .fallback
-      ? after(wait, .pollFallback, id: .fallback)
-      : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
-    return .merge(after(wait, .pollPrimary, id: .primary), others, after(regionsDue(state), .refreshRegions, id: .regions))
+    let fallback = state.source == .fallback ? after(wait, .pollFallback, id: .fallback) : .none
+    return .merge(after(wait, .pollPrimary, id: .primary), fallback)
   }
 
   /// When the source changes: alerts.in.ua is asked at once, siren.pp.ua's token check waits; back on siren.pp.ua,
