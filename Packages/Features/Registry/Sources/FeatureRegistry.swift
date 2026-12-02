@@ -1,6 +1,7 @@
 import FeatureClipboard
 import FeatureHome
 import FeatureKeyboardCleaning
+import FeatureOutages
 import FeatureScreenText
 import FeatureSecrets
 import FeatureShelf
@@ -21,6 +22,7 @@ public enum FeatureRegistry {
     ClipboardModule.self,
     ShelfModule.self,
     SecretsModule.self,
+    OutagesModule.self,
     KeyboardCleaningModule.self,
     ScreenTextModule.self,
   ]

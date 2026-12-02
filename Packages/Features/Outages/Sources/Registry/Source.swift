@@ -23,6 +23,39 @@ enum Source: Hashable, Sendable {
   /// A region of github.com/Svitlobot-official/timetables (CC BY 4.0).
   case svitlobot(region: String)
 
+  /// Who the schedule comes from, as the tab credits it.
+  var name: String {
+    switch self {
+    case .yasno: "YASNO"
+    case .outageDataUA: "outage-data-ua"
+    case .oeOutageData: "OE_OUTAGE_DATA"
+    case .poe: "poe.pl.ua"
+    case .prykarpattia: "svitlo.oe.if.ua"
+    case .ztoe: "ztoe.com.ua"
+    case .roe: "roe.vsei.ua"
+    case .chernivtsi: "oblenergo.cv.ua"
+    case .mykolaiv: "off.energy.mk.ua"
+    case .svitlobot: "Світлобот"
+    }
+  }
+
+  /// The page the credit links.
+  var page: URL {
+    let address = switch self {
+    case .yasno: "https://yasno.ua"
+    case .outageDataUA: "https://github.com/uapowerguardkit/outage-data-ua"
+    case .oeOutageData: "https://github.com/yaroslav2901/OE_OUTAGE_DATA"
+    case .poe: "https://www.poe.pl.ua/disconnection/power-outages/"
+    case .prykarpattia: "https://svitlo.oe.if.ua/"
+    case .ztoe: "https://www.ztoe.com.ua/unhooking-search.php"
+    case .roe: "https://www.roe.vsei.ua/disconnections"
+    case .chernivtsi: "https://oblenergo.cv.ua/shutdowns/"
+    case .mykolaiv: "https://off.energy.mk.ua/"
+    case .svitlobot: "https://svitlobot.in.ua"
+    }
+    return URL(string: address)!
+  }
+
   /// What to fetch for `queue`: every page, in the order `read` takes them.
   func requests(queue: String) -> [URL] {
     let addresses: [String]

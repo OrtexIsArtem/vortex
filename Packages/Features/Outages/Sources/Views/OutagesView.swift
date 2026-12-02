@@ -3,15 +3,17 @@ import SwiftUI
 import VortexCore
 
 /// The Power Outages tab: Today or Tomorrow, the region, operator and queue, then the day: its date, the time to the next
-/// change, the operator's emergency notice, and its 24 hours.
-public struct OutagesView: View {
+/// change, the operator's emergency notice, its 24 hours, and under them when the schedule was updated, its source and
+/// the disclaimer.
+struct OutagesView: View {
   let store: StoreOf<OutagesFeature>
+  @Environment(\.isWindowOpen) private var isWindowOpen
 
-  public init(store: StoreOf<OutagesFeature>) {
+  init(store: StoreOf<OutagesFeature>) {
     self.store = store
   }
 
-  public var body: some View {
+  var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
         Text("Power Outages", bundle: .module)
@@ -51,6 +53,8 @@ public struct OutagesView: View {
           }
         } else {
           DayView(store: store)
+          Spacer(minLength: 0)
+          ScheduleFooter(store: store)
         }
       }
       .padding(.top, 14)
@@ -59,6 +63,15 @@ public struct OutagesView: View {
     .padding(.leading, 10)
     .padding(.trailing, 18)
     .padding(.bottom, 16)
+    // Links in the text open through the feature, in the browser.
+    .environment(\.openURL, OpenURLAction { url in
+      store.send(.linkTapped(url))
+      return .handled
+    })
+    .task(id: isWindowOpen) {
+      store.send(isWindowOpen ? .tabShown : .tabHidden)
+    }
+    .onDisappear { store.send(.tabHidden) }
   }
 
   /// What the person has yet to choose; nil once there is a queue to show.
@@ -89,12 +102,18 @@ private struct DayView: View {
   var body: some View {
     let isToday = store.shownDay == .today
     let date = isToday ? KyivDay(store.now) : KyivDay(store.now).next
-    let day = store.schedule?.day(date)
+    let day = store.shownSchedule?.day(date)
     VStack(alignment: .leading, spacing: 12) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(date.start, format: Self.dateStyle)
-          .font(.system(size: 12))
-          .foregroundStyle(VortexColor.secondaryText)
+        Group {
+          if store.readsKyivTime {
+            Text(date.start, format: Self.dateStyle)
+          } else {
+            Text(date.start, format: Self.dateStyle) + Text(verbatim: " · ") + Text("Kyiv time", bundle: .module)
+          }
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(VortexColor.secondaryText)
         headline(day, isToday: isToday)
           .font(.system(size: 20, weight: .medium).monospacedDigit())
           .lineLimit(1)
@@ -114,27 +133,38 @@ private struct DayView: View {
   /// Today, the time to the next change; on a day without a schedule to draw, why.
   @ViewBuilder
   private func headline(_ day: ScheduleDay?, isToday: Bool) -> some View {
-    switch day?.status {
-    case .published, .noOutages:
-      if isToday, let schedule = store.schedule {
-        HStack(spacing: 8) {
-          Circle()
-            .fill(schedule.state(at: store.now).color)
-            .frame(width: 10, height: 10)
-          schedule.nextChange(after: store.now)?.text(from: store.now) ?? SlotState.unknown.label
-        }
-      } else {
-        Text("Schedule published", bundle: .module)
-          .foregroundStyle(VortexColor.secondaryText)
-      }
-    case .emergency:
-      Text("Emergency outages instead of the schedule", bundle: .module)
-    case .waiting, .unknown, nil:
-      Group {
+    if let schedule = store.shownSchedule {
+      switch day?.status {
+      case .published, .noOutages:
         if isToday {
-          Text("No schedule for today", bundle: .module)
+          HStack(spacing: 8) {
+            Circle()
+              .fill(schedule.state(at: store.now).color)
+              .frame(width: 10, height: 10)
+            schedule.nextChange(after: store.now)?.text(from: store.now) ?? SlotState.unknown.label
+          }
         } else {
-          Text("Tomorrow's schedule isn't out yet", bundle: .module)
+          Text("Schedule published", bundle: .module)
+            .foregroundStyle(VortexColor.secondaryText)
+        }
+      case .emergency:
+        Text("Emergency outages instead of the schedule", bundle: .module)
+      case .waiting, .unknown, nil:
+        Group {
+          if isToday {
+            Text("No schedule for today", bundle: .module)
+          } else {
+            Text("Tomorrow's schedule isn't out yet", bundle: .module)
+          }
+        }
+        .foregroundStyle(VortexColor.secondaryText)
+      }
+    } else {
+      Group {
+        if store.couldNotUpdate {
+          Text("Couldn't update", bundle: .module)
+        } else {
+          Text("Updating…", bundle: .module)
         }
       }
       .foregroundStyle(VortexColor.secondaryText)
@@ -168,5 +198,62 @@ private struct NoticeView: View {
     .padding(.vertical, 8)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(VortexColor.raised))
+  }
+}
+
+/// Under the schedule: when it was last updated, the source it came from with what that source asks of its users, and
+/// the disclaimer with the operator's own schedule.
+private struct ScheduleFooter: View {
+  let store: StoreOf<OutagesFeature>
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      if let schedule = store.schedule {
+        updated(schedule) + (store.couldNotUpdate ? Text(verbatim: " · ") + Text("Couldn't update", bundle: .module) : Text(verbatim: ""))
+          + Text(verbatim: " · ") + credit(schedule.source)
+      }
+      if let chosenOperator = store.chosenOperator, let host = chosenOperator.schedulePage.host() {
+        Text("Schedules come from open sources and may be inaccurate or out of date. The official schedule is on", bundle: .module)
+          + Text(verbatim: " ") + link(host.hasPrefix("www.") ? String(host.dropFirst(4)) : host, chosenOperator.schedulePage)
+          + Text(verbatim: ".")
+      }
+    }
+    .font(.system(size: 11))
+    .foregroundStyle(VortexColor.tertiaryText)
+    .tint(VortexColor.secondaryText)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// "Updated 5 min ago", by the operator's own stamp, or by when it came when the source has none.
+  private func updated(_ schedule: OutageSchedule) -> Text {
+    let date = schedule.updated ?? schedule.fetched
+    return store.now.timeIntervalSince(date) < 60
+      ? Text("Updated just now", bundle: .module)
+      : Text("Updated \(Text(age: date, now: store.now)) ago", bundle: .module)
+  }
+
+  /// "Source: YASNO", and what a mirror asks: outage-data-ua that a schedule isn't power, OE_OUTAGE_DATA its chat for
+  /// errors, Svitlobot its licence.
+  private func credit(_ source: Source) -> Text {
+    let credit = Text("Source:", bundle: .module) + Text(verbatim: " ") + link(source.name, source.page)
+    return switch source {
+    case .outageDataUA:
+      credit + Text(verbatim: ", ") + Text("a schedule doesn't confirm there's power", bundle: .module)
+    case .oeOutageData:
+      credit + Text(verbatim: ", ") + Text("errors to", bundle: .module) + Text(verbatim: " ")
+        + link("t.me/OUTAGE_CHAT", URL(string: "https://t.me/OUTAGE_CHAT")!)
+    case .svitlobot:
+      credit + Text(verbatim: " (CC BY 4.0)")
+    default:
+      credit
+    }
+  }
+
+  /// A link in the text, underlined, opened through the feature (`openURL` above).
+  private func link(_ name: String, _ url: URL) -> Text {
+    var text = AttributedString(name)
+    text.link = url
+    text.underlineStyle = .single
+    return Text(text)
   }
 }

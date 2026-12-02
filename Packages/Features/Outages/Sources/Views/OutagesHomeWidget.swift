@@ -2,8 +2,8 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The schedule on Home: the current period and the next, with their times. Small stacks them; Medium sets them side by
-/// side with the time to the next change; Wide adds today's 48 half-hours.
+/// The schedule on Home: the current period and the next, with their times, which change only at the half-hours. Small
+/// stacks them; Medium sets them side by side; Wide adds today's 48 half-hours.
 struct OutagesHomeWidget: View {
   let store: StoreOf<OutagesFeature>
   @Environment(\.homeWidgetSize) private var size
@@ -12,9 +12,13 @@ struct OutagesHomeWidget: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 6) {
         Text("Power Outages", bundle: .module)
-        // Small has no room for the queue next to the name.
+        // Small has room only for the name.
         if size != .small, let queue = store.queue, let chosenOperator = store.chosenOperator {
-          chosenOperator.queues.label(queue)
+          Text(chosenOperator.queues.name(queue))
+            .foregroundStyle(VortexColor.tertiaryText)
+        }
+        if size != .small, !store.readsKyivTime {
+          Text("Kyiv time", bundle: .module)
             .foregroundStyle(VortexColor.tertiaryText)
         }
       }
@@ -22,12 +26,12 @@ struct OutagesHomeWidget: View {
       .foregroundStyle(VortexColor.secondaryText)
       .lineLimit(1)
 
-      if store.queue == nil {
+      if store.queue == nil || store.goneQueue != nil {
         Text("Choose your queue in Power Outages.", bundle: .module)
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.tertiaryText)
       } else {
-        let periods = store.schedule?.periods(from: store.now) ?? []
+        let periods = store.shownSchedule?.periods(from: store.now) ?? []
         if size == .small {
           PeriodView(title: nil, period: periods.first, large: true)
           Spacer(minLength: 0)
@@ -40,14 +44,9 @@ struct OutagesHomeWidget: View {
               .frame(maxWidth: .infinity, alignment: .leading)
           }
           Spacer(minLength: 0)
-          if let change = store.schedule?.nextChange(after: store.now) {
-            change.text(from: store.now)
-              .font(.system(size: 12).monospacedDigit())
-              .foregroundStyle(VortexColor.secondaryText)
-          }
           if size == .wide {
             DayStrip(
-              slots: store.schedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
+              slots: store.shownSchedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
               currentSlot: Kyiv.slot(of: store.now)
             )
           }
@@ -89,7 +88,8 @@ private struct PeriodView: View {
   }
 }
 
-/// Today's 48 half-hours in a row, the current one marked, with the hours 00, 06, 12, 18 and 24 under it.
+/// Today's 48 half-hours in a row, the past ones dimmed and the current one marked, with the hours 00, 06, 12, 18 and 24
+/// under it.
 private struct DayStrip: View {
   let slots: [SlotState]
   let currentSlot: Int

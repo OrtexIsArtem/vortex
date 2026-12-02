@@ -60,7 +60,7 @@ struct QueueMenu: View {
       Menu {
         Picker(selection: Binding(get: { queue }, set: { if let queue = $0 { store.send(.queueChosen(queue)) } })) {
           ForEach(chosenOperator.queues.queues, id: \.self) { queue in
-            chosenOperator.queues.label(queue).tag(Optional(queue))
+            Text(chosenOperator.queues.name(queue)).tag(Optional(queue))
           }
         } label: {
           Text("Queue", bundle: .module)
@@ -69,13 +69,13 @@ struct QueueMenu: View {
         .labelsHidden()
         Divider()
         Button {
-          store.send(.queueLookupTapped)
+          store.send(.linkTapped(chosenOperator.queueLookup))
         } label: {
           Text("Find Your Queue by Address…", bundle: .module)
         }
       } label: {
         if let queue {
-          chosenOperator.queues.label(queue)
+          Text(chosenOperator.queues.name(queue))
         } else {
           Text("Choose a queue", bundle: .module)
         }
@@ -91,7 +91,7 @@ struct QueueLookupButton: View {
 
   var body: some View {
     Button {
-      store.send(.queueLookupTapped)
+      if let page = store.chosenOperator?.queueLookup { store.send(.linkTapped(page)) }
     } label: {
       HStack(spacing: 4) {
         Text("Find your queue", bundle: .module)

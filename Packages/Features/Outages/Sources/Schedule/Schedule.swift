@@ -69,7 +69,7 @@ enum ScheduleError: Error, Equatable {
 struct OutageSchedule: Equatable, Sendable {
   let queue: String
   /// Today in Kyiv when it was fetched, then tomorrow when the source has it.
-  let days: [ScheduleDay]
+  private(set) var days: [ScheduleDay]
   let source: Source
   /// When the operator last changed it, by the source's own stamp; nil when the source has none.
   let updated: Date?
@@ -100,11 +100,30 @@ struct OutageSchedule: Equatable, Sendable {
   func day(_ day: KyivDay) -> ScheduleDay? {
     days.first { $0.day == day }
   }
+
+  /// The same schedule, its source's answers unchanged, fetched again at `date`: checked again, as a day may have begun.
+  func fetchedAgain(at date: Date) throws -> OutageSchedule {
+    try OutageSchedule(Reading(days: days, updated: updated, notice: notice), queue: queue, source: source, fetched: date)
+  }
+
+  /// What a stale schedule shows: never that the power is on. Its on half-hours, and a day said to have no outages, are
+  /// unknown; off and maybe stay.
+  var withoutPowerOn: OutageSchedule {
+    var schedule = self
+    schedule.days = days.map { day in
+      switch day.status {
+      case .published: ScheduleDay(day.day, .published, slots: day.slots.map { $0 == .on ? .unknown : $0 })
+      case .noOutages: ScheduleDay(day.day, .unknown)
+      case .waiting, .emergency, .unknown: day
+      }
+    }
+    return schedule
+  }
 }
 
 #if DEBUG
   extension [SlotState] {
-    /// A day from a line of 48 characters, as previews and tests write one: "." on, "X" off, "~" maybe, "?" unknown.
+    /// A day from a line of 48 characters, as previews, tests and QA write one: "." on, "X" off, "~" maybe, "?" unknown.
     init(pattern: String) {
       self = pattern.map { character in
         switch character {
@@ -114,6 +133,17 @@ struct OutageSchedule: Equatable, Sendable {
         default: .unknown
         }
       }
+    }
+
+    var pattern: String {
+      String(map { state -> Character in
+        switch state {
+        case .on: "."
+        case .off: "X"
+        case .maybe: "~"
+        case .unknown: "?"
+        }
+      })
     }
   }
 #endif

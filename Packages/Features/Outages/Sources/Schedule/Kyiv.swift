@@ -69,3 +69,17 @@ struct KyivDay: Hashable, Comparable, Sendable {
     (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
   }
 }
+
+extension Date {
+  /// "14:30" on Kyiv's wall clock, in 24 hours as the schedules write it; as the end of a period, midnight is "24:00".
+  func kyivClock(asEnd: Bool = false) -> String {
+    let time = Kyiv.calendar.dateComponents([.hour, .minute], from: self)
+    let (hour, minute) = (time.hour ?? 0, time.minute ?? 0)
+    return String(format: "%02ld:%02ld", asEnd && hour == 0 && minute == 0 ? 24 : hour, minute)
+  }
+
+  /// Whether a Mac in `zone` reads the same time as Kyiv's clocks at this moment, as Bucharest's does.
+  func readsKyivTime(in zone: TimeZone) -> Bool {
+    zone.secondsFromGMT(for: self) == Kyiv.timeZone.secondsFromGMT(for: self)
+  }
+}

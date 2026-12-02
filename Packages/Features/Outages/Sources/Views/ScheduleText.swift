@@ -38,13 +38,6 @@ extension Change {
 }
 
 extension Date {
-  /// "14:30" on Kyiv's wall clock, in 24 hours as the schedules write it; as the end of a period, midnight is "24:00".
-  func kyivClock(asEnd: Bool = false) -> String {
-    let time = Kyiv.calendar.dateComponents([.hour, .minute], from: self)
-    let (hour, minute) = (time.hour ?? 0, time.minute ?? 0)
-    return String(format: "%02ld:%02ld", asEnd && hour == 0 && minute == 0 ? 24 : hour, minute)
-  }
-
   /// "2:02": the hours and minutes left to `date`, rounded up to the minute, so 0:00 shows only once it has come.
   func countdown(to date: Date) -> String {
     let minutes = max(Int((date.timeIntervalSince(self) / 60).rounded(.up)), 0)
@@ -54,11 +47,11 @@ extension Date {
 
 extension QueueScheme {
   /// "Queue 5.1", or "Group 7" where the operator has groups.
-  func label(_ queue: String) -> Text {
+  func name(_ queue: String) -> LocalizedStringResource {
     if case .groups = self {
-      Text("Group \(queue)", bundle: .module)
+      LocalizedStringResource("Group \(queue)", bundle: .atURL(Bundle.module.bundleURL))
     } else {
-      Text("Queue \(queue)", bundle: .module)
+      LocalizedStringResource("Queue \(queue)", bundle: .atURL(Bundle.module.bundleURL))
     }
   }
 }

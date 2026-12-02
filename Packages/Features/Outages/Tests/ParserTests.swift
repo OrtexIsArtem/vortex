@@ -14,7 +14,7 @@ struct ParserTests {
     let schedule = try Source.yasno(region: 3, dso: 301).read([fixture("yasno-dnipro-301.json")], queue: "3.1", now: recorded)
     #expect(schedule.days.map(\.day) == [today, today.next])
     #expect(schedule.days[0].status == .published)
-    #expect(pattern(schedule.days[0].slots) == "XXX...........XXXXXXX...........XXXXXXX.........")
+    #expect(schedule.days[0].slots.pattern == "XXX...........XXXXXXX...........XXXXXXX.........")
     #expect(schedule.days[1].status == .waiting)
     #expect(schedule.updated == isoDate("2026-12-02T09:30:05+00:00"))
     #expect(schedule.notice == nil)
@@ -31,7 +31,7 @@ struct ParserTests {
   func outageDataUAFixtureGivesQueue1_1AndItsNotice() throws {
     let schedule = try Source.outageDataUA(file: "kyiv-region").read([fixture("outage-data-ua-kyiv-region.json")], queue: "1.1", now: recorded)
     #expect(schedule.days.map(\.day) == [today])
-    #expect(pattern(schedule.days[0].slots) == ".....XXXXXXXXX.............XXXXXXXXXXXXXXX......")
+    #expect(schedule.days[0].slots.pattern == ".....XXXXXXXXX.............XXXXXXXXXXXXXXX......")
     #expect(schedule.updated == Kyiv.date(dotted: "02.12.2026 11:14"))
     #expect(schedule.notice?.hasPrefix("За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах") == true)
   }
@@ -42,7 +42,7 @@ struct ParserTests {
   @Test
   func oeOutageDataFixtureGivesQueue5_1() throws {
     let schedule = try Source.oeOutageData(file: "Poltavaoblenergo").read([fixture("oe-poltava.json")], queue: "5.1", now: recorded)
-    #expect(pattern(schedule.days[0].slots) == "............XXXX.~......XXXXXX.~....XXXXXX~.....")
+    #expect(schedule.days[0].slots.pattern == "............XXXX.~......XXXXXX.~....XXXXXX~.....")
     #expect(schedule.updated == Kyiv.date(dotted: "01.12.2026 19:21"))
   }
 
@@ -51,7 +51,7 @@ struct ParserTests {
     let answers = [try fixture("poe-dynamicgpv-info.html"), try fixture("poe-dynamic-unloading-info.json")]
     let schedule = try Source.poe.read(answers, queue: "5.1", now: recorded)
     #expect(schedule.days.map(\.day) == [today])
-    #expect(pattern(schedule.days[0].slots) == "............XXXXX~......XXXXXXX~....XXXXXX~.....")
+    #expect(schedule.days[0].slots.pattern == "............XXXXX~......XXXXXXX~....XXXXXX~.....")
     #expect(schedule.updated == Kyiv.date(dotted: "01.12.2026 19:21"))
     // The only regime in force is ГОП, for businesses: no emergency.
     #expect(schedule.notice == nil)
@@ -70,7 +70,7 @@ struct ParserTests {
   func prykarpattiaFixtureGivesQueue1_1() throws {
     let schedule = try Source.prykarpattia.read([fixture("prykarpattia-1.1.json")], queue: "1.1", now: recorded)
     // 10:30–14:00, 17:30–20:00, and 22:00 to the day's end, written "00:00".
-    #expect(pattern(schedule.days[0].slots) == ".....................XXXXXXX.......XXXXX....XXXX")
+    #expect(schedule.days[0].slots.pattern == ".....................XXXXXXX.......XXXXX....XXXX")
     // The later of when the day was drawn up and when its change was approved.
     #expect(schedule.updated == Kyiv.date(dotted: "02.12.2026 11:33"))
   }
@@ -78,14 +78,14 @@ struct ParserTests {
   @Test
   func ztoeFixtureGivesQueue1_1() throws {
     let schedule = try Source.ztoe.read([fixture("ztoe-1.1.json")], queue: "1.1", now: recorded)
-    #expect(pattern(schedule.days[0].slots) == "...................XXXXXXX......XXXXXXXX........")
+    #expect(schedule.days[0].slots.pattern == "...................XXXXXXX......XXXXXXXX........")
     #expect(schedule.updated == nil)
   }
 
   @Test
   func roeFixtureGivesQueue1_1() throws {
     let schedule = try Source.roe.read([fixture("roe-disconnections.html")], queue: "1.1", now: recorded)
-    #expect(pattern(schedule.days[0].slots) == "............................XXXXXXXX............")
+    #expect(schedule.days[0].slots.pattern == "............................XXXXXXXX............")
     // Tomorrow's cells say "Очікується".
     #expect(schedule.days[1].day == today.next)
     #expect(schedule.days[1].status == .waiting)
@@ -98,7 +98,7 @@ struct ParserTests {
     let answers = [try fixture("chernivtsi-shutdowns.html"), try fixture("chernivtsi-shutdowns-next.html")]
     let schedule = try Source.chernivtsi.read(answers, queue: "1", now: recorded)
     #expect(schedule.days.map(\.day) == [today])
-    #expect(pattern(schedule.days[0].slots) == "................XXXX~.....XXXX~............XXXX~")
+    #expect(schedule.days[0].slots.pattern == "................XXXX~.....XXXX~............XXXX~")
   }
 
   @Test
@@ -106,7 +106,7 @@ struct ParserTests {
     let answers = [try fixture("mykolaiv-schedule-active.json"), try fixture("mykolaiv-outage-queue-by-type-3.json")]
     let schedule = try Source.mykolaiv.read(answers, queue: "1.1", now: recorded)
     #expect(schedule.days.map(\.day) == [today])
-    #expect(pattern(schedule.days[0].slots) == "................~XXXX~~.......~XXXXX~.......~XXX")
+    #expect(schedule.days[0].slots.pattern == "................~XXXX~~.......~XXXXX~.......~XXX")
     #expect(schedule.updated == isoDate("2026-12-02T09:23:00Z"))
   }
 
@@ -115,7 +115,7 @@ struct ParserTests {
     let schedule = try Source.svitlobot(region: "poltava").read([fixture("svitlobot-poltava-1.1.json")], queue: "1.1", now: recorded)
     // The week's other days are left out; tomorrow is null, not out yet.
     #expect(schedule.days.map(\.day) == [today, today.next])
-    #expect(pattern(schedule.days[0].slots) == "....XX..........XXXXXX......XXXXXXXX....XXXXXXXX")
+    #expect(schedule.days[0].slots.pattern == "....XX..........XXXXXX......XXXXXXXX....XXXXXXXX")
     #expect(schedule.days[1].status == .unknown)
     #expect(schedule.updated == isoDate("2026-12-01T20:49:06+02:00"))
   }
@@ -130,7 +130,7 @@ struct ParserTests {
       "tomorrow": {"slots": [], "date": "2026-12-03T00:00:00+02:00", "status": "NoOutages"}}}
       """
     let schedule = try Source.yasno(region: 3, dso: 301).read([Data(answer.utf8)], queue: "1.1", now: recorded)
-    #expect(pattern(schedule.days[0].slots) == "..XXX" + String(repeating: ".", count: 43))
+    #expect(schedule.days[0].slots.pattern == "..XXX" + String(repeating: ".", count: 43))
     #expect(schedule.days[1].status == .noOutages)
     #expect(schedule.days[1].slots == Array(repeating: .on, count: 48))
   }
@@ -142,7 +142,7 @@ struct ParserTests {
     let midnight = Int(today.start.timeIntervalSince1970)
     let answer = #"{"fact": {"data": {"\#(midnight)": {"GPV2.1": {\#(hours)}}}, "update": "02.12.2026 08:00"}}"#
     let schedule = try Source.oeOutageData(file: "Lvivoblenerho").read([Data(answer.utf8)], queue: "2.1", now: recorded)
-    #expect(pattern(schedule.days[0].slots) == "..XXX..X~~~..~" + String(repeating: ".", count: 34))
+    #expect(schedule.days[0].slots.pattern == "..XXX..X~~~..~" + String(repeating: ".", count: 34))
   }
 
   @Test
@@ -155,7 +155,7 @@ struct ParserTests {
       <div style="text-align: end;font-size: 10px;">Оновлено: 1 грудня 2026 20:00</div></div>
       """#
     let schedule = try Source.poe.read([Data(page.utf8), Data("[]".utf8)], queue: "1.1", now: recorded)
-    #expect(pattern(schedule.days[0].slots) == ".X~" + String(repeating: ".", count: 45))
+    #expect(schedule.days[0].slots.pattern == ".X~" + String(repeating: ".", count: 45))
   }
 
   @Test
@@ -179,6 +179,6 @@ struct ParserTests {
     let hours = ["0", "1", "2", "3", "null"] + Array(repeating: "0", count: 19)
     let answer = #"{"group": "1.1", "days": [{"date": "2026-12-02", "slots": [\#(hours.joined(separator: ", "))]}]}"#
     let schedule = try Source.svitlobot(region: "poltava").read([Data(answer.utf8)], queue: "1.1", now: recorded)
-    #expect(pattern(schedule.days[0].slots) == "..XXX..X??" + String(repeating: ".", count: 38))
+    #expect(schedule.days[0].slots.pattern == "..XXX..X??" + String(repeating: ".", count: 38))
   }
 }
