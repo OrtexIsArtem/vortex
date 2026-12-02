@@ -118,7 +118,7 @@ private struct DayView: View {
           .minimumScaleFactor(0.7)
           .frame(height: 26, alignment: .leading)
       }
-      if let notice = store.schedule?.notice {
+      if let notice = store.schedule?.notice(on: date) {
         NoticeView(notice: notice)
       }
       ScheduleGrid(

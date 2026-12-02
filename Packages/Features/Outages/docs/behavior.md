@@ -30,8 +30,8 @@
 - POE's switching half-hour is maybe; its empty page means no schedule today. Chernivtsi's "можливо заживлені" is maybe.
 - Mykolaiv: OFF and SURE_OFF off, PROBABLY_OFF maybe; a day without the queue's rows is unknown; another queue's id
   rejects the answer. Svitlobot per hour: 0 on, 1 off, 2 off then on, 3 on then off.
-- The emergency notice is the source's own words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today with its note
-  ("ГАВ з 00:00 по 23:59"); when POE's regimes fail, its table shows without one.
+- The emergency notice, on its own day only, is the source's words: outage-data-ua's `attention`, POE's ГАВ or СГАВ
+  today with its note ("ГАВ з 00:00 по 23:59"); when POE's regimes fail, its table shows without one.
 - The next change: while on, the first half-hour off, maybe or unknown; while off or maybe, the first on or unknown.
 
 ## The tab and Home
