@@ -39,7 +39,7 @@ targets:
       - package: VortexKit
         product: VortexShell
     preBuildScripts:
-      - name: "Rule: no network outside Secrets"
+      - name: "Rule: the network only through InternetClient"
         script: '"$SRCROOT/scripts/check-no-network.sh"'
         basedOnDependencyAnalysis: false
     postBuildScripts:
