@@ -200,64 +200,34 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
-  /// A source's answer is saved; the next request asks whether it changed, and a 304 keeps it.
+  /// A source's answer is saved; the next request asks whether it changed, and a 304 reads the saved one again: past
+  /// midnight, the new day's tomorrow comes from it.
   @Test
-  func notModifiedKeepsTheSavedAnswer() async throws {
+  func notModifiedReadsTheSavedAnswerAgain() async throws {
     let harness = Harness(region: "kyiv-oblast", queue: "1.1")
     let mirror = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json"
-    try harness.answer(mirror, fixture: "outage-data-ua-kyiv-region.json", headers: ["ETag": #"W/"one""#])
+    let today = KyivDay(recorded)
+    let evening = try #require(today.time(23 * 60 + 50))
+    harness.now.setValue(evening)
+    harness.answer(mirror, headers: ["ETag": #"W/"one""#], body: threeDays(from: today))
     await harness.start()
-    let first = try #require(harness.store.state.schedule)
+    #expect(harness.store.state.schedule?.days.map(\.day) == [today, today.next])
     #expect(harness.requests(to: mirror).last?.headers["If-None-Match"] == nil)
 
     harness.answer(mirror, 304)
     await harness.pass(minutes: 15)
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: mirror).last?.headers["If-None-Match"] == #"W/"one""#)
-    #expect(harness.store.state.schedule?.days == first.days)
-    #expect(harness.store.state.schedule?.fetched == recorded + 15 * 60)
+    #expect(harness.store.state.schedule?.days.map(\.day) == [today.next, today.next.next])
+    #expect(harness.store.state.schedule?.fetched == evening + 15 * 60)
     await harness.store.send(.stop)
   }
 
-  /// outage-data-ua's ETag changes with every run of its job: an answer whose content hashes are the ones saved isn't
-  /// read again, whatever else it holds.
-  @Test
-  func contentHashSkipsReparsing() async throws {
-    let harness = Harness(region: "kyiv-oblast", queue: "1.1")
-    let mirror = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json"
-    harness.answer(mirror, body: try fixture("outage-data-ua-kyiv-region.json"))
-    await harness.start()
-    let first = try #require(harness.store.state.schedule)
-
-    // The same hashes over a day off from start to end: never read.
-    harness.answer(mirror, body: try kyivRegion(allOff: true, contentHash: nil))
-    await harness.pass(minutes: 15)
-    await harness.store.receive(\.roundEnded)
-    #expect(harness.store.state.schedule?.days == first.days)
-
-    // New hashes: read.
-    harness.answer(mirror, body: try kyivRegion(allOff: true, contentHash: "new"))
-    await harness.pass(minutes: 15)
-    await harness.store.receive(\.roundEnded)
-    #expect(harness.store.state.schedule?.days.first?.slots == Array(repeating: .off, count: 48))
-    await harness.store.send(.stop)
-  }
-
-  /// The recorded kyiv-region.json, 1.1 off all day if asked, and another content hash if given.
-  private func kyivRegion(allOff: Bool, contentHash: String?) throws -> Data {
-    var file = try #require(try JSONSerialization.jsonObject(with: fixture("outage-data-ua-kyiv-region.json")) as? [String: Any])
-    var fact = try #require(file["fact"] as? [String: Any])
-    var days = try #require(fact["data"] as? [String: [String: [String: String]]])
-    if allOff {
-      for day in days.keys { days[day]?["GPV1.1"] = Dictionary(uniqueKeysWithValues: (1...24).map { ("\($0)", "no") }) }
-    }
-    fact["data"] = days
-    file["fact"] = fact
-    if let contentHash, var meta = file["meta"] as? [String: Any] {
-      meta["contentHash"] = contentHash
-      file["meta"] = meta
-    }
-    return try JSONSerialization.data(withJSONObject: file)
+  /// outage-data-ua's file of queue 1.1, on all day for three days from `day`.
+  private func threeDays(from day: KyivDay) -> Data {
+    let hours = (1...24).map { #""\#($0)": "yes""# }.joined(separator: ", ")
+    let days = [day, day.next, day.next.next].map { #""\#(Int($0.start.timeIntervalSince1970))": {"GPV1.1": {\#(hours)}}"# }
+    return Data(#"{"fact": {"data": {\#(days.joined(separator: ", "))}}}"#.utf8)
   }
 
   /// After a relaunch the last good schedule shows with its age, never as new: a round failing over an hour after it

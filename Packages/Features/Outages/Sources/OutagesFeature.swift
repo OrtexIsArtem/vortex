@@ -316,11 +316,10 @@ struct OutagesFeature: Sendable {
   /// A round over the operator's sources now. The next poll is set as it ends.
   private func refresh(_ state: State) -> Effect<Action> {
     guard state.isEnabled, let sources = state.chosenOperator?.sources, let queue = state.queue else { return .none }
-    let previous = state.schedule
     return .merge(
       .cancel(id: CancelID.poll),
       .run { send in
-        let result = await Fetch.round(sources, queue: queue, previous: previous, now: now, internet: internet, files: files)
+        let result = await Fetch.round(sources, queue: queue, now: now, internet: internet, files: files)
         await send(.roundEnded(queue: queue, result))
       }
       .cancellable(id: CancelID.round, cancelInFlight: true)

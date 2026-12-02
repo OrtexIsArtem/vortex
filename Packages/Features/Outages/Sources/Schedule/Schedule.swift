@@ -101,11 +101,6 @@ struct OutageSchedule: Equatable, Sendable {
     days.first { $0.day == day }
   }
 
-  /// The same schedule, its source's answers unchanged, fetched again at `date`: checked again, as a day may have begun.
-  func fetchedAgain(at date: Date) throws -> OutageSchedule {
-    try OutageSchedule(Reading(days: days, updated: updated, notice: notice), queue: queue, source: source, fetched: date)
-  }
-
   /// What a stale schedule shows: never that the power is on. Its on half-hours, and a day said to have no outages, are
   /// unknown; off and maybe stay.
   var withoutPowerOn: OutageSchedule {

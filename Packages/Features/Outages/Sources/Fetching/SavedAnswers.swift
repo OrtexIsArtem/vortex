@@ -12,8 +12,6 @@ struct SavedAnswers: Codable, Equatable, Sendable {
     var body: Data
     var etag: String?
     var lastModified: String?
-    /// outage-data-ua's own version of the schedule: see `Source.version(of:)`.
-    var version: String?
   }
 
   /// When the answers came: the schedule's age after a relaunch.
@@ -54,19 +52,6 @@ extension Source {
     case let .svitlobot(region): "svitlobot-\(region)"
     }
     return DataFolder.url.appending(path: "Outages/\(name).json")
-  }
-
-  /// outage-data-ua's own version of what it holds: its `meta` hashes of the schedule and of the notice, read off the
-  /// text without decoding the file. Its ETag changes with every run of its job; these only with the content. Nil for
-  /// the other sources.
-  func version(of body: Data) -> String? {
-    guard case .outageDataUA = self, let text = String(data: body, encoding: .utf8),
-          let meta = text.slice(from: #""meta""#, to: "}")
-    else { return nil }
-    let hashes = ["contentHash", "attentionHash"].compactMap { key in
-      meta.range(of: "\"\(key)\"").flatMap { meta[$0.upperBound...].slice(from: "\"", to: "\"") }
-    }
-    return hashes.count == 2 ? hashes.joined(separator: " ") : nil
   }
 }
 

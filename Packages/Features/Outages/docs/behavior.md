@@ -12,8 +12,7 @@
 - Rounds run every 15 minutes, a minute either way at random, at start, after a wake, and when the tab shows a schedule
   over 15 minutes old. Nothing is asked while the Mac sleeps, or once the feature is removed.
 - A failed round doubles the wait, to 2 hours; a 429 waits as long as its Retry-After asks, if longer.
-- A request asks whether the saved answer changed (If-None-Match, If-Modified-Since); a 304 keeps it.
-- outage-data-ua's answer with the saved content hashes isn't read again: its ETag changes on every run of its job.
+- A request asks whether the saved answer changed (If-None-Match, If-Modified-Since); a 304 reads it again.
 - Each source's last good answers are saved; after a relaunch they show with their age, never as new.
 - A queue is gone only when every source that answered lacks it: "Queue 5.2 no longer exists. Choose another."
 - A round with a failed source and no schedule says «Не вдалося оновити»; rounds go on either way.

@@ -20,12 +20,10 @@ enum FetchError: Error, Equatable {
 
 /// Fetching a queue's schedule: a round over the operator's sources, and the last good one saved.
 enum Fetch {
-  /// The sources in order, until one gives the queue's schedule. `previous` is the schedule shown now: when a source's
-  /// answers haven't changed since it gave that one, it is checked again for `now` instead of read again.
+  /// The sources in order, until one gives the queue's schedule.
   static func round(
     _ sources: [Source],
     queue: String,
-    previous: OutageSchedule?,
     now: Date,
     internet: InternetClient,
     files: FileClient
@@ -34,9 +32,7 @@ enum Fetch {
     var retryAfter: TimeInterval?
     for source in sources {
       do {
-        return .updated(
-          try await fetch(source, queue: queue, previous: previous, now: now, internet: internet, files: files)
-        )
+        return .updated(try await fetch(source, queue: queue, now: now, internet: internet, files: files))
       } catch ScheduleError.unknownQueue {
         continue
       } catch {
@@ -61,19 +57,17 @@ enum Fetch {
     return newest
   }
 
-  /// One source's schedule: each of its requests, conditional on the answer saved; a 304, or outage-data-ua's same
-  /// version, keeps the saved answer. The answers are saved once they give a schedule.
+  /// One source's schedule: each of its requests, conditional on the answer saved, which a 304 gives back to be read
+  /// again. The answers are saved once they give a schedule.
   private static func fetch(
     _ source: Source,
     queue: String,
-    previous: OutageSchedule?,
     now: Date,
     internet: InternetClient,
     files: FileClient
   ) async throws -> OutageSchedule {
     let saved = await SavedAnswers.load(source, files: files)
     var answers: [SavedAnswers.Answer] = []
-    var isUnchanged = true
     for url in source.requests(queue: queue) {
       let old = saved?.answer(url)
       var headers: [String: String] = [:]
@@ -85,29 +79,18 @@ enum Fetch {
         guard let old else { throw FetchError.status(304) }
         answers.append(old)
       case 200:
-        let version = source.version(of: response.body)
-        if let old, version != nil, version == old.version {
-          answers.append(old)
-        } else {
-          isUnchanged = false
-          answers.append(
-            SavedAnswers.Answer(
-              url: url, body: response.body, etag: response.header("ETag"),
-              lastModified: response.header("Last-Modified"), version: version
-            )
+        answers.append(
+          SavedAnswers.Answer(
+            url: url, body: response.body, etag: response.header("ETag"), lastModified: response.header("Last-Modified")
           )
-        }
+        )
       case 429:
         throw FetchError.tooManyRequests(retryAfter: response.header("Retry-After").flatMap(TimeInterval.init))
       default:
         throw FetchError.status(response.status)
       }
     }
-    let schedule = if isUnchanged, let previous, previous.source == source, previous.queue == queue {
-      try previous.fetchedAgain(at: now)
-    } else {
-      try source.read(answers.map(\.body), queue: queue, now: now)
-    }
+    let schedule = try source.read(answers.map(\.body), queue: queue, now: now)
     await SavedAnswers(fetched: now, answers: answers).save(source, files: files)
     return schedule
   }
