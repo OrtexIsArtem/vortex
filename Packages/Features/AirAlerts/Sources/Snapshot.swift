@@ -8,7 +8,7 @@ struct Alert: Hashable, Sendable {
     case urbanFights
     case chemical
     case nuclear
-    /// The source itself names no kind.
+    /// One the source calls unknown, or one Vortex doesn't know: "Other alert", a badge like the other kinds.
     case unknown
   }
 
@@ -25,8 +25,8 @@ struct Alert: Hashable, Sendable {
 }
 
 /// Every alert active in Ukraine at one moment, from one source. Only a fresh one, parsed in full, ever replaces the one
-/// shown; it is never saved. Both decoders throw at anything unexpected rather than guess, but for a level, which is red
-/// when unknown.
+/// shown; it is never saved. Both decoders throw at a missing or malformed field or a wrong shape rather than guess; a
+/// level or a type Vortex doesn't know is no such surprise: the level reads as red, the type as an other alert.
 struct Snapshot: Equatable, Sendable {
   var alerts: Set<Alert>
 
@@ -47,13 +47,12 @@ struct Snapshot: Equatable, Sendable {
     }
     let kinds: [String: Alert.Kind] = [
       "AIR": .air, "ARTILLERY": .artillery, "URBAN_FIGHTS": .urbanFights, "CHEMICAL": .chemical, "NUCLEAR": .nuclear,
-      "UNKNOWN": .unknown,
     ]
     let entries = try Self.decoder.decode([Entry].self, from: json)
     alerts = try Set(entries.flatMap(\.activeAlerts).map { item in
       Alert(
         region: try Self.region(item.regionId),
-        kind: try Self.kind(item.type, in: kinds),
+        kind: kinds[item.type] ?? .unknown,
         level: Self.level((item.activeAlertLevels ?? []).map(\.alertLevel)),
         since: item.lastUpdate
       )
@@ -83,7 +82,7 @@ struct Snapshot: Equatable, Sendable {
       let region = try Self.region(item.locationUid)
       return Alert(
         region: crimea[region] ?? region,
-        kind: try Self.kind(item.alertType, in: kinds),
+        kind: kinds[item.alertType] ?? .unknown,
         level: Self.level(item.alertLevel.map { [$0] } ?? []),
         since: item.startedAt
       )
@@ -97,11 +96,6 @@ struct Snapshot: Equatable, Sendable {
   /// Yellow only when every level named is yellow.
   private static func level(_ names: [String]) -> Alert.Level {
     !names.isEmpty && names.allSatisfy { $0.lowercased() == "yellow" } ? .yellow : .red
-  }
-
-  private static func kind(_ name: String, in kinds: [String: Alert.Kind]) throws -> Alert.Kind {
-    guard let kind = kinds[name] else { throw Self.unexpected("alert type \(name)") }
-    return kind
   }
 
   private static func region(_ id: RegionID) throws -> RegionID {

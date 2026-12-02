@@ -37,12 +37,42 @@ struct SnapshotTests {
   }
 
   @Test
-  func anUnexpectedAnswerIsAnErrorNotAGuess() {
-    #expect(throws: (any Error).self) { try Snapshot(siren: Fixture.siren([("109", "AIR_SOMETHING", ["Red"], "2026-12-02T10:15:00Z")])) }
+  func aMalformedAnswerIsAnErrorNotAGuess() {
+    // A malformed field, a missing one, a wrong shape.
     #expect(throws: (any Error).self) { try Snapshot(siren: Fixture.siren([("109", "AIR", ["Red"], "yesterday")])) }
     #expect(throws: (any Error).self) { try Snapshot(siren: Fixture.siren([("", "AIR", ["Red"], "2026-12-02T10:15:00Z")])) }
-    #expect(throws: (any Error).self) { try Snapshot(siren: Data("{\"alerts\": []}".utf8)) }
+    #expect(throws: (any Error).self) {
+      try Snapshot(siren: Data(#"[{"activeAlerts": [{"regionId": "109", "lastUpdate": "2026-12-02T10:15:00Z"}]}]"#.utf8))
+    }
+    #expect(throws: (any Error).self) {
+      try Snapshot(siren: Data(#"[{"activeAlerts": [{"regionId": 109, "type": "AIR", "lastUpdate": "2026-12-02T10:15:00Z"}]}]"#.utf8))
+    }
+    #expect(throws: (any Error).self) { try Snapshot(siren: Data(#"{"alerts": []}"#.utf8)) }
     #expect(throws: (any Error).self) { try Snapshot(alertsInUA: Data("[]".utf8)) }
+    #expect(throws: (any Error).self) {
+      try Snapshot(alertsInUA: Data(#"{"alerts": [{"location_uid": "109", "alert_type": "air_raid"}]}"#.utf8))
+    }
+  }
+
+  @Test
+  func unknownAlertTypeShowsAsOtherAndNeverFillsTheMap() throws {
+    let since = "2026-12-02T10:15:00Z"
+    let siren = try Snapshot(siren: Fixture.siren([("109", "BALLOONS", ["Yellow"], since), ("140", "UNKNOWN", nil, since)]))
+    let alertsInUA = try Snapshot(alertsInUA: Data(#"""
+      {"alerts": [{"location_uid": "109", "alert_type": "balloons", "alert_level": "yellow", "started_at": "\#(since)"}]}
+      """#.utf8))
+    #expect(siren.alerts.allSatisfy { $0.kind == .unknown } && siren.alerts.count == 2)
+    #expect(alertsInUA.alerts.map(\.kind) == [.unknown])
+
+    for snapshot in [siren, alertsInUA] {
+      // A badge on Poltava's hromada and an item in the list, as the other kinds are: never a fill, never yellow.
+      let poltava = snapshot.status(of: "1060", in: Fixture.regions, reading: .live, at: Fixture.now)
+      #expect(poltava == PlaceStatus(air: .calm, since: nil, others: [.unknown]))
+      #expect(snapshot.list(at: Fixture.now).contains { $0.region == "109" && $0.kind == .unknown })
+      #expect(snapshot.alerts.allSatisfy { $0.airLevel(at: Fixture.now) == nil })
+      let areas = Fixture.map.areas(snapshot, tree: Fixture.regions, reading: .live, at: Fixture.now)
+      #expect(areas.values.allSatisfy { $0 == .calm })
+    }
   }
 
   @Test

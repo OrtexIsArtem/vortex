@@ -13,13 +13,15 @@
 - Only Live may say "No alert".
 - Delayed, up to 3 min: areas under an alert keep it, "as last known"; the others are unknown, grey and hatched.
 - No data, older or never loaded: every area is unknown, and every surface says "No data".
+- A failed request or being offline never refreshes the age: the data goes Delayed, then No data after 3 min.
 - Age is measured on the Mac, on a clock that counts sleep; after a wake, at most Delayed until the next good answer.
 - A start shows No data until the first answer: snapshots are never saved.
 
 ## Sources
 - siren.pp.ua first; alerts.in.ua only with the person's token, once siren.pp.ua has had no good answer for 30 s.
 - siren.pp.ua takes over again after 3 good answers in a row.
-- An answer with anything unexpected but a level is an error, never a guess.
+- An answer with a missing or malformed field, or of the wrong shape, is an error, never a guess.
+- A level Vortex doesn't know is red; a type it doesn't know is "Other alert", a badge like the other kinds.
 - alerts.in.ua's Crimea (29) and Sevastopol (30) are the official tree's Crimea (9999); its other ids are the official ones.
 
 ## The map
