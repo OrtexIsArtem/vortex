@@ -122,7 +122,7 @@
       isStale = state.isStale
       updateFailed = state.updateFailed
       couldNotUpdate = state.couldNotUpdate
-      nextChange = state.shownSchedule?.nextChange(after: state.now).map { "\($0.state) at \($0.date.ISO8601Format())" }
+      nextChange = state.shownSchedule?.nextChange(after: state.now).map { "\($0.state) at \($0.start.ISO8601Format())" }
       indicator = state.indicator.map { indicator in
         (indicator.leading + indicator.trailing).map { item in
           switch item {

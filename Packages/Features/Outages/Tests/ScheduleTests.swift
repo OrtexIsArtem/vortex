@@ -62,7 +62,7 @@ struct ScheduleTests {
     // A day the schedule doesn't have is unknown too: past its last day, and a day it never had.
     let published = try schedule([ScheduleDay(today, .published, slots: on)])
     #expect(published.state(at: today.next.start + 3600) == .unknown)
-    #expect(published.nextChange(after: recorded) == Change(state: .unknown, date: today.next.start))
+    #expect(published.nextChange(after: recorded) == Period(state: .unknown, start: today.next.start, end: .distantFuture))
   }
 
   // MARK: Kyiv time
@@ -97,7 +97,10 @@ struct ScheduleTests {
     let schedule = try schedule([ScheduleDay(day, .published, slots: slots)], now: change)
     #expect(schedule.state(at: change - 60) == .on)
     #expect(schedule.state(at: change) == .on)
-    #expect(schedule.nextChange(after: change - 15 * 60) == Change(state: .off, date: change + 2 * Kyiv.halfHour))
+    #expect(
+      schedule.nextChange(after: change - 15 * 60)
+        == Period(state: .off, start: change + 2 * Kyiv.halfHour, end: change + 3 * Kyiv.halfHour)
+    )
   }
 
   @Test(.enabled(if: ScheduleTests.transitions.count == 2, "Kyiv's clocks don't change"))
@@ -116,8 +119,8 @@ struct ScheduleTests {
     let schedule = try schedule([ScheduleDay(day, .published, slots: slots)], now: change)
     #expect(schedule.state(at: change - 45 * 60) == .off)
     #expect(schedule.state(at: change + 15 * 60) == .off)
-    #expect(schedule.nextChange(after: change - 45 * 60) == Change(state: .on, date: change + 3600))
-    #expect(schedule.nextChange(after: change + 15 * 60) == Change(state: .on, date: change + 3600))
+    #expect(schedule.nextChange(after: change - 45 * 60) == Period(state: .on, start: change + 3600, end: day.next.start))
+    #expect(schedule.nextChange(after: change + 15 * 60) == Period(state: .on, start: change + 3600, end: day.next.start))
     #expect(schedule.periods(from: change - 45 * 60).first == Period(state: .off, start: change - 3600, end: change + 3600))
   }
 
@@ -127,16 +130,16 @@ struct ScheduleTests {
     let slots = [SlotState](pattern: "..XX~..~X?" + String(repeating: ".", count: 38))
     let schedule = try schedule([ScheduleDay(today, .published, slots: slots)])
     // On: to the first off or maybe.
-    #expect(schedule.nextChange(after: at(0)) == Change(state: .off, date: at(2)))
-    #expect(schedule.nextChange(after: at(5)) == Change(state: .maybe, date: at(7)))
+    #expect(schedule.nextChange(after: at(0)) == Period(state: .off, start: at(2), end: at(4)))
+    #expect(schedule.nextChange(after: at(5)) == Period(state: .maybe, start: at(7), end: at(8)))
     // Off: past the maybe, to the first on.
-    #expect(schedule.nextChange(after: at(2) + 60) == Change(state: .on, date: at(5)))
+    #expect(schedule.nextChange(after: at(2) + 60) == Period(state: .on, start: at(5), end: at(7)))
     // Off into unknown: the count ends there.
-    #expect(schedule.nextChange(after: at(8)) == Change(state: .unknown, date: at(9)))
+    #expect(schedule.nextChange(after: at(8)) == Period(state: .unknown, start: at(9), end: at(10)))
     // Unknown: no count.
     #expect(schedule.nextChange(after: at(9)) == nil)
     // On to the day's end, without tomorrow: the schedule ends there.
-    #expect(schedule.nextChange(after: at(20)) == Change(state: .unknown, date: today.next.start))
+    #expect(schedule.nextChange(after: at(20)) == Period(state: .unknown, start: today.next.start, end: .distantFuture))
     #expect(schedule.periods(from: at(2) + 60).first == Period(state: .off, start: at(2), end: at(4)))
   }
 
@@ -148,7 +151,9 @@ struct ScheduleTests {
       ScheduleDay(today, .published, slots: evening), ScheduleDay(today.next, .published, slots: morning),
     ])
     let tenPM = today.start + 44 * Kyiv.halfHour
-    #expect(schedule.nextChange(after: tenPM) == Change(state: .on, date: today.next.start + 4 * Kyiv.halfHour))
+    #expect(
+      schedule.nextChange(after: tenPM) == Period(state: .on, start: today.next.start + 4 * Kyiv.halfHour, end: today.next.next.start)
+    )
     #expect(schedule.periods(from: tenPM).first == Period(state: .off, start: tenPM, end: today.next.start + 4 * Kyiv.halfHour))
   }
 }

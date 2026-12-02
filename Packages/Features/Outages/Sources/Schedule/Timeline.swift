@@ -7,12 +7,6 @@ struct Period: Equatable, Sendable {
   let end: Date
 }
 
-/// The power's next change: the state it changes to, and when.
-struct Change: Equatable, Sendable {
-  let state: SlotState
-  let date: Date
-}
-
 extension OutageSchedule {
   /// The state at `date`, read off Kyiv's wall clock: unknown on a day the schedule doesn't have.
   func state(at date: Date) -> SlotState {
@@ -39,15 +33,14 @@ extension OutageSchedule {
     return Array(periods.drop { $0.end <= date })
   }
 
-  /// The power's next change after `date`: while on, the first half-hour off, maybe or unknown; while off or maybe, the
-  /// first on or unknown. Past the schedule's last day is unknown. Nil while the state is unknown.
-  func nextChange(after date: Date) -> Change? {
+  /// The power's next change after `date`, as the period it begins: while on, the first off, maybe or unknown; while
+  /// off or maybe, the first on or unknown. Past the schedule's last day is unknown, with no end. Nil while the state
+  /// is unknown.
+  func nextChange(after date: Date) -> Period? {
     let periods = periods(from: date)
     guard let now = periods.first, now.state != .unknown else { return nil }
     let ends: Set<SlotState> = now.state == .on ? [.off, .maybe, .unknown] : [.on, .unknown]
-    if let change = periods.dropFirst().first(where: { ends.contains($0.state) }) {
-      return Change(state: change.state, date: change.start)
-    }
-    return Change(state: .unknown, date: periods[periods.count - 1].end)
+    return periods.dropFirst().first { ends.contains($0.state) }
+      ?? Period(state: .unknown, start: periods[periods.count - 1].end, end: .distantFuture)
   }
 }

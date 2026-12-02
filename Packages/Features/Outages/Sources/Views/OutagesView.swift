@@ -141,7 +141,7 @@ private struct DayView: View {
             Circle()
               .fill(schedule.state(at: store.now).color)
               .frame(width: 10, height: 10)
-            schedule.nextChange(after: store.now)?.text(from: store.now) ?? SlotState.unknown.label
+            schedule.nextChange(after: store.now)?.changeText(from: store.now) ?? SlotState.unknown.label
           }
         } else {
           Text("Schedule published", bundle: .module)

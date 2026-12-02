@@ -24,15 +24,16 @@ extension SlotState {
   }
 }
 
-extension Change {
-  /// "Power on in 2:02"; at the end of the schedule, "No schedule after 24:00".
-  func text(from now: Date) -> Text {
-    let left = now.countdown(to: date)
+extension Period {
+  /// The change to this period, as the tab's headline: "Power on in 2:02"; at the end of the schedule, "No schedule
+  /// after 24:00".
+  func changeText(from now: Date) -> Text {
+    let left = now.countdown(to: start)
     return switch state {
     case .on: Text("Power on in \(left)", bundle: .module)
     case .off: Text("Power off in \(left)", bundle: .module)
     case .maybe: Text("Power may go off in \(left)", bundle: .module)
-    case .unknown: Text("No schedule after \(date.kyivClock(asEnd: true))", bundle: .module)
+    case .unknown: Text("No schedule after \(start.kyivClock(asEnd: true))", bundle: .module)
     }
   }
 }
