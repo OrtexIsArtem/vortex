@@ -4,7 +4,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
 
 ## Stack
 - Swift 6 language mode with strict concurrency. SwiftUI and The Composable Architecture 1.x, pinned; don't move to 2.0 until it is stable.
-- macOS 14+, Apple silicon only. No analytics, no auto-updates. Vortex goes online only for features you add that say so, and only to the hosts they list.
+- macOS 14+, Apple silicon only. No analytics, no auto-updates. Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys.
 - XcodeGen: project.yml is the source of truth for Vortex.xcodeproj. Never hand-edit the .xcodeproj. Change project.yml, run `make project`, and commit both.
 - Signing comes from Config/Local.xcconfig, which git ignores. Never commit a team ID.
 - All modules live in the local package Packages/ (VortexKit, see Packages/Package.swift).

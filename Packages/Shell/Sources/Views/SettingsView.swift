@@ -121,7 +121,7 @@ private struct GeneralSettings: View {
     SettingsRow(
       title: Text("Version", bundle: .module),
       caption: Text(
-        "Opens the latest release in your browser. Vortex itself goes online only for features you add that say so.",
+        "Opens the latest release in your browser. Vortex itself goes online only for features you add that say so, and through commands you allow in Keys.",
         bundle: .module
       )
     ) {
