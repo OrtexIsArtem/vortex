@@ -57,12 +57,14 @@ if [ -n "$undeclared" ]; then
   exit 1
 fi
 
-# Only the shell allows hosts, those a feature declares: a feature never allows itself any.
-allows=$(search '\.allow[[:space:]]*(\(|=[^=])|internetClient\.allow' |
-  grep -vE '^Packages/(Shell/|Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)\.swift:)' || true)
-if [ -n "$allows" ]; then
-  echo "error: only the shell calls InternetClient.allow:" >&2
-  echo "$allows" >&2
+# Only the shell lets a feature reach hosts, those it declares: the gate is named only there, in the client's file and
+# its test, and in QAClients.swift by the stand-in's declaration and taking the gate's place. A feature never names it.
+gate=$(search '[iI]nternetGate' |
+  grep -vE '^Packages/(Shell/|Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)\.swift:)' |
+  grep -vE '^Packages/Platform/Sources/QA/QAClients\.swift:[0-9]+:[[:space:]]*(extension InternetGate \{|internetGate = \.qa)[[:space:]]*$' || true)
+if [ -n "$gate" ]; then
+  echo "error: only the shell uses InternetGate, which lets a feature reach its hosts:" >&2
+  echo "$gate" >&2
   exit 1
 fi
 

@@ -4,7 +4,7 @@
 - A feature or a utility (`FeatureKind`) runs only once added: its start, views, onboarding step, notch indicator, tab shortcut, utility actions with their shortcuts and its buttons in Home's dock. Of one not added the shell reads only its description.
 - Home is built in: always added and running, safe mode included, never stopped after a crash, never in the catalog or on the Features page.
 - An added feature doesn't run before the user chooses features (a fresh install), while the maintainer pauses it (`suspension`), after a crash stopped it, or in safe mode until started.
-- However what runs changes, a feature that stops gets `setEnabled(false)`, leaves the sidebar, frees its tab shortcut and its utility actions' shortcuts and hides its notch indicator; one that starts gets `setEnabled(true)`. One that goes online (`internetAccess`) has its hosts allowed in `InternetClient` right before it starts and taken back right after it stops, which cancels its requests in flight: at launch nothing else is allowed.
+- However what runs changes, a feature that stops gets `setEnabled(false)`, leaves the sidebar, frees its tab shortcut and its utility actions' shortcuts and hides its notch indicator; one that starts gets `setEnabled(true)`. One that goes online (`internetAccess`) has its hosts allowed in `InternetGate` right before it starts and taken back right after it stops, which cancels its requests in flight: at launch nothing else is allowed.
 - The permissions Vortex asks for come from the added features and utilities, paused ones and optional needs (`isOptional`, which a feature asks for itself) left out: Accessibility only with keyboard cleaning.
 
 ## The onboarding's Features page

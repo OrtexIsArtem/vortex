@@ -69,30 +69,30 @@ public struct InternetEvent: Equatable, Sendable {
 }
 
 /// The only way Vortex reaches the internet, and it denies by default: a feature reaches only the hosts the shell allows
-/// it, those it declares (`FeatureModule.internetAccess`), from just before it starts to just after it stops. A request
-/// goes by https, on port 443, with no user info in its URL; a redirect only to an allowed host. The session is
-/// ephemeral, with no cookies and no cache; a request waits 10 s for data and 20 s in all.
+/// it (`InternetGate`), those it declares (`FeatureModule.internetAccess`), from just before it starts to just after it
+/// stops. A request goes by https, on port 443, with no user info in its URL; a redirect only to an allowed host. The
+/// session is ephemeral, with no cookies and no cache; a request waits 10 s for data and 20 s in all.
 @DependencyClient
 public struct InternetClient: Sendable {
   /// GETs the request's URL for the feature. Throws `InternetRefusal` for what the client refuses, and the URL loading
   /// system's error when no answer comes.
   public var get: @Sendable (_ feature: FeatureID, _ request: InternetRequest) async throws -> InternetResponse
-  /// The shell's alone: the hosts a feature may reach while it runs. Nil takes them back and cancels the feature's
-  /// requests in flight, which then throw `InternetRefusal.notAllowed`.
+}
+
+/// What a feature may reach through `InternetClient`: the shell's alone, which `make check` keeps it to by its name.
+@DependencyClient
+public struct InternetGate: Sendable {
+  /// The hosts a feature may reach while it runs. Nil takes them back and cancels the feature's requests in flight, which
+  /// then throw `InternetRefusal.notAllowed`.
   public var allow: @Sendable (_ feature: FeatureID, _ hosts: Set<String>?) async -> Void
   /// The feature's latest requests, oldest first: Settings › Features shows when it last went online.
   public var recent: @Sendable (_ feature: FeatureID) async -> [InternetEvent] = { _ in [] }
 }
 
 extension InternetClient: DependencyKey {
-  public static let liveValue = live(session: session())
+  public static let liveValue = Gatekeeper.live.client
 
   public static let testValue = InternetClient()
-
-  /// The live client: its session behind a gate.
-  static func live(session: URLSession) -> InternetClient {
-    InternetGate().client { _, request, hosts in try await fetch(request, allowed: hosts, in: session) }
-  }
 
   /// The live client's session: ephemeral, with no cookie storage and no cache. `stub`, a URLProtocol, answers in the
   /// network's place, for tests.
@@ -115,7 +115,7 @@ extension InternetClient: DependencyKey {
   }
 
   /// Sends one GET on the session and reads at most `maxBytes` of the body.
-  private static func fetch(
+  fileprivate static func fetch(
     _ request: InternetRequest,
     allowed hosts: Set<String>,
     in session: URLSession
@@ -168,7 +168,7 @@ private final class Redirects: NSObject, URLSessionTaskDelegate, Sendable {
     willPerformHTTPRedirection response: HTTPURLResponse,
     newRequest request: URLRequest
   ) async -> URLRequest? {
-    guard let url = request.url, (try? InternetGate.check(url, allowed: allowed)) != nil else {
+    guard let url = request.url, (try? Gatekeeper.check(url, allowed: allowed)) != nil else {
       stopped.setValue(request.url?.host() ?? "")
       return nil
     }
@@ -180,9 +180,15 @@ private final class Redirects: NSObject, URLSessionTaskDelegate, Sendable {
   }
 }
 
-/// What every `InternetClient`, live or QA's, goes through: the hosts each running feature may reach, its requests in
-/// flight, which a revoke cancels, and its recent requests.
-final class InternetGate: Sendable {
+extension InternetGate: DependencyKey {
+  public static let liveValue = Gatekeeper.live.gate
+
+  public static let testValue = InternetGate()
+}
+
+/// What a client and its gate, live or QA's, share: the hosts each running feature may reach, its requests in flight,
+/// which a revoke cancels, and its recent requests.
+final class Gatekeeper: Sendable {
   private struct State {
     var allowed: [FeatureID: Set<String>] = [:]
     var inFlight: [FeatureID: [UUID: Task<InternetResponse, any Error>]] = [:]
@@ -192,13 +198,26 @@ final class InternetGate: Sendable {
   /// How many requests `recent` keeps for each feature.
   static let recentLimit = 20
   private let state = LockIsolated(State())
+  /// Sends what the gatekeeper lets through, with the hosts the feature may reach, for redirects.
+  private let send: @Sendable (FeatureID, InternetRequest, _ allowed: Set<String>) async throws -> InternetResponse
 
-  /// A client over the gate: `send` sends what it lets through, with the hosts the feature may reach, for redirects.
-  func client(
-    send: @escaping @Sendable (FeatureID, InternetRequest, _ allowed: Set<String>) async throws -> InternetResponse
-  ) -> InternetClient {
-    InternetClient(
-      get: { feature, request in try await self.get(feature, request, send: send) },
+  init(send: @escaping @Sendable (FeatureID, InternetRequest, _ allowed: Set<String>) async throws -> InternetResponse) {
+    self.send = send
+  }
+
+  /// One that sends on a URLSession: the live one's, or a test's.
+  convenience init(session: URLSession) {
+    self.init { _, request, hosts in try await InternetClient.fetch(request, allowed: hosts, in: session) }
+  }
+
+  static let live = Gatekeeper(session: InternetClient.session())
+
+  var client: InternetClient {
+    InternetClient(get: { feature, request in try await self.get(feature, request) })
+  }
+
+  var gate: InternetGate {
+    InternetGate(
       allow: { feature, hosts in self.allow(feature, hosts) },
       recent: { feature in self.state.value.recent[feature] ?? [] }
     )
@@ -213,17 +232,13 @@ final class InternetGate: Sendable {
     guard hosts.contains(host) else { throw InternetRefusal.undeclaredHost(host) }
   }
 
-  private func get(
-    _ feature: FeatureID,
-    _ request: InternetRequest,
-    send: @escaping @Sendable (FeatureID, InternetRequest, Set<String>) async throws -> InternetResponse
-  ) async throws -> InternetResponse {
+  private func get(_ feature: FeatureID, _ request: InternetRequest) async throws -> InternetResponse {
     let id = UUID()
     // Checked and tracked at once, so a revoke can't come between the two.
     let task = try state.withValue { state in
       guard let hosts = state.allowed[feature] else { throw InternetRefusal.notAllowed }
       try Self.check(request.url, allowed: hosts)
-      let task = Task { try await send(feature, request, hosts) }
+      let task = Task { [send] in try await send(feature, request, hosts) }
       state.inFlight[feature, default: [:]][id] = task
       return task
     }
@@ -261,5 +276,10 @@ extension DependencyValues {
   public var internetClient: InternetClient {
     get { self[InternetClient.self] }
     set { self[InternetClient.self] = newValue }
+  }
+
+  public var internetGate: InternetGate {
+    get { self[InternetGate.self] }
+    set { self[InternetGate.self] = newValue }
   }
 }
