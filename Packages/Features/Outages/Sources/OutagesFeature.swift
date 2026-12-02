@@ -268,12 +268,11 @@ struct OutagesFeature: Sendable {
           state.sourcesLackQueue = true
           state.failures = 0
           return poll(after: jitteredInterval())
-        case let .failed(retryAfter):
+        case .failed:
           state.updateFailed = true
           state.sourcesLackQueue = false
           state.failures += 1
-          let backOff = min(Self.pollInterval * pow(2, Double(state.failures)), Self.longestWait)
-          return poll(after: max(backOff, retryAfter ?? 0))
+          return poll(after: min(Self.pollInterval * pow(2, Double(state.failures)), Self.longestWait))
         }
 
       case .tick:

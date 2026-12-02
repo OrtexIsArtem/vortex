@@ -74,7 +74,7 @@ struct OutagesRoundTests {
   }
 
   @Test
-  func errorsDoubleTheWaitTo2HoursAndA429WaitsForRetryAfter() async throws {
+  func errorsDoubleTheWaitTo2Hours() async throws {
     let harness = Harness()
     harness.answer(poe, 503)
     harness.answer(svitlobot, 503)
@@ -97,17 +97,41 @@ struct OutagesRoundTests {
     await harness.pass(minutes: 120)
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 5)
-
-    // A 429 waits as long as it asks, past the doubling.
-    harness.answer(poe + "dynamicgpv-info.php", 429, headers: ["Retry-After": "10800"])
-    await harness.pass(minutes: 120)
-    await harness.store.receive(\.roundEnded)
-    await harness.pass(minutes: 179)
-    #expect(harness.requests(to: poe + "dynamicgpv").count == 6)
-    await harness.pass(minutes: 1)
-    await harness.store.receive(\.roundEnded)
-    #expect(harness.requests(to: poe + "dynamicgpv").count == 7)
     await harness.store.send(.stop)
+  }
+
+  /// A source that answers with a Retry-After isn't asked till then, while the next source answers: POE's 429 asks for
+  /// two hours, and rounds every 15 minutes go to Svitlobot only until 14:20.
+  @Test
+  func aSourceWaitsOutItsRetryAfterWhileTheNextAnswers() async throws {
+    let harness = Harness()
+    harness.answer(poe, 429, headers: ["Retry-After": "7200"])
+    harness.answer(svitlobot + "poltava/5.1.json", body: try fixture("svitlobot-poltava-1.1.json").replacingGroup())
+    await harness.start()
+    #expect(harness.store.state.schedule?.source == .svitlobot(region: "poltava"))
+    for _ in 1...7 {
+      await harness.pass(minutes: 15)
+      await harness.store.receive(\.roundEnded)
+    }
+    #expect(harness.requests(to: poe).count == 1)
+    #expect(harness.requests(to: svitlobot).count == 8)
+    await harness.pass(minutes: 15)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe).count == 2)
+    await harness.store.send(.stop)
+  }
+
+  /// A Retry-After in seconds or as an HTTP date, a day on at most.
+  @Test
+  func retryAfterIsSecondsOrADateADayOnAtMost() {
+    func retryAfter(_ value: String) -> Date? {
+      InternetResponse(status: 429, headers: ["Retry-After": value]).retryAfter(now: recorded)
+    }
+    #expect(retryAfter("7200") == recorded + 7200)
+    // 15:20 in Kyiv.
+    #expect(retryAfter("Wed, 02 Dec 2026 13:20:00 GMT") == recorded + 3 * 3600)
+    #expect(retryAfter("99999999") == recorded + 24 * 3600)
+    #expect(retryAfter("soon") == nil)
   }
 
   @Test

@@ -4,7 +4,7 @@ import VortexCore
 import VortexPlatform
 
 /// A source's last good answers, in DataFolder/Outages/: what a relaunch shows, with its age, and what the next requests
-/// ask about with If-None-Match and If-Modified-Since.
+/// ask about with If-None-Match and If-Modified-Since. With them, how long the source asked to be left alone.
 struct SavedAnswers: Codable, Equatable, Sendable {
   /// One request's answer.
   struct Answer: Codable, Equatable, Sendable {
@@ -17,6 +17,8 @@ struct SavedAnswers: Codable, Equatable, Sendable {
   /// When the answers came: the schedule's age after a relaunch.
   var fetched: Date
   var answers: [Answer]
+  /// Until when a Retry-After asked the source not to be asked: it's skipped till then.
+  var notBefore: Date?
 
   func answer(_ url: URL) -> Answer? {
     answers.first { $0.url == url }
