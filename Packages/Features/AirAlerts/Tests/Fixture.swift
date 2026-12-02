@@ -20,7 +20,8 @@ enum Fixture {
     try! Date(text, strategy: .iso8601)
   }
 
-  /// siren.pp.ua's answer listing these alerts, each `(region, type, levels, lastUpdate)`, every one an entry of its own.
+  /// siren.pp.ua's answer listing these alerts, each `(region, type, levels, start)`, every one an entry of its own: the
+  /// start is its `lastUpdate` and its levels' `createdAt`.
   static func siren(_ alerts: [(RegionID, String, [String]?, String)]) -> Data {
     let entries = alerts.map { region, type, levels, since in
       var alert: [String: Any] = ["regionId": region, "regionType": "District", "type": type, "lastUpdate": since]

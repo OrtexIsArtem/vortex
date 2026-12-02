@@ -2,7 +2,7 @@
 
 ## Levels
 - An air alert is yellow (drones) or red (missiles, ballistics, massed attacks); both levels, none or an unknown one is red.
-- An air alert of 24 hours or more is long running: darker red, left out of the tab's count.
+- An alert runs since its level's `createdAt`, else its `lastUpdate`; from 24 h on it is long running: darker red, not counted.
 - A fresh air alert outranks a long-running one; red outranks yellow.
 - Other kinds (artillery, street fighting, chemical, radiation, other) are badges and list items: never a fill, never yellow.
 - A hromada is under the alerts on itself, its raion and its oblast; Kyiv, Kharkiv, Zaporizhzhia and Crimea under their own only.

@@ -206,7 +206,7 @@ struct NewsTests {
     await store.send(.stop)
   }
 
-  /// siren.pp.ua bumps the lastUpdate of Luhansk oblast's alert of a month, so it reads fresh, then it reads a month old
+  /// siren.pp.ua bumps the start of Luhansk oblast's alert of a month, so it reads fresh, then it reads a month old
   /// again: it never stopped covering Svatove's hromada, so neither is news.
   @Test
   func aBumpedStartIsNoNews() async {
@@ -231,8 +231,8 @@ struct NewsTests {
     await store.send(.stop)
   }
 
-  /// The sources date one alert differently: siren.pp.ua from its last update, 20 h ago, alerts.in.ua from its start, 25 h
-  /// ago. alerts.in.ua stands in, and answers twice: the alert never stopped, so nothing is posted.
+  /// The sources date one alert differently: siren.pp.ua 20 h ago, alerts.in.ua 25 h ago. alerts.in.ua stands in, and
+  /// answers twice: the alert never stopped, so nothing is posted.
   @Test
   func aSwitchOfStartTimesIsNoNews() async {
     let harness = Harness()
