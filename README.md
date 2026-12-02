@@ -48,7 +48,7 @@ Home is a 4×2 grid of widgets that you lay out yourself, with room for one more
 To build a feature or a widget of your own, see [CONTRIBUTING.md](CONTRIBUTING.md) and its [step-by-step guide to widgets](CONTRIBUTING.md#make-a-widget-for-home).
 
 ## Privacy
-- Vortex never goes online by itself: no analytics, no update checks. Network traffic comes only from commands that Claude runs through Keys, after you allow them.
+- Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys. It has no analytics and no update checks. A feature that goes online names its hosts on its page in **Features** before you add it.
 - Its only listener is the MCP server for Claude Code. It listens on this Mac's loopback interface and needs a token.
 - Your data stays in `~/Library/Application Support/Vortex`, and your secrets in your login keychain.
 - Text recognition runs on your Mac.
@@ -65,6 +65,8 @@ On first launch, Vortex walks you through the permissions it can use. Every one 
 | Paste from Other Apps | clipboard history, only on macOS versions that ask |
 
 A feature whose permission is off shows a yellow warning. Click it to turn the permission on.
+
+Going online isn't a macOS permission, so nothing above asks for it: a feature that goes online says so on its page in **Features**, with the hosts it reaches, before you add it.
 
 ## Requirements
 macOS 14 or later, on Apple silicon.
@@ -87,7 +89,7 @@ The script downloads the latest release, checks that it is signed with Vortex's 
 - In Terminal, run the install command again.
 - Or download the new release and open it with steps 2–3 above. Vortex offers to take the old one's place in **Applications**, and the old one goes to the Trash.
 
-**Check for Updates** in Settings › General opens the latest release in your browser; Vortex itself never goes online.
+**Check for Updates** in Settings › General opens the latest release in your browser. Vortex itself goes online only for features you add that say so, and through commands you allow in Keys.
 
 Every release since 0.1.2 is signed with the same certificate, so macOS keeps Vortex's permissions across updates. Only the keychain asks again, as releases have no Team ID from Apple: click **Always Allow** for each key when macOS asks. A build of your own, signed with your team, avoids that too. See below.
 
@@ -114,4 +116,6 @@ For daily use, prefer `make install` over a Run in Xcode: a debug session ends w
 Add **Keys** first: check it during setup, or add it later in **Features**. During setup, press **Connect** on the Claude Code page. Later, open **Keys**, press **Copy**, and run the command once in Terminal. Claude Code then lists your keys by name and can use them in commands.
 
 ## License
-[GPLv3](LICENSE). Release downloads include the licenses of the open-source packages Vortex uses.
+[GPLv3](LICENSE). Release downloads include the licenses of the open-source packages Vortex uses, and the credits of the data a feature bundles.
+
+Air Alerts' map is based on "Ukraine – Subnational Administrative Boundaries" (COD-AB) by the State Scientific Production Enterprise "Kartographia" and OCHA Ukraine, published by OCHA on the [Humanitarian Data Exchange](https://data.humdata.org/dataset/cod-ab-ukr) under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). It is simplified and reprojected for Vortex; no endorsement by OCHA or the United Nations is implied.
