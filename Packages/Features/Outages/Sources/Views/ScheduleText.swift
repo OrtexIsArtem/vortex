@@ -1,0 +1,58 @@
+import AppKit
+import SwiftUI
+import VortexCore
+
+extension SlotState {
+  /// The schedule's colours, the one exception to the monochrome palette: green on, red off, yellow maybe, and the
+  /// palette's grey for unknown.
+  var color: Color {
+    switch self {
+    case .on: Color(nsColor: .systemGreen)
+    case .off: Color(nsColor: .systemRed)
+    case .maybe: Color(nsColor: .systemYellow)
+    case .unknown: VortexColor.track
+    }
+  }
+
+  var label: Text {
+    switch self {
+    case .on: Text("Power on", bundle: .module)
+    case .off: Text("No power", bundle: .module)
+    case .maybe: Text("Power may be off", bundle: .module)
+    case .unknown: Text("No schedule", bundle: .module)
+    }
+  }
+}
+
+extension Period {
+  /// The change to this period, as the tab's headline: "Power on in 2:02"; at the end of the schedule, "No schedule
+  /// after 24:00".
+  func changeText(from now: Date) -> Text {
+    let left = now.countdown(to: start)
+    return switch state {
+    case .on: Text("Power on in \(left)", bundle: .module)
+    case .off: Text("Power off in \(left)", bundle: .module)
+    case .maybe: Text("Power may go off in \(left)", bundle: .module)
+    case .unknown: Text("No schedule after \(start.kyivClock(asEnd: true))", bundle: .module)
+    }
+  }
+}
+
+extension Date {
+  /// "2:02": the hours and minutes left to `date`, rounded up to the minute, so 0:00 shows only once it has come.
+  func countdown(to date: Date) -> String {
+    let minutes = max(Int((date.timeIntervalSince(self) / 60).rounded(.up)), 0)
+    return String(format: "%ld:%02ld", minutes / 60, minutes % 60)
+  }
+}
+
+extension QueueScheme {
+  /// "Queue 5.1", or "Group 7" where the operator has groups.
+  func name(_ queue: String) -> LocalizedStringResource {
+    if case .groups = self {
+      LocalizedStringResource("Group \(queue)", bundle: .atURL(Bundle.module.bundleURL))
+    } else {
+      LocalizedStringResource("Queue \(queue)", bundle: .atURL(Bundle.module.bundleURL))
+    }
+  }
+}

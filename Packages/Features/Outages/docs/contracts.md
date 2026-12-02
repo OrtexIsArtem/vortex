@@ -1,12 +1,27 @@
 # Contracts
 
 ## Provides
-- `OutagesModule` — the FeatureModule entry point for the registry: id, title, symbol, `makeTab()`.
-- Optional, when needed: `makeSettings()` (shown on the feature's own page in Settings › Features, after its tab's shortcut), `makeHomeWidgets()`, `makeUtilityActions()` (one-click actions the shell runs, from their own shortcut, after making the window what they need), `kind` `.utility` for a utility, which has no tab and no `makeTab()` (copy `Features/_UtilityTemplate` instead), `acceptsFileDrops`, `setEnabled(_:)` to start and stop background work, `permissionNeeds` (each macOS permission with a one-line reason from this module's bundle), `makeOnboardingStep()` with `hasOnboardingStep`.
-- The catalog's description, read without running the feature: `summary`, `details`, `author`; when they apply, `keeps`, `dataFolder`, `eraseNote`, `isBeta`, `preview` (media in `Sources/Resources/Catalog`, under 1.5 MB); `isRecommended` and `suspension` are the maintainer's.
-- `eraseData()`, when the feature keeps something outside its tables, `<id>.json` and its folder, such as keychain items or its own shortcuts.
-- Home widgets (`makeHomeWidgets()`): at most 2, ids `<id>.…`, each in 1–3 grid sizes (Small 1×1, Medium 2×1, Wide 4×1, Large 2×2, Full 4×2) or the notch row; the view reads its size from `homeWidgetSize`; a `#Preview` with `HomeWidgetPreview` per size, and a test that `HomeWidget.problems` finds none.
+- `OutagesModule`: id `outages`, title "Power Outages", symbol `bolt`, Beta, "For Ukraine"; in Features/Registry after Keys.
+- `internetAccess`: the 8 hosts below, each with when it's reached, and "Checks your region's schedule every 15 minutes".
+- Home widget `outages.now` ("Now") on the grid: Small first, then Medium and Wide.
+- The notch indicator, priority 5, while its switch is on; the notification `outages.off`.
+- An optional need: notifications, asked for only as their switch turns on.
 
 ## Uses
-- VortexCore: `FeatureModule`, design system; `@Shared(.notchIndicators)` to show something in the notch; `HomeWidget` and `HomeWidgetPreview`.
-- VortexPlatform: nothing yet. Own shortcuts: `extension Hotkey` plus `HotkeyClient.presses`.
+- VortexCore: `FeatureModule`, `InternetAccess`, `HomeWidget`, `NotchIndicator`, `PermissionNeed`, the design system.
+- VortexPlatform: `InternetClient.get` for every request, under the feature's id; `FileClient` for the saved answers
+  and for the pages opened in the browser; `NotificationClient.post`; `PermissionPage.open`; `SystemClient.powerEvents`
+  and `relaunch`; `PermissionsClient.refresh`. QA: `QA`, `QAPermissions`, `sim internet`, `sim sleep`, `sim wake`.
+
+## Sources (Registry/)
+- Each region's operators, each with its schedule page, its "find your queue" page, its numbering and its sources in order.
+- Kyiv and DTEK Dnipro: YASNO, then outage-data-ua. CEK: YASNO, then Svitlobot (outage-data-ua has no CEK queues).
+- Kyiv Oblast and Odesa: outage-data-ua, then Svitlobot.
+- Poltava: POE, then Svitlobot. OE_OUTAGE_DATA writes POE's "off, then switching" hour as msecond, so it's left out.
+- Ivano-Frankivsk, Zhytomyr, Rivne: the operator's own page or API, then OE_OUTAGE_DATA, then Svitlobot.
+- Chernivtsi and Mykolaiv: the operator's own page or API only.
+- Lviv, Cherkasy, Chernihiv, Kharkiv, Khmelnytskyi, Ternopil, Zakarpattia, Zaporizhzhia: OE_OUTAGE_DATA, then Svitlobot.
+- Every request goes to one of 8 hosts over https: app.yasno.ua, raw.githubusercontent.com, www.poe.pl.ua,
+  be-svitlo.oe.if.ua, www.ztoe.com.ua, www.roe.vsei.ua, oblenergo.cv.ua, off.energy.mk.ua (`RegistryTests`).
+- Only Prykarpattiaoblenergo, Zhytomyroblenergo and Svitlobot are told the queue; the rest send every queue.
+- Poltava, Chernivtsi and Mykolaiv take two answers each: the regimes, tomorrow's page, the queues' ids.

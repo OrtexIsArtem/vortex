@@ -1,0 +1,60 @@
+import Foundation
+import os
+import VortexCore
+import VortexPlatform
+
+/// A source's last good answers, in DataFolder/Outages/: what a relaunch shows, with its age, and what the next requests
+/// ask about with If-None-Match and If-Modified-Since. With them, how long the source asked to be left alone.
+struct SavedAnswers: Codable, Equatable, Sendable {
+  /// One request's answer.
+  struct Answer: Codable, Equatable, Sendable {
+    var url: URL
+    var body: Data
+    var etag: String?
+    var lastModified: String?
+  }
+
+  /// When the answers came: the schedule's age after a relaunch.
+  var fetched: Date
+  var answers: [Answer]
+  /// Until when a Retry-After asked the source not to be asked: it's skipped till then.
+  var notBefore: Date?
+
+  func answer(_ url: URL) -> Answer? {
+    answers.first { $0.url == url }
+  }
+
+  static func load(_ source: Source, files: FileClient) async -> SavedAnswers? {
+    guard let data = try? await files.read(source.savedFile) else { return nil }
+    return try? JSONDecoder().decode(SavedAnswers.self, from: data)
+  }
+
+  func save(_ source: Source, files: FileClient) async {
+    do {
+      try await files.write(JSONEncoder().encode(self), source.savedFile)
+    } catch {
+      logger.error("Saving \(source.savedFile.lastPathComponent, privacy: .public) failed: \(error, privacy: .public)")
+    }
+  }
+}
+
+extension Source {
+  /// Where its last good answers are kept.
+  var savedFile: URL {
+    let name = switch self {
+    case let .yasno(region, dso): "yasno-\(region)-\(dso)"
+    case let .outageDataUA(file): "outage-data-ua-\(file)"
+    case let .oeOutageData(file): "oe-outage-data-\(file)"
+    case .poe: "poe"
+    case .prykarpattia: "prykarpattia"
+    case .ztoe: "ztoe"
+    case .roe: "roe"
+    case .chernivtsi: "chernivtsi"
+    case .mykolaiv: "mykolaiv"
+    case let .svitlobot(region): "svitlobot-\(region)"
+    }
+    return DataFolder.url.appending(path: "Outages/\(name).json")
+  }
+}
+
+let logger = Logger(subsystem: "io.github.ortexisartem.vortex", category: "outages")

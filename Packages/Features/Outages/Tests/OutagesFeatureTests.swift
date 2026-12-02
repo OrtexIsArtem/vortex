@@ -1,42 +1,127 @@
 import ComposableArchitecture
-import GRDB
+import Foundation
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import FeatureOutages
 
 @MainActor
 struct OutagesFeatureTests {
   @Test
-  func incrementButtonTapped() async {
+  func choosingARegionTakesItsFirstOperatorAndAsksForTheQueue() async {
     let store = TestStore(initialState: OutagesFeature.State()) {
       OutagesFeature()
     }
 
-    await store.send(.incrementButtonTapped) {
-      $0.count = 1
+    await store.send(.regionChosen("dnipropetrovsk")) {
+      $0.$settings.withLock {
+        $0.region = "dnipropetrovsk"
+        $0.operatorID = "dtek-dnipro"
+      }
+    }
+    await store.send(.operatorChosen("cek")) {
+      $0.$settings.withLock { $0.operatorID = "cek" }
+    }
+    await store.send(.queueChosen("6.2")) {
+      $0.$settings.withLock { $0.queue = "6.2" }
+    }
+    // Another region: its operator, and the queue is chosen again.
+    await store.send(.regionChosen("poltava")) {
+      $0.$settings.withLock {
+        $0.region = "poltava"
+        $0.operatorID = "poltavaoblenergo"
+        $0.queue = nil
+      }
     }
   }
 
-  /// The template's widget follows Home's rules: at most two widgets, each with one to three sizes, ids that start with
-  /// the feature's id. A feature of yours keeps this test for its own widgets.
   @Test
-  func templateWidgetsFollowTheRules() {
+  func onlyTheOperatorsOwnQueuesAndTheRegionsOperatorsAreTaken() async {
+    let store = TestStore(initialState: OutagesFeature.State()) {
+      OutagesFeature()
+    }
+    await store.send(.regionChosen("kyiv")) {
+      $0.$settings.withLock {
+        $0.region = "kyiv"
+        $0.operatorID = "dtek-kyiv"
+      }
+    }
+    // Kyiv's queues have one half each since its renumbering; CEK is Dnipro's.
+    await store.send(.queueChosen("5.2"))
+    await store.send(.operatorChosen("cek"))
+    await store.send(.regionChosen("volyn"))
+  }
+
+  /// DTEK Dnipro renumbered into 18 queues of one half: a saved 5.2 is gone, and the person picks another.
+  @Test
+  func aQueueTheOperatorNoLongerHasIsGone() {
+    let state = OutagesFeature.State()
+    state.$settings.withLock {
+      $0.region = "dnipropetrovsk"
+      $0.operatorID = "dtek-dnipro"
+      $0.queue = "5.2"
+    }
+    #expect(state.goneQueue == "5.2")
+    #expect(state.queue == nil)
+    state.$settings.withLock { $0.queue = "5.1" }
+    #expect(state.goneQueue == nil)
+    #expect(state.queue == "5.1")
+  }
+
+  /// "Find your queue" and the links under the schedule open in the browser.
+  @Test
+  func findYourQueueOpensTheOperatorsPage() async {
+    let opened = LockIsolated<[URL]>([])
+    let store = TestStore(initialState: OutagesFeature.State()) {
+      OutagesFeature()
+    } withDependencies: {
+      $0.fileClient.open = { url in opened.withValue { $0.append(url) } }
+    }
+    await store.send(.regionChosen("chernivtsi")) {
+      $0.$settings.withLock {
+        $0.region = "chernivtsi"
+        $0.operatorID = "chernivtsioblenergo"
+      }
+    }
+    let lookup = URL(string: "https://oblenergo.cv.ua/shutdowns-search/")!
+    #expect(store.state.chosenOperator?.queueLookup == lookup)
+    await store.send(.linkTapped(lookup))
+    #expect(opened.value == [lookup])
+  }
+
+  /// The warnings are off at first; turning notifications on asks for them on the shell's page, as long as macOS hasn't
+  /// granted them.
+  @Test
+  func turningNotificationsOnAsksForThemOnlyWhenNotGranted() async {
+    let harness = Harness()
+    #expect(!harness.store.state.settings.showsInNotch && !harness.store.state.settings.notifies)
+    await harness.store.send(.notificationsToggled(true))
+    #expect(harness.store.state.settings.notifies)
+    #expect(harness.permissionPages.value == [.notifications])
+    await harness.store.send(.notificationsToggled(false))
+    @Shared(.permissionStatuses) var statuses
+    $statuses.withLock { $0[.notifications] = .granted }
+    await harness.store.send(.notificationsToggled(true))
+    #expect(harness.permissionPages.value == [.notifications])
+  }
+
+  @Test
+  func brokenSettingsKeysAreNotChosen() throws {
+    let json = #"{"region": 5, "operator": "poltavaoblenergo", "showsInNotch": "yes"}"#
+    let settings = try JSONDecoder().decode(OutagesSettings.self, from: Data(json.utf8))
+    #expect(settings.region == nil)
+    #expect(settings.operatorID == "poltavaoblenergo")
+    #expect(settings.queue == nil)
+    #expect(!settings.showsInNotch && !settings.notifies)
+  }
+
+  /// The widget follows Home's rules: at most two widgets, each with one to three sizes, ids that start with the
+  /// feature's id.
+  @Test
+  func widgetFollowsHomesRules() {
     let widgets = OutagesModule.makeHomeWidgets()
-    #expect(!widgets.isEmpty)
+    #expect(widgets.map(\.id) == ["outages.now"])
     #expect(HomeWidget.problems(widgets, feature: OutagesModule.id).isEmpty)
-  }
-
-  /// Once the feature keeps tables, prove they and their migrations carry its id, as Erase Data finds them by it:
-  /// put the feature's own migrator here in place of this example.
-  @Test
-  func tablesAndMigrationsCarryTheFeatureId() async throws {
-    var migrator = DatabaseMigrator()
-    migrator.registerMigration("outages.v1") { db in
-      try db.create(table: "outages_item") { $0.autoIncrementedPrimaryKey("id") }
-    }
-    let names = try await migrator.names()
-    #expect(names.tables.allSatisfy { $0.hasPrefix("outages_") }, "\(names.tables)")
-    #expect(names.migrations.allSatisfy { $0.hasPrefix("outages.") }, "\(names.migrations)")
   }
 }

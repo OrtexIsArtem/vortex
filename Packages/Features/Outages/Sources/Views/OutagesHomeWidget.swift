@@ -1,0 +1,127 @@
+import ComposableArchitecture
+import SwiftUI
+import VortexCore
+
+/// The schedule on Home: the current period and the next, with their times, which change only at the half-hours. Small
+/// stacks them; Medium sets them side by side; Wide adds today's 48 half-hours.
+struct OutagesHomeWidget: View {
+  let store: StoreOf<OutagesFeature>
+  @Environment(\.homeWidgetSize) private var size
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 6) {
+        Text("Power Outages", bundle: .module)
+        // Small has room only for the name.
+        if size != .small, let queue = store.queue, let chosenOperator = store.chosenOperator {
+          Text(chosenOperator.queues.name(queue))
+            .foregroundStyle(VortexColor.tertiaryText)
+        }
+        if size != .small, !store.readsKyivTime {
+          Text("Kyiv time", bundle: .module)
+            .foregroundStyle(VortexColor.tertiaryText)
+        }
+      }
+      .font(.system(size: 12))
+      .foregroundStyle(VortexColor.secondaryText)
+      .lineLimit(1)
+
+      if store.queue == nil || store.goneQueue != nil {
+        Text("Choose your queue in Power Outages.", bundle: .module)
+          .font(.system(size: 11.5))
+          .foregroundStyle(VortexColor.tertiaryText)
+      } else {
+        let periods = store.schedule?.periods(from: store.now) ?? []
+        if size == .small {
+          // No room in the header: the times say they're Kyiv's above them.
+          PeriodView(title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, large: true)
+          Spacer(minLength: 0)
+          PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: false)
+        } else {
+          HStack(alignment: .top, spacing: 16) {
+            PeriodView(title: Text("Now", bundle: .module), period: periods.first, large: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
+          Spacer(minLength: 0)
+          if size == .wide {
+            DayStrip(
+              slots: store.schedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
+              currentSlot: Kyiv.slot(of: store.now)
+            )
+          }
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+/// A period: its state by colour and name, and its times. Without one, the schedule doesn't say.
+private struct PeriodView: View {
+  let title: Text?
+  let period: Period?
+  let large: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      if let title {
+        title
+          .font(.system(size: 11))
+          .foregroundStyle(VortexColor.tertiaryText)
+      }
+      HStack(spacing: 6) {
+        Circle()
+          .fill((period?.state ?? .unknown).color)
+          .frame(width: large ? 9 : 7, height: large ? 9 : 7)
+        (period?.state ?? .unknown).label
+          .font(.system(size: large ? 15 : 12, weight: large ? .medium : .regular))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      }
+      if let period, period.state != .unknown {
+        Text(verbatim: "\(period.start.kyivClock())–\(period.end.kyivClock(asEnd: true))")
+          .font(.system(size: large ? 12 : 11).monospacedDigit())
+          .foregroundStyle(VortexColor.secondaryText)
+      }
+    }
+  }
+}
+
+/// Today's 48 half-hours in a row, the past ones dimmed and the current one marked, with the hours 00, 06, 12, 18 and 24
+/// under it.
+private struct DayStrip: View {
+  let slots: [SlotState]
+  let currentSlot: Int
+
+  var body: some View {
+    VStack(spacing: 3) {
+      HStack(spacing: 1) {
+        ForEach(slots.indices, id: \.self) { slot in
+          Rectangle()
+            .fill(slots[slot].color)
+            .opacity(slot < currentSlot ? 0.45 : 1)
+        }
+      }
+      .frame(height: 12)
+      .clipShape(RoundedRectangle(cornerRadius: 3))
+      .overlay(alignment: .leading) {
+        GeometryReader { proxy in
+          Rectangle()
+            .fill(VortexColor.primaryText)
+            .frame(width: 2, height: 16)
+            .offset(x: proxy.size.width * CGFloat(currentSlot) / CGFloat(slots.count), y: -2)
+        }
+      }
+      HStack {
+        ForEach([0, 6, 12, 18, 24], id: \.self) { hour in
+          Text(verbatim: String(format: "%02ld", hour))
+          if hour < 24 { Spacer(minLength: 0) }
+        }
+      }
+      .font(.system(size: 9.5).monospacedDigit())
+      .foregroundStyle(VortexColor.tertiaryText)
+    }
+  }
+}

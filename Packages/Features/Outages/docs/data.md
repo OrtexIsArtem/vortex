@@ -1,7 +1,13 @@
 # Data
 
-Tables are prefixed with the feature id (`outages_…`) and created by the feature's own migrations (`outages.v1`…): Erase Data finds them by the id, and the test `tablesAndMigrationsCarryTheFeatureId` proves it once the feature has tables.
+No tables.
 
 | What | Where | How long |
 | --- | --- | --- |
-| — | — | The template stores nothing. |
+| The region, operator and queue, and the two warnings | DataFolder/outages.json | Until changed, or Erase Data |
+| Each source's last good answers, with their validators and when they came, and its Retry-After's time | DataFolder/Outages/<source>.json | Until the source's next good answer, or Erase Data |
+
+The saved answers are the sources' own, read again after a relaunch: one file per source, the last queue asked for.
+
+The registry links pages, not files, except Kharkiv's "find your queue": its 2026–27 address list, a PDF linked only
+from daily news posts. Check it each season.

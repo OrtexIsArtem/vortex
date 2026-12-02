@@ -1,6 +1,59 @@
 # Behavior
 
-One checkable rule per line, in plain language. Example: "The shelf clears itself after 24 hours; pinned files stay."
+## Choosing
+- The region menu offers the 18 regions with a source, A to Z; Dnipropetrovsk Oblast adds DTEK Dnipro or CEK.
+- A new region takes its first operator; a new region or operator asks for the queue again.
+- The queue menu follows the operator's numbering: 1.1–6.2; Kyiv 1.1–60.1; DTEK Dnipro 1.1–18.1; Chernivtsi groups 1–12.
+- The queue menu's last item, and the button under the prompt, open the operator's "find your queue" page in the browser.
+- Vortex never asks for or sends an address.
 
-- Pressing Increment adds one to the counter.
-- The widget on Home shows the counter; at Medium it has Increment too.
+## Rounds
+- A round asks the chosen operator's sources in order until one gives the queue's schedule; no other region's.
+- Rounds run every 15 minutes, a minute either way at random, at start, 3 s after a wake, and when the tab shows a
+  schedule over 15 minutes old, no round or wait under way. Nothing is asked while the Mac sleeps, or once it's removed.
+- A failed round doubles the wait, to 2 hours; one right after a wake, which may beat the network, doesn't.
+- A source that answers with a Retry-After, in seconds or as a date, isn't asked till then, a day at most; the next is.
+- A request asks whether the saved answer changed (If-None-Match, If-Modified-Since); a 304 reads it again.
+- Each source's last good answers are saved; after a relaunch they show with their age, never as new.
+- A queue is gone only when every source that answered lacks it: "Queue 5.2 no longer exists. Choose another." Only
+  Kyiv, DTEK Dnipro, Chernivtsi and Mykolaiv can say so: every other chain ends in Svitlobot, whose missing file errs.
+- A round with a failed source and no schedule says «Не вдалося оновити»; rounds go on either way.
+- A schedule no round has confirmed for an hour stays as it was, with its age, and under it: «Не вдалося оновити».
+
+## A schedule
+- Kyiv wall-clock time: half-hour i of a day is minutes 30·i to 30·i + 30 after Kyiv midnight.
+- When the clocks go forward, the skipped hour never comes; when they go back, both passes read the same half-hours.
+- Each half-hour is on (green), off (red), maybe (yellow: switching, or the operator's "may be off") or unknown (grey).
+- A day that is waiting, unknown or under emergency outages is grey all day; one with no outages is on.
+- An answer is shown only with 48 half-hours a day, each day once, and Kyiv's today there; other days are left out.
+- YASNO: Definite off, NotPlanned on, a half-hour neither covers unknown. DTEK's format: first/second off and mfirst/msecond maybe for that half; maybe both.
+- In OE_OUTAGE_DATA's files an m-word is maybe all hour, never on: it writes "off, then switching" as msecond.
+- POE's switching half-hour is maybe; its empty page means no schedule today. Chernivtsi's "можливо заживлені" is maybe.
+- Mykolaiv: OFF and SURE_OFF off, PROBABLY_OFF maybe; a day without the queue's rows is unknown; another queue's id
+  rejects the answer. Svitlobot per hour: 0 on, 1 off, 2 off then on, 3 on then off.
+- The emergency notice is the source's own words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today with its note
+  ("ГАВ з 00:00 по 23:59"); when POE's regimes fail, its table shows without one.
+- The next change: while on, the first half-hour off, maybe or unknown; while off or maybe, the first on or unknown.
+
+## The tab and Home
+- Today or Tomorrow, the menus, the day's date, then today "Power on in 2:02" in the current state's colour.
+- No schedule for today: "No schedule for today"; tomorrow not out: "Tomorrow's schedule isn't out yet"; emergency
+  outages: "Emergency outages instead of the schedule"; none fetched yet: "Updating…" or «Не вдалося оновити».
+- Then the notice, and 24 hour rows in three columns, split into half-hours, the current hour outlined.
+- Under them: «Оновлено N тому» by the operator's stamp, or the fetch if earlier or alone; the source with its credit
+  (outage-data-ua: «графік не підтверджує наявності світла»; OE_OUTAGE_DATA: t.me/OUTAGE_CHAT; Svitlobot: CC BY 4.0);
+  the disclaimer with the operator's schedule page.
+- Times are 24-hour Kyiv time; on a Mac that reads another time, the date line, the widget and the notch say so.
+- The clock ticks at each ten minutes, and each minute while the tab shows.
+- Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also today's half-hours.
+
+## Warnings, both off at first
+- The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.
+- A notification `outages.off` 10 minutes before each off, once each, never before a maybe.
+- Turning notifications on opens their permission page unless macOS already allows them.
+
+## QA
+- `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00`, then per fixture copied to the run's `fixtures/`:
+  `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`; `state` section `outages`.
+- A notice: kyiv-region; a dead queue: dnipropetrovsk 5.1, answers without it; no schedule today: POE's URL, an empty
+  file; a DST day: a Svitlobot file for 2026-03-29 with `now=2026-03-29T05:00:00+03:00`.

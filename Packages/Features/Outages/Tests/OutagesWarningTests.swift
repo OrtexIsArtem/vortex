@@ -1,0 +1,126 @@
+import ComposableArchitecture
+import Foundation
+import Testing
+import VortexCore
+import VortexPlatform
+
+@testable import FeatureOutages
+
+/// The notch and the notification before an outage, both off at first, and the times outside Kyiv's.
+@MainActor
+struct OutagesWarningTests {
+  /// Poltava's 5.1 on 2 December 2026, by POE: off 12:00–15:30, maybe until 16:00, on until 18:00, off 18:00–21:00.
+  func harness(notch: Bool = false, notify: Bool = false, timeZone: TimeZone = Kyiv.timeZone) throws -> Harness {
+    let harness = Harness(timeZone: timeZone)
+    try harness.answerPOE()
+    harness.store.state.$settings.withLock {
+      $0.showsInNotch = notch
+      $0.notifies = notify
+    }
+    return harness
+  }
+
+  @Test
+  func notchShowsOffUntilAndFlashes10MinutesBefore() async throws {
+    let harness = try harness(notch: true)
+    await harness.start()
+    @Shared(.notchIndicators) var indicators
+    #expect(indicators[OutagesFeature.id]?.leading == [.symbol("bolt.slash")])
+    #expect(indicators[OutagesFeature.id]?.trailing.first.map(Self.text)?.contains("15:30") == true)
+    #expect(indicators[OutagesFeature.id]?.priority == 5)
+
+    // 17:50, ten minutes before the next outage: one flash, and no ears while the power is on.
+    await harness.pass(minutes: 5 * 60 + 30)
+    #expect(indicators[OutagesFeature.id]?.leading == [])
+    #expect(indicators[OutagesFeature.id]?.flash == 1)
+    await harness.pass(minutes: 9)
+    #expect(indicators[OutagesFeature.id]?.flash == 1)
+    // 18:00: off until 21:00.
+    await harness.pass(minutes: 1)
+    #expect(indicators[OutagesFeature.id]?.leading == [.symbol("bolt.slash")])
+    #expect(indicators[OutagesFeature.id]?.trailing.first.map(Self.text)?.contains("21:00") == true)
+    #expect(indicators[OutagesFeature.id]?.flash == 1)
+
+    await harness.store.send(.notchToggled(false))
+    #expect(indicators[OutagesFeature.id] == nil)
+    await harness.store.send(.stop)
+  }
+
+  @Test
+  func notchIsOffAtFirst() async throws {
+    let harness = try harness()
+    await harness.start()
+    @Shared(.notchIndicators) var indicators
+    #expect(indicators[OutagesFeature.id] == nil)
+    await harness.store.send(.stop)
+  }
+
+  @Test
+  func notifies10MinutesBeforeOffOnceAndNeverForMaybe() async throws {
+    let harness = try harness(notify: true)
+    await harness.start()
+    // 15:20, ten minutes before a maybe: nothing. 17:50, ten minutes before an outage: one notification.
+    await harness.pass(minutes: 3 * 60)
+    #expect(harness.posted.value.isEmpty)
+    await harness.pass(minutes: 2 * 60 + 30)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(OutagesFeature.warningID + ": ") == true)
+    #expect(harness.posted.value.first?.contains("18:00") == true && harness.posted.value.first?.contains("21:00") == true)
+    // The minute ticks while the tab shows warn of the same outage no more.
+    await harness.store.send(.tabShown)
+    await harness.pass(minutes: 9)
+    #expect(harness.posted.value.count == 1)
+    await harness.store.send(.stop)
+  }
+
+  /// A maybe right after power on gets no warning; the outage after it does, once.
+  @Test
+  func aMaybeBeforeAnOutageWarnsOnlyOfTheOutage() async throws {
+    let today = KyivDay(recorded)
+    // On to 13:00, maybe 13:00–13:30, off 13:30–15:00.
+    let slots = [SlotState](pattern: String(repeating: ".", count: 26) + "~XXX" + String(repeating: ".", count: 18))
+    let schedule = try OutageSchedule(
+      Reading(days: [ScheduleDay(today, .published, slots: slots)]), queue: "5.1", source: .poe, fetched: recorded
+    )
+    let harness = Harness(schedule: schedule)
+    harness.store.state.$settings.withLock { $0.notifies = true }
+    await harness.store.send(.start)
+    await harness.store.receive(\.roundEnded)
+    // 12:50: the maybe is ten minutes off. 13:20: the outage.
+    await harness.pass(minutes: 30)
+    #expect(harness.posted.value.isEmpty)
+    await harness.pass(minutes: 30)
+    #expect(harness.posted.value.count == 1)
+    await harness.store.send(.stop)
+  }
+
+  @Test
+  func timesAreLabelledOutsideKyivTime() async throws {
+    let kyiv = try harness(notch: true)
+    await kyiv.start()
+    let kyivText = kyiv.store.state.indicator?.trailing
+    #expect(kyiv.store.state.readsKyivTime)
+    await kyiv.store.send(.stop)
+
+    // Bucharest reads Kyiv's time all year.
+    let bucharest = try harness(notch: true, timeZone: TimeZone(identifier: "Europe/Bucharest")!)
+    await bucharest.start()
+    #expect(bucharest.store.state.readsKyivTime)
+    #expect(bucharest.store.state.indicator?.trailing == kyivText)
+    await bucharest.store.send(.stop)
+
+    let newYork = try harness(notch: true, timeZone: TimeZone(identifier: "America/New_York")!)
+    await newYork.start()
+    #expect(!newYork.store.state.readsKyivTime)
+    // The notch's "until 15:30" says it's Kyiv's 15:30.
+    let newYorkText = try #require(newYork.store.state.indicator?.trailing.first.map(Self.text))
+    #expect(newYorkText.contains("15:30"))
+    #expect(newYork.store.state.indicator?.trailing != kyivText)
+    await newYork.store.send(.stop)
+  }
+
+  /// The text of an ear's item.
+  static func text(_ item: NotchIndicator.Item) -> String {
+    if case let .text(text) = item { text } else { "" }
+  }
+}
