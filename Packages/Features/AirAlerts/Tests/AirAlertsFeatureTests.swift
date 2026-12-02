@@ -1,5 +1,5 @@
 import ComposableArchitecture
-import GRDB
+import Foundation
 import Testing
 import VortexCore
 
@@ -8,35 +8,75 @@ import VortexCore
 @MainActor
 struct AirAlertsFeatureTests {
   @Test
-  func incrementButtonTapped() async {
+  func startReadsTheTreeAndMapOnce() async {
+    let harness = Harness()
+    let store = harness.makeStore {
+      $0.regions = nil
+      $0.map = nil
+    }
+    await store.send(.start)
+    await store.receive(\.loaded, timeout: .seconds(30))
+    #expect(store.state.regions == Fixture.regions)
+    #expect(store.state.map == Fixture.map)
+    await store.send(.stop)
+    // A second run keeps them.
+    await store.send(.start)
+    #expect(store.state.regions == Fixture.regions)
+    await store.send(.stop)
+  }
+
+  @Test
+  func choosingAHromadaKeepsItAndShowsItsStatus() async {
+    let harness = Harness()
+    let store = harness.makeStore { $0.$settings.withLock { $0.hromada = nil } }
+    await store.send(.queryChanged("полтава"))
+    #expect(store.state.results.map(\.id).contains("1060"))
+    // Before any answer, the hromada's status is unknown, never calm.
+    await store.send(.hromadaChosen("1060"))
+    #expect(store.state.settings.hromada == "1060")
+    #expect(store.state.query == "")
+    #expect(store.state.hromadaStatus == .unknown)
+    #expect(store.state.areas.values.allSatisfy { $0 == .unknown })
+  }
+
+  @Test
+  func settingsReadWhatTheyCanAndDefaultTheRest() throws {
+    let settings = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": 1060, "showsInNotch": true}"#.utf8))
+    #expect(settings.hromada == nil)
+    #expect(settings.showsInNotch)
+    #expect(!settings.notifies)
+  }
+
+  @Test
+  func linksOpenInTheBrowser() async {
+    let opened = LockIsolated<[URL]>([])
     let store = TestStore(initialState: AirAlertsFeature.State()) {
       AirAlertsFeature()
+    } withDependencies: {
+      $0.fileClient.open = { url in opened.withValue { $0.append(url) } }
     }
-
-    await store.send(.incrementButtonTapped) {
-      $0.count = 1
-    }
+    await store.send(.linkTapped(AirAlertsFeature.sirenURL))
+    #expect(opened.value == [AirAlertsFeature.sirenURL])
   }
 
-  /// The template's widget follows Home's rules: at most two widgets, each with one to three sizes, ids that start with
-  /// the feature's id. A feature of yours keeps this test for its own widgets.
+  /// The catalog shows a beta for Ukraine that the user adds: never recommended, its hosts listed.
   @Test
-  func templateWidgetsFollowTheRules() {
+  func theCatalogDescribesABetaForUkraine() {
+    let descriptor = AirAlertsModule.descriptor
+    #expect(descriptor.isBeta && !descriptor.isRecommended && !descriptor.isBuiltIn)
+    #expect(descriptor.regionLabel != nil)
+    #expect(descriptor.dataFolder == "AirAlerts")
+    #expect(descriptor.eraseNote != nil)
+    #expect(descriptor.internetAccess?.hosts.first?.name == "siren.pp.ua")
+    #expect(descriptor.preview?.video != nil && descriptor.preview?.still != nil)
+  }
+
+  /// The status first, Small or Medium, then the map, Medium, Wide or Full: Home's rules hold.
+  @Test
+  func widgetsFollowHomesRules() {
     let widgets = AirAlertsModule.makeHomeWidgets()
-    #expect(!widgets.isEmpty)
+    #expect(widgets.map(\.id) == ["airalerts.status", "airalerts.map"])
+    #expect(widgets.map(\.place) == [.grid([.small, .medium]), .grid([.medium, .wide, .full])])
     #expect(HomeWidget.problems(widgets, feature: AirAlertsModule.id).isEmpty)
-  }
-
-  /// Once the feature keeps tables, prove they and their migrations carry its id, as Erase Data finds them by it:
-  /// put the feature's own migrator here in place of this example.
-  @Test
-  func tablesAndMigrationsCarryTheFeatureId() async throws {
-    var migrator = DatabaseMigrator()
-    migrator.registerMigration("airalerts.v1") { db in
-      try db.create(table: "airalerts_item") { $0.autoIncrementedPrimaryKey("id") }
-    }
-    let names = try await migrator.names()
-    #expect(names.tables.allSatisfy { $0.hasPrefix("airalerts_") }, "\(names.tables)")
-    #expect(names.migrations.allSatisfy { $0.hasPrefix("airalerts.") }, "\(names.migrations)")
   }
 }

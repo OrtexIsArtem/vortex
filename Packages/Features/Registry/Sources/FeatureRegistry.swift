@@ -1,3 +1,4 @@
+import FeatureAirAlerts
 import FeatureClipboard
 import FeatureHome
 import FeatureKeyboardCleaning
@@ -22,6 +23,7 @@ public enum FeatureRegistry {
     ClipboardModule.self,
     ShelfModule.self,
     SecretsModule.self,
+    AirAlertsModule.self,
     OutagesModule.self,
     KeyboardCleaningModule.self,
     ScreenTextModule.self,

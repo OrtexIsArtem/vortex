@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+
+@testable import FeatureAirAlerts
+
+/// Spec B's freshness, the safety rule: stale, failed or missing data never reads as "no alert".
+struct FreshnessTests {
+  @Test
+  func liveOnlyWithin30sAndSnapshotAgeWithin60s() {
+    var freshness = Freshness()
+    freshness.answered(at: .seconds(100), snapshotAge: .seconds(4))
+    #expect(freshness.reading(at: .seconds(100)) == .live)
+    #expect(freshness.reading(at: .seconds(130)) == .live)
+    #expect(freshness.reading(at: .seconds(131)) == .delayed)
+
+    // A fresh answer with an old snapshot: the source's data is stuck.
+    freshness.answered(at: .seconds(200), snapshotAge: .seconds(61))
+    #expect(freshness.reading(at: .seconds(200)) == .delayed)
+    freshness.answered(at: .seconds(210), snapshotAge: .seconds(60))
+    #expect(freshness.reading(at: .seconds(210)) == .live)
+  }
+
+  @Test
+  func delayedAfter30sAndNoDataAfter3min() {
+    var freshness = Freshness()
+    #expect(freshness.reading(at: .seconds(0)) == .noData)
+    freshness.answered(at: .seconds(10))
+    #expect(freshness.reading(at: .seconds(41)) == .delayed)
+    #expect(freshness.reading(at: .seconds(190)) == .delayed)
+    #expect(freshness.reading(at: .seconds(191)) == .noData)
+    freshness.answered(at: .seconds(300))
+    #expect(freshness.reading(at: .seconds(300)) == .live)
+    // The next edges, just past them: when the feature reads it again.
+    #expect(freshness.untilChange(at: .seconds(300)) == .seconds(30) + .milliseconds(1))
+    #expect(freshness.untilChange(at: .seconds(340)) == .seconds(140) + .milliseconds(1))
+    #expect(freshness.untilChange(at: .seconds(481)) == nil)
+
+    // A snapshot that came 40 s old ages from there: No data 140 s later; one 200 s old is no data at once.
+    freshness.answered(at: .seconds(1000), snapshotAge: .seconds(40))
+    #expect(freshness.reading(at: .seconds(1140)) == .delayed)
+    #expect(freshness.reading(at: .seconds(1141)) == .noData)
+    freshness.answered(at: .seconds(2000), snapshotAge: .seconds(200))
+    #expect(freshness.reading(at: .seconds(2000)) == .noData)
+  }
+
+  @Test
+  func afterWakeNeverLiveUntilAGoodResponse() {
+    var freshness = Freshness()
+    freshness.answered(at: .seconds(0))
+    freshness.woke()
+    #expect(freshness.reading(at: .seconds(1)) == .delayed)
+    freshness.answered(at: .seconds(5))
+    #expect(freshness.reading(at: .seconds(5)) == .live)
+
+    // A night's sleep: the clock counted it, so the last answer is long gone.
+    freshness.woke()
+    #expect(freshness.reading(at: .seconds(8 * 60 * 60)) == .noData)
+    freshness.answered(at: .seconds(8 * 60 * 60 + 3))
+    #expect(freshness.reading(at: .seconds(8 * 60 * 60 + 3)) == .live)
+  }
+
+  @Test
+  func delayedKeepsAlertedAreasAsLastKnownAndHatchesTheRest() {
+    let map = Fixture.map
+    let live = map.areas(Fixture.siren, tree: Fixture.regions, reading: .live, at: Fixture.now)
+    let delayed = map.areas(Fixture.siren, tree: Fixture.regions, reading: .delayed, at: Fixture.now)
+    let noData = map.areas(Fixture.siren, tree: Fixture.regions, reading: .noData, at: Fixture.now)
+
+    // Poltavskyi raion is under its yellow alert, Lvivskyi under none, Nikopolskyi partly, through Nikopol's hromada.
+    #expect(live["UA5308"] == .alert(.yellow))
+    #expect(live["UA4606"] == .calm)
+    #expect(live["UA1208"] == .partial(.red))
+    for (shape, state) in live {
+      #expect(delayed[shape] == (state == .calm ? .unknown : state), "\(shape)")
+    }
+    #expect(noData.values.allSatisfy { $0 == .unknown })
+
+    // The hromada keeps its last known alert; one without turns unknown, never calm.
+    let delayedStatus = { (place: RegionID) in
+      Fixture.siren.status(of: place, in: Fixture.regions, reading: .delayed, at: Fixture.now).air
+    }
+    #expect(delayedStatus("1060") == .alert(.yellow))
+    #expect(delayedStatus("845") == .unknown)
+    #expect(Fixture.siren.status(of: "1060", in: Fixture.regions, reading: .noData, at: Fixture.now) == .unknown)
+  }
+}
