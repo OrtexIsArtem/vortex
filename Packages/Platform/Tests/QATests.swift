@@ -344,13 +344,15 @@ struct ActiveAppClientTests {
 struct QAClientsTests {
   @Test
   func everySystemClientIsSimulated() throws {
-    // Every client Platform declares, by its DependencyValues name, must be set in `useQAClients`.
+    // Every client Platform declares, by its DependencyValues name, must be set in `useQAClients`: the internet's gate
+    // too, whose type isn't named a client.
     let platform = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     let clients = platform.appending(path: "Sources/Clients")
     var declared: Set<String> = []
     for file in try FileManager.default.contentsOfDirectory(at: clients, includingPropertiesForKeys: nil) {
       let source = try String(contentsOf: file, encoding: .utf8)
-      for line in source.split(separator: "\n") where line.contains("public var") && line.contains("Client {") {
+      for line in source.split(separator: "\n")
+      where line.contains("public var") && (line.contains("Client {") || line.contains("Gate {")) {
         let name = line.split(separator: " ").drop { $0 != "var" }.dropFirst().first.map { String($0.dropLast()) }
         if let name { declared.insert(name) }
       }
