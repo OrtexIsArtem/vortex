@@ -469,13 +469,13 @@
         }
       }
     },
-    "Everything is built into Vortex. Add what you need, remove what you don't. Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys." : {
+    "Everything is built into Vortex. Add what you need, remove what you don't." : {
       "comment" : "Catalog: the line under its title",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Усе вбудовано у Vortex. Додайте потрібне, приберіть зайве. Vortex виходить в інтернет лише для доданих вами функцій, які про це кажуть, і лише за адресами, які вони вказують, а також через команди, які ви дозволяєте в Ключах."
+            "value" : "Усе вбудовано у Vortex. Додайте потрібне, приберіть зайве."
           }
         }
       }
@@ -897,13 +897,13 @@
         }
       }
     },
-    "Opens the latest release in your browser. Vortex itself goes online only for features you add that say so, and through commands you allow in Keys." : {
+    "Opens the latest release in your browser." : {
       "comment" : "Settings › General: caption under Version, about the Check for Updates button",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Відкриває останній випуск у браузері. Сам Vortex виходить в інтернет лише для доданих вами функцій, які про це кажуть, і через команди, які ви дозволяєте в Ключах."
+            "value" : "Відкриває останній випуск у браузері."
           }
         }
       }

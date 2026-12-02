@@ -18,10 +18,7 @@ struct CatalogView: View {
 
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
-          Text(
-            "Everything is built into Vortex. Add what you need, remove what you don't. Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys.",
-            bundle: .module
-          )
+          Text("Everything is built into Vortex. Add what you need, remove what you don't.", bundle: .module)
             .font(.system(size: 12.5))
             .foregroundStyle(VortexColor.tertiaryText)
 
