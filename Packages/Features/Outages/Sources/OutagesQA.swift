@@ -14,12 +14,13 @@
 
     /// QA mode's `outages` command, each argument as the person's or the clock's:
     /// - `region=<id>`, `operator=<id>`, `queue=<name>`, `day=today|tomorrow`: the menus and the day;
+    /// - `notch=on|off`, `notify=on|off`: the switches of the two warnings, as the settings flip them;
     /// - `now=<ISO 8601>|clear`: the feature's time, as when the fixtures were recorded, then a tick;
     /// - `refresh`: a round now, against `sim internet`'s answers;
     /// - `press=turnOn|restart`: the notifications row on the settings page.
-    /// The state section `outages` has the choice, the source in use, the days shown, the next change and the notch;
-    /// the windows `outages` (the tab) and `outages-settings` draw them, off every display, as a closed window does:
-    /// kept for the next snapshot, they never count as on screen, so a snapshot asks for no round.
+    /// The state section `outages` has the choice, the switches, the source in use, the days shown, the next change and
+    /// the notch; the windows `outages` (the tab) and `outages-settings` draw them, off every display, as a closed
+    /// window does: kept for the next snapshot, they never count as on screen, so a snapshot asks for no round.
     static func registerQACommands() {
       guard QA.isActive, !isRegistered else { return }
       isRegistered = true
@@ -38,13 +39,24 @@
           restart: { store.send(.restartTapped) }
         )
         if pressed { return }
-        let known = ["region", "operator", "queue", "day", "now", "refresh"]
+        let known = ["region", "operator", "queue", "day", "notch", "notify", "now", "refresh"]
         guard !arguments.isEmpty, arguments.keys.allSatisfy(known.contains) else {
-          throw QAError("outages takes region= operator= queue= day=today|tomorrow now=<ISO 8601>|clear refresh, press=turnOn|restart")
+          throw QAError(
+            "outages takes region= operator= queue= day=today|tomorrow notch=on|off notify=on|off now=<ISO 8601>|clear refresh, press=turnOn|restart"
+          )
         }
         if let region = arguments["region"] { store.send(.regionChosen(region)) }
         if let id = arguments["operator"] { store.send(.operatorChosen(id)) }
         if let queue = arguments["queue"] { store.send(.queueChosen(queue)) }
+        let switches: [(String, (Bool) -> OutagesFeature.Action)] = [
+          ("notch", OutagesFeature.Action.notchToggled),
+          ("notify", OutagesFeature.Action.notificationsToggled),
+        ]
+        for (name, action) in switches {
+          guard let value = arguments[name] else { continue }
+          guard ["on", "off"].contains(value) else { throw QAError("\(name)= takes on or off") }
+          store.send(action(value == "on"))
+        }
         if let day = arguments["day"] {
           guard let shown = ["today": OutagesFeature.ShownDay.today, "tomorrow": .tomorrow][day] else {
             throw QAError("day takes today or tomorrow")
@@ -84,6 +96,8 @@
     var region: String?
     var operatorID: String?
     var queue: String?
+    var showsInNotch: Bool
+    var notifies: Bool
     var goneQueue: String?
     /// The source of the schedule shown, by its file in DataFolder/Outages/.
     var source: String?
@@ -107,6 +121,8 @@
       region = state.settings.region
       operatorID = state.settings.operatorID
       queue = state.settings.queue
+      showsInNotch = state.settings.showsInNotch
+      notifies = state.settings.notifies
       goneQueue = state.goneQueue
       source = state.schedule?.source.savedFile.deletingPathExtension().lastPathComponent
       fetched = state.schedule?.fetched

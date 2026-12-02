@@ -54,7 +54,7 @@
 - Turning notifications on opens their permission page unless macOS already allows them.
 
 ## QA
-- `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00`, then per fixture copied to the run's `fixtures/`:
+- `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00 notch=on notify=off`, then per fixture in `fixtures/`:
   `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`; `state` section `outages`.
 - A notice: kyiv-region; a dead queue: dnipropetrovsk 5.1, answers without it; no schedule today: POE's URL, an empty
   file; a DST day: a Svitlobot file for 2026-03-29 with `now=2026-03-29T05:00:00+03:00`.
