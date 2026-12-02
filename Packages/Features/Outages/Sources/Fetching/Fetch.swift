@@ -57,8 +57,8 @@ enum Fetch {
   }
 
   /// One source's schedule: each of its requests, conditional on the answer saved, which a 304 gives back to be read
-  /// again. The answers are saved once they give a schedule. A source that asked by a Retry-After to wait is skipped
-  /// till then.
+  /// again; one the schedule can do without is read as empty when it fails. The answers are saved once they give a
+  /// schedule. A source that asked by a Retry-After to wait is skipped till then.
   private static func fetch(
     _ source: Source,
     queue: String,
@@ -78,11 +78,12 @@ enum Fetch {
           saved.notBefore = retryAfter
           await saved.save(source, files: files)
         }
-        throw error
+        guard source.canDoWithout(url) else { throw error }
+        answers.append(SavedAnswers.Answer(url: url, body: Data()))
       }
     }
     let schedule = try source.read(answers.map(\.body), queue: queue, now: now)
-    await SavedAnswers(fetched: now, answers: answers).save(source, files: files)
+    await SavedAnswers(fetched: now, answers: answers, notBefore: saved.notBefore).save(source, files: files)
     return schedule
   }
 

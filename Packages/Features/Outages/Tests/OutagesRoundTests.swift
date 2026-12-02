@@ -197,6 +197,21 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// POE's regimes give only the notice: when their request fails, POE's own table shows without one, not Svitlobot's
+  /// whole hours.
+  @Test
+  func aFailedRegimesRequestKeepsPOEsTable() async throws {
+    let harness = Harness()
+    try harness.answer(poe + "dynamicgpv-info.php", fixture: "poe-dynamicgpv-info.html")
+    harness.answer(poe + "dynamic-unloading-info.php", 500)
+    harness.answer(svitlobot + "poltava/5.1.json", body: try fixture("svitlobot-poltava-1.1.json").replacingGroup())
+    await harness.start()
+    #expect(harness.store.state.schedule?.source == .poe)
+    #expect(harness.store.state.schedule?.notice == nil)
+    #expect(harness.requests(to: svitlobot).isEmpty)
+    await harness.store.send(.stop)
+  }
+
   /// With every source failing the day is never green: an hour on, the last good schedule shows only its off and maybe,
   /// with its age, and the tab says it couldn't update. With none ever, it's grey at once.
   @Test

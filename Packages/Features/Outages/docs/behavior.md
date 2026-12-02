@@ -30,10 +30,11 @@
 - In OE_OUTAGE_DATA's files an m-word is maybe all hour, never on: it writes "off, then switching" as msecond.
 - POE's switching half-hour is maybe; its empty page means no schedule today. Chernivtsi's "можливо заживлені" is maybe.
 - Mykolaiv: OFF and SURE_OFF off, PROBABLY_OFF maybe. Svitlobot per hour: 0 on, 1 off, 2 off then on, 3 on then off.
-- The emergency notice is the source's own words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today ("ГАВ з 08:00").
+- The emergency notice is the source's own words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today with its note
+  ("ГАВ з 00:00 по 23:59"); when POE's regimes fail, its table shows without one.
 - The next change: while on, the first half-hour off, maybe or unknown; while off or maybe, the first on or unknown.
 
-## The tab
+## The tab and Home
 - Today or Tomorrow, the menus, the day's date, then today "Power on in 2:02" in the current state's colour.
 - No schedule for today: "No schedule for today"; tomorrow not out: "Tomorrow's schedule isn't out yet"; emergency
   outages: "Emergency outages instead of the schedule"; none fetched yet: "Updating…" or «Не вдалося оновити».
@@ -43,14 +44,12 @@
   the disclaimer with the operator's schedule page.
 - Times are 24-hour Kyiv time; on a Mac that reads another time, the date line, the widget and the notch say so.
 - The clock ticks at each ten minutes, and each minute while the tab shows.
+- Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also today's half-hours.
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.
 - A notification `outages.off` 10 minutes before each off, once each, never before a maybe.
 - Turning notifications on opens their permission page unless macOS already allows them.
-
-## The widget on Home
-- Small: the current period and the next; Medium: Now and Next side by side; Wide: also today's 48 half-hours.
 
 ## QA
 - `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00`, then for each fixture in Fixtures/ copied into

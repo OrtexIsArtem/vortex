@@ -163,14 +163,25 @@ struct ParserTests {
     #expect(schedule.days[0].slots.pattern == ".X~" + String(repeating: ".", count: 45))
   }
 
+  /// Today's ГАВ as the site words it, its type and its note; yesterday's СГАВ is over, and a row's empty hour is no
+  /// matter.
   @Test
   func poeEmergencyRegimeTodayIsTheNotice() throws {
     let regimes = #"""
-      [{"unloaddata":"02-12-2026","beginhour":8,"beginminute":0,"endhour":23,"endminute":59,"unloadingtypeid":1,"unloadingtypename":"ГАВ"},
-       {"unloaddata":"01-12-2026","beginhour":9,"beginminute":30,"endhour":23,"endminute":59,"unloadingtypeid":2,"unloadingtypename":"СГАВ"}]
+      [{"unloaddata":"02-12-2026","beginhour":null,"unloadingtypeid":1,"unloadingtypename":"ГАВ","note":"з 08:00 по 23:59"},
+       {"unloaddata":"01-12-2026","beginhour":9,"unloadingtypeid":2,"unloadingtypename":"СГАВ","note":"з 09:30 по 23:59"}]
       """#
     let schedule = try Source.poe.read([fixture("poe-dynamicgpv-info.html"), Data(regimes.utf8)], queue: "5.1", now: recorded)
-    #expect(schedule.notice == "ГАВ з 08:00")
+    #expect(schedule.notice == "ГАВ з 08:00 по 23:59")
+  }
+
+  /// The regimes give only the notice: when they can't be read, POE's table shows without one.
+  @Test
+  func poeUnreadableRegimesAreNoNotice() throws {
+    let answers = [try fixture("poe-dynamicgpv-info.html"), Data("<html>Помилка</html>".utf8)]
+    let schedule = try Source.poe.read(answers, queue: "5.1", now: recorded)
+    #expect(schedule.days[0].slots.pattern == "............XXXXX~......XXXXXXX~....XXXXXX~.....")
+    #expect(schedule.notice == nil)
   }
 
   @Test

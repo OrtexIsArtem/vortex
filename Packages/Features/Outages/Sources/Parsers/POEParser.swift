@@ -8,7 +8,8 @@ import Foundation
 enum POEParser {
   static func reading(page: Data, regimes: Data, queue: String, now: Date) throws -> Reading {
     let page = try text(of: page)
-    let notice = try self.notice(regimes, today: KyivDay(now))
+    // The regimes give only the notice: without them, or unreadable, there's none.
+    let notice = try? self.notice(regimes, today: KyivDay(now))
     guard !page.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return Reading(days: [ScheduleDay(KyivDay(now), .unknown)], notice: notice)
     }
@@ -74,18 +75,19 @@ enum POEParser {
   private struct Regime: Decodable {
     /// "02-12-2026".
     let unloaddata: String
-    let beginhour: Int
-    let beginminute: Int
     let unloadingtypeid: Int
     /// "ГАВ".
     let unloadingtypename: String
+    /// "з 00:00 по 23:59".
+    let note: String?
   }
 
-  /// Today's emergency outages as the site words them, "ГАВ з 08:00": its codes 1 (ГАВ) and 2 (СГАВ).
+  /// Today's emergency outages as the site words them, each its type and its note, "ГАВ з 00:00 по 23:59": its codes 1
+  /// (ГАВ) and 2 (СГАВ).
   private static func notice(_ data: Data, today: KyivDay) throws -> String? {
     let lines = try decode([Regime].self, from: data)
       .filter { [1, 2].contains($0.unloadingtypeid) && KyivDay(dotted: $0.unloaddata.replacing("-", with: ".")) == today }
-      .map { "\($0.unloadingtypename) з \(String(format: "%02ld:%02ld", $0.beginhour, $0.beginminute))" }
+      .map { "\($0.unloadingtypename) \($0.note ?? "")".trimmingCharacters(in: .whitespaces) }
     return lines.isEmpty ? nil : lines.joined(separator: "\n")
   }
 }

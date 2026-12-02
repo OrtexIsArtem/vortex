@@ -89,6 +89,12 @@ enum Source: Hashable, Sendable {
     return addresses.compactMap(URL.init(string:))
   }
 
+  /// Whether its schedule can do without the answer to `url`, read as empty when it fails: POE's regimes give only the
+  /// notice.
+  func canDoWithout(_ url: URL) -> Bool {
+    self == .poe && url.lastPathComponent == "dynamic-unloading-info.php"
+  }
+
   /// The queue's schedule from the answers to `requests(queue:)`, checked (`OutageSchedule.init`): throws when they don't
   /// hold one, and the next source is tried.
   func read(_ answers: [Data], queue: String, now: Date) throws -> OutageSchedule {
