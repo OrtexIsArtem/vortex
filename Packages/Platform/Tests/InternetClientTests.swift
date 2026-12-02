@@ -46,7 +46,10 @@ final class StubProtocol: URLProtocol {
     }
     if let redirect = answer.redirect {
       let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": redirect.absoluteString])!
-      client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: redirect), redirectResponse: response)
+      // As HTTP's own loader goes on: the same request, headers and all, to the new URL.
+      var next = request
+      next.url = redirect
+      client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
       // Followed, the request goes on in a new instance; refused, this answer is the last one.
       client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
       client?.urlProtocolDidFinishLoading(self)
@@ -68,11 +71,13 @@ final class StubProtocol: URLProtocol {
 /// and nothing else, from the live client down to the request it sends; the stub stands for the network.
 @Suite(.serialized)
 struct InternetClientTests {
-  let client = InternetClient.live(stub: StubProtocol.self)
+  let session = InternetClient.session(stub: StubProtocol.self)
+  let client: InternetClient
   let alerts = URL(string: "https://siren.pp.ua/api/v3/alerts")!
 
   init() {
     StubProtocol.reset()
+    client = InternetClient.live(session: session)
   }
 
   @Test
@@ -179,11 +184,13 @@ struct InternetClientTests {
     #expect(response.body.count == 2_000)
   }
 
-  /// Every request says what Vortex is, as the letters to the sources' authors promised, and none carries a cookie,
-  /// even after a server set one.
+  /// Every request says what Vortex is, as the letters to the sources' authors promised, and handles no cookie; the
+  /// session keeps none, and caches nothing.
   @Test
   func sendsTheUserAgentAndStoresNoCookies() async throws {
-    StubProtocol.reset { _ in StubProtocol.Answer(headers: ["Set-Cookie": "visitor=42; Path=/"]) }
+    let configuration = session.configuration
+    #expect(configuration.httpCookieStorage == nil && !configuration.httpShouldSetCookies)
+    #expect(configuration.urlCache == nil)
     await client.allow("airalerts", ["siren.pp.ua"])
     _ = try await client.get("airalerts", InternetRequest(url: alerts))
     _ = try await client.get("airalerts", InternetRequest(url: alerts, headers: ["User-Agent": "curl/8"]))
@@ -192,9 +199,28 @@ struct InternetClientTests {
     for request in requests {
       let agent = try #require(request.value(forHTTPHeaderField: "User-Agent"))
       #expect(agent.hasPrefix("Vortex/") && agent.hasSuffix(" (+https://github.com/OrtexIsArtem/vortex)"))
-      #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
       #expect(!request.httpShouldHandleCookies)
     }
+  }
+
+  /// A token is for the host it was given to: a redirect to another allowed host goes without the Authorization header,
+  /// one on the same host keeps it.
+  @Test
+  func aRedirectToAnotherHostLeavesTheTokenBehind() async throws {
+    StubProtocol.reset { request in
+      switch request.url?.path() {
+      case "/elsewhere": StubProtocol.Answer(redirect: URL(string: "https://api.alerts.in.ua/v1/alerts/active.json")!)
+      case "/here": StubProtocol.Answer(redirect: URL(string: "https://siren.pp.ua/api/v3/alerts")!)
+      default: StubProtocol.Answer()
+      }
+    }
+    await client.allow("airalerts", ["siren.pp.ua", "api.alerts.in.ua"])
+    let token = ["Authorization": "Bearer t0k3n"]
+    _ = try await client.get("airalerts", InternetRequest(url: URL(string: "https://siren.pp.ua/elsewhere")!, headers: token))
+    _ = try await client.get("airalerts", InternetRequest(url: URL(string: "https://siren.pp.ua/here")!, headers: token))
+    let requests = StubProtocol.requests.value
+    #expect(requests.map { $0.url?.host() ?? "" } == ["siren.pp.ua", "api.alerts.in.ua", "siren.pp.ua", "siren.pp.ua"])
+    #expect(requests.map { $0.value(forHTTPHeaderField: "Authorization") } == ["Bearer t0k3n", nil, "Bearer t0k3n", "Bearer t0k3n"])
   }
 
   /// A declared host gets the request once, with the headers the feature gives, and every status comes back as an

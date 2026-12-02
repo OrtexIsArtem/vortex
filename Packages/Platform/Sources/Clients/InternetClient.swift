@@ -85,13 +85,18 @@ public struct InternetClient: Sendable {
 }
 
 extension InternetClient: DependencyKey {
-  public static let liveValue = live()
+  public static let liveValue = live(session: session())
 
   public static let testValue = InternetClient()
 
-  /// The live client: its own ephemeral session behind a gate. `stub`, a URLProtocol, answers in the network's place,
-  /// for tests.
-  static func live(stub: URLProtocol.Type? = nil) -> InternetClient {
+  /// The live client: its session behind a gate.
+  static func live(session: URLSession) -> InternetClient {
+    InternetGate().client { _, request, hosts in try await fetch(request, allowed: hosts, in: session) }
+  }
+
+  /// The live client's session: ephemeral, with no cookie storage and no cache. `stub`, a URLProtocol, answers in the
+  /// network's place, for tests.
+  static func session(stub: URLProtocol.Type? = nil) -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.httpCookieStorage = nil
     configuration.httpShouldSetCookies = false
@@ -101,8 +106,7 @@ extension InternetClient: DependencyKey {
     configuration.timeoutIntervalForRequest = 10
     configuration.timeoutIntervalForResource = 20
     if let stub { configuration.protocolClasses = [stub] }
-    let session = URLSession(configuration: configuration)
-    return InternetGate().client { _, request, hosts in try await fetch(request, allowed: hosts, in: session) }
+    return URLSession(configuration: configuration)
   }
 
   /// What the requests say Vortex is, as the letters to the sources' authors promised.
