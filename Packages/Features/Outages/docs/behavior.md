@@ -15,7 +15,8 @@
 - A source that answers with a Retry-After, in seconds or as a date, isn't asked till then, a day at most; the next is.
 - A request asks whether the saved answer changed (If-None-Match, If-Modified-Since); a 304 reads it again.
 - Each source's last good answers are saved; after a relaunch they show with their age, never as new.
-- A queue is gone only when every source that answered lacks it: "Queue 5.2 no longer exists. Choose another."
+- A queue is gone only when every source that answered lacks it: "Queue 5.2 no longer exists. Choose another." Only
+  Kyiv, DTEK Dnipro, Chernivtsi and Mykolaiv can say so: every other chain ends in Svitlobot, whose missing file errs.
 - A round with a failed source and no schedule says «Не вдалося оновити»; rounds go on either way.
 - A schedule no round has confirmed for an hour is stale: its on half-hours, and a day said to have none off, turn
   grey; off and maybe stay. Under it: «Не вдалося оновити».
