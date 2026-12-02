@@ -1,23 +1,548 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Count" : {
-      "comment" : "The template's widget on Home",
+    "CEK" : {
+      "comment" : "A distribution operator in Dnipropetrovsk Oblast",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Лічильник"
+            "value" : "ЦЕК"
           }
         }
       }
     },
-    "Increment" : {
+    "Cherkasy Oblast" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Збільшити"
+            "value" : "Черкаська область"
+          }
+        }
+      }
+    },
+    "Cherkasyoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Черкасиобленерго"
+          }
+        }
+      }
+    },
+    "Chernihiv Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чернігівська область"
+          }
+        }
+      }
+    },
+    "Chernihivoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чернігівобленерго"
+          }
+        }
+      }
+    },
+    "Chernivtsi Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чернівецька область"
+          }
+        }
+      }
+    },
+    "Chernivtsioblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чернівціобленерго"
+          }
+        }
+      }
+    },
+    "Choose a queue" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть чергу"
+          }
+        }
+      }
+    },
+    "Choose a region" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть регіон"
+          }
+        }
+      }
+    },
+    "Choose an operator" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть оператора"
+          }
+        }
+      }
+    },
+    "Choose your operator." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть свого оператора."
+          }
+        }
+      }
+    },
+    "Choose your queue in Power Outages." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть свою чергу у вкладці «Графіки відключень»."
+          }
+        }
+      }
+    },
+    "Choose your queue. Don't know it? The operator's page finds it by your address." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть свою чергу. Не знаєте її? Сторінка оператора знайде її за вашою адресою."
+          }
+        }
+      }
+    },
+    "Choose your region to see its schedule." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оберіть свій регіон, щоб побачити графік."
+          }
+        }
+      }
+    },
+    "Dnipropetrovsk Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дніпропетровська область"
+          }
+        }
+      }
+    },
+    "DTEK Dnipro Electric Networks" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ДТЕК Дніпровські електромережі"
+          }
+        }
+      }
+    },
+    "DTEK Kyiv Electric Networks" : {
+      "comment" : "A distribution operator's name",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ДТЕК Київські електромережі"
+          }
+        }
+      }
+    },
+    "DTEK Kyiv Regional Electric Networks" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ДТЕК Київські регіональні електромережі"
+          }
+        }
+      }
+    },
+    "DTEK Odesa Electric Networks" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ДТЕК Одеські електромережі"
+          }
+        }
+      }
+    },
+    "Emergency outages instead of the schedule" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замість графіка — екстрені відключення"
+          }
+        }
+      }
+    },
+    "Find your queue" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дізнатися чергу"
+          }
+        }
+      }
+    },
+    "Find Your Queue by Address…" : {
+      "comment" : "The last item of the queue's menu: opens the operator's page",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дізнатися чергу за адресою…"
+          }
+        }
+      }
+    },
+    "Group %@" : {
+      "comment" : "Chernivtsi's numbering of its queues: Group 7",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Група %@"
+          }
+        }
+      }
+    },
+    "Group %@ no longer exists. Choose another." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Групи %@ більше немає, оберіть іншу."
+          }
+        }
+      }
+    },
+    "Its menu opens the operator's page, which finds your queue by your address." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Її меню відкриває сторінку оператора, яка знаходить чергу за вашою адресою."
+          }
+        }
+      }
+    },
+    "Ivano-Frankivsk Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Івано-Франківська область"
+          }
+        }
+      }
+    },
+    "Kharkiv Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Харківська область"
+          }
+        }
+      }
+    },
+    "Kharkivoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Харківобленерго"
+          }
+        }
+      }
+    },
+    "Khmelnytskoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хмельницькобленерго"
+          }
+        }
+      }
+    },
+    "Khmelnytskyi Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хмельницька область"
+          }
+        }
+      }
+    },
+    "Kyiv" : {
+      "comment" : "A region: the city of Kyiv",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Київ"
+          }
+        }
+      }
+    },
+    "Kyiv Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Київська область"
+          }
+        }
+      }
+    },
+    "Lviv Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Львівська область"
+          }
+        }
+      }
+    },
+    "Lvivoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Львівобленерго"
+          }
+        }
+      }
+    },
+    "Mykolaiv Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Миколаївська область"
+          }
+        }
+      }
+    },
+    "Mykolaivoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Миколаївобленерго"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "comment" : "The widget on Home: the period after the current one",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Далі"
+          }
+        }
+      }
+    },
+    "No power" : {
+      "comment" : "A half-hour or period of the schedule",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла немає"
+          }
+        }
+      }
+    },
+    "No schedule" : {
+      "comment" : "A half-hour or period the schedule doesn't cover",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графіка немає"
+          }
+        }
+      }
+    },
+    "No schedule after %@" : {
+      "comment" : "The schedule's end, 24:00",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графіка після %@ немає"
+          }
+        }
+      }
+    },
+    "No schedule for today" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графіка на сьогодні немає"
+          }
+        }
+      }
+    },
+    "Now" : {
+      "comment" : "The widget on Home: its name in Home's editor, and the current period's title",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз"
+          }
+        }
+      }
+    },
+    "Odesa Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Одеська область"
+          }
+        }
+      }
+    },
+    "Only regions with a schedule Vortex can read are listed." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У списку лише регіони, графік яких Vortex може прочитати."
+          }
+        }
+      }
+    },
+    "Opens the operator's page, which finds your queue by your address" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкриває сторінку оператора, яка знаходить чергу за адресою"
+          }
+        }
+      }
+    },
+    "Operator" : {
+      "comment" : "The distribution operator whose schedule it is",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оператор"
+          }
+        }
+      }
+    },
+    "Poltava Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Полтавська область"
+          }
+        }
+      }
+    },
+    "Poltavaoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Полтаваобленерго"
+          }
+        }
+      }
+    },
+    "Power may be off" : {
+      "comment" : "A half-hour or period of the schedule: switching, or the operator's maybe",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла може не бути"
+          }
+        }
+      }
+    },
+    "Power may go off in %@" : {
+      "comment" : "Hours and minutes to the next change, 0:40",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла може не бути через %@"
+          }
+        }
+      }
+    },
+    "Power off in %@" : {
+      "comment" : "Hours and minutes to the next change, 0:40",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла не буде через %@"
+          }
+        }
+      }
+    },
+    "Power on" : {
+      "comment" : "A half-hour or period of the schedule",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світло є"
+          }
+        }
+      }
+    },
+    "Power on in %@" : {
+      "comment" : "Hours and minutes to the next change, 2:02",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світло буде через %@"
           }
         }
       }
@@ -43,12 +568,203 @@
         }
       }
     },
+    "Prykarpattiaoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прикарпаттяобленерго"
+          }
+        }
+      }
+    },
+    "Queue" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Черга"
+          }
+        }
+      }
+    },
+    "Queue %@" : {
+      "comment" : "Queue 5.1",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Черга %@"
+          }
+        }
+      }
+    },
+    "Queue %@ no longer exists. Choose another." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Черги %@ більше немає, оберіть іншу."
+          }
+        }
+      }
+    },
+    "Region" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Регіон"
+          }
+        }
+      }
+    },
+    "Rivne Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рівненська область"
+          }
+        }
+      }
+    },
+    "Rivneoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рівнеобленерго"
+          }
+        }
+      }
+    },
+    "Schedule published" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графік опубліковано"
+          }
+        }
+      }
+    },
+    "Ternopil Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тернопільська область"
+          }
+        }
+      }
+    },
+    "Ternopiloblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тернопільобленерго"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сьогодні"
+          }
+        }
+      }
+    },
     "Today's and tomorrow's schedule for your region and queue." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Графік на сьогодні й завтра для вашого регіону та черги."
+          }
+        }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра"
+          }
+        }
+      }
+    },
+    "Tomorrow's schedule isn't out yet" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графік на завтра ще не опубліковано"
+          }
+        }
+      }
+    },
+    "Zakarpattia Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закарпатська область"
+          }
+        }
+      }
+    },
+    "Zakarpattiaoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закарпаттяобленерго"
+          }
+        }
+      }
+    },
+    "Zaporizhzhia Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запорізька область"
+          }
+        }
+      }
+    },
+    "Zaporizhzhiaoblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запоріжжяобленерго"
+          }
+        }
+      }
+    },
+    "Zhytomyr Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Житомирська область"
+          }
+        }
+      }
+    },
+    "Zhytomyroblenergo" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Житомиробленерго"
           }
         }
       }

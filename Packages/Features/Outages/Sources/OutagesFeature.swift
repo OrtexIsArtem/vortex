@@ -1,119 +1,104 @@
 import ComposableArchitecture
-import SwiftUI
+import Foundation
 import VortexCore
+import VortexPlatform
 
-/// Entry point the app shell reads. Register it in Features/Registry.
-@MainActor
-public enum OutagesModule: FeatureModule {
-  public static let id: FeatureID = "outages"
-  public static let title = LocalizedStringResource("Power Outages", bundle: .atURL(Bundle.module.bundleURL))
-  public static let symbol = "bolt"
-  public static let summary = LocalizedStringResource("Power outage schedules for your queue", bundle: .atURL(Bundle.module.bundleURL))
-  public static let details = LocalizedStringResource("Today's and tomorrow's schedule for your region and queue.", bundle: .atURL(Bundle.module.bundleURL))
-  public static let author = "@OrtexIsArtem"
-
-  /// One store for the life of the app, so the tab keeps its state between openings.
-  private static let store = Store(initialState: OutagesFeature.State()) {
-    OutagesFeature()
-  }
-
-  public static func makeTab() -> AnyView {
-    AnyView(OutagesView(store: store))
-  }
-
-  /// One widget, Small or Medium, which the user puts on Home from the editor or the feature's page. Its id starts with
-  /// the feature's; `OutagesFeatureTests` checks the rules, and the `#Preview`s below show each size on Home's grid.
-  public static func makeHomeWidgets() -> [HomeWidget] {
-    [
-      HomeWidget(
-        id: "outages.count",
-        feature: id,
-        title: LocalizedStringResource("Count", bundle: .atURL(Bundle.module.bundleURL)),
-        place: .grid([.small, .medium]),
-        view: OutagesHomeWidget(store: store)
-      ),
-    ]
-  }
-}
-
+/// Power outage schedules for Ukraine: the person picks their region, its operator and their queue, and sees today's
+/// and tomorrow's schedule half-hour by half-hour, with the time to the next change.
 @Reducer
 public struct OutagesFeature: Sendable {
+  public static let id: FeatureID = "outages"
+
   @ObservableState
   public struct State: Equatable {
-    public var count = 0
+    @Shared(.outagesSettings) var settings
+    /// The chosen queue's schedule, once a source has given it.
+    var schedule: OutageSchedule?
+    /// The day the tab shows.
+    var shownDay = ShownDay.today
+    /// The time the views read.
+    var now = Date.distantPast
 
     public init() {}
+
+    var region: Region? {
+      Region.all.first { $0.id == settings.region }
+    }
+
+    var chosenOperator: Operator? {
+      region?.operators.first { $0.id == settings.operatorID }
+    }
+
+    /// The saved queue, while its operator has it.
+    var queue: String? {
+      guard let queue = settings.queue, chosenOperator?.queues.queues.contains(queue) == true else { return nil }
+      return queue
+    }
+
+    /// A saved queue its operator no longer has, as after Kyiv's and Dnipro's renumberings: the person picks another.
+    var goneQueue: String? {
+      guard let queue = settings.queue, let chosenOperator, !chosenOperator.queues.queues.contains(queue) else { return nil }
+      return queue
+    }
   }
 
-  public enum Action: Equatable {
-    case incrementButtonTapped
+  public enum ShownDay: CaseIterable, Sendable {
+    case today
+    case tomorrow
   }
+
+  public enum Action: Equatable, Sendable {
+    case regionChosen(String)
+    case operatorChosen(String)
+    case queueChosen(String)
+    case dayChosen(ShownDay)
+    /// "Find your queue": the operator's own page, in the browser.
+    case queueLookupTapped
+  }
+
+  @Dependency(\.fileClient) var files
 
   public init() {}
 
   public var body: some ReducerOf<Self> {
     Reduce { state, action in
       switch action {
-      case .incrementButtonTapped:
-        state.count += 1
-        return .none
-      }
-    }
-  }
-}
-
-/// The template's widget on Home: the count, and at Medium the button that raises it. Its size comes from the
-/// environment (`homeWidgetSize`).
-struct OutagesHomeWidget: View {
-  let store: StoreOf<OutagesFeature>
-  @Environment(\.homeWidgetSize) private var size
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text("Power Outages", bundle: .module)
-        .font(.system(size: 12))
-        .foregroundStyle(VortexColor.secondaryText)
-      Text(store.count, format: .number)
-        .font(.system(size: 15, weight: .medium).monospacedDigit())
-      if size == .medium {
-        Spacer(minLength: 0)
-        Button {
-          store.send(.incrementButtonTapped)
-        } label: {
-          Text("Increment", bundle: .module)
+      case let .regionChosen(id):
+        guard id != state.settings.region, let region = Region.all.first(where: { $0.id == id }) else { return .none }
+        // The first operator, as most regions have only one; the queue is the person's to pick.
+        state.$settings.withLock {
+          $0.region = id
+          $0.operatorID = region.operators.first?.id
+          $0.queue = nil
         }
-        .buttonStyle(.quietCapsule)
+        state.schedule = nil
+        return .none
+
+      case let .operatorChosen(id):
+        guard id != state.settings.operatorID, state.region?.operators.contains(where: { $0.id == id }) == true else {
+          return .none
+        }
+        state.$settings.withLock {
+          $0.operatorID = id
+          $0.queue = nil
+        }
+        state.schedule = nil
+        return .none
+
+      case let .queueChosen(queue):
+        guard queue != state.settings.queue, state.chosenOperator?.queues.queues.contains(queue) == true else { return .none }
+        state.$settings.withLock { $0.queue = queue }
+        state.schedule = nil
+        return .none
+
+      case let .dayChosen(day):
+        state.shownDay = day
+        return .none
+
+      case .queueLookupTapped:
+        guard let page = state.chosenOperator?.queueLookup else { return .none }
+        return .run { _ in await files.open(page) }
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-}
-
-#Preview("Widget, Small") {
-  HomeWidgetPreview(OutagesModule.makeHomeWidgets()[0], size: .small)
-}
-
-#Preview("Widget, Medium") {
-  HomeWidgetPreview(OutagesModule.makeHomeWidgets()[0], size: .medium)
-}
-
-public struct OutagesView: View {
-  let store: StoreOf<OutagesFeature>
-
-  public init(store: StoreOf<OutagesFeature>) {
-    self.store = store
-  }
-
-  public var body: some View {
-    VStack(spacing: 12) {
-      Text(store.count, format: .number)
-        .font(.largeTitle.monospacedDigit())
-      Button {
-        store.send(.incrementButtonTapped)
-      } label: {
-        Text("Increment", bundle: .module)
-      }
-    }
-    .padding()
   }
 }
