@@ -405,9 +405,9 @@ struct QAClientsTests {
       }
       return all
     }
-    let slept = try await QASystem.shared.simulate(["sleep": ""]) as? [String: Int]
+    let slept = try QASystem.shared.simulate(["sleep": ""]) as? [String: Int]
     #expect((slept?["listeners"] ?? 0) >= 1)
-    _ = try await QASystem.shared.simulate(["wake": ""])
+    _ = try QASystem.shared.simulate(["wake": ""])
     #expect(await received.value == [.willSleep, .didWake])
   }
 
