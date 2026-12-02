@@ -170,8 +170,6 @@ struct ParserTests {
     #expect(schedule.days[1].slots == Array(repeating: .on, count: 48))
   }
 
-  /// DTEK's own legend, in outage-data-ua's files: "mfirst" is maybe for the first half only. In OE_OUTAGE_DATA's, an
-  /// m-word is maybe all hour.
   /// A half-hour no interval covers says nothing: unknown, never on.
   @Test
   func yasnoUncoveredHalfHourIsUnknown() throws {
@@ -184,6 +182,8 @@ struct ParserTests {
     #expect(schedule.days[0].slots.pattern == "..?" + String(repeating: "X", count: 45))
   }
 
+  /// DTEK's own legend, in outage-data-ua's files: "mfirst" is maybe for the first half only. In OE_OUTAGE_DATA's, an
+  /// m-word is maybe all hour.
   @Test
   func dtekHalvesAndMaybesMapToSlots() throws {
     let words = ["yes", "no", "first", "second", "maybe", "mfirst", "msecond"] + Array(repeating: "yes", count: 17)
