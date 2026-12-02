@@ -1,119 +1,111 @@
 import ComposableArchitecture
-import SwiftUI
+import Foundation
+import os
 import VortexCore
+import VortexPlatform
 
-/// Entry point the app shell reads. Register it in Features/Registry.
-@MainActor
-public enum AirAlertsModule: FeatureModule {
-  public static let id: FeatureID = "airalerts"
-  public static let title = LocalizedStringResource("Air Alerts", bundle: .atURL(Bundle.module.bundleURL))
-  public static let symbol = "megaphone"
-  public static let summary = LocalizedStringResource("Air-raid alerts across Ukraine and in your hromada", bundle: .atURL(Bundle.module.bundleURL))
-  public static let details = LocalizedStringResource("A map of Ukraine by alert level, and the status of your hromada.", bundle: .atURL(Bundle.module.bundleURL))
-  public static let author = "@OrtexIsArtem"
-
-  /// One store for the life of the app, so the tab keeps its state between openings.
-  private static let store = Store(initialState: AirAlertsFeature.State()) {
-    AirAlertsFeature()
-  }
-
-  public static func makeTab() -> AnyView {
-    AnyView(AirAlertsView(store: store))
-  }
-
-  /// One widget, Small or Medium, which the user puts on Home from the editor or the feature's page. Its id starts with
-  /// the feature's; `AirAlertsFeatureTests` checks the rules, and the `#Preview`s below show each size on Home's grid.
-  public static func makeHomeWidgets() -> [HomeWidget] {
-    [
-      HomeWidget(
-        id: "airalerts.count",
-        feature: id,
-        title: LocalizedStringResource("Count", bundle: .atURL(Bundle.module.bundleURL)),
-        place: .grid([.small, .medium]),
-        view: AirAlertsHomeWidget(store: store)
-      ),
-    ]
-  }
-}
-
+/// Air-raid alerts across Ukraine: a map by raion and the status of the person's hromada, from the official Ukraine
+/// Alarm data. Stale or missing data never reads as "no alert".
 @Reducer
-public struct AirAlertsFeature: Sendable {
+struct AirAlertsFeature: Sendable {
+  static let id: FeatureID = "airalerts"
+  static let sirenURL = URL(string: "https://siren.pp.ua/")!
+  static let mapDataURL = URL(string: "https://data.humdata.org/dataset/cod-ab-ukr")!
+
   @ObservableState
-  public struct State: Equatable {
-    public var count = 0
+  struct State: Equatable {
+    @Shared(.airAlertsSettings) var settings
+    /// The official region tree and the map, read once off the main thread.
+    var regions: RegionTree?
+    var map: UkraineMap?
+    /// The last good snapshot; nil until the first answer, as snapshots are never saved.
+    var snapshot: Snapshot?
+    /// How fresh the snapshot is now.
+    var reading = Freshness.Reading.noData
+    /// When the last good answer came: "updated 4 s ago".
+    var answeredAt: Date?
+    /// The time alerts are measured against: how long each has run, and which ran for a day.
+    var now = Date.distantPast
+    /// What the hromada picker searches for.
+    var query = ""
 
-    public init() {}
+    init() {}
+
+    /// The person's hromada; nil until they choose one.
+    var hromada: Region? {
+      settings.hromada.flatMap { regions?.regions[$0] }
+    }
+
+    var hromadaStatus: PlaceStatus? {
+      guard let hromada, let regions else { return nil }
+      guard let snapshot else { return .unknown }
+      return snapshot.status(of: hromada.id, in: regions, reading: reading, at: now)
+    }
+
+    /// What each map shape shows.
+    var areas: [String: AreaState] {
+      guard let map, let regions else { return [:] }
+      return map.areas(snapshot, tree: regions, reading: reading, at: now)
+    }
+
+    /// The picker's results.
+    var results: [Region] {
+      regions?.localities(matching: query) ?? []
+    }
   }
 
-  public enum Action: Equatable {
-    case incrementButtonTapped
+  enum Action: Equatable, Sendable {
+    case start
+    case loaded(RegionTree, UkraineMap)
+    case queryChanged(String)
+    case hromadaChosen(RegionID)
+    case notchSwitched(Bool)
+    case notificationsSwitched(Bool)
+    case linkTapped(URL)
   }
 
-  public init() {}
+  @Dependency(\.fileClient) var files
 
-  public var body: some ReducerOf<Self> {
+  init() {}
+
+  var body: some ReducerOf<Self> {
     Reduce { state, action in
       switch action {
-      case .incrementButtonTapped:
-        state.count += 1
-        return .none
-      }
-    }
-  }
-}
-
-/// The template's widget on Home: the count, and at Medium the button that raises it. Its size comes from the
-/// environment (`homeWidgetSize`).
-struct AirAlertsHomeWidget: View {
-  let store: StoreOf<AirAlertsFeature>
-  @Environment(\.homeWidgetSize) private var size
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text("Air Alerts", bundle: .module)
-        .font(.system(size: 12))
-        .foregroundStyle(VortexColor.secondaryText)
-      Text(store.count, format: .number)
-        .font(.system(size: 15, weight: .medium).monospacedDigit())
-      if size == .medium {
-        Spacer(minLength: 0)
-        Button {
-          store.send(.incrementButtonTapped)
-        } label: {
-          Text("Increment", bundle: .module)
+      case .start:
+        guard state.regions == nil else { return .none }
+        return .run { send in
+          await send(.loaded(try RegionTree.bundled(), try UkraineMap.bundled()))
+        } catch: { error, _ in
+          logger.error("Reading the bundled regions and map failed: \(error, privacy: .public)")
         }
-        .buttonStyle(.quietCapsule)
+
+      case let .loaded(regions, map):
+        state.regions = regions
+        state.map = map
+        return .none
+
+      case let .queryChanged(query):
+        state.query = query
+        return .none
+
+      case let .hromadaChosen(id):
+        state.$settings.withLock { $0.hromada = id }
+        state.query = ""
+        return .none
+
+      case let .notchSwitched(isOn):
+        state.$settings.withLock { $0.showsInNotch = isOn }
+        return .none
+
+      case let .notificationsSwitched(isOn):
+        state.$settings.withLock { $0.notifies = isOn }
+        return .none
+
+      case let .linkTapped(url):
+        return .run { _ in await files.open(url) }
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
-#Preview("Widget, Small") {
-  HomeWidgetPreview(AirAlertsModule.makeHomeWidgets()[0], size: .small)
-}
-
-#Preview("Widget, Medium") {
-  HomeWidgetPreview(AirAlertsModule.makeHomeWidgets()[0], size: .medium)
-}
-
-public struct AirAlertsView: View {
-  let store: StoreOf<AirAlertsFeature>
-
-  public init(store: StoreOf<AirAlertsFeature>) {
-    self.store = store
-  }
-
-  public var body: some View {
-    VStack(spacing: 12) {
-      Text(store.count, format: .number)
-        .font(.largeTitle.monospacedDigit())
-      Button {
-        store.send(.incrementButtonTapped)
-      } label: {
-        Text("Increment", bundle: .module)
-      }
-    }
-    .padding()
-  }
-}
+private let logger = Logger(subsystem: "io.github.ortexisartem.vortex", category: "airalerts")

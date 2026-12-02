@@ -1,12 +1,54 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "24h+" : {
+      "comment" : "An alert that has run for a day or more, in the tab's list",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 год+"
+          }
+        }
+      }
+    },
+    "A day or more" : {
+      "comment" : "How long an alert of a day or more has run",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Понад добу"
+          }
+        }
+      }
+    },
     "A map of Ukraine by alert level, and the status of your hromada." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карта України за рівнем тривоги і стан вашої громади."
+          }
+        }
+      }
+    },
+    "Active alerts" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активні тривоги"
+          }
+        }
+      }
+    },
+    "Air alert" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повітряна тривога"
           }
         }
       }
@@ -32,23 +74,359 @@
         }
       }
     },
-    "Count" : {
-      "comment" : "The template's widget on Home",
+    "Alerts" : {
+      "comment" : "The source of the alerts, in settings",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Лічильник"
+            "value" : "Тривоги"
           }
         }
       }
     },
-    "Increment" : {
+    "Artillery shelling" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Збільшити"
+            "value" : "Загроза артобстрілу"
+          }
+        }
+      }
+    },
+    "as last known" : {
+      "comment" : "After the level and duration of an alert, when the data is 30 s to 3 min old",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "за останніми даними"
+          }
+        }
+      }
+    },
+    "Chemical threat" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хімічна загроза"
+          }
+        }
+      }
+    },
+    "Choose" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вибрати"
+          }
+        }
+      }
+    },
+    "Choose another hromada" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вибрати іншу громаду"
+          }
+        }
+      }
+    },
+    "Choose your hromada" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виберіть свою громаду"
+          }
+        }
+      }
+    },
+    "Choose your hromada in the Air Alerts tab." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виберіть свою громаду на вкладці «Повітряні тривоги»."
+          }
+        }
+      }
+    },
+    "COD-AB Ukraine by Kartographia and OCHA, CC BY 3.0 IGO." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "COD-AB Ukraine від «Картографії» та OCHA, CC BY 3.0 IGO."
+          }
+        }
+      }
+    },
+    "Data: Ukraine Alarm via siren.pp.ua · no data" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дані: Ukraine Alarm через siren.pp.ua · немає даних"
+          }
+        }
+      }
+    },
+    "Data: Ukraine Alarm via siren.pp.ua · updated %@ ago" : {
+      "comment" : "%@ is how long ago: 4 s",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дані: Ukraine Alarm через siren.pp.ua · оновлено %@ тому"
+          }
+        }
+      }
+    },
+    "Delayed" : {
+      "comment" : "The alerts on the map are older than 30 seconds",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Із затримкою"
+          }
+        }
+      }
+    },
+    "Hromada" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Громада"
+          }
+        }
+      }
+    },
+    "Hromada or city" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Громада або місто"
+          }
+        }
+      }
+    },
+    "In the notch" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У вирізі"
+          }
+        }
+      }
+    },
+    "Map" : {
+      "comment" : "The widget with the map, and the map's source in settings",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мапа"
+          }
+        }
+      }
+    },
+    "Map of air alerts in Ukraine" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мапа повітряних тривог в Україні"
+          }
+        }
+      }
+    },
+    "Map: COD-AB Ukraine by Kartographia and OCHA, CC BY 3.0 IGO" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мапа: COD-AB Ukraine, «Картографія» та OCHA, CC BY 3.0 IGO"
+          }
+        }
+      }
+    },
+    "No alert" : {
+      "comment" : "Said only when the data is fresh",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тривоги немає"
+          }
+        }
+      }
+    },
+    "No alerts" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тривог немає"
+          }
+        }
+      }
+    },
+    "No data" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Немає даних"
+          }
+        }
+      }
+    },
+    "Not chosen yet" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ще не вибрано"
+          }
+        }
+      }
+    },
+    "Nothing found" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нічого не знайдено"
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сповіщення"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрити"
+          }
+        }
+      }
+    },
+    "Other alert" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Інша тривога"
+          }
+        }
+      }
+    },
+    "Radiation threat" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Радіаційна загроза"
+          }
+        }
+      }
+    },
+    "Red level" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Червоний рівень"
+          }
+        }
+      }
+    },
+    "Shows an alert over your hromada next to the notch, and how long it has run." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показує біля вирізу тривогу над вашою громадою і скільки вона триває."
+          }
+        }
+      }
+    },
+    "Street fighting" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загроза вуличних боїв"
+          }
+        }
+      }
+    },
+    "The official Ukraine Alarm data, through siren.pp.ua." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Офіційні дані Ukraine Alarm через siren.pp.ua."
+          }
+        }
+      }
+    },
+    "This is not an official warning system. Follow the sirens and the official Air Alert app." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Це не офіційна система оповіщення. Орієнтуйтеся на сирени та застосунок «Повітряна тривога»."
+          }
+        }
+      }
+    },
+    "When an alert over your hromada starts, and when it ends." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коли над вашою громадою починається тривога і коли вона закінчується."
+          }
+        }
+      }
+    },
+    "Yellow level" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жовтий рівень"
+          }
+        }
+      }
+    },
+    "Your hromada" : {
+      "comment" : "The widget with the person's hromada",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваша громада"
           }
         }
       }
