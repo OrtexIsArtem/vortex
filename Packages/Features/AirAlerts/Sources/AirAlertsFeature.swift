@@ -84,8 +84,9 @@ struct AirAlertsFeature: Sendable {
     /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
     var token: String?
     var tokenProblem: TokenProblem?
-    /// The hromada's air alerts in the last good answer, to tell a new one and the end of the last; nil before the first.
-    var seen: Set<AlertNews>?
+    /// The air alerts over the hromada as last known, with when each began, to tell a new one and the end of the last:
+    /// only live data ends one. Nil before the first answer.
+    var seen: [AlertNews: Date]?
     /// Requests sent since the start, for QA.
     var requests = 0
     /// The notch: a new alarm for each new alert over the hromada, a green flash when the last one ends. The numbers
@@ -140,19 +141,18 @@ struct AirAlertsFeature: Sendable {
       forcesFallback && hasUsableToken ? .fallback : sources.source
     }
 
-    /// The megaphone in the level's colour and how long the alert over the hromada has run, while the switch is on. What
-    /// the last answer said holds through Delayed and No data, which never clear it; No data adds a question mark.
+    /// The megaphone in the level's colour and how long the alert over the hromada has run, while the switch is on. The
+    /// alert as last known holds through Delayed and No data, which never clear it; No data shows a question mark.
     var indicator: NotchIndicator? {
-      guard isRunning, settings.showsInNotch, let hromada, let regions else { return nil }
-      let status = snapshot?.status(of: hromada.id, in: regions, reading: .live, at: now)
-      let level = status?.air.level
+      guard isRunning, settings.showsInNotch, hromada != nil else { return nil }
+      let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
       if reading == .noData {
-        items = ([.symbol(level == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
-      } else if let level, let since = status?.since {
-        let elapsed = level == .longRunning
+        items = ([.symbol(alert == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
+      } else if let alert {
+        let elapsed = alert.level == .longRunning
           ? String(localized: "24h+", bundle: .module)
-          : Duration.since(since, now: now).formatted(.alertDuration(.narrow).locale(.vortex))
+          : Duration.since(alert.since, now: now).formatted(.alertDuration(.narrow).locale(.vortex))
         items = ([.symbol("megaphone.fill")], [.text(elapsed)])
       }
       return NotchIndicator(
@@ -162,8 +162,22 @@ struct AirAlertsFeature: Sendable {
         flash: endFlashes,
         flashColor: alarmLevel?.colorValue ?? AirAlertsFeature.allClear,
         alarm: alarmLevel == nil ? nil : alarms,
-        tint: level?.colorValue
+        tint: alert?.level.colorValue
       )
+    }
+
+    /// The alert over the hromada the notch shows: the strongest one seen and not ended by live data, since the earliest
+    /// at that level; else a long-running one from the snapshot.
+    private var notchAlert: (level: AirLevel, since: Date)? {
+      if let seen, let level = seen.keys.map(\.level).max(),
+         let since = seen.filter({ $0.key.level == level }).values.min() {
+        return (level, since)
+      }
+      guard let hromada, let regions,
+            let status = snapshot?.status(of: hromada.id, in: regions, reading: .live, at: now),
+            status.air.level == .longRunning, let since = status.since
+      else { return nil }
+      return (.longRunning, since)
     }
   }
 
@@ -231,6 +245,8 @@ struct AirAlertsFeature: Sendable {
           load(state),
           readToken(state),
           .send(.pollPrimary),
+          // A siren.pp.ua that never answers is stale 30 s after the start, as after its last good answer.
+          after(SourceSwitch.staleAfter + .milliseconds(1), .reread, id: .reread),
           after(regionsDue(state), .refreshRegions, id: .regions),
           listenToPower(),
           minuteTicks()
@@ -255,9 +271,15 @@ struct AirAlertsFeature: Sendable {
         return .none
 
       case let .tokenRead(token):
+        let before = state.source
         state.token = token
         state.tokenProblem = nil
-        return token == nil ? .none : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+        // A siren.pp.ua already stale hands over at once; else the token is checked in 15 minutes.
+        state.sources.update(at: elapsedTime(), hasToken: state.hasUsableToken)
+        let check: Effect<Action> = token == nil || state.source == .fallback
+          ? .none
+          : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+        return .merge(sourceChanged(from: before, at: elapsedTime(), &state), check)
 
       case .tokenUnreadable:
         state.tokenProblem = .unreadable
@@ -382,10 +404,12 @@ struct AirAlertsFeature: Sendable {
         }
 
       case let .tokenSaved(token):
+        let before = state.source
         state.token = token
         state.tokenProblem = nil
-        // A new token is checked at once, then every 15 minutes while siren.pp.ua serves.
-        return .send(.checkToken)
+        // A siren.pp.ua already stale hands over at once; else the new token is checked now, then every 15 minutes.
+        state.sources.update(at: elapsedTime(), hasToken: state.hasUsableToken)
+        return .merge(sourceChanged(from: before, at: elapsedTime(), &state), .send(.checkToken))
 
       case .tokenRemoveTapped:
         let before = state.source
@@ -471,7 +495,9 @@ struct AirAlertsFeature: Sendable {
       }
     }
     if let wait = next(after: outcome, every: Polling.primaryEvery, failures: state.primaryFailures, isGood: age != nil) {
-      effects.append(after(wait, .pollPrimary, id: .primary))
+      // Up to 2 s more after a good answer, so Macs don't ask in step.
+      let jitter = age == nil ? .zero : random { Duration.milliseconds(Int.random(in: Polling.jitterMilliseconds, using: &$0)) }
+      effects.append(after(wait + jitter, .pollPrimary, id: .primary))
     }
     return .merge(effects)
   }
@@ -539,16 +565,13 @@ struct AirAlertsFeature: Sendable {
     return after(Polling.regionsRetry, .refreshRegions, id: .regions)
   }
 
-  /// The wait before a source's next request; nil after a refusal, which stops its loop.
+  /// The wait before a source's next request: `every` after a good answer, doubled for each failure in a row up to a
+  /// minute, a 429's Retry-After; nil after a refusal, which stops its loop.
   private func next(after outcome: Outcome, every: Duration, failures: Int, isGood: Bool) -> Duration? {
     switch outcome {
-    case .refused:
-      return nil
-    case let .answer(response) where response.status == 429:
-      return Polling.retryAfter(response)
-    case .answer, .failed:
-      guard isGood else { return Polling.wait(every: every, failures: failures) }
-      return every + random { .milliseconds(Int.random(in: Polling.jitterMilliseconds, using: &$0)) }
+    case .refused: nil
+    case let .answer(response) where response.status == 429: Polling.retryAfter(response)
+    case .answer, .failed: isGood ? every : Polling.wait(every: every, failures: failures)
     }
   }
 
@@ -562,10 +585,11 @@ struct AirAlertsFeature: Sendable {
     return .merge(reread(at: instant, &state), news(&state))
   }
 
-  /// The reading as the data's age gives it, read again just past its next edge.
+  /// The reading as the data's age gives it, read again just past its next edge. Without one, a read already waiting
+  /// stays: the start's, which tells when siren.pp.ua that never answered is stale.
   private func reread(at instant: Duration, _ state: inout State) -> Effect<Action> {
     state.reading = state.freshness.reading(at: instant)
-    guard let wait = state.freshness.untilChange(at: instant) else { return .cancel(id: CancelID.reread) }
+    guard let wait = state.freshness.untilChange(at: instant) else { return .none }
     return after(wait, .reread, id: .reread)
   }
 
@@ -576,9 +600,9 @@ struct AirAlertsFeature: Sendable {
     let current = snapshot.news(over: hromada.id, in: regions, at: state.now)
     let seen = state.seen
     // Only live data drops an alert from what is seen: an end waits for it.
-    state.seen = state.reading == .live ? current : current.union(seen ?? [])
+    state.seen = state.reading == .live ? current : (seen ?? [:]).merging(current) { known, _ in known }
     guard let seen, state.reading != .noData else { return .none }
-    if let level = current.subtracting(seen).map(\.level).max() {
+    if let level = current.keys.filter({ seen[$0] == nil }).map(\.level).max() {
       state.alarms += 1
       state.alarmLevel = level
       return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)

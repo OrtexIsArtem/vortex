@@ -34,6 +34,17 @@ struct FreshnessTests {
     #expect(freshness.reading(at: .seconds(191)) == .noData)
     freshness.answered(at: .seconds(300))
     #expect(freshness.reading(at: .seconds(300)) == .live)
+    // The next edges, just past them: when the feature reads it again.
+    #expect(freshness.untilChange(at: .seconds(300)) == .seconds(30) + .milliseconds(1))
+    #expect(freshness.untilChange(at: .seconds(340)) == .seconds(140) + .milliseconds(1))
+    #expect(freshness.untilChange(at: .seconds(481)) == nil)
+
+    // A snapshot that came 40 s old ages from there: No data 140 s later; one 200 s old is no data at once.
+    freshness.answered(at: .seconds(1000), snapshotAge: .seconds(40))
+    #expect(freshness.reading(at: .seconds(1140)) == .delayed)
+    #expect(freshness.reading(at: .seconds(1141)) == .noData)
+    freshness.answered(at: .seconds(2000), snapshotAge: .seconds(200))
+    #expect(freshness.reading(at: .seconds(2000)) == .noData)
   }
 
   @Test

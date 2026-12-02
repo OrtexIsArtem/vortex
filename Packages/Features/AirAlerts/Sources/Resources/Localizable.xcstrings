@@ -23,12 +23,12 @@
         }
       }
     },
-    "A map of Ukraine by alert level, and the status of your hromada." : {
+    "A map of Ukraine by alert level, and the status of your hromada, from the official Ukraine Alarm data. It isn't an official warning system: follow the sirens and the official Air Alert app." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Карта України за рівнем тривоги і стан вашої громади."
+            "value" : "Мапа України за рівнем тривоги і стан вашої громади, з офіційних даних Ukraine Alarm. Це не офіційна система оповіщення: орієнтуйтеся на сирени та застосунок «Повітряна тривога»."
           }
         }
       }
@@ -85,6 +85,37 @@
         }
       }
     },
+    "alerts.in.ua refused the token. Check it, or ask for a new one." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alerts.in.ua не прийняв токен. Перевірте його або попросіть новий."
+          }
+        }
+      }
+    },
+    "alerts.in.ua token" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Токен alerts.in.ua"
+          }
+        }
+      }
+    },
+    "All clear" : {
+      "comment" : "The notification when the last alert over the person's hromada ends",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відбій тривоги"
+          }
+        }
+      }
+    },
     "Artillery shelling" : {
       "localizations" : {
         "uk" : {
@@ -102,6 +133,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "за останніми даними"
+          }
+        }
+      }
+    },
+    "Checks for alerts every 10 seconds, and the list of regions once a week." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перевіряє тривоги кожні 10 секунд, а список регіонів — раз на тиждень."
           }
         }
       }
@@ -166,6 +207,27 @@
         }
       }
     },
+    "Data: alerts.in.ua · no data" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дані: alerts.in.ua · немає даних"
+          }
+        }
+      }
+    },
+    "Data: alerts.in.ua · updated %@ ago" : {
+      "comment" : "%@ is how long ago: 4 s",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дані: alerts.in.ua · оновлено %@ тому"
+          }
+        }
+      }
+    },
     "Data: Ukraine Alarm via siren.pp.ua · no data" : {
       "localizations" : {
         "uk" : {
@@ -194,6 +256,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Із затримкою"
+          }
+        }
+      }
+    },
+    "For Ukraine" : {
+      "comment" : "The catalog's badge of a feature made for Ukraine",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для України"
+          }
+        }
+      }
+    },
+    "Get a token" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отримати токен"
           }
         }
       }
@@ -320,12 +403,33 @@
         }
       }
     },
+    "only if you add your alerts.in.ua token" : {
+      "comment" : "When Vortex reaches api.alerts.in.ua, in the catalog",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише якщо ви додасте свій токен alerts.in.ua"
+          }
+        }
+      }
+    },
     "Open" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відкрити"
+          }
+        }
+      }
+    },
+    "Optional: with your own token, alerts.in.ua stands in while siren.pp.ua doesn't answer. It stays in the keychain." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Необовʼязково: з вашим власним токеном alerts.in.ua підміняє siren.pp.ua, поки той не відповідає. Токен лишається у вʼязці ключів."
           }
         }
       }
@@ -360,6 +464,38 @@
         }
       }
     },
+    "Remove" : {
+      "comment" : "Removes the alerts.in.ua token",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вилучити"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "comment" : "Saves the alerts.in.ua token typed",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зберегти"
+          }
+        }
+      }
+    },
+    "Saved in the keychain. alerts.in.ua stands in while siren.pp.ua doesn't answer." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Збережено у вʼязці ключів. alerts.in.ua підміняє siren.pp.ua, поки той не відповідає."
+          }
+        }
+      }
+    },
     "Shows an alert over your hromada next to the notch, and how long it has run." : {
       "localizations" : {
         "uk" : {
@@ -376,6 +512,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Загроза вуличних боїв"
+          }
+        }
+      }
+    },
+    "Tells you when an alert over your hromada starts and ends, if you turn that on." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повідомляє, коли над вашою громадою починається й закінчується тривога, якщо це ввімкнути."
           }
         }
       }
@@ -400,6 +546,37 @@
         }
       }
     },
+    "Token" : {
+      "comment" : "The empty field for the alerts.in.ua token",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Токен"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спробувати ще раз"
+          }
+        }
+      }
+    },
+    "Vortex couldn't read the token from the keychain." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortex не зміг прочитати токен із вʼязки ключів."
+          }
+        }
+      }
+    },
     "When an alert over your hromada starts, and when it ends." : {
       "localizations" : {
         "uk" : {
@@ -420,6 +597,16 @@
         }
       }
     },
+    "Your alerts.in.ua token leaves the keychain." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш токен alerts.in.ua буде видалено з вʼязки ключів."
+          }
+        }
+      }
+    },
     "Your hromada" : {
       "comment" : "The widget with the person's hromada",
       "localizations" : {
@@ -427,6 +614,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваша громада"
+          }
+        }
+      }
+    },
+    "Your hromada, the switches, the latest list of regions, and your alerts.in.ua token if you added one." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вашу громаду, перемикачі, останній список регіонів і ваш токен alerts.in.ua, якщо ви його додали."
           }
         }
       }

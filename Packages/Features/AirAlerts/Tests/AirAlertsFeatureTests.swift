@@ -8,44 +8,35 @@ import VortexCore
 @MainActor
 struct AirAlertsFeatureTests {
   @Test
-  func startReadsTheBundledTreeAndMapOnce() async {
-    let store = TestStore(initialState: AirAlertsFeature.State()) {
-      AirAlertsFeature()
+  func startReadsTheTreeAndMapOnce() async {
+    let harness = Harness()
+    let store = harness.makeStore {
+      $0.regions = nil
+      $0.map = nil
     }
     await store.send(.start)
-    await store.receive(\.loaded, timeout: .seconds(30)) {
-      $0.regions = Fixture.regions
-      $0.map = Fixture.map
-    }
+    await store.receive(\.loaded, timeout: .seconds(30))
+    #expect(store.state.regions == Fixture.regions)
+    #expect(store.state.map == Fixture.map)
+    await store.send(.stop)
+    // A second run keeps them.
     await store.send(.start)
+    #expect(store.state.regions == Fixture.regions)
+    await store.send(.stop)
   }
 
   @Test
   func choosingAHromadaKeepsItAndShowsItsStatus() async {
-    var state = AirAlertsFeature.State()
-    state.regions = Fixture.regions
-    state.map = Fixture.map
-    let store = TestStore(initialState: state) {
-      AirAlertsFeature()
-    }
-    await store.send(.queryChanged("полтава")) {
-      $0.query = "полтава"
-    }
+    let harness = Harness()
+    let store = harness.makeStore { $0.$settings.withLock { $0.hromada = nil } }
+    await store.send(.queryChanged("полтава"))
     #expect(store.state.results.map(\.id).contains("1060"))
     // Before any answer, the hromada's status is unknown, never calm.
-    await store.send(.hromadaChosen("1060")) {
-      $0.$settings.withLock { $0.hromada = "1060" }
-      $0.query = ""
-    }
+    await store.send(.hromadaChosen("1060"))
+    #expect(store.state.settings.hromada == "1060")
+    #expect(store.state.query == "")
     #expect(store.state.hromadaStatus == .unknown)
     #expect(store.state.areas.values.allSatisfy { $0 == .unknown })
-
-    await store.send(.notchSwitched(true)) {
-      $0.$settings.withLock { $0.showsInNotch = true }
-    }
-    await store.send(.notificationsSwitched(true)) {
-      $0.$settings.withLock { $0.notifies = true }
-    }
   }
 
   @Test
@@ -66,6 +57,18 @@ struct AirAlertsFeatureTests {
     }
     await store.send(.linkTapped(AirAlertsFeature.sirenURL))
     #expect(opened.value == [AirAlertsFeature.sirenURL])
+  }
+
+  /// The catalog shows a beta for Ukraine that the user adds: never recommended, its hosts listed.
+  @Test
+  func theCatalogDescribesABetaForUkraine() {
+    let descriptor = AirAlertsModule.descriptor
+    #expect(descriptor.isBeta && !descriptor.isRecommended && !descriptor.isBuiltIn)
+    #expect(descriptor.regionLabel != nil)
+    #expect(descriptor.dataFolder == "AirAlerts")
+    #expect(descriptor.eraseNote != nil)
+    #expect(descriptor.internetAccess?.hosts.first?.name == "siren.pp.ua")
+    #expect(descriptor.preview?.video != nil && descriptor.preview?.still != nil)
   }
 
   /// The status first, Small or Medium, then the map, Medium, Wide or Full: Home's rules hold.

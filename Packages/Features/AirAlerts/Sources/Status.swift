@@ -86,13 +86,16 @@ extension Snapshot {
     )
   }
 
-  /// The air alerts over a place whose start and end are news; a long-running one never is.
-  func news(over place: RegionID, in tree: RegionTree, at now: Date) -> Set<AlertNews> {
+  /// The air alerts over a place whose start and end are news, each with when it began; a long-running one never is.
+  func news(over place: RegionID, in tree: RegionTree, at now: Date) -> [AlertNews: Date] {
     let lineage = Set(tree.lineage(of: place))
-    return Set(alerts.compactMap { alert in
-      guard lineage.contains(alert.region), let level = alert.airLevel(at: now), level != .longRunning else { return nil }
-      return AlertNews(region: alert.region, level: level)
-    })
+    var news: [AlertNews: Date] = [:]
+    for alert in alerts where lineage.contains(alert.region) {
+      guard let level = alert.airLevel(at: now), level != .longRunning else { continue }
+      let key = AlertNews(region: alert.region, level: level)
+      news[key] = min(news[key] ?? alert.since, alert.since)
+    }
+    return news
   }
 
   /// The tab's list: the newest alerts first, long-running ones last.

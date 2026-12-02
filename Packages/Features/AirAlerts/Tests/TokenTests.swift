@@ -1,0 +1,142 @@
+import ComposableArchitecture
+import Foundation
+import Testing
+import VortexCore
+import VortexPlatform
+
+@testable import FeatureAirAlerts
+
+/// Spec B's fallback: alerts.in.ua with the person's own token, read once per start, only while siren.pp.ua is stale,
+/// and hidden until it is released.
+@MainActor
+struct TokenTests {
+  @Test
+  func tokenIsReadOncePerStart() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.tokenRead)
+    await harness.pass(120)
+    #expect(harness.tokenReads.value == 1)
+    #expect(store.state.token == "t0k3n")
+
+    await store.send(.stop)
+    #expect(store.state.token == nil)
+    await store.send(.start)
+    await store.receive(\.tokenRead)
+    #expect(harness.tokenReads.value == 2)
+    await store.send(.stop)
+  }
+
+  @Test
+  func refusedTokenShowsTryAgainAndPollsThePrimaryOnly() async {
+    let harness = Harness()
+    harness.token.setValue(.failure(KeychainError(status: errSecAuthFailed)))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.tokenUnreadable)
+    #expect(store.state.tokenProblem == .unreadable)
+
+    // siren.pp.ua is offline for two minutes: with no token to hand, alerts.in.ua is never asked.
+    await harness.pass(120)
+    #expect(harness.requests(to: Harness.fallback).isEmpty)
+    #expect(harness.times(Harness.alerts).count > 1)
+
+    // "Try again" reads the keychain once more.
+    harness.token.setValue(.success("t0k3n"))
+    await store.send(.tryTokenAgainTapped)
+    await store.receive(\.tokenRead)
+    #expect(store.state.token == "t0k3n")
+    #expect(store.state.tokenProblem == nil)
+    #expect(harness.tokenReads.value == 2)
+    await store.send(.stop)
+  }
+
+  @Test
+  func fallbackPollsEvery20sWithIfModifiedSinceAndTheToken() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let modified = "Wed, 02 Dec 2026 10:16:30 GMT"
+    let active = try! Fixture.data("alerts-in-ua-active.json")
+    harness.answer(
+      Harness.fallback,
+      .answer(InternetResponse(status: 200, headers: ["Last-Modified": modified], body: active)),
+      .answer(InternetResponse(status: 304))
+    )
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.source == .primary)
+
+    // 30 s without a good answer from siren.pp.ua: alerts.in.ua stands in, every 20 s.
+    await harness.pass(30)
+    #expect(harness.requests(to: Harness.fallback).isEmpty)
+    await harness.pass(1)
+    #expect(store.state.source == .fallback)
+    #expect(store.state.snapshot == (try? Snapshot(alertsInUA: active)))
+    #expect(store.state.reading == .live)
+    await harness.pass(20)
+
+    let requests = harness.requests(to: Harness.fallback)
+    let times = harness.times(Harness.fallback)
+    #expect(times.count == 2 && abs(times[1] - times[0] - 20) < 0.001)
+    #expect(requests.allSatisfy { $0.headers["Authorization"] == "Bearer t0k3n" })
+    #expect(requests.map { $0.headers["If-Modified-Since"] } == [nil, modified])
+    // siren.pp.ua is still asked, to come back once it answers again.
+    #expect(harness.times(Harness.alerts).count > 2)
+    await store.send(.stop)
+  }
+
+  @Test
+  func primaryReturnsAfterThreeGoodAnswers() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    let active = try! Fixture.data("alerts-in-ua-active.json")
+    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: active)))
+    let store = harness.makeStore()
+    // siren.pp.ua offline from the start: 30 s on, alerts.in.ua stands in.
+    await store.send(.start)
+    await harness.pass(31)
+    #expect(store.state.source == .fallback)
+
+    // siren.pp.ua answers again at its next try, at 60 s, then every 11 s: the third good answer, at 82 s, brings it back.
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning))
+    await harness.pass(39)
+    #expect(store.state.source == .fallback)
+    await harness.pass(13)
+    #expect(store.state.source == .primary)
+    #expect(store.state.snapshot == Fixture.siren)
+    await store.send(.stop)
+  }
+
+  @Test
+  func fallbackIsHiddenUntilReleased() async {
+    #expect(!AirAlertsFeature.fallbackIsReleased)
+    #expect(AirAlertsFeature.internetAccess(withFallback: false).hosts.map(\.name) == ["siren.pp.ua"])
+    #expect(AirAlertsFeature.internetAccess(withFallback: true).hosts.map(\.name) == ["siren.pp.ua", "api.alerts.in.ua"])
+
+    // A release that doesn't offer it reads no token and never asks alerts.in.ua, however stale siren.pp.ua is.
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    let store = harness.makeStore { $0.offersFallback = false }
+    await store.send(.start)
+    await harness.pass(120)
+    #expect(harness.tokenReads.value == 0)
+    #expect(harness.requests.value.allSatisfy { $0.request.url.host() == "siren.pp.ua" })
+    await store.send(.stop)
+  }
+
+  @Test
+  func eraseDataDeletesTheToken() async {
+    let deleted = LockIsolated<[String]>([])
+    await withDependencies {
+      $0.keychainClient.delete = { service, account in deleted.withValue { $0.append("\(service) \(account)") } }
+    } operation: {
+      await AirAlertsModule.eraseData()
+    }
+    #expect(deleted.value == ["io.github.ortexisartem.vortex.airalerts alerts.in.ua"])
+  }
+}
