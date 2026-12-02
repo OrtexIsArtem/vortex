@@ -6,7 +6,7 @@ export const ptBr: Copy = {
   meta: {
     title: 'Vortex — App grátis e de código aberto para o notch do Mac',
     description:
-      'Timer, histórico da área de transferência, prateleira de arquivos, tarefas e texto da tela (OCR) e chaves do Claude Code no notch do MacBook. Grátis e offline.',
+      'Timer, histórico da área de transferência, prateleira de arquivos, tarefas e texto da tela (OCR) e chaves do Claude Code no notch do MacBook. Grátis e de código aberto.',
     imageAlt: 'O nome Vortex sob o notch de um MacBook, com rastros de luz entrando em espiral',
   },
   skip: 'Pular para o conteúdo',
@@ -34,7 +34,7 @@ export const ptBr: Copy = {
     ...en.hero,
     eyebrow: 'App grátis e de código\u00a0aberto para o notch do\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     tagline: 'O notch do seu MacBook, trabalhando por você.',
-    lead: 'Um timer, um histórico da área de transferência, uma prateleira para arquivos, tarefas e texto a partir da tela e chaves que o Claude Code usa sem vê-las. Adicione só o que você precisa e organize a Home do seu jeito. Tudo ao alcance do ponteiro, e offline por princípio.',
+    lead: 'Um timer, um histórico da área de transferência, uma prateleira para arquivos, tarefas e texto a partir da tela e chaves que o Claude Code usa sem vê-las. Adicione só o que você precisa e organize a Home do seu jeito. Tudo ao alcance do ponteiro, e online só quando você quiser.',
     download: 'Baixar para Mac',
     star: 'Dar estrela no GitHub',
     note: (version: string) => `Versão ${version} · Grátis · Licença MIT`,
@@ -194,7 +194,7 @@ export const ptBr: Copy = {
     ...en.choose,
     title: 'Só o que você precisa.',
     titleQuiet: 'Escolha seus recursos e mude quando quiser.',
-    body: 'Tudo vem embutido no Vortex e funciona offline. Adicione o que você precisa e remova o resto.',
+    body: 'Tudo vem embutido no Vortex. Adicione o que você precisa e remova o resto. O Vortex só acessa a internet para os recursos que você adiciona e que avisam isso, só nos hosts que eles indicam, e pelos comandos que você permite no Keys.',
     facts: [
       { label: 'Na configuração', text: 'você escolhe seus recursos, com os recomendados já marcados' },
       { label: 'Depois', text: 'adicione ou remova qualquer um em Features, a peça de quebra-cabeça na barra lateral' },
@@ -249,20 +249,20 @@ export const ptBr: Copy = {
     ],
   },
   privacy: {
-    title: 'Offline por princípio.',
-    titleQuiet: 'O Vortex nunca acessa a internet sozinho.',
-    body: 'Sem telemetria, sem busca de atualizações, sem contas. O tráfego de rede vem só dos comandos que o Claude Code executa com as suas chaves, depois da sua autorização.',
+    title: 'Online só quando você quiser.',
+    titleQuiet: 'O Vortex só acessa a internet para os recursos que você adiciona e que avisam isso, só nos hosts que eles indicam, e pelos comandos que você permite no Keys.',
+    body: 'Sem telemetria, sem busca de atualizações, sem contas. Um recurso que acessa a internet indica os hosts na página dele antes de você adicioná-lo.',
     facts: [
       { label: 'Seus dados', text: en.privacy.facts[0].text },
       { label: 'Seus segredos', text: 'suas chaves de início de sessão' },
       { label: 'Reconhecimento de texto', text: 'no seu Mac' },
       { label: 'A única porta aberta', text: 'um servidor MCP para o Claude Code, só neste Mac, com token' },
-      { label: 'A regra', text: 'uma verificação na compilação falha se surgir código de rede fora do módulo Keys' },
+      { label: 'A regra', text: 'uma verificação na compilação falha se surgir código de rede fora dessa porta e de um único cliente, que só acessa os hosts dos recursos que você adicionou' },
       { label: 'Este site', text: 'sem cookies, sem analytics, sem requisições a terceiros' },
     ],
     figure: {
       ...en.privacy.figure,
-      label: 'Nada sai do seu Mac: sem telemetria, sem busca de atualizações, sem contas. O Claude Code acessa o Vortex em 127.0.0.1.',
+      label: 'Sem telemetria, sem busca de atualizações, sem contas: nada disso sai do seu Mac. O Claude Code acessa o Vortex em 127.0.0.1.',
       mac: 'Seu Mac',
       blocked: ['Telemetria', 'Atualizações', 'Contas'],
     },
@@ -326,7 +326,7 @@ export const ptBr: Copy = {
       },
       {
         q: 'O Vortex coleta algum dado?',
-        a: 'Não. Ele nunca acessa a internet sozinho: sem telemetria, sem busca de atualizações, sem contas. Seus dados ficam em `~/Library/Application Support/Vortex` e seus segredos, nas suas chaves de início de sessão.',
+        a: 'Não. Não há telemetria, busca de atualizações nem contas. O Vortex só acessa a internet para os recursos que você adiciona e que avisam isso, só nos hosts que eles indicam, e pelos comandos que você permite no Keys. Seus dados ficam em `~/Library/Application Support/Vortex` e seus segredos, nas suas chaves de início de sessão.',
       },
       {
         q: 'Posso desativar o que não uso?',
@@ -346,7 +346,7 @@ export const ptBr: Copy = {
       },
       {
         q: 'Qual a diferença entre o Vortex e o NotchNook, o Boring Notch e outros apps estilo Dynamic Island?',
-        a: 'O Vortex é pensado para o trabalho: uma prateleira para builds e arquivos, tarefas e texto a partir da tela, chaves para o Claude Code, um timer e histórico da área de transferência. Ele nunca acessa a internet sozinho e é de código aberto, sob a licença MIT. Não tem controles de música nem calendário. [Compare os três lado a lado](../notchnook-alternative/) (em inglês).',
+        a: 'O Vortex é pensado para o trabalho: uma prateleira para builds e arquivos, tarefas e texto a partir da tela, chaves para o Claude Code, um timer e histórico da área de transferência. Ele só acessa a internet quando você quer e é de código aberto, sob a licença MIT. Não tem controles de música nem calendário. [Compare os três lado a lado](../notchnook-alternative/) (em inglês).',
       },
       {
         q: 'Como atualizar o Vortex?',

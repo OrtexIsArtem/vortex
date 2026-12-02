@@ -6,7 +6,7 @@ export const de: Copy = {
   meta: {
     title: 'Vortex – Notch-App für den Mac, kostenlos und Open Source',
     description:
-      'Timer, Zwischenablage-Verlauf, Dateiablage, Aufgaben und Text vom Bildschirm (OCR) und Schlüssel für Claude Code in deiner MacBook-Notch. Kostenlos und offline.',
+      'Timer, Zwischenablage-Verlauf, Dateiablage, Aufgaben und Text vom Bildschirm (OCR) und Schlüssel für Claude Code in deiner MacBook-Notch. Kostenlos und Open Source.',
     imageAlt: 'Der Schriftzug Vortex unter der Notch eines MacBook, in die Lichtstreifen spiralförmig fließen',
   },
   skip: 'Zum Inhalt springen',
@@ -35,7 +35,7 @@ export const de: Copy = {
     eyebrow: 'Kostenlose Open-Source-Notch-App für den\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: 'Vortex',
     tagline: 'Die Notch deines MacBooks, sinnvoll genutzt.',
-    lead: 'Ein Timer, ein Zwischenablage-Verlauf, eine Ablage für Dateien, Aufgaben und Text vom Bildschirm und Schlüssel, die Claude Code nutzen kann, ohne sie zu sehen. Füge nur hinzu, was du brauchst, und ordne „Home“ so an, wie du willst. Griffbereit in der Notch und von Grund auf offline.',
+    lead: 'Ein Timer, ein Zwischenablage-Verlauf, eine Ablage für Dateien, Aufgaben und Text vom Bildschirm und Schlüssel, die Claude Code nutzen kann, ohne sie zu sehen. Füge nur hinzu, was du brauchst, und ordne „Home“ so an, wie du willst. Griffbereit in der Notch und nur online, wenn du es willst.',
     download: 'Download für Mac',
     star: 'Stern auf GitHub',
     note: (version: string) => `Version ${version} · Kostenlos · MIT-Lizenz`,
@@ -196,7 +196,7 @@ export const de: Copy = {
     ...en.choose,
     title: 'Nur, was du brauchst.',
     titleQuiet: 'Wähle deine Funktionen und ändere sie jederzeit.',
-    body: 'Alles ist in Vortex eingebaut und funktioniert offline. Füge hinzu, was du brauchst, und entferne den Rest.',
+    body: 'Alles ist in Vortex eingebaut. Füge hinzu, was du brauchst, und entferne den Rest. Vortex geht nur für Funktionen online, die du hinzufügst und die das angeben, nur zu den Hosts, die sie nennen, und über Befehle, die du in Keys erlaubst.',
     facts: [
       { label: 'Bei der Einrichtung', text: 'wählst du deine Funktionen, die empfohlenen sind schon angehakt' },
       { label: 'Später', text: 'fügst du jede unter „Features“ hinzu oder entfernst sie: das Puzzleteil in der Seitenleiste' },
@@ -247,20 +247,20 @@ export const de: Copy = {
     ],
   },
   privacy: {
-    title: 'Von Grund auf offline.',
-    titleQuiet: 'Vortex geht nie von selbst online.',
-    body: 'Keine Analysedaten, keine Update-Prüfung, keine Konten. Netzwerkverkehr entsteht nur durch Befehle, die Claude Code mit deinen Schlüsseln ausführt, nachdem du sie freigegeben hast.',
+    title: 'Nur online, wenn du es willst.',
+    titleQuiet: 'Vortex geht nur für Funktionen online, die du hinzufügst und die das angeben, nur zu den Hosts, die sie nennen, und über Befehle, die du in Keys erlaubst.',
+    body: 'Keine Analysedaten, keine Update-Prüfung, keine Konten. Eine Funktion, die online geht, nennt ihre Hosts auf ihrer Seite, bevor du sie hinzufügst.',
     facts: [
       { label: 'Deine Daten', text: en.privacy.facts[0].text },
       { label: 'Deine Zugangsdaten', text: 'dein Anmeldeschlüsselbund' },
       { label: 'Texterkennung', text: 'auf deinem Mac' },
       { label: 'Der einzige Zugang', text: 'ein MCP-Server für Claude Code, nur auf diesem Mac, mit Token' },
-      { label: 'Die Regel', text: 'ein Build-Check schlägt fehl, sobald Netzwerkcode außerhalb von Keys auftaucht' },
+      { label: 'Die Regel', text: 'ein Build-Check schlägt fehl, sobald Netzwerkcode außerhalb dieses Zugangs und eines einzigen Clients auftaucht, der nur die Hosts hinzugefügter Funktionen erreicht' },
       { label: 'Diese Website', text: 'keine Cookies, keine Analyse-Tools, keine Anfragen an Dritte' },
     ],
     figure: {
       ...en.privacy.figure,
-      label: 'Nichts verlässt deinen Mac: keine Analysedaten, keine Update-Prüfung, keine Konten. Claude Code erreicht Vortex über 127.0.0.1.',
+      label: 'Keine Analysedaten, keine Update-Prüfung, keine Konten: nichts davon verlässt deinen Mac. Claude Code erreicht Vortex über 127.0.0.1.',
       mac: 'Dein Mac',
       internet: 'Internet',
       blocked: ['Analysedaten', 'Update-Prüfung', 'Konten'],
@@ -324,7 +324,7 @@ export const de: Copy = {
       },
       {
         q: 'Sammelt Vortex Daten?',
-        a: 'Nein. Vortex geht nie von selbst online: keine Analysedaten, keine Update-Prüfung, keine Konten. Deine Daten bleiben in `~/Library/Application Support/Vortex`, deine Zugangsdaten in deinem Anmeldeschlüsselbund.',
+        a: 'Nein. Es gibt keine Analysedaten, keine Update-Prüfung und keine Konten. Vortex geht nur für Funktionen online, die du hinzufügst und die das angeben, nur zu den Hosts, die sie nennen, und über Befehle, die du in Keys erlaubst. Deine Daten bleiben in `~/Library/Application Support/Vortex`, deine Zugangsdaten in deinem Anmeldeschlüsselbund.',
       },
       {
         q: 'Kann ich abschalten, was ich nicht brauche?',
@@ -344,7 +344,7 @@ export const de: Copy = {
       },
       {
         q: 'Was unterscheidet Vortex von NotchNook, Boring Notch und anderen Dynamic-Island-Apps?',
-        a: 'Vortex ist auf die Arbeit ausgelegt: eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, Schlüssel für Claude Code, ein Timer und ein Zwischenablage-Verlauf. Vortex geht nie von selbst online und ist Open Source unter MIT. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
+        a: 'Vortex ist auf die Arbeit ausgelegt: eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, Schlüssel für Claude Code, ein Timer und ein Zwischenablage-Verlauf. Vortex geht nur online, wenn du es willst, und ist Open Source unter MIT. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
       },
       {
         q: 'Wie aktualisiere ich Vortex?',

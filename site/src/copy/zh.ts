@@ -6,7 +6,7 @@ export const zh: Copy = {
   meta: {
     title: 'Vortex：免费开源的 Mac 刘海软件（灵动岛风格）',
     description:
-      'Vortex 把 MacBook 的刘海变成工具箱：计时器、剪贴板历史、文件暂存架、带 OCR 文字识别的截屏任务和屏幕文字复制，以及给 Claude Code 用的密钥。免费开源，离线运行。',
+      'Vortex 把 MacBook 的刘海变成工具箱：计时器、剪贴板历史、文件暂存架、带 OCR 文字识别的截屏任务和屏幕文字复制，以及给 Claude Code 用的密钥。免费开源。',
     imageAlt: 'MacBook 的刘海，光线以螺旋状汇入其中，下方是 Vortex 字标',
   },
   skip: '跳到主要内容',
@@ -35,7 +35,7 @@ export const zh: Copy = {
     eyebrow: '免费开源的 Mac 刘海软件 · macOS 14+ · Apple 芯片',
     wordmark: en.hero.wordmark,
     tagline: '让 MacBook 的刘海派上用场。',
-    lead: '计时器、剪贴板历史、文件暂存架、从屏幕截取的任务和文字，还有 Claude Code 能用却看不到的密钥。只添加你需要的功能，按你的方式布置 Home。悬停即开，天生离线。',
+    lead: '计时器、剪贴板历史、文件暂存架、从屏幕截取的任务和文字，还有 Claude Code 能用却看不到的密钥。只添加你需要的功能，按你的方式布置 Home。悬停即开，只在你允许时联网。',
     download: '下载 Mac 版',
     star: '在 GitHub 上加星标',
     note: (version: string) => `版本 ${version} · 免费 · MIT 许可证`,
@@ -196,7 +196,7 @@ export const zh: Copy = {
     ...en.choose,
     title: '只要你需要的。',
     titleQuiet: '功能由你挑选，随时可以更改。',
-    body: '所有功能都内置在 Vortex 中，离线运行。需要的就添加，不需要的就移除。',
+    body: '所有功能都内置在 Vortex 中。需要的就添加，不需要的就移除。Vortex 只为你添加的、声明要联网的功能联网，只连接它们列出的主机，此外只通过你在 Keys 中允许的命令联网。',
     facts: [
       { label: '设置时', text: '由你挑选功能，推荐的功能已预先勾选' },
       { label: '之后', text: '随时在“Features”（边栏中的拼图图标）里添加或移除任何功能' },
@@ -247,20 +247,20 @@ export const zh: Copy = {
     ],
   },
   privacy: {
-    title: '天生离线。',
-    titleQuiet: 'Vortex 从不自行联网。',
-    body: '没有统计分析，没有更新检查，也没有账户。网络流量只来自 Claude Code 用你的密钥运行的命令，而且要先经过你允许。',
+    title: '只在你允许时联网。',
+    titleQuiet: 'Vortex 只为你添加的、声明要联网的功能联网，只连接它们列出的主机，此外只通过你在 Keys 中允许的命令联网。',
+    body: '没有统计分析，没有更新检查，也没有账户。需要联网的功能会在你添加之前，在它的页面上列出要连接的主机。',
     facts: [
       { label: '你的数据', text: en.privacy.facts[0].text },
       { label: '你的密钥', text: '你的登录钥匙串' },
       { label: '文字识别', text: '在你的 Mac 上完成' },
       { label: '唯一的监听服务', text: '供 Claude Code 使用的 MCP 服务器，仅限本机，需要令牌' },
-      { label: '规则', text: 'Keys 模块之外一旦出现网络代码，构建检查就会失败' },
+      { label: '规则', text: '除了上面的服务器和一个只连接你所添加功能的主机的客户端，其他地方一旦出现网络代码，构建检查就会失败' },
       { label: '本网站', text: '无 Cookie、无统计分析、无第三方请求' },
     ],
     figure: {
       ...en.privacy.figure,
-      label: '没有任何数据离开你的 Mac：没有统计分析，没有更新检查，没有账户。Claude Code 通过 127.0.0.1 访问 Vortex。',
+      label: '没有统计分析，没有更新检查，没有账户，这些都不会离开你的 Mac。Claude Code 通过 127.0.0.1 访问 Vortex。',
       mac: '你的 Mac',
       internet: '互联网',
       blocked: ['统计分析', '更新检查', '账户'],
@@ -324,7 +324,7 @@ export const zh: Copy = {
       },
       {
         q: 'Vortex 会收集数据吗？',
-        a: '不会。它从不自行联网：没有统计分析，没有更新检查，也没有账户。你的数据保存在 `~/Library/Application Support/Vortex`，密钥保存在你的登录钥匙串中。',
+        a: '不会。没有统计分析，没有更新检查，也没有账户。Vortex 只为你添加的、声明要联网的功能联网，只连接它们列出的主机，此外只通过你在 Keys 中允许的命令联网。你的数据保存在 `~/Library/Application Support/Vortex`，密钥保存在你的登录钥匙串中。',
       },
       {
         q: '我能关掉不需要的功能吗？',
@@ -344,7 +344,7 @@ export const zh: Copy = {
       },
       {
         q: 'Vortex 和 NotchNook、Boring Notch 等 Mac 灵动岛应用有什么区别？',
-        a: 'Vortex 围绕工作而设计：存放安装包和文件的暂存架、从屏幕截取的任务和文字、给 Claude Code 用的密钥、计时器和剪贴板历史。它从不自行联网，并以 MIT 许可证开源。它没有音乐控制，也没有日历。另见[三款应用的对比](../notchnook-alternative/)（英文）。',
+        a: 'Vortex 围绕工作而设计：存放安装包和文件的暂存架、从屏幕截取的任务和文字、给 Claude Code 用的密钥、计时器和剪贴板历史。它只在你允许时联网，并以 MIT 许可证开源。它没有音乐控制，也没有日历。另见[三款应用的对比](../notchnook-alternative/)（英文）。',
       },
       {
         q: '如何更新 Vortex？',
