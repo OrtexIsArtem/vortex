@@ -72,15 +72,17 @@ struct ShellSettings: Codable, Equatable, Sendable {
   }
 
   /// Fills `addedFeatures` once. A fresh install gets the recommended and built-in features, not yet chosen; settings
-  /// from a release before the catalog keep every feature that wasn't turned off. Either way the catalog counts all of
-  /// today's features as seen, so none of them is marked new.
+  /// from a release before the catalog, or a file that is missing or unreadable after all, keep every feature that
+  /// wasn't turned off. Neither ever adds a feature that goes online (`internetAccess`): only the user does. Either way
+  /// the catalog counts all of today's features as seen, so none of them is marked new.
   mutating func settleAddedFeatures(all: [FeatureDescriptor], isFreshInstall: Bool) {
     guard addedFeatures == nil else { return }
+    let offline = all.filter { $0.internetAccess == nil }
     if isFreshInstall {
-      addedFeatures = all.filter { $0.isRecommended || $0.isBuiltIn }.map(\.id)
+      addedFeatures = offline.filter { $0.isRecommended || $0.isBuiltIn }.map(\.id)
       featuresChosen = false
     } else {
-      addedFeatures = all.filter { $0.isBuiltIn || !disabledFeatures.contains($0.id) }.map(\.id)
+      addedFeatures = offline.filter { $0.isBuiltIn || !disabledFeatures.contains($0.id) }.map(\.id)
       disabledFeatures = []
     }
     seenFeatures = all.map(\.id)

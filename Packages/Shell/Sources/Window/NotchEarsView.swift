@@ -32,11 +32,11 @@ struct NotchEarsView: View {
       shoulder: hasEars ? VortexMetrics.shoulder : 0
     )
     HStack(spacing: 0) {
-      EarItems(items: model.ears.left)
+      EarItems(items: model.ears.left, tint: model.ears.leftTint)
         .frame(width: model.earWidth)
       Color.clear
         .frame(width: model.notchSize.width)
-      EarItems(items: model.ears.right)
+      EarItems(items: model.ears.right, tint: model.ears.rightTint)
         .frame(width: model.earWidth)
     }
     .frame(height: model.notchSize.height)
@@ -59,6 +59,8 @@ struct NotchEarsView: View {
 
 private struct EarItems: View {
   let items: [NotchIndicator.Item]
+  /// The color of the symbols, as an alert's level; the text keeps the notch's own.
+  let tint: ColorValue?
 
   var body: some View {
     HStack(spacing: EarsMetrics.spacing) {
@@ -68,6 +70,7 @@ private struct EarItems: View {
           Image(systemName: name)
             .font(EarsMetrics.font)
             .frame(width: EarsMetrics.iconWidth)
+            .foregroundStyle(tint?.color ?? VortexColor.notchText)
         case let .text(text):
           Text(verbatim: text)
             .font(EarsMetrics.font)

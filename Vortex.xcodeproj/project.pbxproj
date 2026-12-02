@@ -104,7 +104,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3DE47E8BE5BE0A7A2EB8B4E2 /* Build configuration list for PBXNativeTarget "Vortex" */;
 			buildPhases = (
-				515E87981F9A3BFF58AA4B65 /* Rule: no network outside Secrets */,
+				3D25C6CDA88674B49D6F905A /* Rule: the network only through InternetClient */,
 				E51A05B1913ABB1FAA6EBB24 /* Sources */,
 				4F6440388F4C27DC21DF2BDF /* Resources */,
 				CB542D0FFDA709EBEE26B977 /* Frameworks */,
@@ -173,7 +173,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		515E87981F9A3BFF58AA4B65 /* Rule: no network outside Secrets */ = {
+		3D25C6CDA88674B49D6F905A /* Rule: the network only through InternetClient */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -183,7 +183,7 @@
 			);
 			inputPaths = (
 			);
-			name = "Rule: no network outside Secrets";
+			name = "Rule: the network only through InternetClient";
 			outputFileListPaths = (
 			);
 			outputPaths = (

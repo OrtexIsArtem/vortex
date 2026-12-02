@@ -77,14 +77,14 @@ struct FeaturesPage: View {
 
   /// The permissions the next pages ask for, from what the chosen features and utilities need.
   private var asks: String {
-    store.catalog.entries
+    store.catalog.asked
       .filter { store.statuses[$0.permission] != .notNeeded }
       .map { String(localized: $0.permission.title) }
       .formatted(.list(type: .and, width: .narrow))
   }
 }
 
-/// A feature to check or uncheck: its box, symbol, name and line, and the permissions it needs.
+/// A feature to check or uncheck: its box, symbol, name and line, and the permissions it needs, optional ones aside.
 private struct FeatureChoiceRow: View {
   let feature: FeatureDescriptor
   let isChosen: Bool
@@ -129,8 +129,8 @@ private struct FeatureChoiceRow: View {
             .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        if !feature.permissionNeeds.isEmpty {
-          Text(feature.permissionNeeds.map { String(localized: $0.permission.title) }.formatted(.list(type: .and, width: .narrow)))
+        if !needs.isEmpty {
+          Text(needs.formatted(.list(type: .and, width: .narrow)))
             .font(.system(size: 11))
             .foregroundStyle(VortexColor.tertiaryText)
             .multilineTextAlignment(.trailing)
@@ -144,5 +144,9 @@ private struct FeatureChoiceRow: View {
     .buttonStyle(.plain)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(isChosen ? [.isSelected] : [])
+  }
+
+  private var needs: [String] {
+    feature.permissionNeeds.filter { !$0.isOptional }.map { String(localized: $0.permission.title) }
   }
 }

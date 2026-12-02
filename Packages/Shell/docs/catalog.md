@@ -4,11 +4,11 @@
 - A feature or a utility (`FeatureKind`) runs only once added: its start, views, onboarding step, notch indicator, tab shortcut, utility actions with their shortcuts and its buttons in Home's dock. Of one not added the shell reads only its description.
 - Home is built in: always added and running, safe mode included, never stopped after a crash, never in the catalog or on the Features page.
 - An added feature doesn't run before the user chooses features (a fresh install), while the maintainer pauses it (`suspension`), after a crash stopped it, or in safe mode until started.
-- However what runs changes, a feature that stops gets `setEnabled(false)`, leaves the sidebar, frees its tab shortcut and its utility actions' shortcuts and hides its notch indicator; one that starts gets `setEnabled(true)`.
-- The permissions Vortex asks for come from the added features and utilities, paused ones left out: Accessibility only with keyboard cleaning.
+- However what runs changes, a feature that stops gets `setEnabled(false)`, leaves the sidebar, frees its tab shortcut and its utility actions' shortcuts and hides its notch indicator; one that starts gets `setEnabled(true)`. One that goes online (`internetAccess`) has its hosts allowed in `InternetClient` right before it starts and taken back right after it stops, which cancels its requests in flight: at launch nothing else is allowed.
+- The permissions Vortex asks for come from the added features and utilities, paused ones and optional needs (`isOptional`, which a feature asks for itself) left out: Accessibility only with keyboard cleaning.
 
 ## The onboarding's Features page
-- Right after Welcome, while the onboarding isn't completed: every feature but Home and the paused ones, then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial.
+- Right after Welcome, while the onboarding isn't completed: every feature but Home, the paused ones and those that go online, which the user adds from their catalog page, where it shows the hosts; then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names the permissions the feature needs but the optional ones.
 - The footer counts the checked features and names the permissions the next pages ask for; leaving the page with Next, or closing the onboarding, starts the checked ones.
 
 ## The catalog
@@ -16,18 +16,18 @@
 - The icon has a dot while a feature or a utility is new, stopped after a crash, or waiting in safe mode.
 - Added comes first, in the user's order, then Can add, the recommended ones first, both of features with a tab; an empty section doesn't show, and with nothing to add the catalog says "Everything is added".
 - "Utilities" comes last: every utility, added or not, in the user's order, each a compact row in one card: symbol, name, one line, its badges, and a switch at the end. On, the switch adds it as Add does (saved at once, a trial, the list stays; one with a setup step not done goes to its page); off, it removes it as Remove does, with Undo. A paused utility's switch doesn't move.
-- A card: symbol, name, one line, and the badges Recommended (Can add only), New, Beta, Stopped or Paused; an added card has the yellow dot of a permission that is off.
+- A card: symbol, name, one line, and the badges Recommended (Can add only), New, Beta, its country (`regionLabel`, as "For Ukraine"), Internet (it goes online), Stopped or Paused, on as many lines as they need, the cards of a section as tall as the tallest; an added card has the yellow dot of a permission that is off.
 - Coming into the catalog marks every feature seen; the new ones keep "New" until the user leaves it.
 - In safe mode the banner shows on top with "Start All", and an added card that waits has "Start".
 - A card or a utility's row opens its page; Esc on a page goes back to the list, on the list it closes the window.
 
 ## A feature's page
-- The looping preview without sound, paused while the window is closed (its still with Reduce Motion, read off the main thread with the symbol until it's there; the symbol without either); the details, the permissions it needs, what it keeps and who made it.
-- Not added: Add. Added: Open (none without a tab, where Settings is the primary button), "Add to Home" while none of the feature's widgets is on Home ("✓ On Home" once one is, neither without widgets), Settings (the feature's own page in Settings › Features, hidden while it doesn't run) and Remove. Paused: "Temporarily Unavailable" with the maintainer's reason. Stopped: Try Again and Remove. Waiting in safe mode: Start.
+- The looping preview without sound, paused while the window is closed (its still with Reduce Motion, read off the main thread with the symbol until it's there; the symbol without either); Beta and its country beside its name; the details; what it needs: its permissions, an optional one marked "Optional", and for one that goes online Internet, with what it does there and each host with its note; what it keeps and who made it.
+- Not added: Add, and right above it, for a feature that goes online, "Adding it lets Vortex connect to the internet: <hosts>". Added: Open (none without a tab, where Settings is the primary button), "Add to Home" while none of the feature's widgets is on Home ("✓ On Home" once one is, neither without widgets), Settings (the feature's own page in Settings › Features, hidden while it doesn't run) and Remove. Paused: "Temporarily Unavailable" with the maintainer's reason. Stopped: Try Again and Remove. Waiting in safe mode: Start.
 - Add saves at once, starts the feature on a trial and makes its tab, if it has one, the one the window opens on next; the window stays on the page.
 - "Add to Home" that finds no room keeps the button and shows "No room on Home" and "Remove a widget or choose a smaller size in Home's editor." under the buttons, until the page is left, a widget of the feature gets on Home, or Home has room for it again, as when another widget goes.
 - An added feature whose own setup step isn't done shows that step on its page, under its buttons, which stay where Add was.
-- Once added, a feature's permissions show as on its settings page: one that is off with the yellow mark, its tooltip and "Turn on"; one granted for the next launch with "Works after restart" and "Restart Vortex".
+- Once added, a feature's permissions show as on its settings page: one that is off with the yellow mark, its tooltip and "Turn on", but for an optional one; one granted for the next launch with "Works after restart" and "Restart Vortex".
 - Remove saves at once, stops the feature, leaves its tab and shows "<Name> removed · Undo" for 5 s; a permission page only it asked for closes, the blocking page stays.
 - Files given to Vortex while no running feature takes them open the page of the one that would, with "Add <Name> to keep files"; once it runs it gets them (until Vortex quits).
 - A feature not added that keeps data (rows in the database, its folder or its settings file) shows "Erase Data…", with the size of its folder and settings file when there is one; one that says it keeps nothing (no `keeps`, folder or `eraseNote`), as Screen Text, never does, not even while its Undo shows.
@@ -35,7 +35,7 @@
 ## Erase Data
 - It asks first, in a layer over the window: what the feature keeps, its own note (`eraseNote`), and that Vortex restarts; the window stays open meanwhile and Esc cancels.
 - Confirmed, the feature goes into `pendingErase`, saved at once, and Vortex restarts.
-- At launch, before any feature runs, the list is emptied and saved; then each feature on it that isn't added again loses its tables `<id>_…`, migrations `<id>.…`, `<id>.json`, folder and tab shortcut, and its own `eraseData()` runs, waited for 10 s at most.
+- At launch, before any feature runs, the list is emptied and saved; then each feature on it that isn't added again loses its tables `<id>_…`, migrations `<id>.…`, `<id>.json`, folder and tab shortcut, and its own `eraseData()` runs, waited for 10 s at most. Only then do the features start, those that run by then: one removed meanwhile doesn't start, one added meanwhile starts then.
 - Erase deletes `<id>.json` and the folder only when each is one plain name (letters, digits, spaces, `-`, `_`), and never the shell's own settings, onboarding, permissions or launch file.
 - A crash during an erase doesn't repeat: the list was emptied first.
 

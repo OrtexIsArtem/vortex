@@ -96,7 +96,7 @@ struct OnboardingFeature {
     var lostInUpdate: [Permission] {
       let previous = progress.version ?? Self.earlierVersion
       guard previous != appVersion else { return [] }
-      return catalog.entries.map(\.permission).filter { permission in
+      return catalog.asked.map(\.permission).filter { permission in
         Self.signatureBound.contains(permission) && statuses[permission] == .notGranted
           && grantedVersion(permission) == previous
       }
@@ -176,12 +176,13 @@ struct OnboardingFeature {
     /// The required permissions that read `notGranted`, in the catalog's order.
     var missingRequired: [Permission] { catalog.missingRequired(statuses) }
 
-    /// Every page of this onboarding, in order. A permission macOS doesn't ask for here has no page.
+    /// Every page of this onboarding, in order. A permission macOS doesn't ask for here has no page, nor one only
+    /// optional needs want.
     var pages: [OnboardingPage] {
       var pages: [OnboardingPage] = [.welcome]
       if !choosable.isEmpty { pages.append(.features) }
       pages.append(.basics)
-      pages += catalog.entries.map(\.permission)
+      pages += catalog.asked.map(\.permission)
         .filter { !$0.isGrantedInPlace && statuses[$0] != .notNeeded }
         .map(OnboardingPage.permission)
       pages += steps.map(OnboardingPage.step)
@@ -215,15 +216,16 @@ struct OnboardingFeature {
     func rows(on page: OnboardingPage) -> [Permission] {
       switch page {
       case .basics:
-        catalog.entry(for: .notifications) != nil && statuses[.notifications] != .notNeeded ? [.notifications] : []
+        catalog.asked.contains { $0.permission == .notifications } && statuses[.notifications] != .notNeeded
+          ? [.notifications] : []
       case let .permission(permission): [permission]
       case .welcome, .features, .step, .done: []
       }
     }
 
-    /// One row per needed permission on Done.
+    /// One row per needed permission on Done, optional ones aside.
     var doneRows: [Permission] {
-      catalog.entries.map(\.permission).filter { statuses[$0] != .notNeeded }
+      catalog.asked.map(\.permission).filter { statuses[$0] != .notNeeded }
     }
 
     func rowState(_ permission: Permission) -> PermissionRowState {

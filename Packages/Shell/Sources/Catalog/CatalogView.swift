@@ -8,7 +8,6 @@ import VortexPlatform
 /// removes the utility.
 struct CatalogView: View {
   let store: StoreOf<ShellFeature>
-  private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -19,7 +18,10 @@ struct CatalogView: View {
 
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
-          Text("Everything is built into Vortex and works offline. Add what you need, remove what you don't.", bundle: .module)
+          Text(
+            "Everything is built into Vortex. Add what you need, remove what you don't. Vortex goes online only for features you add that say so, and only to the hosts they list.",
+            bundle: .module
+          )
             .font(.system(size: 12.5))
             .foregroundStyle(VortexColor.tertiaryText)
 
@@ -54,8 +56,9 @@ struct CatalogView: View {
   }
 
   private func section(_ title: Text, count: Int, features: [FeatureDescriptor], isAdded: Bool) -> some View {
-    let rows = features.map { ($0, badges(for: $0, isAdded: isAdded)) }
-    // Cards in a section share one height: taller when one of them has badges.
+    let rows = features.map { ($0, store.state.catalogBadges(for: $0)) }
+    // Cards in a section share one height: taller when one of them has badges, and taller still when its badges take
+    // more lines.
     let height: CGFloat = rows.contains { !$0.1.isEmpty } ? 104 : 84
     return VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 6) {
@@ -63,7 +66,7 @@ struct CatalogView: View {
         Text(verbatim: "\(count)").monospacedDigit().foregroundStyle(VortexColor.tertiaryText)
       }
       .font(.system(size: 12))
-      LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+      CardGrid(minHeight: height) {
         ForEach(rows, id: \.0.id) { feature, badges in
           CatalogCard(
             feature: feature,
@@ -73,7 +76,6 @@ struct CatalogView: View {
           ) {
             store.send(.tabSelected(.catalogPage(feature.id)))
           }
-          .frame(height: height)
         }
       }
     }
@@ -92,7 +94,7 @@ struct CatalogView: View {
           let isAdded = store.state.isAdded(utility)
           UtilityRow(
             feature: utility,
-            badges: badges(for: utility, isAdded: isAdded),
+            badges: store.state.catalogBadges(for: utility),
             warning: isAdded ? store.state.permissionOff(for: utility) : nil,
             isAdded: isAdded,
             switchable: utility.suspension == nil,
@@ -111,19 +113,6 @@ struct CatalogView: View {
     }
   }
 
-  private func badges(for feature: FeatureDescriptor, isAdded: Bool) -> [CatalogBadge] {
-    var badges: [CatalogBadge] = []
-    if !isAdded, feature.isRecommended { badges.append(.recommended) }
-    if store.visitNew.contains(feature.id) { badges.append(.new) }
-    if feature.isBeta { badges.append(.beta) }
-    if feature.suspension != nil {
-      badges.append(.paused)
-    } else if isAdded, store.settings.stoppedFeatures.contains(feature.id) {
-      badges.append(.stopped)
-    }
-    return badges
-  }
-
   /// In safe mode an added feature that waits starts from its card.
   private func startAction(for feature: FeatureDescriptor, isAdded: Bool) -> (() -> Void)? {
     guard isAdded, store.isSafeMode, feature.suspension == nil, !store.settings.stoppedFeatures.contains(feature.id),
@@ -132,3 +121,43 @@ struct CatalogView: View {
     return { store.send(.startFeatureTapped(feature.id)) }
   }
 }
+
+/// The cards of a section, three to a row, all as tall as the tallest of them needs and at least `minHeight`: a
+/// section's cards share one height, however many lines a card's badges take.
+private struct CardGrid: Layout {
+  let minHeight: CGFloat
+  private let columns = 3
+  private let spacing: CGFloat = 10
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.width ?? 0
+    let rows = (subviews.count + columns - 1) / columns
+    let height = cardHeight(subviews, width: width)
+    return CGSize(width: width, height: CGFloat(rows) * height + CGFloat(max(rows - 1, 0)) * spacing)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let size = CGSize(width: columnWidth(bounds.width), height: cardHeight(subviews, width: bounds.width))
+    for (index, card) in subviews.enumerated() {
+      let x = bounds.minX + CGFloat(index % columns) * (size.width + spacing)
+      let y = bounds.minY + CGFloat(index / columns) * (size.height + spacing)
+      card.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+    }
+  }
+
+  private func columnWidth(_ width: CGFloat) -> CGFloat {
+    (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
+  }
+
+  private func cardHeight(_ cards: Subviews, width: CGFloat) -> CGFloat {
+    let proposal = ProposedViewSize(width: columnWidth(width), height: nil)
+    return cards.reduce(minHeight) { max($0, $1.sizeThatFits(proposal).height) }
+  }
+}
+
+#if DEBUG
+  #Preview("A feature that goes online, for one country, in Can add") {
+    CatalogView(store: Store(initialState: ShellFeature.State(features: [.onlinePreview])) { ShellFeature() })
+      .frame(width: 824, height: 388)
+  }
+#endif

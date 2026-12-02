@@ -2,7 +2,12 @@ import AppKit
 import ComposableArchitecture
 import VortexCore
 
-/// App-wide system settings: appearance, interface language, relaunch and quit.
+/// The Mac going to sleep, or waking from it.
+public enum PowerEvent: Equatable, Sendable {
+  case willSleep, didWake
+}
+
+/// App-wide system settings: appearance, interface language, relaunch and quit; the Mac's sleep and wake.
 @DependencyClient
 public struct SystemClient: Sendable {
   public var applyTheme: @Sendable (_ theme: AppTheme) async -> Void
@@ -21,6 +26,8 @@ public struct SystemClient: Sendable {
   /// `relaunch`, with its 10 s limit. `open` without `-n`, so a Vortex that someone else opened meanwhile is not
   /// doubled. Synchronous: it is called while the app terminates.
   public var reopenAfterQuit: @Sendable () -> Void
+  /// Each time the Mac goes to sleep or wakes, from now on: what stops a feature's polling, and refreshes it after.
+  public var powerEvents: @Sendable () -> AsyncStream<PowerEvent> = { .finished }
 }
 
 extension SystemClient: DependencyKey {
@@ -64,6 +71,25 @@ extension SystemClient: DependencyKey {
     },
     reopenAfterQuit: {
       Relaunch.startHelper()
+    },
+    powerEvents: {
+      AsyncStream { continuation in
+        let center = NSWorkspace.shared.notificationCenter
+        let observers = [
+          center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) { _ in
+            continuation.yield(.willSleep)
+          },
+          center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { _ in
+            continuation.yield(.didWake)
+          },
+        ]
+        let tokens = UncheckedSendable(observers)
+        continuation.onTermination = { _ in
+          for token in tokens.value {
+            NSWorkspace.shared.notificationCenter.removeObserver(token)
+          }
+        }
+      }
     }
   )
 

@@ -302,15 +302,16 @@ struct CatalogTests {
   /// Before it is added, none has a mark.
   @Test
   func thePageMarksItsPermissionsAsItsSettingsDoOnceAdded() {
+    let (screen, notifications, accessibility) = (
+      PermissionNeed(.screenRecording, reason: "Reads the screen."),
+      PermissionNeed(.notifications, reason: "Says when it's done."),
+      PermissionNeed(.accessibility, reason: "Types for you.")
+    )
     let tasks = FeatureDescriptor(
       id: "tasks",
       title: "Tasks",
       symbol: "checkmark.square",
-      permissionNeeds: [
-        PermissionNeed(.screenRecording, reason: "Reads the screen."),
-        PermissionNeed(.notifications, reason: "Says when it's done."),
-        PermissionNeed(.accessibility, reason: "Types for you."),
-      ]
+      permissionNeeds: [screen, notifications, accessibility]
     )
     var settings = ShellSettings()
     settings.addedFeatures = ["timer"]
@@ -318,14 +319,23 @@ struct CatalogTests {
     state.$permissionStatuses.withLock {
       $0 = [.screenRecording: .notGranted, .notifications: .grantedAfterRestart, .accessibility: .granted]
     }
-    #expect(state.permissionMark(.screenRecording, onPageOf: "tasks") == nil)
+    #expect(state.permissionMark(screen, onPageOf: "tasks") == nil)
     state.setAdded("tasks", true)
-    #expect(state.permissionMark(.screenRecording, onPageOf: "tasks") == .warning)
-    #expect(state.permissionMark(.notifications, onPageOf: "tasks") == .afterRestart)
-    #expect(state.permissionMark(.accessibility, onPageOf: "tasks") == nil)
+    #expect(state.permissionMark(screen, onPageOf: "tasks") == .warning)
+    #expect(state.permissionMark(notifications, onPageOf: "tasks") == .afterRestart)
+    #expect(state.permissionMark(accessibility, onPageOf: "tasks") == nil)
     // Stopped after a crash, it is still added.
     state.settings.stoppedFeatures = ["tasks"]
-    #expect(state.permissionMark(.screenRecording, onPageOf: "tasks") == .warning)
+    #expect(state.permissionMark(screen, onPageOf: "tasks") == .warning)
+  }
+
+  /// A feature made for one country shows it on its card, after Beta and before Internet, the badge of a feature that
+  /// goes online; a feature made for everyone that never goes online shows neither.
+  @Test
+  func regionLabelShowsAsABadge() {
+    let state = ShellFeature.State(features: [.timer, .alerts], onboarding: .finished)
+    #expect(state.catalogBadges(for: .alerts) == [.beta, .region("For Ukraine"), .internet])
+    #expect(state.catalogBadges(for: .timer) == [])
   }
 
   /// Files given to Vortex while no running feature takes them open the page of the one that would, and wait for it.

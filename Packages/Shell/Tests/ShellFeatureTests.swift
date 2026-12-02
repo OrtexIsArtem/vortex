@@ -89,6 +89,21 @@ struct ShellFeatureTests {
     homeWidgets: [HomeWidgetInfo] = [],
     _ change: ((inout ShellFeature.State) -> Void)? = nil
   ) async -> TestStoreTask {
+    let names = prepareLaunch(store)
+    let task = await store.send(.task) {
+      $0.isErasing = true
+      change?(&$0)
+    }
+    await store.receive(\.erased) { $0.isErasing = false }
+    await store.receive(\.launchAtLoginStatusLoaded)
+    await store.receive(\.onboarding.systemSettingsNamesLoaded) { $0.onboarding.settingsNames = names }
+    await store.receive(\.started) { $0.isStarted = true }
+    await store.receive(\.homeWidgetsLoaded) { $0.homeWidgets = homeWidgets }
+    return task
+  }
+
+  /// Every system listener of the launch's `.task` ending at once; returns the names it reads of System Settings.
+  func prepareLaunch(_ store: TestStoreOf<ShellFeature>) -> SystemSettingsNames {
     let names = SystemSettingsNames(privacyAndSecurity: "Privacy & Security", accessibility: "Accessibility")
     store.dependencies.windowClient.events = { .finished }
     store.dependencies.systemClient.applyTheme = { _ in }
@@ -98,12 +113,7 @@ struct ShellFeatureTests {
     store.dependencies.activeAppClient.activations = { .finished }
     store.dependencies.activeAppClient.terminations = { .finished }
     store.dependencies.systemSettingsNamesClient.names = { names }
-    let task = await store.send(.task, assert: change)
-    await store.receive(\.launchAtLoginStatusLoaded)
-    await store.receive(\.onboarding.systemSettingsNamesLoaded) { $0.onboarding.settingsNames = names }
-    await store.receive(\.started) { $0.isStarted = true }
-    await store.receive(\.homeWidgetsLoaded) { $0.homeWidgets = homeWidgets }
-    return task
+    return names
   }
 
   /// Opens by hovering the notch for the default delay.
@@ -811,7 +821,8 @@ struct ShellFeatureTests {
     store.dependencies.activeAppClient.terminations = { .finished }
     store.dependencies.systemSettingsNamesClient.names = { names }
 
-    await store.send(.task)
+    await store.send(.task) { $0.isErasing = true }
+    await store.receive(\.erased) { $0.isErasing = false }
     await store.receive(\.launchAtLoginStatusLoaded) { $0.launchAtLogin = .enabled }
     await store.receive(\.onboarding.systemSettingsNamesLoaded) { $0.onboarding.settingsNames = names }
     await store.receive(\.started) { $0.isStarted = true }

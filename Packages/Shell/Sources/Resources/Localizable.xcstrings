@@ -100,6 +100,17 @@
         }
       }
     },
+    "Adding it lets Vortex connect to the internet: %@" : {
+      "comment" : "A feature's page in the catalog, right above Add: the hosts the feature reaches, such as siren.pp.ua",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додавши її, ви дозволите Vortex підключатися до інтернету: %@"
+          }
+        }
+      }
+    },
     "Allow notifications" : {
       "localizations" : {
         "uk" : {
@@ -306,6 +317,28 @@
         }
       }
     },
+    "Connects to %@ · last request at %@" : {
+      "comment" : "Settings › Features, a feature that goes online: its hosts, then the time of its last request",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підключається до %@ · останній запит о %@"
+          }
+        }
+      }
+    },
+    "Connects to %@ · no requests yet" : {
+      "comment" : "Settings › Features, a feature that goes online: its hosts, before its first request",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підключається до %@ · запитів ще не було"
+          }
+        }
+      }
+    },
     "Continue setup" : {
       "localizations" : {
         "uk" : {
@@ -436,13 +469,13 @@
         }
       }
     },
-    "Everything is built into Vortex and works offline. Add what you need, remove what you don't." : {
+    "Everything is built into Vortex. Add what you need, remove what you don't. Vortex goes online only for features you add that say so, and only to the hosts they list." : {
       "comment" : "Catalog: the line under its title",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Усе вбудовано у Vortex і працює без мережі. Додайте потрібне, приберіть зайве."
+            "value" : "Усе вбудовано у Vortex. Додайте потрібне, приберіть зайве. Vortex виходить в інтернет лише для доданих вами функцій, які про це кажуть, і лише за адресами, які вони вказують."
           }
         }
       }
@@ -537,6 +570,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Якщо перемикач уже ввімкнено, вимкніть і ввімкніть його знову."
+          }
+        }
+      }
+    },
+    "Internet" : {
+      "comment" : "A feature that goes online: its catalog badge, and the row among its needs and on its page in Settings › Features",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Інтернет"
           }
         }
       }
@@ -853,13 +897,13 @@
         }
       }
     },
-    "Opens the latest release in your browser. Vortex itself never goes online." : {
+    "Opens the latest release in your browser. Vortex itself goes online only for features you add that say so." : {
       "comment" : "Settings › General: caption under Version, about the Check for Updates button",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Відкриває останній випуск у браузері. Сам Vortex в інтернет не виходить."
+            "value" : "Відкриває останній випуск у браузері. Сам Vortex виходить в інтернет лише для доданих вами функцій, які про це кажуть."
           }
         }
       }

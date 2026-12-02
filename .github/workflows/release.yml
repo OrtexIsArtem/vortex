@@ -51,6 +51,7 @@ jobs:
           fi
           kill "$pid"; sleep 2; kill -9 "$pid" 2>/dev/null || true
       - name: Third-party notices
+        # The packages' licenses, then what a feature bundles of others' data: its ATTRIBUTION.txt files, such as a map's.
         run: |
           {
             echo "Vortex includes the following open-source software, under the licenses below."
@@ -59,6 +60,10 @@ jobs:
               [ -n "$license" ] || continue
               printf '\n==== %s ====\n\n' "$(basename "$dir")"
               cat "$dir$license"
+            done
+            for file in $(find Packages/Features -path '*/Sources/Resources/*' -name ATTRIBUTION.txt | sort); do
+              printf '\n==== %s ====\n\n' "$(echo "$file" | cut -d/ -f3)"
+              cat "$file"
             done
           } > THIRD-PARTY-NOTICES.txt
       - name: Zip

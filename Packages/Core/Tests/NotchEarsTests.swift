@@ -93,6 +93,20 @@ struct NotchEarsTests {
     #expect(NotchEars().leftFeature == nil)
   }
 
+  /// Each ear draws its symbols in its own indicator's tint, as an alert's level; one indicator tints both, and an
+  /// indicator without a tint leaves its ear as it always was.
+  @Test
+  func earsDrawSymbolsInTheIndicatorsTint() {
+    let red = ColorValue(hex: 0xE5484D)
+    let alert = NotchIndicator(leading: [.symbol("megaphone.fill")], trailing: [.text("14 min")], priority: 25, tint: red)
+    let one = NotchEars(indicators: ["airalerts": alert])
+    #expect(one.leftTint == red && one.rightTint == red)
+    let two = NotchEars(indicators: ["airalerts": alert, "timer": timer])
+    #expect(two.leftFeature == "airalerts" && two.leftTint == red)
+    #expect(two.rightFeature == "timer" && two.rightTint == nil)
+    #expect(NotchEars(indicators: ["timer": timer]).leftTint == nil)
+  }
+
   @Test
   func aPointOnAnEarBelongsToItsFeature() {
     let ears = NotchEars(left: [.text("8:42")], right: [.text("2")], leftFeature: "timer", rightFeature: "shelf")

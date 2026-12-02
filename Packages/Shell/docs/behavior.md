@@ -38,7 +38,7 @@
 
 ## Sidebar, features and permissions
 - The sidebar shows running features with a tab in the user's order; the catalog and Settings stay at the bottom, and the feature icons scroll when there are more than fit.
-- A yellow dot on a feature's icon while a permission it needs reads `notGranted`: decoration with the tooltip "<Permission> is off"; a click on it, as on the icon, opens the tab. None before the first read, for ↻, or on Home and Settings.
+- A yellow dot on a feature's icon while a permission it needs reads `notGranted`: decoration with the tooltip "<Permission> is off"; a click on it, as on the icon, opens the tab. None before the first read, for ↻, for an optional need (`isOptional`), or on Home and Settings.
 - Dropping a feature's icon onto another moves it to that place; other drags are refused.
 - Which features run, and how they are added and removed: catalog.md. At launch only running features start; nothing of the others runs, not even a stop.
 - Permission statuses are read at launch, then again on macOS's change signal, when any app becomes active and each time the window opens.
@@ -49,12 +49,12 @@
 ## Settings
 - Settings › Features lists the running features in sidebar order, then the running utilities under "Utilities", each a row with its symbol, name and a chevron; with none, "Features you add with settings show them here".
 - A row there has the yellow dot of the feature's sidebar icon, by the same rule and with the same tooltip; a click on it opens the page, as on the row.
-- A row opens the feature's page: "‹ Features", its name, the shortcut that opens Vortex on its tab, or a utility's shortcuts of its actions, each captioned with what it does, then its own settings with their permission rows; "‹ Features" and Esc go back to the list.
+- A row opens the feature's page: "‹ Features", its name, the shortcut that opens Vortex on its tab, or a utility's shortcuts of its actions, each captioned with what it does, then its own settings with their permission rows, and last, for a feature that goes online, Internet: its hosts and its last request's time, read as the page shows (`InternetClient.recent`); "‹ Features" and Esc go back to the list.
 - Settings remembers the open page while the app runs, as it remembers the segment; once that feature stops running, the list shows.
 - Choosing another language asks for a relaunch; Restart relaunches Vortex. If Vortex hasn't quit within about 10 s, it isn't opened again.
 - The menu bar icon cannot be hidden while a display without a notch is connected or while neither hover nor click opens Vortex; on displays without a notch the indicators appear next to it as text.
-- When an indicator asks for it, the closed notch flashes in the color it gives: a glow spreading past the notch, behind the ears, blinking twice; over the window while it is open.
+- When an indicator asks for it, the closed notch flashes in the color it gives: a glow spreading past the notch, behind the ears, blinking twice; over the window while it is open. The ears draw an indicator's symbols in its `tint`, if it gives one; text keeps the notch's color.
 - An indicator's alarm flashes the notch, one flash after another, until the pointer comes or moves over the notch or the window opens; with the window open already it flashes three times and counts as seen; with no notch on any display it waits for one.
 - "Open at login" shows what the system decided; when the system wants approval, the caption names General › Login Items & Extensions and "Open System Settings" opens it. Nothing registers it at launch: the onboarding's Basics applies the switch (onboarding.md).
-- Settings › General has Quit, so Vortex can be quit even with the menu bar icon hidden, and the version (the short one, as 0.1.2); "Check for Updates" opens https://github.com/OrtexIsArtem/vortex/releases/latest in the default browser, and Vortex itself makes no network request.
+- Settings › General has Quit, so Vortex can be quit even with the menu bar icon hidden, and the version (the short one, as 0.1.2); "Check for Updates" opens https://github.com/OrtexIsArtem/vortex/releases/latest in the default browser, which goes online for it, not Vortex.
 - Settings are written 0.4 s after the last change and when the app quits; adding, removing, Try Again and Erase Data write them at once.

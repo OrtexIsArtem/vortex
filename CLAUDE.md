@@ -4,7 +4,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
 
 ## Stack
 - Swift 6 language mode with strict concurrency. SwiftUI and The Composable Architecture 1.x, pinned; don't move to 2.0 until it is stable.
-- macOS 14+, Apple silicon only. Offline by design: no analytics, no auto-updates, no network.
+- macOS 14+, Apple silicon only. No analytics, no auto-updates. Vortex goes online only for features you add that say so, and only to the hosts they list.
 - XcodeGen: project.yml is the source of truth for Vortex.xcodeproj. Never hand-edit the .xcodeproj. Change project.yml, run `make project`, and commit both.
 - Signing comes from Config/Local.xcconfig, which git ignores. Never commit a team ID.
 - All modules live in the local package Packages/ (VortexKit, see Packages/Package.swift).
@@ -14,7 +14,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
 - `make build`: compile the app without signing, into build/ and as `io.github.ortexisartem.vortex.check`, so it never replaces the signed app.
 - `make test`: run the package tests.
 - `make install`: build a release, put it in /Applications and open it. It's for daily use, because a debug run from Xcode ends when the Mac sleeps. It replaces the user's running Vortex, so never run it unless asked.
-- `make check`: allows network APIs only in Secrets, and processes only in Platform's CommandClient and SystemClient. It also runs as a build phase.
+- `make check`: allows network APIs only in Platform's InternetClient and Keys' MCP server, and processes only in Platform's CommandClient and SystemClient. It also runs as a build phase.
 - `make hooks`: run `make check` and the package tests before every push.
 - `scripts/strings.py <Localizable.xcstrings> <entries.json>`: add keys with their uk translations to a String Catalog.
 - QA mode (`--qa <name>`, `scripts/qa`) runs an isolated debug copy. See App/docs/README.md. Never drive or relaunch the user's own running Vortex.
@@ -29,7 +29,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
 
    Removing a feature means deleting its folder and those lines; everything else must still build.
 4. If nobody fulfils a contract, the caller hides the control.
-5. System APIs go only through clients in VortexPlatform, so every feature can be tested with substituted clients. That covers the pasteboard, screenshots, files, Keychain, hotkeys and permissions.
+5. System APIs go only through clients in VortexPlatform, so every feature can be tested with substituted clients. That covers the pasteboard, screenshots, files, Keychain, hotkeys, permissions and the internet.
 6. The notch window and the menu bar icon belong to the shell; features never open or close the window. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)` from its reducer.
 7. A feature asks for a macOS permission only through `PermissionPage`, and declares what it needs in `permissionNeeds`.
 8. A feature starts and stops its background work in `FeatureModule.setEnabled`. Its tab stays mounted while the window is closed, so work that should run only while visible goes into `.task(id: isWindowOpen)`.
