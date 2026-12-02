@@ -3,7 +3,7 @@ import Foundation
 import VortexCore
 
 /// What the person chose: the region, its operator and their queue, and whether the notch and a notification warn of
-/// outages. Stored as JSON; an unreadable key is not chosen, or off.
+/// outages; with them, the last outage warned of. Stored as JSON; an unreadable key is not chosen, or off.
 struct OutagesSettings: Codable, Equatable, Sendable {
   /// `Region.id`.
   var region: String?
@@ -15,9 +15,11 @@ struct OutagesSettings: Codable, Equatable, Sendable {
   var showsInNotch = false
   /// A notification ten minutes before an outage.
   var notifies = false
+  /// The start of the last outage warned of: one warning each, a relaunch included.
+  var warnedOutage: Date?
 
   private enum CodingKeys: String, CodingKey {
-    case region, operatorID = "operator", queue, showsInNotch, notifies
+    case region, operatorID = "operator", queue, showsInNotch, notifies, warnedOutage
   }
 
   init() {}
@@ -29,6 +31,7 @@ struct OutagesSettings: Codable, Equatable, Sendable {
     queue = try? container.decodeIfPresent(String.self, forKey: .queue)
     showsInNotch = (try? container.decodeIfPresent(Bool.self, forKey: .showsInNotch)) ?? false
     notifies = (try? container.decodeIfPresent(Bool.self, forKey: .notifies)) ?? false
+    warnedOutage = try? container.decodeIfPresent(Date.self, forKey: .warnedOutage)
   }
 }
 

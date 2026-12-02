@@ -108,12 +108,13 @@ struct OutagesFeatureTests {
 
   @Test
   func brokenSettingsKeysAreNotChosen() throws {
-    let json = #"{"region": 5, "operator": "poltavaoblenergo", "showsInNotch": "yes"}"#
+    let json = #"{"region": 5, "operator": "poltavaoblenergo", "showsInNotch": "yes", "warnedOutage": "soon"}"#
     let settings = try JSONDecoder().decode(OutagesSettings.self, from: Data(json.utf8))
     #expect(settings.region == nil)
     #expect(settings.operatorID == "poltavaoblenergo")
     #expect(settings.queue == nil)
     #expect(!settings.showsInNotch && !settings.notifies)
+    #expect(settings.warnedOutage == nil)
   }
 
   /// The widget follows Home's rules: at most two widgets, each with one to three sizes, ids that start with the

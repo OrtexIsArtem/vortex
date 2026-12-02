@@ -73,6 +73,27 @@ struct OutagesWarningTests {
     await harness.store.send(.stop)
   }
 
+  /// One warning per outage, a relaunch included: the outage warned of is kept with the settings, so a relaunch in the
+  /// ten minutes before it neither notifies nor flashes again.
+  @Test
+  func aRelaunchDoesntWarnAgain() async throws {
+    let first = try harness(notch: true, notify: true)
+    await first.start()
+    // 17:50, ten minutes before the 18:00 outage.
+    await first.pass(minutes: 5 * 60 + 30)
+    #expect(first.posted.value.count == 1)
+    await first.store.send(.stop)
+
+    // Relaunched at 17:52, on the same settings and saved answers.
+    let relaunched = try harness(notch: true, notify: true)
+    relaunched.files.setValue(first.files.value)
+    relaunched.now.setValue(first.now.value + 2 * 60)
+    await relaunched.start()
+    #expect(relaunched.posted.value.isEmpty)
+    #expect(relaunched.store.state.flashes == 0)
+    await relaunched.store.send(.stop)
+  }
+
   /// A maybe right after power on gets no warning; the outage after it does, once.
   @Test
   func aMaybeBeforeAnOutageWarnsOnlyOfTheOutage() async throws {

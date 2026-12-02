@@ -49,8 +49,6 @@ struct OutagesFeature: Sendable {
     var now = Date.distantPast
     /// The Mac reads Kyiv's time; if not, the times say they are Kyiv's.
     var readsKyivTime = true
-    /// The start of the last outage warned of: one warning each.
-    var warnedOutage: Date?
     /// Grows by one at each warning while the notch shows the schedule: the notch flashes once.
     var flashes = 0
 
@@ -406,8 +404,8 @@ struct OutagesFeature: Sendable {
   private func clockMoved(_ state: inout State) -> Effect<Action> {
     state.now = now
     state.readsKyivTime = state.now.readsKyivTime(in: timeZone)
-    guard let outage = state.upcomingOutage, outage.start != state.warnedOutage else { return .none }
-    state.warnedOutage = outage.start
+    guard let outage = state.upcomingOutage, outage.start != state.settings.warnedOutage else { return .none }
+    state.$settings.withLock { $0.warnedOutage = outage.start }
     if state.settings.showsInNotch { state.flashes += 1 }
     guard state.settings.notifies, let queue = state.queue, let scheme = state.chosenOperator?.queues else { return .none }
     let title = String(

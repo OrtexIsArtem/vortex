@@ -50,7 +50,7 @@
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.
-- A notification `outages.off` 10 minutes before each off, once each, never before a maybe.
+- A notification `outages.off` 10 minutes before each off, once each, a relaunch included, never before a maybe.
 - Turning notifications on opens their permission page unless macOS already allows them.
 
 ## QA
