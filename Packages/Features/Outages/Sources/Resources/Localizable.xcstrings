@@ -164,12 +164,12 @@
         }
       }
     },
-    "Choose your queue. Don't know it? The operator's page finds it by your address." : {
+    "Choose your queue. Don't know it? Find it on the operator's page." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Оберіть свою чергу. Не знаєте її? Сторінка оператора знайде її за вашою адресою."
+            "value" : "Оберіть свою чергу. Не знаєте її? Дізнайтеся на сторінці оператора."
           }
         }
       }
@@ -265,13 +265,13 @@
         }
       }
     },
-    "Find Your Queue by Address…" : {
+    "Find Your Queue on the Operator's Page…" : {
       "comment" : "The last item of the queue's menu: opens the operator's page",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Дізнатися чергу за адресою…"
+            "value" : "Дізнатися чергу на сторінці оператора…"
           }
         }
       }
@@ -308,12 +308,12 @@
         }
       }
     },
-    "Its menu opens the operator's page, which finds your queue by your address." : {
+    "Its menu opens the operator's page, where you can find your queue." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Її меню відкриває сторінку оператора, яка знаходить чергу за вашою адресою."
+            "value" : "Її меню відкриває сторінку оператора, де можна дізнатися чергу."
           }
         }
       }
@@ -617,12 +617,12 @@
         }
       }
     },
-    "Opens the operator's page, which finds your queue by your address" : {
+    "Opens the operator's page, where you can find your queue" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Відкриває сторінку оператора, яка знаходить чергу за адресою"
+            "value" : "Відкриває сторінку оператора, де можна дізнатися чергу"
           }
         }
       }

@@ -25,7 +25,7 @@ struct OutagesSettingsView: View {
       if store.chosenOperator != nil {
         SettingsRow(
           title: Text("Queue", bundle: .module),
-          caption: Text("Its menu opens the operator's page, which finds your queue by your address.", bundle: .module)
+          caption: Text("Its menu opens the operator's page, where you can find your queue.", bundle: .module)
         ) {
           QueueMenu(store: store)
         }

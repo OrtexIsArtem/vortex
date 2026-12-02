@@ -87,7 +87,7 @@ struct OutagesView: View {
     } else if store.chosenOperator == nil {
       Text("Choose your operator.", bundle: .module)
     } else if store.settings.queue == nil {
-      Text("Choose your queue. Don't know it? The operator's page finds it by your address.", bundle: .module)
+      Text("Choose your queue. Don't know it? Find it on the operator's page.", bundle: .module)
     } else {
       nil
     }

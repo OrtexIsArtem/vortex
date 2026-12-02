@@ -49,7 +49,7 @@ struct OperatorPicker: View {
   }
 }
 
-/// The queue, as the operator numbers its queues, and at the menu's end the operator's page that finds it by address.
+/// The queue, as the operator numbers its queues, and at the menu's end the operator's page where one finds it.
 /// A saved queue the operator no longer has isn't offered.
 struct QueueMenu: View {
   let store: StoreOf<OutagesFeature>
@@ -71,7 +71,7 @@ struct QueueMenu: View {
         Button {
           store.send(.linkTapped(chosenOperator.queueLookup))
         } label: {
-          Text("Find Your Queue by Address…", bundle: .module)
+          Text("Find Your Queue on the Operator's Page…", bundle: .module)
         }
       } label: {
         if let queue {
@@ -85,7 +85,7 @@ struct QueueMenu: View {
   }
 }
 
-/// The operator's page that finds one's queue by address, in the browser.
+/// The operator's page where one finds one's queue, in the browser.
 struct QueueLookupButton: View {
   let store: StoreOf<OutagesFeature>
 
@@ -100,6 +100,6 @@ struct QueueLookupButton: View {
       }
     }
     .buttonStyle(.quietCapsule)
-    .help(Text("Opens the operator's page, which finds your queue by your address", bundle: .module))
+    .help(Text("Opens the operator's page, where you can find your queue", bundle: .module))
   }
 }
