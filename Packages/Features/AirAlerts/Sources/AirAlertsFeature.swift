@@ -300,15 +300,10 @@ struct AirAlertsFeature: Sendable {
         return .none
 
       case let .tokenRead(token):
-        let before = state.source
-        state.token = token
-        state.tokenProblem = nil
-        // A siren.pp.ua already stale hands over at once; else the token is checked in 15 minutes.
-        state.sources.update(at: elapsedTime(), hasToken: state.hasUsableToken)
-        let check: Effect<Action> = token == nil || state.source == .fallback
-          ? .none
-          : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
-        return .merge(sourceChanged(from: before, at: elapsedTime(), &state), check)
+        let used = use(token: token, &state)
+        // Checked in 15 minutes, unless alerts.in.ua stands in already.
+        guard token != nil, state.source == .primary else { return used }
+        return .merge(used, after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck))
 
       case .tokenUnreadable:
         state.tokenProblem = .unreadable
@@ -450,22 +445,14 @@ struct AirAlertsFeature: Sendable {
         }
 
       case let .tokenSaved(token):
-        let before = state.source
-        state.token = token
-        state.tokenProblem = nil
-        // A siren.pp.ua already stale hands over at once; else the new token is checked now, then every 15 minutes.
-        state.sources.update(at: elapsedTime(), hasToken: state.hasUsableToken)
-        return .merge(sourceChanged(from: before, at: elapsedTime(), &state), .send(.checkToken))
+        // Checked at once, then every 15 minutes.
+        return .merge(use(token: token, &state), .send(.checkToken))
 
       case .tokenRemoveTapped:
-        let before = state.source
-        state.token = nil
-        state.tokenProblem = nil
-        state.sources.update(at: elapsedTime(), hasToken: false)
         return .merge(
           .run { _ in await keychain.delete(Self.tokenService, Self.tokenAccount) },
           .cancel(id: CancelID.tokenCheck),
-          sourceChanged(from: before, at: elapsedTime(), &state)
+          use(token: nil, &state)
         )
 
       case .tryTokenAgainTapped:
@@ -684,6 +671,16 @@ struct AirAlertsFeature: Sendable {
   private func post(_ id: String, _ title: String, _ body: String, _ state: State) -> Effect<Action> {
     guard state.settings.notifies else { return .none }
     return .run { _ in await notifications.post(id, title, body, []) }
+  }
+
+  /// The token from now on, read at the start, saved or removed, with no problem known yet: a siren.pp.ua already stale
+  /// hands over to alerts.in.ua at once.
+  private func use(token: String?, _ state: inout State) -> Effect<Action> {
+    let before = state.source
+    state.token = token
+    state.tokenProblem = nil
+    state.sources.update(at: elapsedTime(), hasToken: state.hasUsableToken)
+    return sourceChanged(from: before, at: elapsedTime(), &state)
   }
 
   /// Asks again after a pause, for sleep or because nothing showed the alerts, while something shows them: siren.pp.ua

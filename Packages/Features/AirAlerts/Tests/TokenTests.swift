@@ -54,6 +54,33 @@ struct TokenTests {
     await store.send(.stop)
   }
 
+  /// A token saved in the settings is checked at once; removed, it leaves the keychain and alerts.in.ua at once, and
+  /// siren.pp.ua serves alone.
+  @Test
+  func aSavedTokenIsCheckedAtOnceAndARemovedOneHandsBack() async throws {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    harness.answer(Harness.tokenCheck, .answer(InternetResponse(status: 200, body: Data("NNNN".utf8))))
+    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: try Fixture.data("alerts-in-ua-active.json"))))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await store.send(.tokenSaveTapped(" t0k3n\n"))
+    await store.receive(\.tokenSaved)
+    #expect((try? harness.token.value.get()) == "t0k3n")
+    #expect(harness.times(Harness.tokenCheck) == [0])
+
+    // siren.pp.ua is stale 30 s on: alerts.in.ua stands in, until the token is removed.
+    await harness.pass(31)
+    #expect(store.state.source == .fallback)
+    await store.send(.tokenRemoveTapped)
+    #expect(store.state.source == .primary)
+    await harness.pass(60)
+    #expect((try? harness.token.value.get()) == .some(nil))
+    #expect(harness.requests(to: Harness.fallback).count == 1)
+    await store.send(.stop)
+  }
+
   @Test
   func fallbackPollsEvery20sWithIfModifiedSinceAndTheToken() async {
     let harness = Harness()

@@ -14,7 +14,7 @@ extension AirLevel {
 
   var color: Color { colorValue.color }
 
-  /// "Red level", for a notification.
+  /// "Red level": in a notification, and in the hromada's status.
   var name: String {
     switch self {
     case .red: String(localized: "Red level", bundle: .module)
@@ -59,7 +59,7 @@ struct AlertIcon: View {
 
   var body: some View {
     ZStack {
-      Circle().fill(level?.color ?? VortexColor.track)
+      Circle().fill(state.level?.color ?? VortexColor.track)
       Image(systemName: state == .unknown ? "questionmark" : "megaphone.fill")
         .font(.system(size: size * 0.42, weight: .semibold))
         .foregroundStyle(glyph)
@@ -68,13 +68,9 @@ struct AlertIcon: View {
     .accessibilityHidden(true)
   }
 
-  private var level: AirLevel? {
-    if case let .alert(level) = state { level } else { nil }
-  }
-
   /// Dark on yellow and red, light on the darker red, quiet on grey.
   private var glyph: Color {
-    switch level {
+    switch state.level {
     case .yellow?, .red?: Color.black.opacity(0.75)
     case .longRunning?: Color.white.opacity(0.85)
     case nil: VortexColor.secondaryText
@@ -96,11 +92,7 @@ extension PlaceStatus {
   /// without an alert.
   func detail(reading: Freshness.Reading, now: Date) -> Text? {
     guard case let .alert(level) = air else { return nil }
-    var detail = switch level {
-    case .red: Text("Red level", bundle: .module)
-    case .yellow: Text("Yellow level", bundle: .module)
-    case .longRunning: Text("A day or more", bundle: .module)
-    }
+    var detail = Text(verbatim: level.name)
     if let since, level != .longRunning {
       detail = detail + Text(verbatim: " · ") + Text(Duration.since(since, now: now), format: .alertDuration())
     }
