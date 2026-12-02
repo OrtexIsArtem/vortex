@@ -18,7 +18,8 @@
     /// - `refresh`: a round now, against `sim internet`'s answers;
     /// - `press=turnOn|restart`: the notifications row on the settings page.
     /// The state section `outages` has the choice, the source in use, the days shown, the next change and the notch;
-    /// the windows `outages` (the tab) and `outages-settings` draw them.
+    /// the windows `outages` (the tab) and `outages-settings` draw them, off every display, as a closed window does:
+    /// kept for the next snapshot, they never count as on screen, so a snapshot asks for no round.
     static func registerQACommands() {
       guard QA.isActive, !isRegistered else { return }
       isRegistered = true
@@ -69,7 +70,6 @@
             .font(.system(size: 13))
             .foregroundStyle(VortexColor.primaryText)
             .background(VortexColor.windowBackground)
-            .environment(\.isWindowOpen, true)
         )
         windows[id] = window
         return window
