@@ -8,9 +8,10 @@ enum Polling {
   /// siren.pp.ua: every 10 s, and up to 2 s more, so Macs don't ask in step.
   static let primaryEvery = Duration.seconds(10)
   static let jitterMilliseconds = 0...2000
-  /// alerts.in.ua, only while it stands in: every 20 s.
+  /// alerts.in.ua, only while it stands in: every 20 s, and 10 minutes after a 429 without Retry-After.
   static let fallbackEvery = Duration.seconds(20)
-  /// Errors double the wait, up to a minute.
+  static let fallbackTooMany = Duration.seconds(10 * 60)
+  /// Errors double the wait, up to a minute; siren.pp.ua's 429 without Retry-After waits that minute.
   static let longestWait = Duration.seconds(60)
   /// After a wake, the first request.
   static let afterWake = Duration.seconds(3)
@@ -23,12 +24,9 @@ enum Polling {
     min(every * (1 << min(failures, 6)), longestWait)
   }
 
-  /// What a 429 asks: its Retry-After in seconds, or a minute when it gives none.
-  static func retryAfter(_ response: InternetResponse) -> Duration {
-    guard let seconds = response.header("Retry-After").flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) else {
-      return longestWait
-    }
-    return .seconds(max(seconds, 0))
+  /// What a 429 asks: its Retry-After in seconds; nil when it gives none.
+  static func retryAfter(_ response: InternetResponse) -> Duration? {
+    response.header("Retry-After").flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }.map { .seconds(max($0, 0)) }
   }
 
   /// How old siren.pp.ua says its snapshot was when it answered (`X-Snapshot-Age`, in seconds), as it does in every

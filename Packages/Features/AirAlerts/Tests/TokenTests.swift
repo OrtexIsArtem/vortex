@@ -115,6 +115,52 @@ struct TokenTests {
     await store.send(.stop)
   }
 
+  /// alerts.in.ua refuses the token, with a 401 or a 403: it is sent no more, neither checked nor used to stand in, until
+  /// another is saved or the next start.
+  @Test
+  func aRefusedTokenIsSentNoMore() async {
+    // The check while siren.pp.ua serves, at 15 min, is refused: none follows.
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
+    harness.answer(Harness.tokenCheck, .answer(InternetResponse(status: 401)))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(31 * 60)
+    #expect(store.state.tokenProblem == .refused)
+    #expect(harness.times(Harness.tokenCheck).count == 1)
+    await store.send(.stop)
+
+    // alerts.in.ua, standing in, answers 403: siren.pp.ua is back on its own, and alerts.in.ua isn't asked again.
+    let standIn = Harness()
+    standIn.token.setValue(.success("t0k3n"))
+    standIn.answer(Harness.fallback, .answer(InternetResponse(status: 403)))
+    let next = standIn.makeStore()
+    await next.send(.start)
+    await standIn.pass(31)
+    #expect(next.state.tokenProblem == .refused)
+    #expect(next.state.source == .primary)
+    await standIn.pass(31 * 60)
+    #expect(standIn.requests(to: Harness.fallback).count == 1)
+    #expect(standIn.requests(to: Harness.tokenCheck).isEmpty)
+    await next.send(.stop)
+  }
+
+  /// A 429 from alerts.in.ua waits for its Retry-After, or 10 minutes without one.
+  @Test
+  func aFallback429WaitsForRetryAfterOr10Minutes() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.fallback, .answer(InternetResponse(status: 429)))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await harness.pass(31 + 600)
+    let times = harness.times(Harness.fallback)
+    #expect(times.count == 2 && abs(times[1] - times[0] - 600) < 0.01)
+    await store.send(.stop)
+  }
+
   @Test
   func primaryReturnsAfterThreeGoodAnswers() async {
     let harness = Harness()

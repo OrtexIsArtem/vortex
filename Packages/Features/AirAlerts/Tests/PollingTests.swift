@@ -151,6 +151,18 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// A 429 that asks for a second never cuts the back-off short: the waits still double from 20 s.
+  @Test
+  func a429NeverWaitsLessThanTheBackOff() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, .answer(InternetResponse(status: 429, headers: ["Retry-After": "1"])))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await harness.pass(60)
+    #expect(harness.times(Harness.alerts) == [0, 20, 60])
+    await store.send(.stop)
+  }
+
   /// The weekly list is read off the main thread, after its answer: the answer itself changes nothing.
   @Test
   func aRegionListIsReadAfterItsAnswer() async {

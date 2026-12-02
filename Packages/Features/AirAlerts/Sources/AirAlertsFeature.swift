@@ -313,23 +313,25 @@ struct AirAlertsFeature: Sendable {
         return fallbackAnswered(outcome, &state)
 
       case .checkToken:
-        guard state.isRunning, state.source == .primary, let token = state.token else { return .none }
+        guard state.isRunning, state.source == .primary, state.hasUsableToken, let token = state.token else { return .none }
         state.requests += 1
         let request = InternetRequest(url: Self.tokenCheckURL, headers: ["Authorization": "Bearer \(token)"], maxBytes: 10_000)
         return fetch(request, id: .tokenCheck) { .tokenChecked($0) }
 
       case let .tokenChecked(outcome):
         guard state.isRunning else { return .none }
-        if case .refused = outcome { return .none }
-        if case let .answer(response) = outcome, [200, 401].contains(response.status) {
-          let before = state.source
-          state.tokenProblem = response.status == 401 ? .refused : nil
-          return .merge(
-            sourceChanged(from: before, at: elapsedTime(), &state),
-            after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
-          )
+        switch outcome {
+        case .refused:
+          return .none
+        case let .answer(response) where [401, 403].contains(response.status):
+          // A refused token is sent no more: not until another is saved, or the next start.
+          state.tokenProblem = .refused
+          return .none
+        case let .answer(response) where response.status == 429:
+          return after(max(SourceSwitch.standbyCheck, Polling.retryAfter(response) ?? .zero), .checkToken, id: .tokenCheck)
+        case .answer, .failed:
+          return after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
         }
-        return after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
 
       case .refreshRegions:
         guard state.isRunning else { return .none }
@@ -508,7 +510,9 @@ struct AirAlertsFeature: Sendable {
     if state.source == .primary, let age, let answer = state.primary {
       effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
     }
-    if let wait = next(after: outcome, every: Polling.primaryEvery, failures: state.primaryFailures, isGood: age != nil) {
+    if let wait = next(
+      after: outcome, every: Polling.primaryEvery, failures: state.primaryFailures, isGood: age != nil, tooMany: Polling.longestWait
+    ) {
       // Up to 2 s more after a good answer, so Macs don't ask in step.
       let jitter = age == nil ? .zero : random { Duration.milliseconds(Int.random(in: Polling.jitterMilliseconds, using: &$0)) }
       effects.append(after(wait + jitter, .pollPrimary, id: .primary))
@@ -516,8 +520,8 @@ struct AirAlertsFeature: Sendable {
     return .merge(effects)
   }
 
-  /// alerts.in.ua's answer, while it stands in: as siren.pp.ua's, every 20 s; a 401 means the token was refused, and
-  /// siren.pp.ua is back on its own.
+  /// alerts.in.ua's answer, while it stands in: as siren.pp.ua's, every 20 s, and 10 minutes after a 429 without
+  /// Retry-After; a 401 or a 403 refuses the token, and siren.pp.ua is back on its own.
   private func fallbackAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
     let instant = elapsedTime()
     state.now = now
@@ -531,7 +535,7 @@ struct AirAlertsFeature: Sendable {
       }
     case let .answer(response) where response.status == 304:
       isGood = state.fallback != nil
-    case let .answer(response) where response.status == 401:
+    case let .answer(response) where [401, 403].contains(response.status):
       state.tokenProblem = .refused
     case .answer, .refused, .failed:
       break
@@ -544,7 +548,9 @@ struct AirAlertsFeature: Sendable {
     if isGood, let answer = state.fallback {
       effects.append(show(answer.snapshot, at: instant, snapshotAge: .zero, &state))
     }
-    if let wait = next(after: outcome, every: Polling.fallbackEvery, failures: state.fallbackFailures, isGood: isGood) {
+    if let wait = next(
+      after: outcome, every: Polling.fallbackEvery, failures: state.fallbackFailures, isGood: isGood, tooMany: Polling.fallbackTooMany
+    ) {
       effects.append(after(wait, .pollFallback, id: .fallback))
     }
     return .merge(effects)
@@ -579,12 +585,14 @@ struct AirAlertsFeature: Sendable {
   }
 
   /// The wait before a source's next request: `every` after a good answer, doubled for each failure in a row up to a
-  /// minute, a 429's Retry-After; nil after a refusal, which stops its loop.
-  private func next(after outcome: Outcome, every: Duration, failures: Int, isGood: Bool) -> Duration? {
+  /// minute; after a 429, its Retry-After or else `tooMany`, never less than that back-off; nil after a refusal, which
+  /// stops its loop.
+  private func next(after outcome: Outcome, every: Duration, failures: Int, isGood: Bool, tooMany: Duration) -> Duration? {
+    let backOff = isGood ? every : Polling.wait(every: every, failures: failures)
     switch outcome {
-    case .refused: nil
-    case let .answer(response) where response.status == 429: Polling.retryAfter(response)
-    case .answer, .failed: isGood ? every : Polling.wait(every: every, failures: failures)
+    case .refused: return nil
+    case let .answer(response) where response.status == 429: return max(Polling.retryAfter(response) ?? tooMany, backOff)
+    case .answer, .failed: return backOff
     }
   }
 
@@ -644,7 +652,7 @@ struct AirAlertsFeature: Sendable {
   }
 
   /// When the source changes: alerts.in.ua is asked at once, siren.pp.ua's token check waits; back on siren.pp.ua,
-  /// alerts.in.ua is no longer asked.
+  /// alerts.in.ua is no longer asked, and a token it didn't refuse is checked in 15 minutes.
   private func sourceChanged(from before: SourceSwitch.Source, at instant: Duration, _ state: inout State) -> Effect<Action> {
     guard state.source != before else { return .none }
     state.switchedSource = true
@@ -653,7 +661,7 @@ struct AirAlertsFeature: Sendable {
       state.fallbackFailures = 0
       return .merge(.send(.pollFallback), .cancel(id: CancelID.tokenCheck))
     case .primary:
-      let check: Effect<Action> = state.token == nil ? .none : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+      let check: Effect<Action> = state.hasUsableToken ? after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck) : .none
       return .merge(.cancel(id: CancelID.fallback), check)
     }
   }
