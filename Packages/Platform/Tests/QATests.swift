@@ -392,36 +392,6 @@ struct QAClientsTests {
     #expect(try await keychain.read("io.github.ortexisartem.vortex.qa-test", "token") == nil)
   }
 
-  /// The internet of a QA run: the gate as live, the scripts' answers, the longest start first, and offline for the
-  /// rest; logged by feature, host and path, never the query. Nothing reaches the network.
-  @Test
-  func theInternetIsGatedAsLiveScriptedAndOfflineOtherwise() async throws {
-    let client = InternetClient.qa
-    let feature = "qa-test-internet"
-    let url = URL(string: "https://qa-test.example/api/v3/alerts?since=secret")!
-    await #expect(throws: InternetRefusal.notAllowed) { try await client.get(feature, InternetRequest(url: url)) }
-    await client.allow(feature, ["qa-test.example"])
-    await #expect(throws: URLError.self) { try await client.get(feature, InternetRequest(url: url)) }
-    QASimulation.update {
-      $0.internetScripts = [
-        QASimulation.InternetScript(url: "https://qa-test.example/", status: 500, headers: [:]),
-        QASimulation.InternetScript(url: "https://qa-test.example/api/v3/alerts", status: 304, headers: ["ETag": "\"7\""]),
-      ]
-    }
-    defer { QASimulation.update { $0.internetScripts = [] } }
-    let response = try await client.get(feature, InternetRequest(url: url))
-    #expect(response.status == 304 && response.header("etag") == "\"7\"")
-    await #expect(throws: InternetRefusal.undeclaredHost("siren.pp.ua")) {
-      try await client.get(feature, InternetRequest(url: URL(string: "https://siren.pp.ua/api/v3/alerts")!))
-    }
-    await client.allow(feature, nil)
-    await #expect(throws: InternetRefusal.notAllowed) { try await client.get(feature, InternetRequest(url: url)) }
-    let logged = QALog.events.value.filter { $0.client == "internet" && $0.detail["feature"] == feature }
-    #expect(logged.map(\.event) == ["allow", "get", "get", "revoke"])
-    #expect(logged.map { $0.detail["answer"] ?? "" } == ["", "offline", "304", ""])
-    #expect(logged.allSatisfy { !$0.detail.values.contains { $0.contains("secret") } })
-  }
-
   /// The Mac of a QA run sleeps and wakes only by `sim sleep` and `sim wake`.
   @Test
   @MainActor

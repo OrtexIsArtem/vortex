@@ -206,18 +206,9 @@
 
   extension InternetClient {
     /// Never the network: the gate works as live, then the `sim internet` script for the URL answers, its body from the
-    /// run's fixtures folder; without one the request fails as offline. Requests, allows and revokes are logged by
-    /// feature, host and path: never a query or a header.
-    static let qa: InternetClient = {
-      var client = InternetGate().client { feature, request, _ in try answer(feature, request) }
-      let allow = client.allow
-      client.allow = { feature, hosts in
-        let hostList = (hosts ?? []).sorted().joined(separator: " ")
-        QALog.record("internet", hosts == nil ? "revoke" : "allow", ["feature": feature, "hosts": hostList])
-        await allow(feature, hosts)
-      }
-      return client
-    }()
+    /// run's fixtures folder; without one the request fails as offline. Requests are logged by feature, host and path:
+    /// never a query or a header.
+    static let qa = InternetGate().client { feature, request, _ in try answer(feature, request) }
 
     private static func answer(_ feature: FeatureID, _ request: InternetRequest) throws -> InternetResponse {
       let url = request.url.absoluteString

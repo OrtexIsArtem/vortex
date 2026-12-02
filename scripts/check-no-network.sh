@@ -3,24 +3,29 @@
 # Platform's InternetClient, which lets a running feature reach the hosts it declares and nothing else. The only other
 # network code is Keys' MCP server, which listens on this Mac's loopback. Commands, which can reach the network too, run
 # only in Keys.
+#
+# A grep reads names, not values: it can't tell a web address held in a variable from a file's, as in
+# `Data(contentsOf: url)` or `url.lines`. Review covers those.
 set -eu
 cd "$(dirname "$0")/.."
 
-# Lines of Swift matching $1, comments left out.
+# Lines of Swift matching $1 (after grep's own options, such as -i), comments left out.
 search() {
-  grep -rEn "$1" --include='*.swift' --exclude-dir=.build --exclude-dir=.swiftpm \
+  grep -rEn "$@" --include='*.swift' --exclude-dir=.build --exclude-dir=.swiftpm \
     App Packages Tools 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true
 }
 
-# Every way to the network: URL loading, Network.framework, sockets and their streams, Bonjour and reachability, web
-# views and link previews, maps and geocoding, a file read straight from a web address, and AppleScript's shell.
-network='URLSession|URLRequest|URLProtocol|NSURLConnection|NWConnection|NWListener|NWBrowser|NWPathMonitor|import Network'
-network="$network"'|CFSocket|CFStream|CF(Read|Write)Stream|CFHTTP|getStreamsToHost|(^|[^A-Za-z0-9_.])(socket|getaddrinfo|gethostbyname)\('
+# Every way to the network: URL loading, TCA's own `\.urlSession` among it (in any case), Network.framework, sockets and
+# their streams, host lookups, Bonjour and reachability, web views and link previews, maps and geocoding, a file read
+# straight from a web address, and AppleScript's shell.
+network='URLRequest|URLProtocol|NSURLConnection|resourceBytes|NWConnection|NWListener|NWBrowser|NWPathMonitor|import[[:space:]]+Network'
+network="$network"'|CFSocket|CFStream|CF(Read|Write)Stream|CFHTTP|CFHost|getStreamsToHost'
+network="$network"'|(^|[^A-Za-z0-9_.]|Darwin\.|Glibc\.)(socket|getaddrinfo|gethostbyname)\(|(^|[^A-Za-z0-9_.]|Foundation\.)Host\((name|address):'
 network="$network"'|NetService|SCNetworkReachability|WebSocket|AsyncImage|LinkPresentation|LPMetadataProvider|WebKit|WKWebView'
-network="$network"'|MapKit|CLGeocoder|contentsOf: *URL\(string:|do shell script'
+network="$network"'|MapKit|CLGeocoder|contentsOf: *(URL(\.init)?|\.init)\(string:|do shell script'
 # By exact path: the internet client and its test, Keys' MCP server and its test.
 allowed='^Packages/(Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)|Features/Secrets/(Sources/MCP/MCPServer|Tests/MCPServerTests))\.swift:'
-matches=$(search "$network" | grep -vE "$allowed" || true)
+matches=$({ search "$network"; search -i 'urlsession'; } | grep -vE "$allowed" || true)
 
 if [ -n "$matches" ]; then
   echo "error: network APIs are allowed only in Platform's InternetClient and Keys' MCP server; a feature goes online through InternetClient:" >&2
@@ -36,16 +41,28 @@ if [ -n "$ats" ]; then
   exit 1
 fi
 
-# A feature that uses the internet client declares the hosts it reaches, which the shell shows and allows.
+# A feature that uses the internet client (`\.internetClient`, `InternetClient.self`) declares the hosts it reaches in its
+# Sources, outside a comment: the shell shows them and allows only them.
 undeclared=$(for feature in Packages/Features/*/; do
-  uses=$(grep -rhE 'internetClient' --include='*.swift' "$feature" | grep -vE '^[[:space:]]*//' || true)
-  if [ -n "$uses" ] && ! grep -rqE 'static (let|var) internetAccess' --include='*.swift' "$feature"; then
+  uses=$(grep -rhE '[iI]nternetClient' --include='*.swift' "$feature" | grep -vE '^[[:space:]]*//' || true)
+  declares=$(grep -rhE 'static (let|var) internetAccess' --include='*.swift' "${feature}Sources" 2>/dev/null |
+    grep -vE '^[[:space:]]*//' || true)
+  if [ -n "$uses" ] && [ -z "$declares" ]; then
     echo "${feature%/}"
   fi
 done)
 if [ -n "$undeclared" ]; then
-  echo "error: a feature that uses internetClient declares internetAccess, the hosts it reaches:" >&2
+  echo "error: a feature that uses internetClient declares internetAccess, the hosts it reaches, in its Sources:" >&2
   echo "$undeclared" >&2
+  exit 1
+fi
+
+# Only the shell allows hosts, those a feature declares: a feature never allows itself any.
+allows=$(search '\.allow[[:space:]]*(\(|=[^=])|internetClient\.allow' |
+  grep -vE '^Packages/(Shell/|Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)\.swift:)' || true)
+if [ -n "$allows" ]; then
+  echo "error: only the shell calls InternetClient.allow:" >&2
+  echo "$allows" >&2
   exit 1
 fi
 
