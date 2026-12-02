@@ -2,10 +2,9 @@
 
 ## Choosing
 - The region menu offers the 18 regions with a source, A to Z; Dnipropetrovsk Oblast adds DTEK Dnipro or CEK.
-- A new region takes its first operator; a new region or operator asks for the queue again.
+- A new region takes its first operator; a new region or operator asks for the queue again, and never for an address.
 - The queue menu follows the operator's numbering: 1.1–6.2; Kyiv 1.1–60.1; DTEK Dnipro 1.1–18.1; Chernivtsi groups 1–12.
 - The queue menu's last item, and the button under the prompt, open the operator's "find your queue" page in the browser.
-- Vortex never asks for or sends an address.
 
 ## Rounds
 - A round asks the chosen operator's sources in order until one gives the queue's schedule; no other region's.
@@ -46,6 +45,7 @@
 - Times and dates are Kyiv's, 24-hour; on a Mac that reads another time, the date line, the widget and the notch say so.
 - The clock ticks at each ten minutes, and each minute while the tab shows.
 - Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also today's half-hours.
+  Without them it says why, in the tab's words: "Updating…", «Не вдалося оновити», emergency outages, the queue gone.
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.

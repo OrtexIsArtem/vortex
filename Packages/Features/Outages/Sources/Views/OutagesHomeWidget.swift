@@ -3,7 +3,7 @@ import SwiftUI
 import VortexCore
 
 /// The schedule on Home: the current period and the next, with their times, which change only at the half-hours. Small
-/// stacks them; Medium sets them side by side; Wide adds today's 48 half-hours.
+/// stacks them; Medium sets them side by side; Wide adds today's 48 half-hours. Without them, it says why, as the tab.
 struct OutagesHomeWidget: View {
   let store: StoreOf<OutagesFeature>
   @Environment(\.homeWidgetSize) private var size
@@ -13,7 +13,7 @@ struct OutagesHomeWidget: View {
       HStack(spacing: 6) {
         Text("Power Outages", bundle: .module)
         // Small has room only for the name.
-        if size != .small, let queue = store.queue, let chosenOperator = store.chosenOperator {
+        if size != .small, store.goneQueue == nil, let queue = store.queue, let chosenOperator = store.chosenOperator {
           Text(chosenOperator.queues.name(queue))
             .foregroundStyle(VortexColor.tertiaryText)
         }
@@ -26,35 +26,65 @@ struct OutagesHomeWidget: View {
       .foregroundStyle(VortexColor.secondaryText)
       .lineLimit(1)
 
-      if store.queue == nil || store.goneQueue != nil {
-        Text("Choose your queue in Power Outages.", bundle: .module)
-          .font(.system(size: 11.5))
-          .foregroundStyle(VortexColor.tertiaryText)
+      if let chosenOperator = store.chosenOperator, let queue = store.goneQueue {
+        prompt(chosenOperator.queues.gone(queue))
+      } else if store.queue == nil {
+        prompt(Text("Choose your queue in Power Outages.", bundle: .module))
       } else {
-        let periods = store.schedule?.periods(from: store.now) ?? []
-        if size == .small {
-          // No room in the header: the times say they're Kyiv's above them.
-          PeriodView(title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, large: true)
-          Spacer(minLength: 0)
-          PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: false)
-        } else {
-          HStack(alignment: .top, spacing: 16) {
-            PeriodView(title: Text("Now", bundle: .module), period: periods.first, large: true)
-              .frame(maxWidth: .infinity, alignment: .leading)
-            PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: true)
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }
-          Spacer(minLength: 0)
-          if size == .wide {
-            DayStrip(
-              slots: store.schedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
-              currentSlot: Kyiv.slot(of: store.now)
-            )
-          }
+        switch store.state.headline(KyivDay(store.now)) {
+        case .schedule, .noSchedule:
+          currentAndNext
+        case .emergency:
+          status(Text("Emergency outages instead of the schedule", bundle: .module), VortexColor.primaryText)
+        case .updating:
+          status(Text("Updating…", bundle: .module), VortexColor.secondaryText)
+        case .couldNotUpdate:
+          status(Text("Couldn't update", bundle: .module), VortexColor.secondaryText)
         }
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  /// The current period and the next, and on Wide today's half-hours.
+  @ViewBuilder
+  private var currentAndNext: some View {
+    let periods = store.schedule?.periods(from: store.now) ?? []
+    if size == .small {
+      // No room in the header: the times say they're Kyiv's above them.
+      PeriodView(title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, large: true)
+      Spacer(minLength: 0)
+      PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: false)
+    } else {
+      HStack(alignment: .top, spacing: 16) {
+        PeriodView(title: Text("Now", bundle: .module), period: periods.first, large: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      Spacer(minLength: 0)
+      if size == .wide {
+        DayStrip(
+          slots: store.schedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
+          currentSlot: Kyiv.slot(of: store.now)
+        )
+      }
+    }
+  }
+
+  /// Why there are no periods to show, in the tab's words, as large as the current period.
+  private func status(_ text: Text, _ color: Color) -> some View {
+    text
+      .font(.system(size: 15, weight: .medium))
+      .foregroundStyle(color)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// What the person has to choose first.
+  private func prompt(_ text: Text) -> some View {
+    text
+      .font(.system(size: 11.5))
+      .foregroundStyle(VortexColor.tertiaryText)
   }
 }
 

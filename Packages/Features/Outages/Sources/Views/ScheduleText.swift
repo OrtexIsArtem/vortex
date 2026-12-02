@@ -55,4 +55,13 @@ extension QueueScheme {
       LocalizedStringResource("Queue \(queue)", bundle: .atURL(Bundle.module.bundleURL))
     }
   }
+
+  /// "Queue 5.2 no longer exists. Choose another.", as the tab and the widget say of a queue that's gone.
+  func gone(_ queue: String) -> Text {
+    if case .groups = self {
+      Text("Group \(queue) no longer exists. Choose another.", bundle: .module)
+    } else {
+      Text("Queue \(queue) no longer exists. Choose another.", bundle: .module)
+    }
+  }
 }

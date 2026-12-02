@@ -331,6 +331,30 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// The tab's headline and the widget say why a day has no periods to draw: the first round under way, then a failed
+  /// one with nothing saved, emergency outages instead of the schedule, a day the source has none for.
+  @Test
+  func aDayWithoutPeriodsSaysWhy() async throws {
+    let today = KyivDay(recorded)
+    let kyiv = Harness(region: "kyiv", queue: "1.1")
+    #expect(kyiv.store.state.headline(today) == .updating)
+    await kyiv.start()
+    #expect(kyiv.store.state.headline(today) == .couldNotUpdate)
+    try kyiv.answer("https://app.yasno.ua/", fixture: "yasno-kyiv-902-emergency.json")
+    await kyiv.store.send(.refresh)
+    await kyiv.store.receive(\.roundEnded)
+    #expect(kyiv.store.state.headline(today) == .emergency)
+    await kyiv.store.send(.stop)
+
+    let poltava = Harness()
+    try poltava.answerPOE()
+    await poltava.start()
+    #expect(poltava.store.state.headline(today) == .schedule)
+    // POE hasn't published tomorrow.
+    #expect(poltava.store.state.headline(today.next) == .noSchedule)
+    await poltava.store.send(.stop)
+  }
+
   /// A source's answer is saved; the next request asks whether it changed, and a 304 reads the saved one again: past
   /// midnight, the new day's tomorrow comes from it.
   @Test

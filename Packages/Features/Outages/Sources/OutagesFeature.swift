@@ -87,6 +87,16 @@ struct OutagesFeature: Sendable {
       updateFailed && (schedule == nil || isStale)
     }
 
+    /// What the tab's headline and the widget say of `day`: its schedule, or why there's none to draw.
+    func headline(_ day: KyivDay) -> Headline {
+      guard let schedule else { return couldNotUpdate ? .couldNotUpdate : .updating }
+      return switch schedule.day(day)?.status {
+      case .published, .noOutages: .schedule
+      case .emergency: .emergency
+      case .waiting, .unknown, nil: .noSchedule
+      }
+    }
+
     /// An outage that starts within ten minutes.
     var upcomingOutage: Period? {
       schedule?.periods(from: now).first { period in
@@ -116,6 +126,20 @@ struct OutagesFeature: Sendable {
   enum ShownDay: CaseIterable, Sendable {
     case today
     case tomorrow
+  }
+
+  /// What the tab's headline and the widget say of a day.
+  enum Headline: Equatable, Sendable {
+    /// Its periods: published, or with no outages.
+    case schedule
+    /// Emergency outages instead of the schedule.
+    case emergency
+    /// The source has none for the day: none today, or tomorrow's isn't out yet.
+    case noSchedule
+    /// No schedule yet: the first round is under way.
+    case updating
+    /// No schedule, and the latest round failed.
+    case couldNotUpdate
   }
 
   enum Action: Equatable, Sendable {

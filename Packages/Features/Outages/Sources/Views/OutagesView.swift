@@ -79,11 +79,7 @@ struct OutagesView: View {
     if store.region == nil {
       Text("Choose your region to see its schedule.", bundle: .module)
     } else if let chosenOperator = store.chosenOperator, let queue = store.goneQueue {
-      if case .groups = chosenOperator.queues {
-        Text("Group \(queue) no longer exists. Choose another.", bundle: .module)
-      } else {
-        Text("Queue \(queue) no longer exists. Choose another.", bundle: .module)
-      }
+      chosenOperator.queues.gone(queue)
     } else if store.chosenOperator == nil {
       Text("Choose your operator.", bundle: .module)
     } else if store.settings.queue == nil {
@@ -116,7 +112,7 @@ private struct DayView: View {
         }
         .font(.system(size: 12))
         .foregroundStyle(VortexColor.secondaryText)
-        headline(day, isToday: isToday)
+        headline(date, isToday: isToday)
           .font(.system(size: 20, weight: .medium).monospacedDigit())
           .lineLimit(1)
           .minimumScaleFactor(0.7)
@@ -134,42 +130,37 @@ private struct DayView: View {
 
   /// Today, the time to the next change; on a day without a schedule to draw, why.
   @ViewBuilder
-  private func headline(_ day: ScheduleDay?, isToday: Bool) -> some View {
-    if let schedule = store.schedule {
-      switch day?.status {
-      case .published, .noOutages:
-        if isToday {
-          HStack(spacing: 8) {
-            Circle()
-              .fill(schedule.state(at: store.now).color)
-              .frame(width: 10, height: 10)
-            schedule.nextChange(after: store.now)?.changeText(from: store.now) ?? SlotState.unknown.label
-          }
-        } else {
-          Text("Schedule published", bundle: .module)
-            .foregroundStyle(VortexColor.secondaryText)
+  private func headline(_ date: KyivDay, isToday: Bool) -> some View {
+    switch store.state.headline(date) {
+    case .schedule:
+      if isToday, let schedule = store.schedule {
+        HStack(spacing: 8) {
+          Circle()
+            .fill(schedule.state(at: store.now).color)
+            .frame(width: 10, height: 10)
+          schedule.nextChange(after: store.now)?.changeText(from: store.now) ?? SlotState.unknown.label
         }
-      case .emergency:
-        Text("Emergency outages instead of the schedule", bundle: .module)
-      case .waiting, .unknown, nil:
-        Group {
-          if isToday {
-            Text("No schedule for today", bundle: .module)
-          } else {
-            Text("Tomorrow's schedule isn't out yet", bundle: .module)
-          }
-        }
-        .foregroundStyle(VortexColor.secondaryText)
+      } else {
+        Text("Schedule published", bundle: .module)
+          .foregroundStyle(VortexColor.secondaryText)
       }
-    } else {
+    case .emergency:
+      Text("Emergency outages instead of the schedule", bundle: .module)
+    case .noSchedule:
       Group {
-        if store.couldNotUpdate {
-          Text("Couldn't update", bundle: .module)
+        if isToday {
+          Text("No schedule for today", bundle: .module)
         } else {
-          Text("Updating…", bundle: .module)
+          Text("Tomorrow's schedule isn't out yet", bundle: .module)
         }
       }
       .foregroundStyle(VortexColor.secondaryText)
+    case .updating:
+      Text("Updating…", bundle: .module)
+        .foregroundStyle(VortexColor.secondaryText)
+    case .couldNotUpdate:
+      Text("Couldn't update", bundle: .module)
+        .foregroundStyle(VortexColor.secondaryText)
     }
   }
 
