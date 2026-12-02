@@ -1,0 +1,58 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "A map of Ukraine by alert level, and the status of your hromada." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта України за рівнем тривоги і стан вашої громади."
+          }
+        }
+      }
+    },
+    "Air Alerts" : {
+      "comment" : "Feature name in the sidebar and settings",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повітряні тривоги"
+          }
+        }
+      }
+    },
+    "Air-raid alerts across Ukraine and in your hromada" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повітряні тривоги по всій Україні й у вашій громаді"
+          }
+        }
+      }
+    },
+    "Count" : {
+      "comment" : "The template's widget on Home",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лічильник"
+          }
+        }
+      }
+    },
+    "Increment" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Збільшити"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

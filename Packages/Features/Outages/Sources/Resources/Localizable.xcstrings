@@ -1,0 +1,58 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Count" : {
+      "comment" : "The template's widget on Home",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лічильник"
+          }
+        }
+      }
+    },
+    "Increment" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Збільшити"
+          }
+        }
+      }
+    },
+    "Power outage schedules for your queue" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графіки відключень світла для вашої черги"
+          }
+        }
+      }
+    },
+    "Power Outages" : {
+      "comment" : "Feature name in the sidebar and settings",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графіки відключень"
+          }
+        }
+      }
+    },
+    "Today's and tomorrow's schedule for your region and queue." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графік на сьогодні й завтра для вашого регіону та черги."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

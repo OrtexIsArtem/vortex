@@ -99,6 +99,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "FeatureAirAlertsTests"
+               BuildableName = "FeatureAirAlertsTests"
+               BlueprintName = "FeatureAirAlertsTests"
+               ReferencedContainer = "container:Packages">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "FeatureClipboardTests"
                BuildableName = "FeatureClipboardTests"
                BlueprintName = "FeatureClipboardTests"
@@ -124,6 +135,17 @@
                BlueprintIdentifier = "FeatureKeyboardCleaningTests"
                BuildableName = "FeatureKeyboardCleaningTests"
                BlueprintName = "FeatureKeyboardCleaningTests"
+               ReferencedContainer = "container:Packages">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "FeatureOutagesTests"
+               BuildableName = "FeatureOutagesTests"
+               BlueprintName = "FeatureOutagesTests"
                ReferencedContainer = "container:Packages">
             </BuildableReference>
          </TestableReference>
