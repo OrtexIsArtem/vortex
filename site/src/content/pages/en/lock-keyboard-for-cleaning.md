@@ -28,7 +28,7 @@ faq:
   - q: Is Vortex free?
     a: >-
       Yes. Vortex is free and open source under the MIT license, with no account, for macOS 14 or later on Apple
-      silicon. It goes online only when you say so.
+      silicon.
 ---
 
 The safest way to clean a MacBook keyboard is Apple’s: shut down, unplug the power adapter and wipe the keys with a soft, lint-free cloth. If you’d rather keep your Mac on, lock the keyboard first, so the cloth doesn’t type, quit an app or turn up the volume. This guide covers both, and how [Vortex](../), a free Mac app, locks every key with one click and gives them back with another.
@@ -81,7 +81,7 @@ So you either shut down or stop the keys first.
 - **The window stays open.** While the keys are locked, nothing closes it: not moving the pointer away, a click elsewhere, Esc, the notch or the menu bar icon. Vortex comes to the front, so a key that still gets through lands in Vortex and goes no further.
 - **The keys come back by themselves** if Vortex quits or crashes, or if you turn off its Accessibility permission during a lock.
 
-Vortex needs the Accessibility permission for this: macOS lets an app hold keys back only with it. Vortex asks macOS for it only when you click **Turn on**, and it goes online only when you say so. The rules the lock follows are in [Vortex’s docs](https://github.com/OrtexIsArtem/vortex/blob/main/Packages/Features/KeyboardCleaning/docs/behavior.md).
+Vortex needs the Accessibility permission for this: macOS lets an app hold keys back only with it. Vortex asks macOS for it only when you click **Turn on**. During a lock it reads only which key goes down, and keeps none of it. The rules the lock follows are in [Vortex’s docs](https://github.com/OrtexIsArtem/vortex/blob/main/Packages/Features/KeyboardCleaning/docs/behavior.md).
 
 ### What it can’t lock
 

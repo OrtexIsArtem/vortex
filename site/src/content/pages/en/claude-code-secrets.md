@@ -27,8 +27,8 @@ faq:
       in `~/.claude.json`, unless you add the server with `--scope project`.
   - q: Does Vortex send my keys anywhere?
     a: >-
-      No. Values stay in your login keychain. Vortex goes online only for features you add that say so, only to the
-      hosts they list, and through commands you allow in Keys: those Claude runs with your keys.
+      No. Values stay in your login keychain. A key reaches the network only through a command Claude runs with it,
+      after you allow it.
 ---
 
 Claude Code can read the files in your project without asking, `.env` included, and the commands it runs see the API keys in your environment. This guide shows what Claude Code itself offers to keep secrets out of reach, where each option stops, and how Vortex lets Claude use a key without ever seeing it.
