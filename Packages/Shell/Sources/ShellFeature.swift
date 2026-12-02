@@ -66,6 +66,9 @@ struct ShellFeature {
     var launchAtLogin: LaunchAtLoginStatus = .disabled
     /// The launch has switched every feature on or off; a QA run says it is ready only after this.
     var isStarted = false
+    /// The launch erases what was left to erase before any feature starts (`.task`), then starts what runs by then
+    /// (`.erased`): meanwhile a change to what runs starts and stops nothing.
+    var isErasing = false
     var language: AppLanguage
     /// Language the app was started with; another choice needs a relaunch.
     let launchLanguage: AppLanguage
@@ -587,6 +590,8 @@ struct ShellFeature {
     case settingsShown
     case launchAtLoginChanged(Bool)
     case launchAtLoginStatusLoaded(LaunchAtLoginStatus)
+    /// The launch's erases are done: the features that run now start.
+    case erased
     /// Every feature has been started or stopped at launch.
     case started
     case openLoginItemsTapped
@@ -725,9 +730,8 @@ struct ShellFeature {
             state.settings.pendingErase = []
             _ = saveSettingsNow(state)
           }
-          // Only the running features start; nothing of the others runs, not even a stop, and no host is allowed them.
-          let running = state.runningFeatures
-          let tabbed = running.filter(\.hasTab).map(\.id)
+          state.isErasing = true
+          let tabbed = state.runningFeatures.filter(\.hasTab).map(\.id)
           return .merge(
             .run { [
               isVisible = state.isMenuBarIconVisible,
@@ -748,25 +752,13 @@ struct ShellFeature {
             },
             // A feature without a tab has no shortcut to open one.
             .merge(tabbed.map(listenForTabHotkey)),
-            .concatenate(
-              .run { [theme = state.settings.theme] send in
-                await system.applyTheme(theme)
-                for id in erasing {
-                  await features.eraseData(id)
-                }
-                for feature in running {
-                  await start(feature)
-                }
-                // No silent registration at launch: the onboarding's Basics applies "Open at login".
-                await send(.launchAtLoginStatusLoaded(launchAtLogin.status()))
-                // Before any onboarding page shows its drawing of System Settings.
-                await send(.onboarding(.systemSettingsNamesLoaded(systemSettingsNames.names())))
-                await send(.started)
-              },
-              // Once every feature has started, Home hears of the widgets that run, even of none, as in safe mode.
-              tellHome(running.map(\.id), current: nil),
-              readUtilityActions(running.map(\.id), current: [])
-            ),
+            .run { [theme = state.settings.theme] send in
+              await system.applyTheme(theme)
+              for id in erasing {
+                await features.eraseData(id)
+              }
+              await send(.erased)
+            },
             .run { send in
               for await statuses in permissions.updates() {
                 await send(.permissionStatusesChanged(statuses))
@@ -796,6 +788,27 @@ struct ShellFeature {
                 await send(.appTerminated(bundleID))
               }
             }
+          )
+
+        case .erased:
+          // Only the features that run now start, each once, whatever changed while the erases ran; nothing of the others
+          // runs, not even a stop, and no host is allowed them.
+          state.isErasing = false
+          let running = state.runningFeatures
+          return .concatenate(
+            .run { send in
+              for feature in running {
+                await start(feature)
+              }
+              // No silent registration at launch: the onboarding's Basics applies "Open at login".
+              await send(.launchAtLoginStatusLoaded(launchAtLogin.status()))
+              // Before any onboarding page shows its drawing of System Settings.
+              await send(.onboarding(.systemSettingsNamesLoaded(systemSettingsNames.names())))
+              await send(.started)
+            },
+            // Once every feature has started, Home hears of the widgets that run, even of none, as in safe mode.
+            tellHome(running.map(\.id), current: nil),
+            readUtilityActions(running.map(\.id), current: [])
           )
 
         case let .window(event):
@@ -1300,12 +1313,15 @@ struct ShellFeature {
       droppedCover,
       .merge(cancellations),
       .merge(startedTabs.map(listenForTabHotkey)),
-      .run { [waitingFiles] _ in
-        for feature in stopped {
-          await stop(feature)
-        }
-        for feature in started {
-          await start(feature)
+      .run { [waitingFiles, isErasing = state.isErasing] _ in
+        // While the launch's erases run nothing has started yet: the launch starts what runs once they are done.
+        if !isErasing {
+          for feature in stopped {
+            await stop(feature)
+          }
+          for feature in started {
+            await start(feature)
+          }
         }
         await window.setHiddenIndicatorOwners(hidden)
         if let waitingFiles {

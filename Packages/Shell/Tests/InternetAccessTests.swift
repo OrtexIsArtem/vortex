@@ -77,6 +77,37 @@ struct InternetAccessTests {
     #expect(calls.value == ["home:true", "allow airalerts: api.alerts.in.ua siren.pp.ua", "airalerts:true"])
   }
 
+  /// The launch starts what runs once its erases are done, which may wait, as on the keychain's prompt: a feature removed
+  /// meanwhile never starts, so it never gets its hosts back after their revoke.
+  @Test
+  func aFeatureRemovedWhileTheLaunchErasesNeverStarts() async {
+    let (erase, finishErase) = AsyncStream.makeStream(of: Void.self)
+    let store = makeStore {
+      $0.addedFeatures = ["home", "outages"]
+      $0.pendingErase = ["airalerts"]
+    }
+    store.dependencies.featuresClient.eraseData = { _ in for await _ in erase { return } }
+    let names = shell.prepareLaunch(store)
+    await store.send(.task) {
+      $0.settings.pendingErase = []
+      $0.isErasing = true
+    }
+    await store.send(.featureRemoved("outages")) {
+      $0.settings.addedFeatures = ["home"]
+      $0.removedForUndo = "outages"
+    }
+    finishErase.yield()
+    await store.receive(\.erased) { $0.isErasing = false }
+    await store.receive(\.launchAtLoginStatusLoaded)
+    await store.receive(\.onboarding.systemSettingsNamesLoaded) { $0.onboarding.settingsNames = names }
+    await store.receive(\.started) { $0.isStarted = true }
+    await store.receive(\.homeWidgetsLoaded) { $0.homeWidgets = [] }
+    await shell.clock.advance(by: .seconds(5))
+    await store.receive(\.undoExpired) { $0.removedForUndo = nil }
+    await store.finish()
+    #expect(calls.value == ["home:true"])
+  }
+
   @Test
   func addingAllowsHostsBeforeStartAndRemovingRevokesAfterStop() async {
     let store = makeStore { $0.addedFeatures = ["home", "timer"] }

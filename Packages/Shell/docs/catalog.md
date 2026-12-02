@@ -35,7 +35,7 @@
 ## Erase Data
 - It asks first, in a layer over the window: what the feature keeps, its own note (`eraseNote`), and that Vortex restarts; the window stays open meanwhile and Esc cancels.
 - Confirmed, the feature goes into `pendingErase`, saved at once, and Vortex restarts.
-- At launch, before any feature runs, the list is emptied and saved; then each feature on it that isn't added again loses its tables `<id>_…`, migrations `<id>.…`, `<id>.json`, folder and tab shortcut, and its own `eraseData()` runs, waited for 10 s at most.
+- At launch, before any feature runs, the list is emptied and saved; then each feature on it that isn't added again loses its tables `<id>_…`, migrations `<id>.…`, `<id>.json`, folder and tab shortcut, and its own `eraseData()` runs, waited for 10 s at most. Only then do the features start, those that run by then: one removed meanwhile doesn't start, one added meanwhile starts then.
 - Erase deletes `<id>.json` and the folder only when each is one plain name (letters, digits, spaces, `-`, `_`), and never the shell's own settings, onboarding, permissions or launch file.
 - A crash during an erase doesn't repeat: the list was emptied first.
 
