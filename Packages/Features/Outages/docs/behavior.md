@@ -10,7 +10,7 @@
 ## Rounds
 - A round asks the chosen operator's sources in order until one gives the queue's schedule; no other region's.
 - Rounds run every 15 minutes, a minute either way at random, at start, 3 s after a wake, and when the tab shows a
-  schedule over 15 minutes old and no wait is under way. Nothing is asked while the Mac sleeps, or once it's removed.
+  schedule over 15 minutes old, no round or wait under way. Nothing is asked while the Mac sleeps, or once it's removed.
 - A failed round doubles the wait, to 2 hours; one right after a wake, which may beat the network, doesn't.
 - A source that answers with a Retry-After, in seconds or as a date, isn't asked till then, a day at most; the next is.
 - A request asks whether the saved answer changed (If-None-Match, If-Modified-Since); a 304 reads it again.

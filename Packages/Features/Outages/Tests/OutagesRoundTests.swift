@@ -130,6 +130,38 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// The tab asks for no round while one is under way: here a wake's, which the network is slow to answer, in its 3 s
+  /// wait and then as POE's request waits. That round ends as a wake's, and its failure doesn't add to the back-off.
+  @Test
+  func theTabAsksForNoRoundWhileOneIsUnderWay() async throws {
+    let harness = Harness()
+    try harness.answerPOE()
+    await harness.start()
+    harness.power.continuation.yield(.willSleep)
+    await harness.store.receive(\.powerChanged)
+    await harness.pass(minutes: 3 * 60)
+    // Every request times out 5 s on.
+    harness.store.dependencies.internetClient.get = { [clock = harness.clock, requests = harness.requests] _, request in
+      requests.withValue { $0.append(request) }
+      try await clock.sleep(for: .seconds(5))
+      throw URLError(.timedOut)
+    }
+    harness.power.continuation.yield(.didWake)
+    await harness.store.receive(\.powerChanged)
+    for seconds in [1, 3] {
+      await harness.pass(seconds: seconds)
+      await harness.store.send(.tabShown)
+      await harness.store.send(.tabHidden)
+    }
+    // POE's request, then Svitlobot's, time out.
+    for _ in 0..<20 { await harness.pass(seconds: 1) }
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
+    #expect(harness.store.state.updateFailed)
+    #expect(harness.store.state.failures == 0)
+    await harness.store.send(.stop)
+  }
+
   @Test
   func errorsDoubleTheWaitTo2Hours() async throws {
     let harness = Harness()

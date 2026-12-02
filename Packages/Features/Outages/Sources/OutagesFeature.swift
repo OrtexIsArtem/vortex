@@ -40,8 +40,8 @@ struct OutagesFeature: Sendable {
     var sourcesLackQueue = false
     /// Rounds failed in a row.
     var failures = 0
-    /// When the next round is due: 15 minutes after the last, its back-off after a failed one, 3 s after a wake. The
-    /// tab asks sooner only once it has passed.
+    /// When the next round is due: 15 minutes after the last, its back-off after a failed one, and never while one is
+    /// under way, a wake's from the wake on. The tab asks sooner only once it has passed.
     var nextRound = Date.distantPast
     /// The day the tab shows.
     var shownDay = ShownDay.today
@@ -127,8 +127,8 @@ struct OutagesFeature: Sendable {
     case dayChosen(ShownDay)
     /// A link of the tab or the settings: the operator's pages, a source's.
     case linkTapped(URL)
-    /// The tab shows in the open window: a round if the schedule is over 15 minutes old and no wait is under way, and a
-    /// tick each minute.
+    /// The tab shows in the open window: a round if the schedule is over 15 minutes old and no round or wait is under
+    /// way, and a tick each minute.
     case tabShown
     case tabHidden
     case notchToggled(Bool)
@@ -220,7 +220,7 @@ struct OutagesFeature: Sendable {
       case .tabShown:
         let isOld = state.schedule.map { now.timeIntervalSince($0.fetched) > Self.pollInterval } ?? true
         let isDue = isOld && now >= state.nextRound
-        return .merge(clockMoved(&state), minuteTicks(), isDue ? refresh(state) : .none)
+        return .merge(clockMoved(&state), minuteTicks(), isDue ? refresh(&state) : .none)
 
       case .tabHidden:
         return .cancel(id: CancelID.minuteTicks)
@@ -245,14 +245,14 @@ struct OutagesFeature: Sendable {
         return .run { _ in await system.relaunch() }
 
       case .refresh:
-        return refresh(state)
+        return refresh(&state)
 
       case let .lastGoodLoaded(schedule):
         // Shown with its age until the round gives a new one: never in place of a newer schedule.
         if state.schedule == nil, let schedule, schedule.queue == state.queue {
           state.schedule = schedule
         }
-        return .merge(clockMoved(&state), refresh(state))
+        return .merge(clockMoved(&state), refresh(&state))
 
       case let .roundEnded(queue, result, afterWake):
         guard state.isEnabled, queue == state.queue else { return .none }
@@ -285,8 +285,7 @@ struct OutagesFeature: Sendable {
         return .merge(.cancel(id: CancelID.poll), .cancel(id: CancelID.round))
 
       case .powerChanged(.didWake):
-        state.nextRound = now + Self.wakeDelay
-        return .merge(clockMoved(&state), ticks(), refresh(state, afterWake: true))
+        return .merge(clockMoved(&state), ticks(), refresh(&state, afterWake: true))
       }
     }
     .onChange(of: \.indicator) { _, indicator in
@@ -316,9 +315,10 @@ struct OutagesFeature: Sendable {
   }
 
   /// A round over the operator's sources now, or after a wake once the network is back. The next poll is set as it
-  /// ends.
-  private func refresh(_ state: State, afterWake: Bool = false) -> Effect<Action> {
+  /// ends; till then, the tab asks for no other.
+  private func refresh(_ state: inout State, afterWake: Bool = false) -> Effect<Action> {
     guard state.isEnabled, let sources = state.chosenOperator?.sources, let queue = state.queue else { return .none }
+    state.nextRound = .distantFuture
     return .merge(
       .cancel(id: CancelID.poll),
       .run { send in
