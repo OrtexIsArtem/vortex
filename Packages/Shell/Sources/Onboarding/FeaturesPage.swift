@@ -77,14 +77,15 @@ struct FeaturesPage: View {
 
   /// The permissions the next pages ask for, from what the chosen features and utilities need.
   private var asks: String {
-    store.catalog.entries
+    store.catalog.asked
       .filter { store.statuses[$0.permission] != .notNeeded }
       .map { String(localized: $0.permission.title) }
       .formatted(.list(type: .and, width: .narrow))
   }
 }
 
-/// A feature to check or uncheck: its box, symbol, name and line, and the permissions it needs.
+/// A feature to check or uncheck: its box, symbol, name and line, and what it needs: the permissions the onboarding asks
+/// for, and the internet if it goes online.
 private struct FeatureChoiceRow: View {
   let feature: FeatureDescriptor
   let isChosen: Bool
@@ -129,8 +130,8 @@ private struct FeatureChoiceRow: View {
             .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        if !feature.permissionNeeds.isEmpty {
-          Text(feature.permissionNeeds.map { String(localized: $0.permission.title) }.formatted(.list(type: .and, width: .narrow)))
+        if !needs.isEmpty {
+          Text(needs.formatted(.list(type: .and, width: .narrow)))
             .font(.system(size: 11))
             .foregroundStyle(VortexColor.tertiaryText)
             .multilineTextAlignment(.trailing)
@@ -145,4 +146,17 @@ private struct FeatureChoiceRow: View {
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(isChosen ? [.isSelected] : [])
   }
+
+  private var needs: [String] {
+    let permissions = feature.permissionNeeds.filter { !$0.isOptional }.map { String(localized: $0.permission.title) }
+    return permissions + (feature.internetAccess == nil ? [] : [String(localized: "Internet", bundle: .module)])
+  }
 }
+
+#if DEBUG
+  #Preview("A feature that goes online") {
+    FeatureChoiceRow(feature: .onlinePreview, isChosen: false) {}
+      .padding(.horizontal, 40)
+      .frame(width: 560)
+  }
+#endif

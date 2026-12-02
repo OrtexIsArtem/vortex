@@ -16,7 +16,7 @@
 | Leave delay | 0.5 s | 0–2 s in 0.1 s steps |
 | Menu bar icon | shown | Forced on while a display has no notch or the notch can't open Vortex |
 | Feature order | registry order | Features missing from the saved order follow in registry order |
-| Added features (`addedFeatures`) | fresh install: the recommended and built-in ones; an update from before the catalog: every feature but the turned-off ones | Built-in ones are always added; ids of features this build lacks are kept; the first launch with keyboard cleaning as a utility adds it for an existing install (`migrations`) |
+| Added features (`addedFeatures`) | fresh install: the recommended and built-in ones; an update from before the catalog, or a settings file missing or unreadable after all: every feature but the turned-off ones; never one that goes online (`internetAccess`), which only the user adds | Built-in ones are always added; ids of features this build lacks are kept; the first launch with keyboard cleaning as a utility adds it for an existing install (`migrations`) |
 | Features chosen (`featuresChosen`) | false on a fresh install, true otherwise | Until true only built-in features run; set by leaving the onboarding's Features page or closing the onboarding |
 | Seen features (`seenFeatures`) | every feature at the first launch with the catalog | One missing is New in the catalog |
 | Stopped features (`stoppedFeatures`, `stoppedInVersion`) | none | Stopped after a crash until Try Again; another build forgets them |

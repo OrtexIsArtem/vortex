@@ -52,10 +52,13 @@ struct FeaturePageView: View {
           .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(VortexColor.raised))
         VStack(alignment: .leading, spacing: 4) {
           Text(feature.title).font(.system(size: 13, weight: .semibold))
-          if feature.isBeta {
-            Text("Beta", bundle: .module)
-              .font(.system(size: 11, weight: .semibold))
-              .foregroundStyle(VortexColor.tertiaryText)
+          if feature.isBeta || feature.regionLabel != nil {
+            HStack(spacing: 8) {
+              if feature.isBeta { Text("Beta", bundle: .module) }
+              if let region = feature.regionLabel { Text(region) }
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(VortexColor.tertiaryText)
           }
         }
       }
@@ -92,6 +95,15 @@ struct FeaturePageView: View {
       .font(.system(size: 12))
       .foregroundStyle(VortexColor.tertiaryText)
 
+      // Add is the consent: right above it, where Vortex will go.
+      if let access = feature.internetAccess, state.offersAdd {
+        let hosts = access.hosts.map(\.name).formatted(.list(type: .and, width: .narrow))
+        Text("Adding it lets Vortex connect to the internet: \(hosts)", bundle: .module)
+          .font(.system(size: 12))
+          .foregroundStyle(VortexColor.secondaryText)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+
       buttons(state)
         .padding(.top, 2)
 
@@ -113,21 +125,25 @@ struct FeaturePageView: View {
     }
   }
 
-  /// The permissions the feature needs, each with its reason; once added, one that isn't working yet shows as on the
-  /// feature's settings page (`PermissionRows`): off, with the yellow mark and "Turn on"; granted for the next launch,
-  /// with "Works after restart" and "Restart Vortex".
+  /// The permissions the feature needs, each with its reason, "Optional" for one needed only for something the user
+  /// turns on; once added, one that isn't working yet shows as on the feature's settings page (`PermissionRows`): off,
+  /// with the yellow mark and "Turn on", an optional one aside; granted for the next launch, with "Works after restart"
+  /// and "Restart Vortex". Then the internet, for a feature that goes online.
   @ViewBuilder
   private var needs: some View {
-    if !feature.permissionNeeds.isEmpty {
+    if !feature.permissionNeeds.isEmpty || feature.internetAccess != nil {
       VStack(alignment: .leading, spacing: 8) {
         Text("Needs", bundle: .module)
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.tertiaryText)
         ForEach(feature.permissionNeeds, id: \.permission) { need in
-          let mark = store.state.permissionMark(need.permission, onPageOf: feature.id)
+          let mark = store.state.permissionMark(need, onPageOf: feature.id)
           HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-              need.title(mark).font(.system(size: 12.5))
+              HStack(spacing: 8) {
+                need.title(mark).font(.system(size: 12.5))
+                if need.isOptional { OptionalTag() }
+              }
               need.caption(mark)
                 .font(.system(size: 11.5))
                 .foregroundStyle(VortexColor.tertiaryText)
@@ -144,6 +160,9 @@ struct FeaturePageView: View {
             }
           }
           .permissionHelp(need, mark)
+        }
+        if let access = feature.internetAccess {
+          InternetNeed(access: access)
         }
       }
     }
@@ -285,6 +304,26 @@ struct FeaturePageView: View {
   }
 }
 
+/// The internet among a feature's needs: what the feature does online, then each host it reaches, with its note.
+private struct InternetNeed: View {
+  let access: InternetAccess
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text("Internet", bundle: .module).font(.system(size: 12.5))
+      Group {
+        Text(access.reason)
+        ForEach(access.hosts, id: \.name) { host in
+          Text(verbatim: host.note.map { "\(host.name) · \(String(localized: $0))" } ?? host.name)
+        }
+      }
+      .font(.system(size: 11.5))
+      .foregroundStyle(VortexColor.tertiaryText)
+      .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+}
+
 /// Under the buttons once "Add to Home" found no room: why nothing happened, and what to do about it in Home's editor.
 private struct NoRoomOnHome: View {
   /// Where the page scrolls to as the line comes.
@@ -412,3 +451,16 @@ private struct LoopingVideo: NSViewRepresentable {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
   }
 }
+
+#if DEBUG
+  #Preview("Page of a feature that goes online, for one country") {
+    let store = Store(initialState: ShellFeature.State(features: [.onlinePreview])) {
+      ShellFeature()
+    } withDependencies: {
+      // Nothing of the data folder is read for a preview.
+      $0.featuresClient.dataSize = { _ in nil }
+    }
+    FeaturePageView(store: store, feature: .onlinePreview)
+      .frame(width: 824, height: 388)
+  }
+#endif

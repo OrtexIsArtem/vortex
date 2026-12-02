@@ -97,6 +97,9 @@ struct ShellFeature {
     var pendingFiles: [URL] = []
     /// What a feature not added keeps on disk, in bytes, for its page; read as the page shows. Missing: nothing kept.
     var dataSizes: [FeatureID: Int64] = [:]
+    /// When a feature that goes online last made a request, for its page in Settings › Features; read as the page
+    /// shows. Missing: none yet.
+    var lastRequests: [FeatureID: Date] = [:]
     /// The tab an entry point waiting for the first status read opens on; nil for the usual one.
     var pendingTab: Tab?
     /// The feature whose Erase Data asks for confirmation, in the window, which stays open meanwhile.
@@ -355,6 +358,24 @@ struct ShellFeature {
       catalogFeatures.filter { $0.kind == .utility }
     }
 
+    /// A feature's badges on its card or row in the catalog, in this order: Recommended (not added), New, Beta, the
+    /// country it is made for, Internet (it goes online), then Paused, or Stopped (added).
+    func catalogBadges(for feature: FeatureDescriptor) -> [CatalogBadge] {
+      let isAdded = isAdded(feature)
+      var badges: [CatalogBadge] = []
+      if !isAdded, feature.isRecommended { badges.append(.recommended) }
+      if visitNew.contains(feature.id) { badges.append(.new) }
+      if feature.isBeta { badges.append(.beta) }
+      if let region = feature.regionLabel { badges.append(.region(region)) }
+      if feature.internetAccess != nil { badges.append(.internet) }
+      if feature.suspension != nil {
+        badges.append(.paused)
+      } else if isAdded, settings.stoppedFeatures.contains(feature.id) {
+        badges.append(.stopped)
+      }
+      return badges
+    }
+
     /// Features the catalog hasn't shown yet; one paused in this release is never new.
     var unseenFeatures: Set<FeatureID> {
       Set(catalogFeatures.filter { !settings.seenFeatures.contains($0.id) && $0.suspension == nil }.map(\.id))
@@ -398,10 +419,12 @@ struct ShellFeature {
 
     /// How a feature's page marks a permission it needs, as the feature's settings page does: once the feature is added,
     /// the yellow mark while the permission is off, "Works after restart" once macOS granted it to the next launch.
-    /// Before the feature is added, nothing: it asks for no permission yet.
-    func permissionMark(_ permission: Permission, onPageOf id: FeatureID) -> PermissionMark? {
+    /// Before the feature is added, nothing: it asks for no permission yet. An optional one is never yellow: the feature
+    /// asks for it as the user turns on what needs it.
+    func permissionMark(_ need: PermissionNeed, onPageOf id: FeatureID) -> PermissionMark? {
       guard pageState(id)?.isAdded == true else { return nil }
-      return PermissionMark(permissionStatuses[permission])
+      let mark = PermissionMark(permissionStatuses[need.permission])
+      return need.isOptional && mark == .warning ? nil : mark
     }
 
     /// What a feature's page says about Home: nothing unless the feature runs with widgets; "On Home" while one of them
@@ -451,6 +474,14 @@ struct ShellFeature {
       switch self {
       case .added, .stopped, .waitingInSafeMode: true
       case .available, .removed, .paused: false
+      }
+    }
+
+    /// The page offers Add.
+    var offersAdd: Bool {
+      switch self {
+      case .available, .removed: true
+      case .added, .paused, .stopped, .waitingInSafeMode: false
       }
     }
   }
@@ -595,6 +626,10 @@ struct ShellFeature {
     /// A feature's page showed: it reads what the feature keeps on disk.
     case featurePageShown(FeatureID)
     case dataSizeLoaded(FeatureID, Int64?)
+    /// The page of a feature that goes online showed in Settings › Features, or the window opened on it: it reads when
+    /// the feature last went online.
+    case featureSettingsShown(FeatureID)
+    case lastRequestLoaded(FeatureID, Date?)
     /// macOS's statuses, at the first read and on every change.
     case permissionStatusesChanged([Permission: PermissionStatus])
     /// A feature asked for the page of one permission.
@@ -615,6 +650,7 @@ struct ShellFeature {
   @Dependency(\.featuresClient) var features
   @Dependency(\.fileClient) var files
   @Dependency(\.hotkeyClient) var hotkeys
+  @Dependency(\.internetClient) var internet
   @Dependency(\.keyboardLockClient) var keyboardLock
   @Dependency(\.launchGuard) var launchGuard
   @Dependency(\.launchAtLoginClient) var launchAtLogin
@@ -641,7 +677,8 @@ struct ShellFeature {
     case utilityShortcut(String)
   }
 
-  /// The newest release on GitHub. "Check for Updates" opens it in the browser: Vortex itself never goes online.
+  /// The newest release on GitHub. "Check for Updates" opens it in the browser: the browser goes online for it, not
+  /// Vortex.
   static let latestReleaseURL = URL(string: "https://github.com/OrtexIsArtem/vortex/releases/latest")!
 
   var body: some ReducerOf<Self> {
@@ -685,9 +722,9 @@ struct ShellFeature {
             state.settings.pendingErase = []
             _ = saveSettingsNow(state)
           }
-          // Only the running features start; nothing of the others runs, not even a stop.
-          let running = state.runningFeatures.map(\.id)
-          let tabbed = state.runningFeatures.filter(\.hasTab).map(\.id)
+          // Only the running features start; nothing of the others runs, not even a stop, and no host is allowed them.
+          let running = state.runningFeatures
+          let tabbed = running.filter(\.hasTab).map(\.id)
           return .merge(
             .run { [
               isVisible = state.isMenuBarIconVisible,
@@ -714,8 +751,8 @@ struct ShellFeature {
                 for id in erasing {
                   await features.eraseData(id)
                 }
-                for id in running {
-                  await features.setEnabled(id, true)
+                for feature in running {
+                  await start(feature)
                 }
                 // No silent registration at launch: the onboarding's Basics applies "Open at login".
                 await send(.launchAtLoginStatusLoaded(launchAtLogin.status()))
@@ -724,8 +761,8 @@ struct ShellFeature {
                 await send(.started)
               },
               // Once every feature has started, Home hears of the widgets that run, even of none, as in safe mode.
-              tellHome(running, current: nil),
-              readUtilityActions(running, current: [])
+              tellHome(running.map(\.id), current: nil),
+              readUtilityActions(running.map(\.id), current: [])
             ),
             .run { send in
               for await statuses in permissions.updates() {
@@ -1012,6 +1049,13 @@ struct ShellFeature {
           state.dataSizes[id] = bytes
           return .none
 
+        case let .featureSettingsShown(id):
+          return .run { send in await send(.lastRequestLoaded(id, internet.recent(id).last?.date)) }
+
+        case let .lastRequestLoaded(id, date):
+          state.lastRequests[id] = date
+          return .none
+
         case let .tryAgainTapped(id):
           guard state.settings.stoppedFeatures.contains(id) else { return .none }
           let before = state.runningFeatures.map(\.id)
@@ -1224,15 +1268,13 @@ struct ShellFeature {
     to new: [FeatureDescriptor],
     _ state: inout State
   ) -> Effect<Action> {
-    let oldIDs = old.map(\.id)
-    let newIDs = new.map(\.id)
-    let stopped = oldIDs.filter { !newIDs.contains($0) }
-    let started = newIDs.filter { !oldIDs.contains($0) }
+    let stopped = old.filter { feature in !new.contains { $0.id == feature.id } }
+    let started = new.filter { feature in !old.contains { $0.id == feature.id } }
     guard !stopped.isEmpty || !started.isEmpty else { return .none }
     // A cover never outlives its utility, which may never take it down itself: it goes here, at once, and the window and
     // the keyboard with it, as when the utility takes it down. A crash takes it too, as it lives in memory.
     var droppedCover: Effect<Action> = .none
-    if let cover = state.windowCover, stopped.contains(cover.feature) {
+    if let cover = state.windowCover, stopped.contains(where: { $0.id == cover.feature }) {
       state.$windowCover.withLock { $0 = nil }
       droppedCover = show(nil, &state)
     }
@@ -1245,22 +1287,22 @@ struct ShellFeature {
     let hidden = state.hiddenIndicatorOwners
     // Files that waited for a feature that takes them go to it once it runs.
     var waitingFiles: (id: FeatureID, urls: [URL])?
-    if let taker = state.fileFeature, started.contains(taker.id), !state.pendingFiles.isEmpty {
+    if let taker = state.fileFeature, started.contains(where: { $0.id == taker.id }), !state.pendingFiles.isEmpty {
       waitingFiles = (taker.id, state.pendingFiles)
       state.pendingFiles = []
     }
-    let cancellations: [Effect<Action>] = stopped.map { .cancel(id: CancelID.tabHotkey($0)) }
-    let startedTabs = new.filter { started.contains($0.id) && $0.hasTab }.map(\.id)
+    let cancellations: [Effect<Action>] = stopped.map { .cancel(id: CancelID.tabHotkey($0.id)) }
+    let startedTabs = started.filter(\.hasTab).map(\.id)
     return .merge(
       droppedCover,
       .merge(cancellations),
       .merge(startedTabs.map(listenForTabHotkey)),
       .run { [waitingFiles] _ in
-        for id in stopped {
-          await features.setEnabled(id, false)
+        for feature in stopped {
+          await stop(feature)
         }
-        for id in started {
-          await features.setEnabled(id, true)
+        for feature in started {
+          await start(feature)
         }
         await window.setHiddenIndicatorOwners(hidden)
         if let waitingFiles {
@@ -1268,6 +1310,22 @@ struct ShellFeature {
         }
       }
     )
+  }
+
+  /// Starts a feature; one that goes online has its hosts allowed first, so its first request finds them.
+  private func start(_ feature: FeatureDescriptor) async {
+    if let access = feature.internetAccess {
+      await internet.allow(feature.id, Set(access.hosts.map(\.name)))
+    }
+    await features.setEnabled(feature.id, true)
+  }
+
+  /// Stops a feature; one that goes online has its hosts taken back after, which cancels what it still has in flight.
+  private func stop(_ feature: FeatureDescriptor) async {
+    await features.setEnabled(feature.id, false)
+    if feature.internetAccess != nil {
+      await internet.allow(feature.id, nil)
+    }
   }
 
   /// Reads the running features' widgets for Home, which follows them whether its tab shows or not, and tells them unless

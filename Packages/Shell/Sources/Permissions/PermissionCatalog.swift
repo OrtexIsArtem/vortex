@@ -26,30 +26,42 @@ struct PermissionCatalog: Equatable, Sendable {
     /// The feature or utility that needs it.
     var feature: FeatureID
     var reason: LocalizedStringResource
+    /// See `PermissionNeed.isOptional`.
+    var isOptional: Bool
   }
 
   struct Entry: Equatable, Sendable {
     var permission: Permission
     /// Every feature that needs it, in sidebar order.
     var needs: [Need]
-    /// Configured as required, and needed.
+    /// Configured as required, and needed by a feature for which it isn't optional.
     var isRequired: Bool
 
     var reasons: [LocalizedStringResource] { needs.map(\.reason) }
+    /// Every feature that needs it needs it only for something the user turns on: the onboarding never asks for it.
+    var isOptional: Bool { needs.allSatisfy(\.isOptional) }
   }
 
-  /// One entry for each permission something needs, in the order of `Permission.allCases`: notifications,
-  /// Accessibility, Screen Recording, the pasteboard.
+  /// One entry for each permission something needs, optional ones too, in the order of `Permission.allCases`:
+  /// notifications, Accessibility, Screen Recording, the pasteboard.
   var entries: [Entry]
+
+  /// The entries the onboarding asks for: all but the optional ones, which a feature asks for as the user turns on what
+  /// needs them.
+  var asked: [Entry] { entries.filter { !$0.isOptional } }
 
   /// `features`: the enabled ones, in sidebar order. `required`: the configured set, `OnboardingConfig`.
   init(features: [FeatureDescriptor], required: Set<Permission>) {
     let needs = features.flatMap { feature in
-      feature.permissionNeeds.map { (permission: $0.permission, need: Need(feature: feature.id, reason: $0.reason)) }
+      feature.permissionNeeds.map { need in
+        (permission: need.permission, need: Need(feature: feature.id, reason: need.reason, isOptional: need.isOptional))
+      }
     }
     entries = Permission.allCases.compactMap { permission in
       let needs = needs.filter { $0.permission == permission }.map(\.need)
-      return needs.isEmpty ? nil : Entry(permission: permission, needs: needs, isRequired: required.contains(permission))
+      guard !needs.isEmpty else { return nil }
+      let isRequired = required.contains(permission) && !needs.allSatisfy(\.isOptional)
+      return Entry(permission: permission, needs: needs, isRequired: isRequired)
     }
   }
 

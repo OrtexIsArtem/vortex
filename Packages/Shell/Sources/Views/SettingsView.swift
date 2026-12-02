@@ -120,7 +120,10 @@ private struct GeneralSettings: View {
 
     SettingsRow(
       title: Text("Version", bundle: .module),
-      caption: Text("Opens the latest release in your browser. Vortex itself never goes online.", bundle: .module)
+      caption: Text(
+        "Opens the latest release in your browser. Vortex itself goes online only for features you add that say so.",
+        bundle: .module
+      )
     ) {
       HStack(spacing: 10) {
         Text(verbatim: store.appVersion.short)
@@ -264,10 +267,12 @@ private struct FeatureRow: View {
 
 /// A feature's page in Settings › Features: back to the list, the feature's name, the shortcut that opens Vortex on its
 /// tab (none for a utility), the shortcuts of its utility actions, then the feature's own settings with their
-/// permission rows, as the feature makes them.
+/// permission rows, as the feature makes them; last, for a feature that goes online, the hosts it reaches and when it
+/// last did.
 private struct FeatureSettingsPage: View {
   let store: StoreOf<ShellFeature>
   let feature: FeatureDescriptor
+  @Environment(\.isWindowOpen) private var isWindowOpen
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -305,12 +310,26 @@ private struct FeatureSettingsPage: View {
           if let settings = FeatureViews.shared.settings(feature.id) {
             settings
           }
+          if let access = feature.internetAccess {
+            SettingsRow(title: Text("Internet", bundle: .module), caption: internetCaption(access)) { EmptyView() }
+          }
         }
         .padding(.leading, 10)
         .padding(.trailing, 18)
         .padding(.vertical, 6)
       }
     }
+    .task(id: isWindowOpen) {
+      if isWindowOpen, feature.internetAccess != nil { store.send(.featureSettingsShown(feature.id)) }
+    }
+  }
+
+  private func internetCaption(_ access: InternetAccess) -> Text {
+    let hosts = access.hosts.map(\.name).formatted(.list(type: .and, width: .narrow))
+    guard let date = store.lastRequests[feature.id] else {
+      return Text("Connects to \(hosts) · no requests yet", bundle: .module)
+    }
+    return Text("Connects to \(hosts) · last request at \(date.formatted(date: .omitted, time: .standard))", bundle: .module)
   }
 }
 
@@ -355,6 +374,19 @@ extension ShellFeature.SettingsSection {
     }
   }
 }
+
+#if DEBUG
+  #Preview("Settings page of a feature that goes online") {
+    var settings = ShellSettings()
+    settings.addedFeatures = [FeatureDescriptor.onlinePreview.id]
+    var state = ShellFeature.State(settings: settings, features: [.onlinePreview])
+    state.settingsSection = .features
+    state.settingsFeature = FeatureDescriptor.onlinePreview.id
+    state.lastRequests[FeatureDescriptor.onlinePreview.id] = .now
+    return SettingsView(store: Store(initialState: state) { ShellFeature() })
+      .frame(width: 624, height: 388)
+  }
+#endif
 
 extension AppTheme {
   var title: Text {

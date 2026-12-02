@@ -36,8 +36,8 @@ struct CatalogCard: View {
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
           if !badges.isEmpty {
-            HStack(spacing: 5) {
-              ForEach(badges, id: \.self) { CatalogBadgeView(badge: $0) }
+            BadgeLines {
+              ForEach(Array(badges.enumerated()), id: \.offset) { CatalogBadgeView(badge: $0.element) }
             }
             .padding(.top, 5)
           }
@@ -104,7 +104,7 @@ struct UtilityRow: View {
               Text(feature.title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(VortexColor.primaryText)
-              ForEach(badges, id: \.self) { CatalogBadgeView(badge: $0) }
+              ForEach(Array(badges.enumerated()), id: \.offset) { CatalogBadgeView(badge: $0.element) }
             }
             Text(feature.summary)
               .font(.system(size: 11.5))
@@ -132,10 +132,14 @@ struct UtilityRow: View {
 }
 
 /// The marks a catalog card can carry.
-enum CatalogBadge: Hashable {
+enum CatalogBadge: Equatable {
   case recommended
   case new
   case beta
+  /// The country the feature is made for (`FeatureDescriptor.regionLabel`).
+  case region(LocalizedStringResource)
+  /// The feature goes online (`FeatureDescriptor.internetAccess`).
+  case internet
   case stopped
   case paused
 
@@ -144,6 +148,8 @@ enum CatalogBadge: Hashable {
     case .recommended: Text("Recommended", bundle: .module)
     case .new: Text("New", bundle: .module)
     case .beta: Text("Beta", bundle: .module)
+    case let .region(label): Text(label)
+    case .internet: Text("Internet", bundle: .module)
     case .stopped: Text("Stopped", bundle: .module)
     case .paused: Text("Paused", bundle: .module)
     }
@@ -156,7 +162,7 @@ private struct CatalogBadgeView: View {
   var body: some View {
     badge.title
       .font(.system(size: 11, weight: .semibold))
-      .foregroundStyle(badge == .new ? VortexColor.onAccent : badge == .beta ? VortexColor.tertiaryText : VortexColor.secondaryText)
+      .foregroundStyle(badge == .new ? VortexColor.onAccent : isQuiet ? VortexColor.tertiaryText : VortexColor.secondaryText)
       .padding(.horizontal, 7)
       .frame(height: 18)
       .background(
@@ -164,5 +170,48 @@ private struct CatalogBadgeView: View {
           .fill(badge == .new ? VortexColor.accent : .clear)
           .strokeBorder(badge == .new ? .clear : VortexColor.track)
       )
+  }
+
+  /// Beta, and the country, drawn like it.
+  private var isQuiet: Bool {
+    switch badge {
+    case .beta, .region: true
+    case .recommended, .new, .internet, .stopped, .paused: false
+    }
+  }
+}
+
+/// A card's badges in lines, left to right: a line takes as many as fit, the next ones go on the next, so none is cut
+/// short, as Beta, a country and Internet together would be on one line of a card.
+private struct BadgeLines: Layout {
+  private let spacing: CGFloat = 5
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let frames = frames(subviews, width: proposal.width ?? .infinity)
+    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for (badge, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+      badge.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+    }
+  }
+
+  /// Where each badge goes: after the one before it, or at the start of the next line where it doesn't fit there.
+  private func frames(_ badges: Subviews, width: CGFloat) -> [CGRect] {
+    var frames: [CGRect] = []
+    var origin = CGPoint.zero
+    var lineHeight: CGFloat = 0
+    for badge in badges {
+      let size = badge.sizeThatFits(.unspecified)
+      if origin.x > 0, origin.x + size.width > width {
+        origin = CGPoint(x: 0, y: origin.y + lineHeight + spacing)
+        lineHeight = 0
+      }
+      frames.append(CGRect(origin: origin, size: size))
+      origin.x += size.width + spacing
+      lineHeight = max(lineHeight, size.height)
+    }
+    return frames
   }
 }
