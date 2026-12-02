@@ -354,8 +354,8 @@ struct AirAlertsFeature: Sendable {
         return .none
 
       case .power(.willSleep):
-        // Asleep, nothing is asked; the data ages on the clock that counts sleep.
-        return .merge([CancelID.primary, .fallback, .tokenCheck, .regions, .reread].map { .cancel(id: $0) })
+        // Asleep, nothing is asked; the data ages on, on the clock that counts sleep.
+        return .merge([CancelID.primary, .fallback, .tokenCheck, .regions].map { .cancel(id: $0) })
 
       case .power(.didWake):
         guard state.isRunning else { return .none }
