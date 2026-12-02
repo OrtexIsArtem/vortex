@@ -183,19 +183,32 @@ struct TokenTests {
     await store.send(.stop)
   }
 
+  /// A build that doesn't offer alerts.in.ua, as a release until it is released, hides it everywhere: no host and no word
+  /// of a token in the catalog, no token read or saved, and no request there however stale siren.pp.ua is.
   @Test
   func fallbackIsHiddenUntilReleased() async {
-    #expect(!AirAlertsFeature.fallbackIsReleased)
     #expect(AirAlertsFeature.internetAccess(withFallback: false).hosts.map(\.name) == ["siren.pp.ua"])
     #expect(AirAlertsFeature.internetAccess(withFallback: true).hosts.map(\.name) == ["siren.pp.ua", "api.alerts.in.ua"])
+    #expect(!AirAlertsFeature.keeps(withFallback: false).key.contains("token"))
+    #expect(AirAlertsFeature.keeps(withFallback: true).key.contains("token"))
+    #expect(AirAlertsFeature.eraseNote(withFallback: false) == nil)
+    #expect(AirAlertsFeature.eraseNote(withFallback: true) != nil)
+    // The catalog says what the build offers.
+    let offers = AirAlertsFeature.offersFallback
+    let descriptor = AirAlertsModule.descriptor
+    #expect(descriptor.internetAccess == AirAlertsFeature.internetAccess(withFallback: offers))
+    #expect(descriptor.keeps == AirAlertsFeature.keeps(withFallback: offers))
+    #expect(descriptor.eraseNote == AirAlertsFeature.eraseNote(withFallback: offers))
 
-    // A release that doesn't offer it reads no token and never asks alerts.in.ua, however stale siren.pp.ua is.
+    // Running, it reads no token, saves none, and never asks alerts.in.ua, however stale siren.pp.ua is.
     let harness = Harness()
     harness.token.setValue(.success("t0k3n"))
     let store = harness.makeStore { $0.offersFallback = false }
     await store.send(.start)
+    await store.send(.tokenSaveTapped("an0th3r"))
     await harness.pass(120)
     #expect(harness.tokenReads.value == 0)
+    #expect((try? harness.token.value.get()) == "t0k3n")
     #expect(harness.requests.value.allSatisfy { $0.request.url.host() == "siren.pp.ua" })
     await store.send(.stop)
   }

@@ -17,14 +17,8 @@ public enum AirAlertsModule: FeatureModule {
   public static let author = "@OrtexIsArtem"
   public static let isBeta = true
   public static let regionLabel: LocalizedStringResource? = LocalizedStringResource("For Ukraine", bundle: .atURL(Bundle.module.bundleURL))
-  public static let keeps: LocalizedStringResource? = LocalizedStringResource(
-    "Your hromada, the switches, the latest list of regions, and your alerts.in.ua token if you added one.",
-    bundle: .atURL(Bundle.module.bundleURL)
-  )
-  public static let eraseNote: LocalizedStringResource? = LocalizedStringResource(
-    "Your alerts.in.ua token leaves the keychain.",
-    bundle: .atURL(Bundle.module.bundleURL)
-  )
+  public static let keeps: LocalizedStringResource? = AirAlertsFeature.keeps(withFallback: AirAlertsFeature.offersFallback)
+  public static let eraseNote = AirAlertsFeature.eraseNote(withFallback: AirAlertsFeature.offersFallback)
   public static let dataFolder: String? = "AirAlerts"
   /// The files in Resources/Catalog/, which the build copies to the top of the bundle, without the folder.
   public static let preview: FeaturePreview? = FeaturePreview(

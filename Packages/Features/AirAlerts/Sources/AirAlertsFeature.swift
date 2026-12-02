@@ -46,12 +46,27 @@ struct AirAlertsFeature: Sendable {
   static func internetAccess(withFallback: Bool) -> InternetAccess {
     let fallback = InternetAccess.Host(
       name: "api.alerts.in.ua",
-      note: LocalizedStringResource("only if you add your alerts.in.ua token", bundle: .atURL(Bundle.module.bundleURL))
+      note: LocalizedStringResource(
+        "only if you add your alerts.in.ua token: every 15 min to check it, every 20 s while siren.pp.ua is down",
+        bundle: .atURL(Bundle.module.bundleURL)
+      )
     )
     return InternetAccess(
       hosts: [InternetAccess.Host(name: "siren.pp.ua")] + (withFallback ? [fallback] : []),
       reason: LocalizedStringResource("Checks for alerts every 10 seconds, and the list of regions once a week.", bundle: .atURL(Bundle.module.bundleURL))
     )
+  }
+
+  /// What Erase Data takes: the token too, while alerts.in.ua is offered.
+  static func keeps(withFallback: Bool) -> LocalizedStringResource {
+    withFallback
+      ? LocalizedStringResource("Your hromada, the switches, the latest list of regions, and your alerts.in.ua token if you added one.", bundle: .atURL(Bundle.module.bundleURL))
+      : LocalizedStringResource("Your hromada, the switches and the latest list of regions.", bundle: .atURL(Bundle.module.bundleURL))
+  }
+
+  /// Said before Erase Data while alerts.in.ua is offered: the token leaves the keychain.
+  static func eraseNote(withFallback: Bool) -> LocalizedStringResource? {
+    withFallback ? LocalizedStringResource("Your alerts.in.ua token leaves the keychain.", bundle: .atURL(Bundle.module.bundleURL)) : nil
   }
 
   @ObservableState

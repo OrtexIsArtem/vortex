@@ -403,13 +403,13 @@
         }
       }
     },
-    "only if you add your alerts.in.ua token" : {
+    "only if you add your alerts.in.ua token: every 15 min to check it, every 20 s while siren.pp.ua is down" : {
       "comment" : "When Vortex reaches api.alerts.in.ua, in the catalog",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "лише якщо ви додасте свій токен alerts.in.ua"
+            "value" : "лише якщо ви додасте свій токен alerts.in.ua: кожні 15 хв, щоб перевірити його, і кожні 20 с, поки siren.pp.ua не відповідає"
           }
         }
       }
@@ -614,6 +614,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваша громада"
+          }
+        }
+      }
+    },
+    "Your hromada, the switches and the latest list of regions." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вашу громаду, перемикачі й останній список регіонів."
           }
         }
       }
