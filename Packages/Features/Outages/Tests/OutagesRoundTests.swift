@@ -349,6 +349,38 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// An answer without the queue replaces the saved one, and with another source failing the tab says «Не вдалося
+  /// оновити»: the old schedule neither stays nor comes back after a relaunch, though the queue may not be gone.
+  @Test
+  func anAnswerWithoutTheQueueReplacesTheSavedOne() async throws {
+    let yasno = "https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/3/dsos/301/planned-outages"
+    let mirror = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/dnipro.json"
+    let harness = Harness(region: "dnipropetrovsk", queue: "5.1")
+    try harness.answer(yasno, fixture: "yasno-dnipro-301.json")
+    await harness.start()
+    #expect(harness.store.state.schedule?.source == .yasno(region: 3, dso: 301))
+
+    // DTEK Dnipro renumbers: YASNO answers without 5.1, and the mirror fails.
+    var queues = try #require(try JSONSerialization.jsonObject(with: fixture("yasno-dnipro-301.json")) as? [String: Any])
+    queues["5.1"] = nil
+    harness.answer(yasno, body: try JSONSerialization.data(withJSONObject: queues))
+    harness.answer(mirror, 503)
+    await harness.store.send(.refresh)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.store.state.schedule == nil)
+    #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.goneQueue == nil)
+    await harness.store.send(.stop)
+
+    // Relaunched offline: no saved answer has the queue.
+    let relaunched = Harness(region: "dnipropetrovsk", queue: "5.1")
+    relaunched.files.setValue(harness.files.value)
+    await relaunched.start()
+    #expect(relaunched.store.state.schedule == nil)
+    #expect(relaunched.store.state.couldNotUpdate)
+    await relaunched.store.send(.stop)
+  }
+
   /// The tab's headline and the widget say why a day has no periods to draw: the first round under way, then a failed
   /// one with nothing saved, emergency outages instead of the schedule, a day the source has none for.
   @Test

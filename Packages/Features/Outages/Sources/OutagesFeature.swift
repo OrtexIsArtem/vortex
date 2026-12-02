@@ -291,7 +291,9 @@ struct OutagesFeature: Sendable {
           state.sourcesLackQueue = true
           state.failures = 0
           return poll(after: jitteredInterval(), &state)
-        case .failed:
+        case let .failed(lacksQueue):
+          // A source that answered without the queue takes the schedule shown away: it may be of a queue that's gone.
+          if lacksQueue { state.schedule = nil }
           state.updateFailed = true
           state.sourcesLackQueue = false
           // A wake's round may still beat the network: its failure doesn't add to the back-off.
