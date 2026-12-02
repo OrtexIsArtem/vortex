@@ -77,6 +77,15 @@ struct ScheduleTests {
 
   // MARK: Kyiv time
 
+  /// A Kyiv day is named on Kyiv's calendar whatever zone the style holds: Kyiv's midnight of 2 December is 23:00 on the
+  /// 1st in Berlin, and SwiftUI's `Text(_:format:)`, which puts the Mac's zone in the style, named the 1st there.
+  @Test
+  func aDayIsNamedOnKyivsCalendarOutsideKyiv() throws {
+    var berlin = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_US"))
+    berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+    #expect(today.formatted(berlin) == "Wednesday, December 2")
+  }
+
   /// The clocks' changes in 2026, by the zone itself: 29 March and 25 October today.
   static let transitions: [Date] = {
     var transitions: [Date] = []

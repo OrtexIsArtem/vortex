@@ -98,18 +98,20 @@ struct OutagesView: View {
 /// the operator's emergency notice, and its hours.
 private struct DayView: View {
   let store: StoreOf<OutagesFeature>
+  @Environment(\.locale) private var locale
 
   var body: some View {
     let isToday = store.shownDay == .today
     let date = isToday ? KyivDay(store.now) : KyivDay(store.now).next
     let day = store.schedule?.day(date)
+    let name = date.formatted(Self.dateStyle.locale(locale))
     VStack(alignment: .leading, spacing: 10) {
       VStack(alignment: .leading, spacing: 2) {
         Group {
           if store.readsKyivTime {
-            Text(date.start, format: Self.dateStyle)
+            Text(verbatim: name)
           } else {
-            Text(date.start, format: Self.dateStyle) + Text(verbatim: " · ") + Text("Kyiv time", bundle: .module)
+            Text(verbatim: name) + Text(verbatim: " · ") + Text("Kyiv time", bundle: .module)
           }
         }
         .font(.system(size: 12))
@@ -171,10 +173,10 @@ private struct DayView: View {
     }
   }
 
-  /// "Wednesday, 2 December", the Kyiv day.
+  /// "Wednesday, 2 December", starting the line: `KyivDay.formatted` reads it on Kyiv's calendar.
   private static let dateStyle: Date.FormatStyle = {
     var style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
-    style.timeZone = Kyiv.timeZone
+    style.capitalizationContext = .beginningOfSentence
     return style
   }()
 }

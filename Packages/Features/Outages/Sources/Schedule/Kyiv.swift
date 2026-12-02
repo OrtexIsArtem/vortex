@@ -65,6 +65,14 @@ struct KyivDay: Hashable, Comparable, Sendable {
     KyivDay(Kyiv.calendar.date(byAdding: .day, value: 1, to: start)!)
   }
 
+  /// The day as `style` names it, "Wednesday, 2 December", read on Kyiv's calendar whatever zone the style holds: a Mac
+  /// west of Kyiv would name the day before, as SwiftUI's `Text(_:format:)` puts the Mac's zone in the style.
+  func formatted(_ style: Date.FormatStyle) -> String {
+    var style = style
+    style.timeZone = Kyiv.timeZone
+    return start.formatted(style)
+  }
+
   static func < (lhs: KyivDay, rhs: KyivDay) -> Bool {
     (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
   }
