@@ -224,7 +224,7 @@ private struct ScheduleFooter: View {
     .fixedSize(horizontal: false, vertical: true)
   }
 
-  /// "Updated 5 min ago", by the operator's own stamp, or by when it came when the source has none.
+  /// "Updated 5 min ago", by the operator's own stamp, or by when it came if that was earlier or the source has none.
   private func updated(_ schedule: OutageSchedule) -> Text {
     let date = schedule.updated ?? schedule.fetched
     return store.now.timeIntervalSince(date) < 60

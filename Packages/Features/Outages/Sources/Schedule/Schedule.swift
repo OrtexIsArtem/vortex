@@ -71,7 +71,8 @@ struct OutageSchedule: Equatable, Sendable {
   /// Today in Kyiv when it was fetched, then tomorrow when the source has it.
   private(set) var days: [ScheduleDay]
   let source: Source
-  /// When the operator last changed it, by the source's own stamp; nil when the source has none.
+  /// When the operator last changed it, by the source's own stamp, never later than `fetched`: a stamp from the future
+  /// would say it's new however old it is. Nil when the source has none.
   let updated: Date?
   let fetched: Date
   /// The source's emergency notice, word for word.
@@ -91,7 +92,7 @@ struct OutageSchedule: Equatable, Sendable {
     self.queue = queue
     days = [todays] + reading.days.filter { $0.day == today.next }
     self.source = source
-    updated = reading.updated
+    updated = reading.updated.map { min($0, fetched) }
     self.fetched = fetched
     notice = reading.notice
   }

@@ -49,6 +49,16 @@ struct ScheduleTests {
     #expect(throws: ScheduleError.unreadable("a day comes twice")) { try schedule([day, day]) }
   }
 
+  /// Khmelnytskyi's stamp is in the future: the schedule was updated when it came at the latest, and ages from then.
+  @Test
+  func updatedIsNeverAfterTheFetch() throws {
+    let day = ScheduleDay(today, .published, slots: Array(repeating: .on, count: 48))
+    let ahead = try OutageSchedule(Reading(days: [day], updated: recorded + 3600), queue: "1.1", source: .poe, fetched: recorded)
+    #expect(ahead.updated == recorded)
+    let behind = try OutageSchedule(Reading(days: [day], updated: recorded - 3600), queue: "1.1", source: .poe, fetched: recorded)
+    #expect(behind.updated == recorded - 3600)
+  }
+
   @Test
   func waitingAndUnknownAreNeverOn() throws {
     let on = Array(repeating: SlotState.on, count: 48)

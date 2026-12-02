@@ -40,7 +40,7 @@
 - No schedule for today: "No schedule for today"; tomorrow not out: "Tomorrow's schedule isn't out yet"; emergency
   outages: "Emergency outages instead of the schedule"; none fetched yet: "Updating…" or «Не вдалося оновити».
 - Then the notice, and 24 hour rows in three columns, split into half-hours, the current hour outlined.
-- Under them: «Оновлено N тому» by the operator's stamp, or the fetch when it has none; the source with its credit
+- Under them: «Оновлено N тому» by the operator's stamp, or the fetch if earlier or alone; the source with its credit
   (outage-data-ua: «графік не підтверджує наявності світла»; OE_OUTAGE_DATA: t.me/OUTAGE_CHAT; Svitlobot: CC BY 4.0);
   the disclaimer with the operator's schedule page.
 - Times are 24-hour Kyiv time; on a Mac that reads another time, the date line, the widget and the notch say so.
@@ -53,8 +53,7 @@
 - Turning notifications on opens their permission page unless macOS already allows them.
 
 ## QA
-- `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00`, then for each fixture in Fixtures/ copied into
-  the run's `fixtures/`: `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`.
-- An emergency notice: kyiv-region with outage-data-ua-kyiv-region.json; a dead queue: dnipropetrovsk queue=5.1 with
-  answers lacking it; no schedule today: POE's URL with an empty file; a DST day: a Svitlobot file for 2026-03-29 and
-  `now=2026-03-29T05:00:00+03:00`. `state` section `outages` shows what the tab shows.
+- `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00`, then per fixture copied to the run's `fixtures/`:
+  `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`; `state` section `outages`.
+- A notice: kyiv-region; a dead queue: dnipropetrovsk 5.1, answers without it; no schedule today: POE's URL, an empty
+  file; a DST day: a Svitlobot file for 2026-03-29 with `now=2026-03-29T05:00:00+03:00`.
