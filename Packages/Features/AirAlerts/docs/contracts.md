@@ -1,11 +1,14 @@
 # Contracts
 
 ## Provides
-- `AirAlertsModule`: id `airalerts`, title, symbol `megaphone`, `makeTab()`, `makeSettings()`, `makeHomeWidgets()`; `setEnabled(true)` reads the bundled tree and map.
+- `AirAlertsModule`, in Features/Registry after Keys: id `airalerts`, symbol `megaphone`, Beta, "For Ukraine", never recommended; `makeTab()`, `makeSettings()`, `makeHomeWidgets()`; `setEnabled` starts and stops the polling; `eraseData()` deletes the token.
+- `internetAccess`: `siren.pp.ua`, plus `api.alerts.in.ua` "only if you add your alerts.in.ua token" while the fallback is offered.
+- `permissionNeeds`: Notifications, optional.
 - Home widget `airalerts.status` ("Your hromada") on the grid: Small first, then Medium.
 - Home widget `airalerts.map` ("Map") on the grid: Medium first, then Wide and Full.
-- Not in Features/Registry yet: it joins once it brings its catalog media.
+- Its entry in `@Shared(.notchIndicators)`: priority 25, the megaphone tinted with the level, an alarm per new alert, a green flash at the end.
 
 ## Uses
-- VortexCore: `FeatureModule`, `HomeWidget` and `HomeWidgetPreview`, the design system, `DataFolder` for its settings.
-- VortexPlatform: `FileClient.open` for the links to the sources.
+- VortexCore: `FeatureModule`, `InternetAccess`, `HomeWidget` and `HomeWidgetPreview`, `NotchIndicator` with `tint`, `PermissionNeed`, `PermissionPage`, the design system, `DataFolder`.
+- VortexPlatform: `InternetClient.get` only, with its own id; `KeychainClient` for the token; `NotificationClient.post`; `PermissionsClient.refresh`; `SystemClient.powerEvents` and `relaunch`; `FileClient` for the region list and the links; QA's `register` calls in debug builds.
+- The continuous clock, for sleeping and for the age of the data (`elapsedTime`, which counts sleep).
