@@ -30,11 +30,12 @@ enum Polling {
   }
 
   /// How old siren.pp.ua says its snapshot was when it answered (`X-Snapshot-Age`, in seconds), as it does in every
-  /// answer, 304s included; nil when it doesn't say, and such an answer is never good.
+  /// answer, 304s included; nil when it doesn't say, or when its cache served the answer stale, with the age it had
+  /// then (`X-Cache-Status: STALE`). Such an answer is never good.
   static func snapshotAge(_ response: InternetResponse) -> Duration? {
-    guard let seconds = response.header("X-Snapshot-Age").flatMap(Double.init), seconds.isFinite, seconds >= 0 else {
-      return nil
-    }
+    guard response.header("X-Cache-Status") != "STALE",
+          let seconds = response.header("X-Snapshot-Age").flatMap(Double.init), seconds.isFinite, seconds >= 0
+    else { return nil }
     return .seconds(seconds)
   }
 }

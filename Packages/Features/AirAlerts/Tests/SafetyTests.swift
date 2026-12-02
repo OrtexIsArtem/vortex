@@ -113,6 +113,34 @@ struct SafetyTests {
     await next.send(.stop)
   }
 
+  /// The nginx in front of siren.pp.ua serves its cached answer marked `X-Cache-Status: STALE` when siren.pp.ua fails,
+  /// with the snapshot age it had then: such an answer is never good, so a feed served stale ends in No data.
+  @Test
+  func anAnswerServedStaleIsNeverGood() async {
+    let harness = Harness()
+    let stale = ["ETag": "\"a\"", "X-Snapshot-Age": "1", "X-Cache-Status": "STALE"]
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .answer(InternetResponse(status: 304, headers: stale)))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.reading == .live)
+    await harness.pass(31)
+    #expect(store.state.reading == .delayed)
+    await harness.pass(150)
+    #expect(store.state.reading == .noData)
+    await store.send(.stop)
+
+    // A full answer served stale shows nothing.
+    let other = Harness()
+    other.answer(Harness.alerts, .answer(InternetResponse(status: 200, headers: stale, body: Harness.morning)))
+    let next = other.makeStore()
+    await next.send(.start)
+    await next.receive(\.primaryAnswered)
+    #expect(next.state.snapshot == nil)
+    #expect(next.state.reading == .noData)
+    await next.send(.stop)
+  }
+
   @Test
   func endIsPostedOnlyFromALiveSnapshot() async {
     let harness = Harness()

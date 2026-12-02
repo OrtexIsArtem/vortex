@@ -12,7 +12,7 @@
 - Delayed, the data up to 3 min old: areas under an alert keep it, "as last known"; the others are unknown, grey and hatched.
 - No data, older or never loaded, as at every start (snapshots are never saved): every area is unknown, every surface says "No data".
 - Age alone sets it, counted on the Mac, sleep included: a failure never ends Live; after a wake, never Live until an answer.
-- siren.pp.ua tells its snapshot's age (`X-Snapshot-Age`) on every answer, 304s too: an answer without it isn't good.
+- siren.pp.ua tells `X-Snapshot-Age` in every answer, 304s too: one without it, or with `X-Cache-Status: STALE`, isn't good.
 
 ## Sources
 - Asked only while a view on screen, the notch or notifications show the alerts; what fell due meanwhile goes once one does.

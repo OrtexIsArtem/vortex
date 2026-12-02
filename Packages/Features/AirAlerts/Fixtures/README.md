@@ -14,3 +14,9 @@ Answers of the alert sources, which the tests read from this folder. Nothing her
 - No token was used: the API needs one. Task 5 replaces this file with a live capture through Keys' `run`.
 
 The region tree the feature bundles, `Sources/Resources/regions.json`, is `GET https://siren.pp.ua/api/v3/regions`, captured as served at 2026-12-02 10:15:06 UTC (203,940 bytes).
+
+The headers of `GET https://siren.pp.ua/api/v3/alerts`, captured with `curl` on 2026-12-02 (review 2, R4; no body kept):
+- 16:42:15 UTC, a 200: `X-Snapshot-Age: 1.83`, `X-Cache-Status: HIT`, `Cache-Control: public, max-age=1`, and its ETag.
+- 16:42:18 UTC, a 304 to `If-None-Match` with that ETag: `X-Snapshot-Age: 1.83`, `X-Cache-Status: HIT`. A 304 tells the age too, so an answer without it is never good.
+- The age comes from nginx's cache: 3 s later it still read 1.83, so it can read a few seconds low.
+- An answer nginx serves from its cache while siren.pp.ua fails says `X-Cache-Status: STALE`, with the age it had then: it is never good (review 2, N5). None was seen.
