@@ -1,0 +1,160 @@
+{
+  "alerts": [
+    {
+      "id": 10,
+      "location_title": "Луганська область",
+      "location_title_en": "Luhansk Oblast",
+      "location_type": "oblast",
+      "started_at": "2022-04-04T16:45:39.000Z",
+      "finished_at": null,
+      "updated_at": "2022-04-08T08:04:26.316Z",
+      "alert_type": "air_raid",
+      "location_uid": "16",
+      "location_oblast": "Луганська область",
+      "location_oblast_uid": "16",
+      "location_raion": "Луганський район",
+      "notes": "За повідомленям голови ОВА",
+      "alert_level": "yellow",
+      "threats": [
+        {
+          "threat_type": "drones",
+          "level": "yellow",
+          "started_at": "2022-04-04T16:45:39.681Z",
+          "source_message": "Дронова загроза (жовтий рівень)"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "location_title": "Автономна Республіка Крим",
+      "location_title_en": "Autonomous Republic of Crimea",
+      "location_type": "oblast",
+      "started_at": "2022-12-10T22:22:00.000Z",
+      "finished_at": null,
+      "updated_at": "2022-12-10T22:22:00.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "29",
+      "location_oblast": "Автономна Республіка Крим",
+      "location_oblast_uid": "29",
+      "notes": null,
+      "alert_level": "red"
+    },
+    {
+      "id": 12,
+      "location_title": "м. Севастополь",
+      "location_title_en": "Sevastopol",
+      "location_type": "oblast",
+      "started_at": "2022-12-10T22:22:00.000Z",
+      "finished_at": null,
+      "updated_at": "2022-12-10T22:22:00.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "30",
+      "location_oblast": "м. Севастополь",
+      "location_oblast_uid": "30",
+      "notes": null,
+      "alert_level": "red"
+    },
+    {
+      "id": 13,
+      "location_title": "Полтавський район",
+      "location_title_en": "Poltavskyi raion",
+      "location_type": "raion",
+      "started_at": "2026-12-02T10:15:12.000Z",
+      "finished_at": null,
+      "updated_at": "2026-12-02T10:15:12.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "109",
+      "location_oblast": "Полтавська область",
+      "location_oblast_uid": "19",
+      "location_raion": "Полтавський район",
+      "notes": null,
+      "alert_level": "yellow",
+      "threats": [
+        {
+          "threat_type": "drones",
+          "level": "yellow",
+          "started_at": "2026-12-02T10:15:12.000Z",
+          "source_message": "Дронова загроза (жовтий рівень)"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "location_title": "м. Харків та Харківська територіальна громада",
+      "location_title_en": "Kharkiv hromada",
+      "location_type": "hromada",
+      "started_at": "2026-12-02T10:10:41.000Z",
+      "finished_at": null,
+      "updated_at": "2026-12-02T10:10:41.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "1293",
+      "location_oblast": "Харківська область",
+      "location_oblast_uid": "22",
+      "location_raion": "Харківський район",
+      "notes": null,
+      "alert_level": "red"
+    },
+    {
+      "id": 15,
+      "location_title": "м. Запоріжжя та Запорізька територіальна громада",
+      "location_title_en": "Zaporizhzhia hromada",
+      "location_type": "hromada",
+      "started_at": "2026-12-02T09:02:10.000Z",
+      "finished_at": null,
+      "updated_at": "2026-12-02T09:02:10.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "564",
+      "location_oblast": "Запорізька область",
+      "location_oblast_uid": "12",
+      "location_raion": "Запорізький район",
+      "notes": null,
+      "alert_level": "red"
+    },
+    {
+      "id": 16,
+      "location_title": "м. Нікополь та Нікопольська територіальна громада",
+      "location_title_en": "Nikopol hromada",
+      "location_type": "hromada",
+      "started_at": "2026-12-02T08:09:30.000Z",
+      "finished_at": null,
+      "updated_at": "2026-12-02T08:09:30.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "351",
+      "location_oblast": "Дніпропетровська область",
+      "location_oblast_uid": "9",
+      "location_raion": "Нікопольський район",
+      "notes": null,
+      "alert_level": "red"
+    },
+    {
+      "id": 17,
+      "location_title": "Вовчанська територіальна громада",
+      "location_title_en": "Vovchanska hromada",
+      "location_type": "hromada",
+      "started_at": "2024-05-20T09:31:37.000Z",
+      "finished_at": null,
+      "updated_at": "2024-05-20T09:31:37.000Z",
+      "alert_type": "artillery_shelling",
+      "location_uid": "1313",
+      "location_oblast": "Харківська область",
+      "location_oblast_uid": "22",
+      "location_raion": "Чугуївський район",
+      "notes": null
+    },
+    {
+      "id": 18,
+      "location_title": "Чугуївський район",
+      "location_title_en": "Chuhuivskyi raion",
+      "location_type": "raion",
+      "started_at": "2026-12-02T10:04:10.000Z",
+      "finished_at": null,
+      "updated_at": "2026-12-02T10:04:10.000Z",
+      "alert_type": "air_raid",
+      "location_uid": "122",
+      "location_oblast": "Харківська область",
+      "location_oblast_uid": "22",
+      "location_raion": "Чугуївський район",
+      "notes": null
+    }
+  ]
+}
