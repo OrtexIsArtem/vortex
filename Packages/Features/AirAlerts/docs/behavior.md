@@ -42,8 +42,8 @@
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run; No data adds "?".
 - Late data never says "no alert" nor clears one: without a known alert, Delayed and No data show a grey megaphone and "?".
-- A start when a region over the hromada newly carries an air alert, or its level rises from yellow to red; an end when none is left.
-- Both past the first answer, with an alert under a day old: a day passing or a new start time is no news.
+- A start when a region over the hromada newly carries an air alert, or a red one while the hromada's level isn't red.
+- An end when none is left. Both past the first answer, with an alert under a day old: a day passing or a new start time is no news.
 - A switch of source ends nothing: its first answer only adds to what is seen, and weighs presence alone.
 - A start, from live or late data, alarms the notch at the hromada's level; an end, from live data only, flashes it green.
 - Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, for the hromada only. Turning them on opens the

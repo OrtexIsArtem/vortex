@@ -647,11 +647,11 @@ struct AirAlertsFeature: Sendable {
   }
 
   /// The hromada's news, never by duration: an alarm in the notch and a notification, at the level its card shows,
-  /// when a region over it newly carries an air alert, or the source's level over it rises from yellow to red; a green
-  /// flash and a notification when none covers it any more. Each only when an alert under a day old is involved, so a
-  /// day passing and a source's other start time are no news. A start may come from late data, an end only from live
-  /// data. The first answer only tells what is seen; late data, and the first answer after a switch of source, only
-  /// add to it, and that one weighs presence alone: a switch ends nothing.
+  /// when a region over it newly carries an air alert, or a red one while the card isn't red; a green flash and a
+  /// notification when none covers it any more. Each only when an alert under a day old is involved, so a day passing
+  /// and a source's other start time are no news. A start may come from late data, an end only from live data. The
+  /// first answer only tells what is seen; late data, and the first answer after a switch of source, only add to it,
+  /// and that one weighs presence alone: a switch ends nothing.
   private func news(_ state: inout State) -> Effect<Action> {
     guard state.reading != .noData, let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot
     else { return .none }
@@ -668,11 +668,14 @@ struct AirAlertsFeature: Sendable {
     func hasFresh(_ alerts: Set<Alert>) -> Bool {
       alerts.contains { !$0.isLongRunning(at: now) }
     }
-    // What is new: an alert on a region that carried none, or a red one over a yellow level, except on a switch's first
-    // answer.
+    // What is new: an alert on a region that carried none; or a red one on a region that carried no red while the card
+    // wasn't red, except on a switch's first answer.
     let carried = Set(seen.map(\.region))
-    let wasYellow = !seen.isEmpty && !seen.contains { $0.level == .red }
-    let new = current.filter { !carried.contains($0.region) || (wasYellow && !switched && $0.level == .red) }
+    let carriedRed = Set(seen.filter { $0.level == .red }.map(\.region))
+    let wasRed = seen.contains { $0.airLevel(at: now) == .red }
+    let new = current.filter {
+      !carried.contains($0.region) || (!wasRed && !switched && $0.level == .red && !carriedRed.contains($0.region))
+    }
     if hasFresh(new), let level = state.hromadaStatus?.air.level {
       state.alarms += 1
       state.alarmLevel = level

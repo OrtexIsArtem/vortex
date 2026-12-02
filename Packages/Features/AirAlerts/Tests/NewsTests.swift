@@ -71,6 +71,41 @@ struct NewsTests {
     await store.send(.stop)
   }
 
+  /// A red alert of a day or more, which the card ranks below yellow, stands on the hromada itself, as over Lypetska
+  /// (1284), or on its oblast, as Luhansk's over Svatove (813), both in the capture of 2 December. The raion declares a
+  /// yellow alert, then red: each is a start, the rise at red. The cases run one after the other: they share settings.
+  @Test(.serialized, arguments: [("1284", "1284", "124"), ("813", "16", "85")])
+  func aRiseUnderALongRunningRedIsAStart(hromada: RegionID, standingOn region: RegionID, raion: RegionID) async {
+    let harness = Harness()
+    let standing = (region, "AIR", ["Red"] as [String]?, "2026-11-02T02:06:27Z")
+    let yellow = (raion, "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:05Z")
+    let red = (raion, "AIR", ["Red"] as [String]?, "2026-12-02T10:16:30Z")
+    harness.answer(
+      Harness.alerts,
+      Harness.siren(Fixture.siren([standing])),
+      Harness.siren(Fixture.siren([standing, yellow]), etag: "\"y\""),
+      Harness.siren(Fixture.siren([standing, red]), etag: "\"r\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = hromada }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    #expect(harness.posted.value.count == 1)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.contains(AirLevel.red.name) == true)
+    #expect(store.state.alarms == 2 && store.state.alarmLevel == .red)
+    await store.send(.stop)
+  }
+
   /// A red alert stands on Poltava oblast; then Poltava raion declares a yellow one. The start carries the level the
   /// hromada's card shows, red, not the yellow that arrived.
   @Test
