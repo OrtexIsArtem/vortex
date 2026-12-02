@@ -25,6 +25,8 @@ struct OutagesHomeWidget: View {
       .font(.system(size: 12))
       .foregroundStyle(VortexColor.secondaryText)
       .lineLimit(1)
+      // «Графіки відключень» is a little wider than Small.
+      .minimumScaleFactor(0.9)
 
       if let chosenOperator = store.chosenOperator, let queue = store.goneQueue {
         prompt(chosenOperator.queues.gone(queue))
@@ -105,14 +107,16 @@ private struct PeriodView: View {
           .font(.system(size: 11))
           .foregroundStyle(VortexColor.tertiaryText)
       }
-      HStack(spacing: 6) {
+      // Maybe's name, «Світла може не бути», is too long for one line even scaled: it takes two, the dot by the first.
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
         Circle()
           .fill((period?.state ?? .unknown).color)
           .frame(width: large ? 9 : 7, height: large ? 9 : 7)
         (period?.state ?? .unknown).label
           .font(.system(size: large ? 15 : 12, weight: large ? .medium : .regular))
-          .lineLimit(1)
+          .lineLimit(period?.state == .maybe ? 2 : 1)
           .minimumScaleFactor(0.8)
+          .fixedSize(horizontal: false, vertical: true)
       }
       if let period, period.state != .unknown {
         Text(verbatim: "\(period.start.kyivClock())–\(period.end.kyivEnd(seenAt: now))")
