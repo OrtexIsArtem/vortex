@@ -18,4 +18,5 @@ Real answers of each source, recorded with `curl` on 2026-12-02 between 12:19 an
 | chernivtsi-shutdowns-next.html | https://oblenergo.cv.ua/shutdowns/?next | Tomorrow not out yet: today's page again |
 | mykolaiv-schedule-active.json | https://off.energy.mk.ua/api/v2/schedule/active | Mykolaiv today: OFF and PROBABLY_OFF by half-hour and queue id |
 | mykolaiv-outage-queue-by-type-3.json | https://off.energy.mk.ua/api/outage-queue/by-type/3 | The ids of Mykolaiv's queues 1.1–6.2 |
+| mykolaiv-time-series.json | https://off.energy.mk.ua/api/schedule/time-series | The half-hours' ids: 1 is 00:00–00:30, 48 is 23:30–00:00. Recorded at 18:49 |
 | svitlobot-poltava-1.1.json | https://raw.githubusercontent.com/Svitlobot-official/timetables/main/poltava/1.1.json | Poltava 1.1's week from Monday: two days past, today, then null from tomorrow on |

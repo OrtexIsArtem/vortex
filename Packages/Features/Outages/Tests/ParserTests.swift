@@ -111,6 +111,40 @@ struct ParserTests {
     #expect(schedule.updated == isoDate("2026-12-02T09:23:00Z"))
   }
 
+  /// The half-hours' ids, as Mykolaivoblenergo's `schedule/time-series` gives them: 1 is 00:00, 48 is 23:30.
+  @Test
+  func mykolaivHalfHourIdsAreTheDaysHalfHoursInOrder() throws {
+    struct HalfHour: Decodable {
+      let id: Int
+      /// "00:30:00".
+      let start: String
+    }
+    let halfHours = try JSONDecoder().decode([HalfHour].self, from: fixture("mykolaiv-time-series.json"))
+    #expect(halfHours.map(\.id) == Array(1...48))
+    #expect(halfHours.allSatisfy { Kyiv.minutes($0.start.prefix(5)) == ($0.id - 1) * 30 })
+  }
+
+  /// A day of the schedule without a row for the queue says nothing of it: unknown, never on.
+  @Test
+  func mykolaivDayWithoutTheQueuesRowsIsUnknown() throws {
+    let schedules = #"[{"id": 209, "from": "2026-12-01T22:00:00.000000Z", "series": []}]"#
+    let answers = [Data(schedules.utf8), try fixture("mykolaiv-outage-queue-by-type-3.json")]
+    let schedule = try Source.mykolaiv.read(answers, queue: "1.1", now: recorded)
+    #expect(schedule.days.map(\.status) == [.unknown])
+    #expect(schedule.state(at: recorded) == .unknown)
+  }
+
+  /// A row of a queue the list doesn't have means the ids changed under the list: the answer isn't read.
+  @Test
+  func mykolaivRejectsARowOfAnUnknownQueue() throws {
+    let row = #"{"time_series_id": 30, "outage_queue_id": 99, "type": "OFF"}"#
+    let schedules = #"[{"id": 209, "from": "2026-12-01T22:00:00.000000Z", "series": [\#(row)]}]"#
+    let answers = [Data(schedules.utf8), try fixture("mykolaiv-outage-queue-by-type-3.json")]
+    #expect(throws: ScheduleError.unreadable("a queue id 99")) {
+      try Source.mykolaiv.read(answers, queue: "1.1", now: recorded)
+    }
+  }
+
   @Test
   func svitlobotFixtureGivesQueue1_1() throws {
     let schedule = try Source.svitlobot(region: "poltava").read([fixture("svitlobot-poltava-1.1.json")], queue: "1.1", now: recorded)
