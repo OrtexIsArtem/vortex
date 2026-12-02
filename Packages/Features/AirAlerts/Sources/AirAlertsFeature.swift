@@ -80,6 +80,8 @@ struct AirAlertsFeature: Sendable {
     var regions: RegionTree?
     var map: UkraineMap?
     var isRunning = false
+    /// The feature's views on screen: the tab, the widgets on Home, the settings.
+    var viewsOnScreen = 0
     /// The alerts shown: the last good answer of the source in use. Nil until the first, as snapshots are never saved.
     var snapshot: Snapshot?
     var freshness = Freshness()
@@ -155,6 +157,12 @@ struct AirAlertsFeature: Sendable {
       offersFallback && token != nil && tokenProblem != .refused
     }
 
+    /// Whether anything shows the alerts: one of the feature's views on screen, the notch or notifications. The sources
+    /// are asked only while something does.
+    var isShown: Bool {
+      viewsOnScreen > 0 || settings.showsInNotch || settings.notifies
+    }
+
     /// Where the alerts come from now.
     var source: SourceSwitch.Source {
       forcesFallback && hasUsableToken ? .fallback : sources.source
@@ -216,6 +224,9 @@ struct AirAlertsFeature: Sendable {
     case reread
     case minute
     case power(PowerEvent)
+    /// One of the feature's views came on screen, or left it.
+    case viewShown
+    case viewHidden
     case queryChanged(String)
     case hromadaChosen(RegionID)
     case notchSwitched(Bool)
@@ -279,6 +290,7 @@ struct AirAlertsFeature: Sendable {
         stopped.forcesFallback = state.forcesFallback
         stopped.offersFallback = state.offersFallback
         stopped.query = state.query
+        stopped.viewsOnScreen = state.viewsOnScreen
         state = stopped
         return .merge(CancelID.allCases.map { .cancel(id: $0) })
 
@@ -303,7 +315,8 @@ struct AirAlertsFeature: Sendable {
         return .none
 
       case .pollPrimary:
-        guard state.isRunning else { return .none }
+        // Nothing asks while nothing shows the alerts: each loop ends at its next request.
+        guard state.isRunning, state.isShown else { return .none }
         state.requests += 1
         let headers = state.primary?.validator.map { ["If-None-Match": $0] } ?? [:]
         return fetch(InternetRequest(url: Self.alertsURL, headers: headers, maxBytes: 1_000_000), id: .primary) {
@@ -315,7 +328,7 @@ struct AirAlertsFeature: Sendable {
         return primaryAnswered(outcome, &state)
 
       case .pollFallback:
-        guard state.isRunning, state.source == .fallback, let token = state.token else { return .none }
+        guard state.isRunning, state.isShown, state.source == .fallback, let token = state.token else { return .none }
         state.requests += 1
         var headers = ["Authorization": "Bearer \(token)"]
         headers["If-Modified-Since"] = state.fallback?.validator
@@ -328,7 +341,8 @@ struct AirAlertsFeature: Sendable {
         return fallbackAnswered(outcome, &state)
 
       case .checkToken:
-        guard state.isRunning, state.source == .primary, state.hasUsableToken, let token = state.token else { return .none }
+        guard state.isRunning, state.isShown, state.source == .primary, state.hasUsableToken, let token = state.token
+        else { return .none }
         state.requests += 1
         let request = InternetRequest(url: Self.tokenCheckURL, headers: ["Authorization": "Bearer \(token)"], maxBytes: 10_000)
         return fetch(request, id: .tokenCheck) { .tokenChecked($0) }
@@ -349,7 +363,7 @@ struct AirAlertsFeature: Sendable {
         }
 
       case .refreshRegions:
-        guard state.isRunning else { return .none }
+        guard state.isRunning, state.isShown else { return .none }
         state.requests += 1
         state.regionsAskedAt = elapsedTime()
         let headers = state.regionsCheck?.etag.map { ["If-None-Match": $0] } ?? [:]
@@ -378,7 +392,8 @@ struct AirAlertsFeature: Sendable {
         let instant = elapsedTime()
         state.now = now
         let before = state.source
-        state.sources.update(at: instant, hasToken: state.hasUsableToken)
+        // Unasked while nothing shows the alerts, siren.pp.ua's silence says nothing.
+        if state.isShown { state.sources.update(at: instant, hasToken: state.hasUsableToken) }
         return .merge(reread(at: instant, &state), sourceChanged(from: before, at: instant, &state))
 
       case .minute:
@@ -393,16 +408,15 @@ struct AirAlertsFeature: Sendable {
         guard state.isRunning else { return .none }
         state.freshness.woke()
         state.now = now
-        let instant = elapsedTime()
-        let others = state.source == .fallback
-          ? after(Polling.afterWake, .pollFallback, id: .fallback)
-          : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
-        return .merge(
-          reread(at: instant, &state),
-          after(Polling.afterWake, .pollPrimary, id: .primary),
-          others,
-          after(regionsDue(state), .refreshRegions, id: .regions)
-        )
+        return .merge(reread(at: elapsedTime(), &state), resume(after: Polling.afterWake, state))
+
+      case .viewShown:
+        state.viewsOnScreen += 1
+        return .none
+
+      case .viewHidden:
+        state.viewsOnScreen -= 1
+        return .none
 
       case let .queryChanged(query):
         state.query = query
@@ -480,6 +494,12 @@ struct AirAlertsFeature: Sendable {
       Reduce { state, _ in
         state.$indicators.withLock { $0[Self.id] = indicator }
         return .none
+      }
+    }
+    .onChange(of: \.isShown) { _, isShown in
+      Reduce { state, _ in
+        // Something shows the alerts again: they are asked for at once.
+        isShown ? resume(after: .zero, state) : .none
       }
     }
   }
@@ -664,6 +684,16 @@ struct AirAlertsFeature: Sendable {
   private func post(_ id: String, _ title: String, _ body: String, _ state: State) -> Effect<Action> {
     guard state.settings.notifies else { return .none }
     return .run { _ in await notifications.post(id, title, body, []) }
+  }
+
+  /// Asks again after a pause, for sleep or because nothing showed the alerts, while something shows them: siren.pp.ua
+  /// after `wait`, alerts.in.ua too while it stands in, else the token 15 minutes on; the region list when due.
+  private func resume(after wait: Duration, _ state: State) -> Effect<Action> {
+    guard state.isRunning, state.isShown else { return .none }
+    let others = state.source == .fallback
+      ? after(wait, .pollFallback, id: .fallback)
+      : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+    return .merge(after(wait, .pollPrimary, id: .primary), others, after(regionsDue(state), .refreshRegions, id: .regions))
   }
 
   /// When the source changes: alerts.in.ua is asked at once, siren.pp.ua's token check waits; back on siren.pp.ua,

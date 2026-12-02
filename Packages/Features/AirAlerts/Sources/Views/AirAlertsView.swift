@@ -41,6 +41,7 @@ struct AirAlertsView: View {
         .padding(.trailing, 18)
         .padding(.bottom, 14)
     }
+    .showsAlerts(store)
   }
 
   /// The person's hromada and its status; a click chooses another. Before they choose, the button to.
@@ -180,6 +181,31 @@ private struct AboutTheData: View {
     return isFallback
       ? Text("Data: alerts.in.ua · updated \(age) ago", bundle: .module)
       : Text("Data: Ukraine Alarm via siren.pp.ua · updated \(age) ago", bundle: .module)
+  }
+}
+
+extension View {
+  /// While the window is open on it, the view tells the feature it shows the alerts: they are asked for only while
+  /// something does (`AirAlertsFeature.State.isShown`).
+  func showsAlerts(_ store: StoreOf<AirAlertsFeature>) -> some View {
+    modifier(ShowsAlerts(store: store))
+  }
+}
+
+private struct ShowsAlerts: ViewModifier {
+  let store: StoreOf<AirAlertsFeature>
+  @Environment(\.isWindowOpen) private var isWindowOpen
+
+  func body(content: Content) -> some View {
+    content.task(id: isWindowOpen) {
+      guard isWindowOpen else { return }
+      store.send(.viewShown)
+      // Until the window closes or the view leaves it, either of which cancels the task.
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(60 * 60))
+      }
+      store.send(.viewHidden)
+    }
   }
 }
 

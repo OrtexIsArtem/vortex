@@ -26,11 +26,13 @@ final class Harness {
   /// The store `pass` brings up to date.
   private var store: TestStoreOf<AirAlertsFeature>?
 
-  /// The store, with Poltava's hromada chosen and the bundled tree and map read.
+  /// The store, with Poltava's hromada chosen, the bundled tree and map read, and the tab on screen, so the sources are
+  /// asked.
   func makeStore(_ edit: (inout AirAlertsFeature.State) -> Void = { _ in }) -> TestStoreOf<AirAlertsFeature> {
     var state = AirAlertsFeature.State()
     state.regions = Fixture.regions
     state.map = Fixture.map
+    state.viewsOnScreen = 1
     state.$settings.withLock { $0.hromada = "1060" }
     edit(&state)
     let store = TestStore(initialState: state) {

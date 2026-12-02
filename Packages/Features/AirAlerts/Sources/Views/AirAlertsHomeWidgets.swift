@@ -21,6 +21,7 @@ struct HromadaWidget: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .showsAlerts(store)
   }
 }
 
@@ -54,6 +55,7 @@ struct MapWidget: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .showsAlerts(store)
   }
 }
 

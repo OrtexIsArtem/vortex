@@ -29,6 +29,40 @@ struct PollingTests {
     #expect(harness.requests.value.count == sent)
   }
 
+  /// The sources are asked only while something shows the alerts: one of the feature's views on screen, the notch or
+  /// notifications. When something does again, at once.
+  @Test
+  func asksOnlyWhileSomethingShowsTheAlerts() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
+    let store = harness.makeStore { $0.viewsOnScreen = 0 }
+    await store.send(.start)
+    await harness.pass(60)
+    #expect(harness.requests.value.isEmpty)
+
+    // The window opens on the tab: asked at once, then every 11 s.
+    await store.send(.viewShown)
+    await harness.pass(23)
+    #expect(harness.times(Harness.alerts) == [60, 71, 82])
+
+    // It closes: nothing more.
+    await store.send(.viewHidden)
+    await harness.pass(60)
+    #expect(harness.times(Harness.alerts) == [60, 71, 82])
+
+    // The notch switch shows them without a window: asked at once. Notifications too, once the notch is off.
+    await store.send(.notchSwitched(true))
+    await harness.pass(1)
+    await store.send(.notificationsSwitched(true))
+    await store.send(.notchSwitched(false))
+    await harness.pass(30)
+    #expect(harness.times(Harness.alerts) == [60, 71, 82, 143, 154, 165])
+    await store.send(.notificationsSwitched(false))
+    await harness.pass(60)
+    #expect(harness.times(Harness.alerts).count == 6)
+    await store.send(.stop)
+  }
+
   /// A refusal, as when the feature is removed and the shell takes its hosts back, ends the loop.
   @Test
   func refusalStopsPolling() async {

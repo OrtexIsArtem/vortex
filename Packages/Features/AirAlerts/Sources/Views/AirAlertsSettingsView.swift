@@ -75,6 +75,7 @@ struct AirAlertsSettingsView: View {
     }
     .toggleStyle(.vortex)
     .onAppear { store.send(.settingsShown) }
+    .showsAlerts(store)
   }
 
   private var hromadaCaption: Text {
