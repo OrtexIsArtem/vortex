@@ -50,9 +50,9 @@
   page while macOS hasn't allowed them. Optional: never a yellow dot in the sidebar; the settings row asks only while they're on.
 
 ## QA (a run with `--qa-features airalerts`; copy Fixtures/*.json, and a calm.json holding `[]`, into its fixtures/)
-- `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json
-  headers=X-Snapshot-Age: 1`: state `airalerts` reads live, calm.
-- Start: the same command with `file=siren-alerts-1.json`: Poltava under a yellow alert, the notch alarms, `airalerts.start`.
+- `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json headers=X-Snapshot-Age: 1`: state `airalerts` reads live, calm.
+- Start: in fixtures/, `sed -E "s/2026-12-02T10:15:22[.0-9]*Z/$(date -u +%FT%TZ)/g" siren-alerts-1.json > start.json`, then the same
+  command with `file=start.json`: Poltava raion's yellow alert starts now; the notch alarms, `airalerts.start` is logged.
 - End: back to `file=calm.json`: one green flash, `airalerts.end` logged.
 - Delayed and No data: `sim internet clear`: Delayed after 30 s, No data after 3 min; the notch keeps an alert, else shows "?".
 - Sleep: `sim sleep` stops the requests; `sim wake` asks 3 s later. `notch=off notify=off` stops them too, while `isShown` is false.
