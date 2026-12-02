@@ -258,10 +258,10 @@ struct OutagesRoundTests {
   }
 
   /// With every source failing, the last good schedule stays as it was, with its age, and once it's over an hour old
-  /// the tab says it couldn't update. A day without a schedule is never green: the tab and the widget draw a day the
-  /// schedule doesn't have grey, here tomorrow, and with no schedule ever, today too.
+  /// the tab says it couldn't update. A day the schedule doesn't have is unknown, never on: here tomorrow. With no
+  /// schedule ever fetched, the tab says it couldn't update too.
   @Test
-  func allSourcesFailingIsGreyWithTheLastGoodAge() async throws {
+  func allSourcesFailingKeepsTheLastScheduleWithItsAge() async throws {
     let harness = Harness()
     try harness.answerPOE()
     await harness.start()
@@ -285,11 +285,13 @@ struct OutagesRoundTests {
     #expect(harness.store.state.couldNotUpdate)
     #expect(harness.store.state.schedule == schedule)
     #expect(schedule.day(KyivDay(recorded).next) == nil)
-    // At 16:00 the last good schedule says the power is on, and so does the tab.
+    // At 16:00 the last good schedule says the power is on, and so does the tab; at 16:00 tomorrow, a day it doesn't
+    // have, it says nothing: unknown, never on.
     await harness.pass(minutes: 150)
     await harness.settle()
     #expect(harness.store.state.couldNotUpdate)
     #expect(harness.store.state.schedule?.state(at: harness.store.state.now) == .on)
+    #expect(harness.store.state.schedule?.state(at: harness.store.state.now + 24 * 3600) == .unknown)
     await harness.store.send(.stop)
 
     let fresh = Harness()
