@@ -33,7 +33,8 @@ struct OutagesHomeWidget: View {
       } else {
         let periods = store.shownSchedule?.periods(from: store.now) ?? []
         if size == .small {
-          PeriodView(title: nil, period: periods.first, large: true)
+          // No room in the header: the times say they're Kyiv's above them.
+          PeriodView(title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, large: true)
           Spacer(minLength: 0)
           PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: false)
         } else {
