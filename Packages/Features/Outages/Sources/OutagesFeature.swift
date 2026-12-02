@@ -49,8 +49,6 @@ struct OutagesFeature: Sendable {
     var now = Date.distantPast
     /// The Mac reads Kyiv's time; if not, the times say they are Kyiv's.
     var readsKyivTime = true
-    /// The start of the last outage warned of: one warning each.
-    var warnedOutage: Date?
     /// Grows by one at each warning while the notch shows the schedule: the notch flashes once.
     var flashes = 0
 
@@ -87,6 +85,22 @@ struct OutagesFeature: Sendable {
       updateFailed && (schedule == nil || isStale)
     }
 
+    /// A stale schedule stays as it was while rounds fail, and the tab's footer and the widget say by it that it
+    /// couldn't update.
+    var keepsStaleSchedule: Bool {
+      updateFailed && isStale
+    }
+
+    /// What the tab's headline and the widget say of `day`: its schedule, or why there's none to draw.
+    func headline(_ day: KyivDay) -> Headline {
+      guard let schedule else { return couldNotUpdate ? .couldNotUpdate : .updating }
+      return switch schedule.day(day)?.status {
+      case .published, .noOutages: .schedule
+      case .emergency: .emergency
+      case .waiting, .unknown, nil: .noSchedule
+      }
+    }
+
     /// An outage that starts within ten minutes.
     var upcomingOutage: Period? {
       schedule?.periods(from: now).first { period in
@@ -99,7 +113,7 @@ struct OutagesFeature: Sendable {
       guard isEnabled, settings.showsInNotch else { return nil }
       var indicator = NotchIndicator(leading: [], trailing: [], priority: 5, flash: flashes, flashColor: OutagesFeature.flashColor)
       if let period = schedule?.periods(from: now).first, period.state == .off {
-        let end = period.end.kyivClock(asEnd: true)
+        let end = period.end.kyivEnd(seenAt: now)
         indicator.leading = [.symbol("bolt.slash")]
         indicator.trailing = [
           .text(
@@ -116,6 +130,20 @@ struct OutagesFeature: Sendable {
   enum ShownDay: CaseIterable, Sendable {
     case today
     case tomorrow
+  }
+
+  /// What the tab's headline and the widget say of a day.
+  enum Headline: Equatable, Sendable {
+    /// Its periods: published, or with no outages.
+    case schedule
+    /// Emergency outages instead of the schedule.
+    case emergency
+    /// The source has none for the day: none today, or tomorrow's isn't out yet.
+    case noSchedule
+    /// No schedule yet: the first round is under way.
+    case updating
+    /// No schedule, and the latest round failed.
+    case couldNotUpdate
   }
 
   enum Action: Equatable, Sendable {
@@ -269,7 +297,9 @@ struct OutagesFeature: Sendable {
           state.sourcesLackQueue = true
           state.failures = 0
           return poll(after: jitteredInterval(), &state)
-        case .failed:
+        case let .failed(lacksQueue):
+          // A source that answered without the queue takes the schedule shown away: it may be of a queue that's gone.
+          if lacksQueue { state.schedule = nil }
           state.updateFailed = true
           state.sourcesLackQueue = false
           // A wake's round may still beat the network: its failure doesn't add to the back-off.
@@ -382,12 +412,12 @@ struct OutagesFeature: Sendable {
   private func clockMoved(_ state: inout State) -> Effect<Action> {
     state.now = now
     state.readsKyivTime = state.now.readsKyivTime(in: timeZone)
-    guard let outage = state.upcomingOutage, outage.start != state.warnedOutage else { return .none }
-    state.warnedOutage = outage.start
+    guard let outage = state.upcomingOutage, outage.start != state.settings.warnedOutage else { return .none }
+    state.$settings.withLock { $0.warnedOutage = outage.start }
     if state.settings.showsInNotch { state.flashes += 1 }
     guard state.settings.notifies, let queue = state.queue, let scheme = state.chosenOperator?.queues else { return .none }
     let title = String(
-      localized: "No power from \(outage.start.kyivClock()) to \(outage.end.kyivClock(asEnd: true))",
+      localized: "No power from \(outage.start.kyivClock()) to \(outage.end.kyivEnd(seenAt: state.now))",
       bundle: .module
     )
     let queueName = String(localized: scheme.name(queue))

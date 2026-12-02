@@ -7,8 +7,9 @@ enum RoundResult: Equatable, Sendable {
   case updated(OutageSchedule)
   /// Every source that answered lacks the queue, and none failed: the operator has renumbered its queues.
   case queueGone
-  /// No source gave the schedule, and one failed at least, or waited out its Retry-After.
-  case failed
+  /// No source gave the schedule, and one failed at least, or waited out its Retry-After. `lacksQueue`: another answered
+  /// without the queue, so the schedule shown till now may be of a queue that's gone.
+  case failed(lacksQueue: Bool)
 }
 
 /// Why a source gave no answers.
@@ -30,17 +31,18 @@ enum Fetch {
     files: FileClient
   ) async -> RoundResult {
     var failed = false
+    var lacksQueue = false
     for source in sources {
       do {
         return .updated(try await fetch(source, queue: queue, now: now, internet: internet, files: files))
       } catch ScheduleError.unknownQueue {
-        continue
+        lacksQueue = true
       } catch {
         logger.notice("\(source.savedFile.lastPathComponent, privacy: .public) failed: \(error, privacy: .public)")
         failed = true
       }
     }
-    return failed ? .failed : .queueGone
+    return failed ? .failed(lacksQueue: lacksQueue) : .queueGone
   }
 
   /// The newest schedule the sources' saved answers give for the queue, each read as of when it came: shown with its
@@ -58,7 +60,8 @@ enum Fetch {
 
   /// One source's schedule: each of its requests, conditional on the answer saved, which a 304 gives back to be read
   /// again; one the schedule can do without is read as empty when it fails. The answers are saved once they give a
-  /// schedule. A source that asked by a Retry-After to wait is skipped till then.
+  /// schedule, or show the queue gone. A source that asked by a Retry-After to wait, on a page it can't do without, is
+  /// skipped till then.
   private static func fetch(
     _ source: Source,
     queue: String,
@@ -73,18 +76,27 @@ enum Fetch {
       do {
         answers.append(try await answer(url, old: saved.answer(url), now: now, internet: internet))
       } catch {
-        if case let FetchError.status(_, retryAfter?) = error {
-          // Skipped till then, its saved answers kept.
-          saved.notBefore = retryAfter
-          await saved.save(source, files: files)
+        guard source.canDoWithout(url) else {
+          if case let FetchError.status(_, retryAfter?) = error {
+            // Skipped till then, its saved answers kept.
+            saved.notBefore = retryAfter
+            await saved.save(source, files: files)
+          }
+          throw error
         }
-        guard source.canDoWithout(url) else { throw error }
         answers.append(SavedAnswers.Answer(url: url, body: Data()))
       }
     }
-    let schedule = try source.read(answers.map(\.body), queue: queue, now: now)
-    await SavedAnswers(fetched: now, answers: answers, notBefore: saved.notBefore).save(source, files: files)
-    return schedule
+    let fresh = SavedAnswers(fetched: now, answers: answers, notBefore: saved.notBefore)
+    do {
+      let schedule = try source.read(answers.map(\.body), queue: queue, now: now)
+      await fresh.save(source, files: files)
+      return schedule
+    } catch ScheduleError.unknownQueue(let missing) {
+      // Answers without the queue replace the older ones too, so that no relaunch brings its schedule back from those.
+      await fresh.save(source, files: files)
+      throw ScheduleError.unknownQueue(missing)
+    }
   }
 
   /// One request's answer, asked whether it changed since `old`: a 304 gives `old` back.

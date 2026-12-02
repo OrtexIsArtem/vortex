@@ -210,6 +210,24 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// A Retry-After on a page the source can do without holds nothing back: POE's regimes ask for two hours, and the
+  /// next round still shows POE's own table, its switching half-hours maybe, not Svitlobot's whole hours.
+  @Test
+  func aRetryAfterOnAPageTheSourceCanDoWithoutHoldsNothingBack() async throws {
+    let harness = Harness()
+    try harness.answer(poe + "dynamicgpv-info.php", fixture: "poe-dynamicgpv-info.html")
+    harness.answer(poe + "dynamic-unloading-info.php", 429, headers: ["Retry-After": "7200"])
+    harness.answer(svitlobot + "poltava/5.1.json", body: try fixture("svitlobot-poltava-1.1.json").replacingGroup())
+    await harness.start()
+    #expect(harness.store.state.schedule?.source == .poe)
+    await harness.pass(minutes: 15)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.store.state.schedule?.source == .poe)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
+    #expect(harness.requests(to: svitlobot).isEmpty)
+    await harness.store.send(.stop)
+  }
+
   /// A Retry-After in seconds or as an HTTP date, a day on at most.
   @Test
   func retryAfterIsSecondsOrADateADayOnAtMost() {
@@ -278,11 +296,14 @@ struct OutagesRoundTests {
     await harness.settle()
     #expect(harness.store.state.updateFailed)
     #expect(!harness.store.state.couldNotUpdate)
+    #expect(!harness.store.state.keepsStaleSchedule)
 
-    // The 13:30 tick: 70 minutes.
+    // The 13:30 tick: 70 minutes. The tab and the widget keep the schedule, its periods, and say so by it.
     await harness.pass(minutes: 11)
     await harness.settle()
     #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.keepsStaleSchedule)
+    #expect(harness.store.state.headline(KyivDay(recorded)) == .schedule)
     #expect(harness.store.state.schedule == schedule)
     #expect(schedule.day(KyivDay(recorded).next) == nil)
     // At 16:00 the last good schedule says the power is on, and so does the tab; at 16:00 tomorrow, a day it doesn't
@@ -294,10 +315,12 @@ struct OutagesRoundTests {
     #expect(harness.store.state.schedule?.state(at: harness.store.state.now + 24 * 3600) == .unknown)
     await harness.store.send(.stop)
 
+    // With none ever, the widget's body says it instead (`headline`), not its name's line.
     let fresh = Harness()
     await fresh.start()
     #expect(fresh.store.state.schedule == nil)
     #expect(fresh.store.state.couldNotUpdate)
+    #expect(!fresh.store.state.keepsStaleSchedule)
     await fresh.store.send(.stop)
   }
 
@@ -329,6 +352,62 @@ struct OutagesRoundTests {
     // Rounds go on: should the queue come back, it shows again.
     #expect(harness.store.state.queue == "5.1")
     await harness.store.send(.stop)
+  }
+
+  /// An answer without the queue replaces the saved one, and with another source failing the tab says «Не вдалося
+  /// оновити»: the old schedule neither stays nor comes back after a relaunch, though the queue may not be gone.
+  @Test
+  func anAnswerWithoutTheQueueReplacesTheSavedOne() async throws {
+    let yasno = "https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/3/dsos/301/planned-outages"
+    let mirror = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/dnipro.json"
+    let harness = Harness(region: "dnipropetrovsk", queue: "5.1")
+    try harness.answer(yasno, fixture: "yasno-dnipro-301.json")
+    await harness.start()
+    #expect(harness.store.state.schedule?.source == .yasno(region: 3, dso: 301))
+
+    // DTEK Dnipro renumbers: YASNO answers without 5.1, and the mirror fails.
+    var queues = try #require(try JSONSerialization.jsonObject(with: fixture("yasno-dnipro-301.json")) as? [String: Any])
+    queues["5.1"] = nil
+    harness.answer(yasno, body: try JSONSerialization.data(withJSONObject: queues))
+    harness.answer(mirror, 503)
+    await harness.store.send(.refresh)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.store.state.schedule == nil)
+    #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.goneQueue == nil)
+    await harness.store.send(.stop)
+
+    // Relaunched offline: no saved answer has the queue.
+    let relaunched = Harness(region: "dnipropetrovsk", queue: "5.1")
+    relaunched.files.setValue(harness.files.value)
+    await relaunched.start()
+    #expect(relaunched.store.state.schedule == nil)
+    #expect(relaunched.store.state.couldNotUpdate)
+    await relaunched.store.send(.stop)
+  }
+
+  /// The tab's headline and the widget say why a day has no periods to draw: the first round under way, then a failed
+  /// one with nothing saved, emergency outages instead of the schedule, a day the source has none for.
+  @Test
+  func aDayWithoutPeriodsSaysWhy() async throws {
+    let today = KyivDay(recorded)
+    let kyiv = Harness(region: "kyiv", queue: "1.1")
+    #expect(kyiv.store.state.headline(today) == .updating)
+    await kyiv.start()
+    #expect(kyiv.store.state.headline(today) == .couldNotUpdate)
+    try kyiv.answer("https://app.yasno.ua/", fixture: "yasno-kyiv-902-emergency.json")
+    await kyiv.store.send(.refresh)
+    await kyiv.store.receive(\.roundEnded)
+    #expect(kyiv.store.state.headline(today) == .emergency)
+    await kyiv.store.send(.stop)
+
+    let poltava = Harness()
+    try poltava.answerPOE()
+    await poltava.start()
+    #expect(poltava.store.state.headline(today) == .schedule)
+    // POE hasn't published tomorrow.
+    #expect(poltava.store.state.headline(today.next) == .noSchedule)
+    await poltava.store.send(.stop)
   }
 
   /// A source's answer is saved; the next request asks whether it changed, and a 304 reads the saved one again: past

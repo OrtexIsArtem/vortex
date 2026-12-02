@@ -73,6 +73,27 @@ struct OutagesWarningTests {
     await harness.store.send(.stop)
   }
 
+  /// One warning per outage, a relaunch included: the outage warned of is kept with the settings, so a relaunch in the
+  /// ten minutes before it neither notifies nor flashes again.
+  @Test
+  func aRelaunchDoesntWarnAgain() async throws {
+    let first = try harness(notch: true, notify: true)
+    await first.start()
+    // 17:50, ten minutes before the 18:00 outage.
+    await first.pass(minutes: 5 * 60 + 30)
+    #expect(first.posted.value.count == 1)
+    await first.store.send(.stop)
+
+    // Relaunched at 17:52, on the same settings and saved answers.
+    let relaunched = try harness(notch: true, notify: true)
+    relaunched.files.setValue(first.files.value)
+    relaunched.now.setValue(first.now.value + 2 * 60)
+    await relaunched.start()
+    #expect(relaunched.posted.value.isEmpty)
+    #expect(relaunched.store.state.flashes == 0)
+    await relaunched.store.send(.stop)
+  }
+
   /// A maybe right after power on gets no warning; the outage after it does, once.
   @Test
   func aMaybeBeforeAnOutageWarnsOnlyOfTheOutage() async throws {
@@ -91,6 +112,42 @@ struct OutagesWarningTests {
     #expect(harness.posted.value.isEmpty)
     await harness.pass(minutes: 30)
     #expect(harness.posted.value.count == 1)
+    await harness.store.send(.stop)
+  }
+
+  /// An end on the next day says so, where "until 04:00" alone would read as today's: the notification and the notch of
+  /// an outage past midnight. Midnight ends the day before it: "24:00" is today's.
+  @Test
+  func anEndOnTheNextDayNamesIt() async throws {
+    let today = KyivDay(recorded)
+    let evening = try #require(today.time(19 * 60 + 50))
+    #expect(try #require(today.time(17 * 60)).kyivEnd(seenAt: evening) == "17:00")
+    #expect(today.next.start.kyivEnd(seenAt: evening) == "24:00")
+    let end = try #require(today.next.time(4 * 60)).kyivEnd(seenAt: evening)
+    #expect(end != "04:00" && end.contains("04:00"))
+
+    // Off from 20:00 to 04:00 tomorrow.
+    let off = String(repeating: "X", count: 8)
+    let schedule = try OutageSchedule(
+      Reading(days: [
+        ScheduleDay(today, .published, slots: [SlotState](pattern: String(repeating: ".", count: 40) + off)),
+        ScheduleDay(today.next, .published, slots: [SlotState](pattern: off + String(repeating: ".", count: 40))),
+      ]),
+      queue: "5.1", source: .poe, fetched: evening
+    )
+    let harness = Harness(schedule: schedule)
+    harness.now.setValue(evening)
+    harness.store.state.$settings.withLock {
+      $0.showsInNotch = true
+      $0.notifies = true
+    }
+    await harness.store.send(.start)
+    await harness.store.receive(\.roundEnded)
+    await harness.pass(minutes: 10)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.contains(end) == true)
+    @Shared(.notchIndicators) var indicators
+    #expect(indicators[OutagesFeature.id]?.trailing.first.map(Self.text)?.contains(end) == true)
     await harness.store.send(.stop)
   }
 

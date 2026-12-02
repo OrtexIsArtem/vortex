@@ -101,6 +101,11 @@ struct OutageSchedule: Equatable, Sendable {
   func day(_ day: KyivDay) -> ScheduleDay? {
     days.first { $0.day == day }
   }
+
+  /// The notice on `day`: the source gives it for the day it answered, its today, and for no other.
+  func notice(on day: KyivDay) -> String? {
+    day == days[0].day ? notice : nil
+  }
 }
 
 #if DEBUG

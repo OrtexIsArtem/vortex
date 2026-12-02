@@ -59,6 +59,17 @@ struct ScheduleTests {
     #expect(behind.updated == recorded - 3600)
   }
 
+  /// A notice is the source's of the day it answered: it shows that day only, not on tomorrow, nor once that's today.
+  @Test
+  func aNoticeIsItsDaysOnly() throws {
+    let days = [ScheduleDay(today, .published, slots: Array(repeating: .on, count: 48)), ScheduleDay(today.next, .waiting)]
+    let schedule = try OutageSchedule(
+      Reading(days: days, notice: "ГАВ з 00:00 по 23:59"), queue: "5.1", source: .poe, fetched: recorded
+    )
+    #expect(schedule.notice(on: today) == "ГАВ з 00:00 по 23:59")
+    #expect(schedule.notice(on: today.next) == nil)
+  }
+
   @Test
   func waitingAndUnknownAreNeverOn() throws {
     let on = Array(repeating: SlotState.on, count: 48)
@@ -76,6 +87,15 @@ struct ScheduleTests {
   }
 
   // MARK: Kyiv time
+
+  /// A Kyiv day is named on Kyiv's calendar whatever zone the style holds: Kyiv's midnight of 2 December is 23:00 on the
+  /// 1st in Berlin, and SwiftUI's `Text(_:format:)`, which puts the Mac's zone in the style, named the 1st there.
+  @Test
+  func aDayIsNamedOnKyivsCalendarOutsideKyiv() throws {
+    var berlin = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "en_US"))
+    berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+    #expect(today.formatted(berlin) == "Wednesday, December 2")
+  }
 
   /// The clocks' changes in 2026, by the zone itself: 29 March and 25 October today.
   static let transitions: [Date] = {
