@@ -110,8 +110,8 @@ struct AirAlertsFeature: Sendable {
     var requests = 0
     /// When the region list was last asked for, on `elapsedTime`: an alert on an unknown region asks at most hourly.
     var regionsAskedAt: Duration?
-    /// The notch: a new alarm for each new alert over the hromada, a green flash when the last one ends. The numbers
-    /// outlive a run: the notch counts only growth.
+    /// The notch: an alarm when an alert comes to cover the hromada, a green flash when none covers it any more. The
+    /// numbers outlive a run: the notch counts only growth.
     var alarms = 0
     var alarmLevel: AirLevel?
     var endFlashes = 0
@@ -125,7 +125,7 @@ struct AirAlertsFeature: Sendable {
     enum TokenProblem: Equatable, Sendable {
       /// The keychain gave no answer, as when the person refused its prompt after an update: "Try again".
       case unreadable
-      /// alerts.in.ua answered 401.
+      /// alerts.in.ua answered 401 or 403: the token is sent no more.
       case refused
     }
 
