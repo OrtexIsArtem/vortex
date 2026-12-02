@@ -85,6 +85,12 @@ struct OutagesFeature: Sendable {
       updateFailed && (schedule == nil || isStale)
     }
 
+    /// A stale schedule stays as it was while rounds fail, and the tab's footer and the widget say by it that it
+    /// couldn't update.
+    var keepsStaleSchedule: Bool {
+      updateFailed && isStale
+    }
+
     /// What the tab's headline and the widget say of `day`: its schedule, or why there's none to draw.
     func headline(_ day: KyivDay) -> Headline {
       guard let schedule else { return couldNotUpdate ? .couldNotUpdate : .updating }

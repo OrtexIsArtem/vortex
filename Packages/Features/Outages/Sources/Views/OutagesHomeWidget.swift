@@ -11,7 +11,12 @@ struct OutagesHomeWidget: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 6) {
-        Text("Power Outages", bundle: .module)
+        // A stale schedule stays, and the name's line says it couldn't update: Small has no room for another.
+        if store.keepsStaleSchedule {
+          Text("Couldn't update", bundle: .module)
+        } else {
+          Text("Power Outages", bundle: .module)
+        }
         // Small has room only for the name.
         if size != .small, store.goneQueue == nil, let queue = store.queue, let chosenOperator = store.chosenOperator {
           Text(chosenOperator.queues.name(queue))

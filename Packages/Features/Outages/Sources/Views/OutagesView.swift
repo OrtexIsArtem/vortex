@@ -202,7 +202,7 @@ private struct ScheduleFooter: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
       if let schedule = store.schedule {
-        updated(schedule) + (store.couldNotUpdate ? Text(verbatim: " · ") + Text("Couldn't update", bundle: .module) : Text(verbatim: ""))
+        updated(schedule) + (store.keepsStaleSchedule ? Text(verbatim: " · ") + Text("Couldn't update", bundle: .module) : Text(verbatim: ""))
           + Text(verbatim: " · ") + credit(schedule.source)
       }
       if let chosenOperator = store.chosenOperator, let host = chosenOperator.schedulePage.host() {

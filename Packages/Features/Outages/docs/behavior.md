@@ -17,7 +17,7 @@
 - A queue is gone only when every source that answered lacks it: "Queue 5.2 no longer exists. Choose another." Only
   Kyiv, DTEK Dnipro, Chernivtsi and Mykolaiv can say so: every other chain ends in Svitlobot, whose missing file errs.
 - A failed round says «Не вдалося оновити» with no schedule, and drops the one shown if a source lacked the queue.
-- A schedule no round has confirmed for an hour stays as it was, with its age, and under it: «Не вдалося оновити».
+- A schedule unconfirmed for an hour stays, with its age; «Не вдалося оновити» under it and as the widget's title.
 
 ## A schedule
 - Kyiv wall-clock time: half-hour i of a day is minutes 30·i to 30·i + 30 after Kyiv midnight.

@@ -296,11 +296,14 @@ struct OutagesRoundTests {
     await harness.settle()
     #expect(harness.store.state.updateFailed)
     #expect(!harness.store.state.couldNotUpdate)
+    #expect(!harness.store.state.keepsStaleSchedule)
 
-    // The 13:30 tick: 70 minutes.
+    // The 13:30 tick: 70 minutes. The tab and the widget keep the schedule, its periods, and say so by it.
     await harness.pass(minutes: 11)
     await harness.settle()
     #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.keepsStaleSchedule)
+    #expect(harness.store.state.headline(KyivDay(recorded)) == .schedule)
     #expect(harness.store.state.schedule == schedule)
     #expect(schedule.day(KyivDay(recorded).next) == nil)
     // At 16:00 the last good schedule says the power is on, and so does the tab; at 16:00 tomorrow, a day it doesn't
@@ -312,10 +315,12 @@ struct OutagesRoundTests {
     #expect(harness.store.state.schedule?.state(at: harness.store.state.now + 24 * 3600) == .unknown)
     await harness.store.send(.stop)
 
+    // With none ever, the widget's body says it instead (`headline`), not its name's line.
     let fresh = Harness()
     await fresh.start()
     #expect(fresh.store.state.schedule == nil)
     #expect(fresh.store.state.couldNotUpdate)
+    #expect(!fresh.store.state.keepsStaleSchedule)
     await fresh.store.send(.stop)
   }
 
