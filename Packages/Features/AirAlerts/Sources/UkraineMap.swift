@@ -73,14 +73,14 @@ struct UkraineMap: Equatable, Sendable {
 
     var (raionBorders, oblastBorders, outline) = (Path(), Path(), Path())
     // In the arcs' order, so the same file always makes the same paths.
-    for (arc, shapes) in users.sorted(by: { $0.key < $1.key }) {
+    for (arc, owners) in users.sorted(by: { $0.key < $1.key }) {
       let points = arcs[arc]
       guard let first = points.first else { continue }
-      let oblasts = Set(shapes.map { $0.prefix(4) })
+      let oblasts = Set(owners.map { $0.prefix(4) })
       var line = Path()
       line.move(to: first)
       for point in points.dropFirst() { line.addLine(to: point) }
-      if shapes.count == 1 {
+      if owners.count == 1 {
         outline.addPath(line)
       } else if oblasts.count > 1 {
         oblastBorders.addPath(line)

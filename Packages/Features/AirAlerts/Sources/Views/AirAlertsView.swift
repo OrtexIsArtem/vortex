@@ -8,10 +8,6 @@ struct AirAlertsView: View {
   let store: StoreOf<AirAlertsFeature>
   @State private var isPicking = false
 
-  init(store: StoreOf<AirAlertsFeature>) {
-    self.store = store
-  }
-
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("Air Alerts", bundle: .module)
