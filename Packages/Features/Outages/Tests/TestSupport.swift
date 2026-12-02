@@ -105,9 +105,13 @@ final class Harness {
   /// Moves the date the feature reads and the clock its effects sleep on, a minute at a time, as the clock would.
   func pass(minutes: Int) async {
     for _ in 0..<minutes {
-      now.withValue { $0 += 60 }
-      await clock.advance(by: .seconds(60))
+      await pass(seconds: 60)
     }
+  }
+
+  func pass(seconds: Int) async {
+    now.withValue { $0 += TimeInterval(seconds) }
+    await clock.advance(by: .seconds(seconds))
   }
 
   /// The state as the actions the effects sent so far left it: a test store shows them only once they are received.

@@ -40,20 +40,53 @@ struct OutagesRoundTests {
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
 
-    // Asleep, nothing is asked; a wake asks at once.
+    // Asleep, nothing is asked; a wake asks once the network is back, 3 s later.
     harness.power.continuation.yield(.willSleep)
     await harness.store.receive(\.powerChanged)
     await harness.pass(minutes: 40)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
     harness.power.continuation.yield(.didWake)
+    await harness.store.receive(\.powerChanged)
+    await harness.pass(seconds: 2)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
+    await harness.pass(seconds: 1)
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 3)
     await harness.store.send(.stop)
   }
 
-  /// The tab asks again when it shows a schedule over 15 minutes old, not before.
+  /// A wake's round may still beat the network: when it fails, the next round comes as if it hadn't, 15 minutes on and
+  /// not the back-off's 30.
   @Test
-  func theTabAsksAgainOnlyForAScheduleOver15MinutesOld() async throws {
+  func aFailedRoundAfterAWakeDoesntAddToTheBackOff() async throws {
+    let harness = Harness()
+    try harness.answerPOE()
+    await harness.start()
+    harness.power.continuation.yield(.willSleep)
+    await harness.store.receive(\.powerChanged)
+    await harness.pass(minutes: 3 * 60)
+    harness.stopAnswering()
+    harness.power.continuation.yield(.didWake)
+    await harness.store.receive(\.powerChanged)
+    await harness.pass(seconds: 3)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
+    #expect(harness.store.state.failures == 0)
+
+    try harness.answerPOE()
+    await harness.pass(minutes: 14)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
+    await harness.pass(minutes: 1)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 3)
+    #expect(harness.store.state.schedule?.fetched == harness.now.value)
+    await harness.store.send(.stop)
+  }
+
+  /// The tab asks again only for a schedule over 15 minutes old, and only once no wait is under way: a failed round's
+  /// back-off holds it back as it holds the polls.
+  @Test
+  func theTabAsksOnlyForAnOldScheduleWithNoWaitUnderWay() async throws {
     let harness = Harness()
     try harness.answerPOE()
     await harness.start()
@@ -61,12 +94,23 @@ struct OutagesRoundTests {
     await harness.store.send(.tabShown)
     await harness.store.send(.tabHidden)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 1)
-    // A failed round keeps the old schedule; the tab's showing asks again.
+
+    // The 12:35 round fails, and the next waits 30 minutes: the tab showing at 12:37 and at 12:50 asks nothing.
     harness.stopAnswering()
     await harness.pass(minutes: 5)
     await harness.store.receive(\.roundEnded)
     try harness.answerPOE()
-    await harness.pass(minutes: 2)
+    for minutes in [2, 13] {
+      await harness.pass(minutes: minutes)
+      await harness.store.send(.tabShown)
+      await harness.store.send(.tabHidden)
+    }
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
+
+    // Asleep past the 13:05 round with no wake heard: the tab asks as it shows.
+    harness.power.continuation.yield(.willSleep)
+    await harness.store.receive(\.powerChanged)
+    await harness.pass(minutes: 20)
     await harness.store.send(.tabShown)
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 3)

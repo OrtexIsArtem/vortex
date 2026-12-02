@@ -14,6 +14,8 @@ struct OutagesFeature: Sendable {
   static let pollJitter: TimeInterval = 60
   /// Each failed round in a row doubles the wait, to two hours at most.
   static let longestWait: TimeInterval = 2 * 3600
+  /// The network comes back a few seconds after the Mac wakes: the round after a wake waits this long.
+  static let wakeDelay: TimeInterval = 3
   /// A schedule no round has confirmed for an hour is stale: it never says the power is on, and the tab says it couldn't
   /// update.
   static let staleAge: TimeInterval = 3600
@@ -39,6 +41,9 @@ struct OutagesFeature: Sendable {
     var sourcesLackQueue = false
     /// Rounds failed in a row.
     var failures = 0
+    /// When the next round is due: 15 minutes after the last, its back-off after a failed one, 3 s after a wake. The
+    /// tab asks sooner only once it has passed.
+    var nextRound = Date.distantPast
     /// The day the tab shows.
     var shownDay = ShownDay.today
     /// The time the views and the notch read, set as the clock moves.
@@ -128,7 +133,8 @@ struct OutagesFeature: Sendable {
     case dayChosen(ShownDay)
     /// A link of the tab or the settings: the operator's pages, a source's.
     case linkTapped(URL)
-    /// The tab shows in the open window: a round if the schedule is over 15 minutes old, and a tick each minute.
+    /// The tab shows in the open window: a round if the schedule is over 15 minutes old and no wait is under way, and a
+    /// tick each minute.
     case tabShown
     case tabHidden
     case notchToggled(Bool)
@@ -140,7 +146,7 @@ struct OutagesFeature: Sendable {
     /// A round now: the poll's time, a wake, a new queue.
     case refresh
     case lastGoodLoaded(OutageSchedule?)
-    case roundEnded(queue: String, RoundResult)
+    case roundEnded(queue: String, RoundResult, afterWake: Bool)
     /// The clock moved on: at each ten minutes, and each minute while the tab shows.
     case tick
     case powerChanged(PowerEvent)
@@ -219,7 +225,8 @@ struct OutagesFeature: Sendable {
 
       case .tabShown:
         let isOld = state.schedule.map { now.timeIntervalSince($0.fetched) > Self.pollInterval } ?? true
-        return .merge(clockMoved(&state), minuteTicks(), isOld ? refresh(state) : .none)
+        let isDue = isOld && now >= state.nextRound
+        return .merge(clockMoved(&state), minuteTicks(), isDue ? refresh(state) : .none)
 
       case .tabHidden:
         return .cancel(id: CancelID.minuteTicks)
@@ -253,7 +260,7 @@ struct OutagesFeature: Sendable {
         }
         return .merge(clockMoved(&state), refresh(state))
 
-      case let .roundEnded(queue, result):
+      case let .roundEnded(queue, result, afterWake):
         guard state.isEnabled, queue == state.queue else { return .none }
         switch result {
         case let .updated(schedule):
@@ -261,29 +268,31 @@ struct OutagesFeature: Sendable {
           state.updateFailed = false
           state.sourcesLackQueue = false
           state.failures = 0
-          return .merge(clockMoved(&state), poll(after: jitteredInterval()))
+          return .merge(clockMoved(&state), poll(after: jitteredInterval(), &state))
         case .queueGone:
           state.schedule = nil
           state.updateFailed = false
           state.sourcesLackQueue = true
           state.failures = 0
-          return poll(after: jitteredInterval())
+          return poll(after: jitteredInterval(), &state)
         case .failed:
           state.updateFailed = true
           state.sourcesLackQueue = false
-          state.failures += 1
-          return poll(after: min(Self.pollInterval * pow(2, Double(state.failures)), Self.longestWait))
+          // A wake's round may still beat the network: its failure doesn't add to the back-off.
+          if !afterWake { state.failures += 1 }
+          return poll(after: min(Self.pollInterval * pow(2, Double(state.failures)), Self.longestWait), &state)
         }
 
       case .tick:
         return clockMoved(&state)
 
       case .powerChanged(.willSleep):
-        // Nothing is asked while the Mac sleeps; a wake asks at once.
+        // Nothing is asked while the Mac sleeps; a wake asks once the network is back.
         return .merge(.cancel(id: CancelID.poll), .cancel(id: CancelID.round))
 
       case .powerChanged(.didWake):
-        return .merge(clockMoved(&state), ticks(), refresh(state))
+        state.nextRound = now + Self.wakeDelay
+        return .merge(clockMoved(&state), ticks(), refresh(state, afterWake: true))
       }
     }
     .onChange(of: \.indicator) { _, indicator in
@@ -312,21 +321,25 @@ struct OutagesFeature: Sendable {
     .cancellable(id: CancelID.load, cancelInFlight: true)
   }
 
-  /// A round over the operator's sources now. The next poll is set as it ends.
-  private func refresh(_ state: State) -> Effect<Action> {
+  /// A round over the operator's sources now, or after a wake once the network is back. The next poll is set as it
+  /// ends.
+  private func refresh(_ state: State, afterWake: Bool = false) -> Effect<Action> {
     guard state.isEnabled, let sources = state.chosenOperator?.sources, let queue = state.queue else { return .none }
     return .merge(
       .cancel(id: CancelID.poll),
       .run { send in
+        if afterWake { try await clock.sleep(for: .seconds(Self.wakeDelay)) }
         let result = await Fetch.round(sources, queue: queue, now: now, internet: internet, files: files)
-        await send(.roundEnded(queue: queue, result))
+        await send(.roundEnded(queue: queue, result, afterWake: afterWake))
       }
       .cancellable(id: CancelID.round, cancelInFlight: true)
     )
   }
 
-  private func poll(after seconds: TimeInterval) -> Effect<Action> {
-    .run { send in
+  /// The next round, `seconds` on; the tab waits for it too.
+  private func poll(after seconds: TimeInterval, _ state: inout State) -> Effect<Action> {
+    state.nextRound = now + seconds
+    return .run { send in
       try await clock.sleep(for: .seconds(seconds))
       await send(.refresh)
     }
