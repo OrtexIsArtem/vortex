@@ -1,0 +1,183 @@
+import Foundation
+import Testing
+
+@testable import FeatureOutages
+
+/// Each source's real answer, recorded on 2026-12-02, read for one queue: all 48 half-hours compared to what the
+/// answer says, checked by hand against its own second account where it gives one (POE's list of periods, Svitlobot's
+/// `outages`, YASNO's intervals).
+struct ParserTests {
+  let today = KyivDay(recorded)
+
+  @Test
+  func yasnoFixtureGivesQueue3_1() throws {
+    let schedule = try Source.yasno(region: 3, dso: 301).read([fixture("yasno-dnipro-301.json")], queue: "3.1", now: recorded)
+    #expect(schedule.days.map(\.day) == [today, today.next])
+    #expect(schedule.days[0].status == .published)
+    #expect(pattern(schedule.days[0].slots) == "XXX...........XXXXXXX...........XXXXXXX.........")
+    #expect(schedule.days[1].status == .waiting)
+    #expect(schedule.updated == isoDate("2026-12-02T09:30:05+00:00"))
+    #expect(schedule.notice == nil)
+  }
+
+  @Test
+  func yasnoEmergencyIsUnknownAllDay() throws {
+    let schedule = try Source.yasno(region: 25, dso: 902).read([fixture("yasno-kyiv-902-emergency.json")], queue: "1.1", now: recorded)
+    #expect(schedule.days.map(\.status) == [.emergency, .emergency])
+    #expect(schedule.days.allSatisfy { $0.slots == Array(repeating: .unknown, count: 48) })
+  }
+
+  @Test
+  func outageDataUAFixtureGivesQueue1_1AndItsNotice() throws {
+    let schedule = try Source.outageDataUA(file: "kyiv-region").read([fixture("outage-data-ua-kyiv-region.json")], queue: "1.1", now: recorded)
+    #expect(schedule.days.map(\.day) == [today])
+    #expect(pattern(schedule.days[0].slots) == ".....XXXXXXXXX.............XXXXXXXXXXXXXXX......")
+    #expect(schedule.updated == Kyiv.date(dotted: "02.12.2026 11:14"))
+    #expect(schedule.notice?.hasPrefix("За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах") == true)
+  }
+
+  /// The mirror writes POE's "off, then switching" hour as "msecond", on then maybe: its 08:00–08:30 is on where POE's
+  /// own table (below) has it off.
+  @Test
+  func oeOutageDataFixtureGivesQueue5_1() throws {
+    let schedule = try Source.oeOutageData(file: "Poltavaoblenergo").read([fixture("oe-poltava.json")], queue: "5.1", now: recorded)
+    #expect(pattern(schedule.days[0].slots) == "............XXXX.~......XXXXXX.~....XXXXXX~.....")
+    #expect(schedule.updated == Kyiv.date(dotted: "01.12.2026 19:21"))
+  }
+
+  @Test
+  func poeFixtureGivesQueue5_1() throws {
+    let answers = [try fixture("poe-dynamicgpv-info.html"), try fixture("poe-dynamic-unloading-info.json")]
+    let schedule = try Source.poe.read(answers, queue: "5.1", now: recorded)
+    #expect(schedule.days.map(\.day) == [today])
+    #expect(pattern(schedule.days[0].slots) == "............XXXXX~......XXXXXXX~....XXXXXX~.....")
+    #expect(schedule.updated == Kyiv.date(dotted: "01.12.2026 19:21"))
+    // The only regime in force is ГОП, for businesses: no emergency.
+    #expect(schedule.notice == nil)
+  }
+
+  @Test
+  func poeFixtureHasEverySubQueue() throws {
+    let answers = [try fixture("poe-dynamicgpv-info.html"), try fixture("poe-dynamic-unloading-info.json")]
+    for queue in QueueScheme.halves(6).queues {
+      let schedule = try Source.poe.read(answers, queue: queue, now: recorded)
+      #expect(schedule.days[0].slots.count == 48, "\(queue)")
+    }
+  }
+
+  @Test
+  func prykarpattiaFixtureGivesQueue1_1() throws {
+    let schedule = try Source.prykarpattia.read([fixture("prykarpattia-1.1.json")], queue: "1.1", now: recorded)
+    // 10:30–14:00, 17:30–20:00, and 22:00 to the day's end, written "00:00".
+    #expect(pattern(schedule.days[0].slots) == ".....................XXXXXXX.......XXXXX....XXXX")
+    // The later of when the day was drawn up and when its change was approved.
+    #expect(schedule.updated == Kyiv.date(dotted: "02.12.2026 11:33"))
+  }
+
+  @Test
+  func ztoeFixtureGivesQueue1_1() throws {
+    let schedule = try Source.ztoe.read([fixture("ztoe-1.1.json")], queue: "1.1", now: recorded)
+    #expect(pattern(schedule.days[0].slots) == "...................XXXXXXX......XXXXXXXX........")
+    #expect(schedule.updated == nil)
+  }
+
+  @Test
+  func roeFixtureGivesQueue1_1() throws {
+    let schedule = try Source.roe.read([fixture("roe-disconnections.html")], queue: "1.1", now: recorded)
+    #expect(pattern(schedule.days[0].slots) == "............................XXXXXXXX............")
+    // Tomorrow's cells say "Очікується".
+    #expect(schedule.days[1].day == today.next)
+    #expect(schedule.days[1].status == .waiting)
+    #expect(schedule.updated == Kyiv.date(dotted: "02.12.2026 12:00"))
+  }
+
+  @Test
+  func chernivtsiFixtureGivesGroup1() throws {
+    // Before tomorrow is out, its page is today's again.
+    let answers = [try fixture("chernivtsi-shutdowns.html"), try fixture("chernivtsi-shutdowns-next.html")]
+    let schedule = try Source.chernivtsi.read(answers, queue: "1", now: recorded)
+    #expect(schedule.days.map(\.day) == [today])
+    #expect(pattern(schedule.days[0].slots) == "................XXXX~.....XXXX~............XXXX~")
+  }
+
+  @Test
+  func mykolaivFixtureGivesQueue1_1() throws {
+    let answers = [try fixture("mykolaiv-schedule-active.json"), try fixture("mykolaiv-outage-queue-by-type-3.json")]
+    let schedule = try Source.mykolaiv.read(answers, queue: "1.1", now: recorded)
+    #expect(schedule.days.map(\.day) == [today])
+    #expect(pattern(schedule.days[0].slots) == "................~XXXX~~.......~XXXXX~.......~XXX")
+    #expect(schedule.updated == isoDate("2026-12-02T09:23:00Z"))
+  }
+
+  @Test
+  func svitlobotFixtureGivesQueue1_1() throws {
+    let schedule = try Source.svitlobot(region: "poltava").read([fixture("svitlobot-poltava-1.1.json")], queue: "1.1", now: recorded)
+    // The week's other days are left out; tomorrow is null, not out yet.
+    #expect(schedule.days.map(\.day) == [today, today.next])
+    #expect(pattern(schedule.days[0].slots) == "....XX..........XXXXXX......XXXXXXXX....XXXXXXXX")
+    #expect(schedule.days[1].status == .unknown)
+    #expect(schedule.updated == isoDate("2026-12-01T20:49:06+02:00"))
+  }
+
+  // MARK: Mappings
+
+  @Test
+  func yasnoDefiniteIsOffAndNotPlannedIsOn() throws {
+    let answer = """
+      {"1.1": {"today": {"slots": [{"start": 0, "end": 60, "type": "NotPlanned"}, {"start": 60, "end": 150, "type": "Definite"},
+      {"start": 150, "end": 1440, "type": "NotPlanned"}], "date": "2026-12-02T00:00:00+02:00", "status": "ScheduleApplies"},
+      "tomorrow": {"slots": [], "date": "2026-12-03T00:00:00+02:00", "status": "NoOutages"}}}
+      """
+    let schedule = try Source.yasno(region: 3, dso: 301).read([Data(answer.utf8)], queue: "1.1", now: recorded)
+    #expect(pattern(schedule.days[0].slots) == "..XXX" + String(repeating: ".", count: 43))
+    #expect(schedule.days[1].status == .noOutages)
+    #expect(schedule.days[1].slots == Array(repeating: .on, count: 48))
+  }
+
+  @Test
+  func dtekHalvesAndMaybesMapToSlots() throws {
+    let words = ["yes", "no", "first", "second", "maybe", "mfirst", "msecond"] + Array(repeating: "yes", count: 17)
+    let hours = words.enumerated().map { #""\#($0.offset + 1)": "\#($0.element)""# }.joined(separator: ", ")
+    let midnight = Int(today.start.timeIntervalSince1970)
+    let answer = #"{"fact": {"data": {"\#(midnight)": {"GPV2.1": {\#(hours)}}}, "update": "02.12.2026 08:00"}}"#
+    let schedule = try Source.oeOutageData(file: "Lvivoblenerho").read([Data(answer.utf8)], queue: "2.1", now: recorded)
+    #expect(pattern(schedule.days[0].slots) == "..XXX..X~~~..~" + String(repeating: ".", count: 34))
+  }
+
+  @Test
+  func poeSwitchingHalfHoursAreMaybe() throws {
+    let cells = ["gpv-s1", "gpv-s2", "gpv-s3"] + Array(repeating: "gpv-s1", count: 45)
+    let row = cells.map { #"<td class="gpv-c \#($0) gpv-past" title=""></td>"# }.joined()
+    let page = #"""
+      <div class="gpvinfodetail"> в Полтавській області <b>2 грудня 2026 року</b><br><b>з 00:00 по 23:59</b> ГПВ
+      <table class="gpv-table"><tbody><tr class="gpv-first"><td class="gpv-q" title="Черга 1, підчерга 1">1.1</td>\#(row)</tr></tbody></table>
+      <div style="text-align: end;font-size: 10px;">Оновлено: 1 грудня 2026 20:00</div></div>
+      """#
+    let schedule = try Source.poe.read([Data(page.utf8), Data("[]".utf8)], queue: "1.1", now: recorded)
+    #expect(pattern(schedule.days[0].slots) == ".X~" + String(repeating: ".", count: 45))
+  }
+
+  @Test
+  func poeEmergencyRegimeTodayIsTheNotice() throws {
+    let regimes = #"""
+      [{"unloaddata":"02-12-2026","beginhour":8,"beginminute":0,"endhour":23,"endminute":59,"unloadingtypeid":1,"unloadingtypename":"ГАВ"},
+       {"unloaddata":"01-12-2026","beginhour":9,"beginminute":30,"endhour":23,"endminute":59,"unloadingtypeid":2,"unloadingtypename":"СГАВ"}]
+      """#
+    let schedule = try Source.poe.read([fixture("poe-dynamicgpv-info.html"), Data(regimes.utf8)], queue: "5.1", now: recorded)
+    #expect(schedule.notice == "ГАВ з 08:00")
+  }
+
+  @Test
+  func poeEmptyPageIsNoScheduleToday() throws {
+    let schedule = try Source.poe.read([Data(), Data("[]".utf8)], queue: "5.1", now: recorded)
+    #expect(schedule.days.map(\.status) == [.unknown])
+  }
+
+  @Test
+  func svitlobotCodesMapToHalves() throws {
+    let hours = ["0", "1", "2", "3", "null"] + Array(repeating: "0", count: 19)
+    let answer = #"{"group": "1.1", "days": [{"date": "2026-12-02", "slots": [\#(hours.joined(separator: ", "))]}]}"#
+    let schedule = try Source.svitlobot(region: "poltava").read([Data(answer.utf8)], queue: "1.1", now: recorded)
+    #expect(pattern(schedule.days[0].slots) == "..XXX..X??" + String(repeating: ".", count: 38))
+  }
+}
