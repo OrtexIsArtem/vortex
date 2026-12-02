@@ -20,7 +20,7 @@ search() {
 # straight from a web address, and AppleScript's shell.
 network='URLRequest|URLProtocol|NSURLConnection|resourceBytes|NWConnection|NWListener|NWBrowser|NWPathMonitor|import[[:space:]]+Network'
 network="$network"'|CFSocket|CFStream|CF(Read|Write)Stream|CFHTTP|CFHost|getStreamsToHost'
-network="$network"'|(^|[^A-Za-z0-9_.]|Darwin\.|Glibc\.)(socket|getaddrinfo|gethostbyname)\(|(^|[^A-Za-z0-9_.]|Foundation\.)Host\((name|address):'
+network="$network"'|(^|[^A-Za-z0-9_.]|Darwin\.|Glibc\.|Foundation\.)(socket|getaddrinfo|gethostbyname)\(|(^|[^A-Za-z0-9_.]|Foundation\.)Host\((name|address):'
 network="$network"'|NetService|SCNetworkReachability|WebSocket|AsyncImage|LinkPresentation|LPMetadataProvider|WebKit|WKWebView'
 network="$network"'|MapKit|CLGeocoder|contentsOf: *(URL(\.init)?|\.init)\(string:|do shell script'
 # By exact path: the internet client and its test, Keys' MCP server and its test.
@@ -57,12 +57,22 @@ if [ -n "$undeclared" ]; then
   exit 1
 fi
 
-# Only the shell allows hosts, those a feature declares: a feature never allows itself any.
-allows=$(search '\.allow[[:space:]]*(\(|=[^=])|internetClient\.allow' |
-  grep -vE '^Packages/(Shell/|Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)\.swift:)' || true)
-if [ -n "$allows" ]; then
-  echo "error: only the shell calls InternetClient.allow:" >&2
-  echo "$allows" >&2
+# Only the shell lets a feature reach hosts, those it declares: the gate is named only there, in the client's file and
+# its test, and in QAClients.swift by the stand-in's declaration and taking the gate's place. A feature never names it.
+gate=$(search '[iI]nternetGate' |
+  grep -vE '^Packages/(Shell/|Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)\.swift:)' |
+  grep -vE '^Packages/Platform/Sources/QA/QAClients\.swift:[0-9]+:[[:space:]]*(extension InternetGate \{|internetGate = \.qa)[[:space:]]*$' || true)
+if [ -n "$gate" ]; then
+  echo "error: only the shell uses InternetGate, which lets a feature reach its hosts:" >&2
+  echo "$gate" >&2
+  exit 1
+fi
+
+# `@testable import` reaches a module's internals, Platform's gatekeeper and raw session among them: tests only.
+testable=$(search '@testable[[:space:]]+import' | grep -vE '^[^:]*/Tests/' || true)
+if [ -n "$testable" ]; then
+  echo "error: @testable import is only for tests, in a Tests folder:" >&2
+  echo "$testable" >&2
   exit 1
 fi
 

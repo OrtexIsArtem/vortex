@@ -19,6 +19,7 @@
       frontWindowClient = .qa
       hotkeyClient = .qa
       internetClient = .qa
+      internetGate = .qa
       keyboardLockClient = .qa
       keychainClient = .qa
       launchAtLoginClient = .qa
@@ -205,10 +206,29 @@
   }
 
   extension InternetClient {
-    /// Never the network: the gate works as live, then the `sim internet` script for the URL answers, its body from the
-    /// run's fixtures folder; without one the request fails as offline. Requests are logged by feature, host and path:
-    /// never a query or a header.
-    static let qa = InternetGate().client { feature, request, _ in try answer(feature, request) }
+    /// Never the network: the gatekeeper works as live, then the `sim internet` script for the URL answers, its body
+    /// from the run's fixtures folder; without one the request fails as offline. Requests are logged by feature, host
+    /// and path: never a query or a header.
+    static let qa = Gatekeeper.qa.client
+  }
+
+  // The gate is named only on the next line and in `useQAClients`: scripts/check-no-network.sh allows those two.
+  extension InternetGate {
+    /// The QA client's gate, as live: each allow and revoke is logged by feature and hosts.
+    static let qa: Self = {
+      var gate = Gatekeeper.qa.gate
+      let allow = gate.allow
+      gate.allow = { feature, hosts in
+        let names = (hosts ?? []).sorted().joined(separator: " ")
+        QALog.record("internet", hosts == nil ? "revoke" : "allow", ["feature": feature, "hosts": names])
+        await allow(feature, hosts)
+      }
+      return gate
+    }()
+  }
+
+  extension Gatekeeper {
+    static let qa = Gatekeeper { feature, request, _ in try answer(feature, request) }
 
     private static func answer(_ feature: FeatureID, _ request: InternetRequest) throws -> InternetResponse {
       let url = request.url.absoluteString

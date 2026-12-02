@@ -657,7 +657,7 @@ struct ShellFeature {
   @Dependency(\.featuresClient) var features
   @Dependency(\.fileClient) var files
   @Dependency(\.hotkeyClient) var hotkeys
-  @Dependency(\.internetClient) var internet
+  @Dependency(\.internetGate) var internetGate
   @Dependency(\.keyboardLockClient) var keyboardLock
   @Dependency(\.launchGuard) var launchGuard
   @Dependency(\.launchAtLoginClient) var launchAtLogin
@@ -1066,7 +1066,7 @@ struct ShellFeature {
           return .none
 
         case let .featureSettingsShown(id):
-          return .run { send in await send(.lastRequestLoaded(id, internet.recent(id).last?.date)) }
+          return .run { send in await send(.lastRequestLoaded(id, internetGate.recent(id).last?.date)) }
 
         case let .lastRequestLoaded(id, date):
           state.lastRequests[id] = date
@@ -1334,7 +1334,7 @@ struct ShellFeature {
   /// Starts a feature; one that goes online has its hosts allowed first, so its first request finds them.
   private func start(_ feature: FeatureDescriptor) async {
     if let access = feature.internetAccess {
-      await internet.allow(feature.id, Set(access.hosts.map(\.name)))
+      await internetGate.allow(feature.id, Set(access.hosts.map(\.name)))
     }
     await features.setEnabled(feature.id, true)
   }
@@ -1343,7 +1343,7 @@ struct ShellFeature {
   private func stop(_ feature: FeatureDescriptor) async {
     await features.setEnabled(feature.id, false)
     if feature.internetAccess != nil {
-      await internet.allow(feature.id, nil)
+      await internetGate.allow(feature.id, nil)
     }
   }
 

@@ -48,7 +48,7 @@ struct InternetAccessTests {
     store.dependencies.featuresClient.setEnabled = { [calls] id, isEnabled in
       calls.withValue { $0.append("\(id):\(isEnabled)") }
     }
-    store.dependencies.internetClient.allow = { [calls] id, hosts in
+    store.dependencies.internetGate.allow = { [calls] id, hosts in
       calls.withValue { $0.append("allow \(id): \(hosts.map { $0.sorted().joined(separator: " ") } ?? "nil")") }
     }
     return store
@@ -146,7 +146,7 @@ struct InternetAccessTests {
   func itsSettingsPageShowsWhenItLastWentOnline() async {
     let store = makeStore { $0.addedFeatures = ["home", "airalerts"] }
     let date = Date(timeIntervalSince1970: 1_000)
-    store.dependencies.internetClient.recent = { id in
+    store.dependencies.internetGate.recent = { id in
       id == "airalerts" ? [InternetEvent(date: date, host: "siren.pp.ua", path: "/api/v3/alerts", status: 200)] : []
     }
     await store.send(.featureSettingsShown("airalerts"))
