@@ -2,8 +2,8 @@ import Foundation
 
 /// The air alert over an area: the strongest of the alerts covering it, red first, then yellow, then a long-running one.
 enum AirLevel: Hashable, Comparable, Sendable {
-  /// An air alert of a day or more, as over occupied Luhansk oblast and Crimea: darker red, never notified, never
-  /// counted.
+  /// An air alert of a day or more, as over occupied Luhansk oblast and Crimea: darker red, never counted, and never news
+  /// by itself.
   case longRunning
   case yellow
   case red
@@ -54,13 +54,6 @@ enum AreaState: Hashable, Sendable {
   }
 }
 
-/// An air alert over the person's hromada as its news knows it: where and how strong, not since when, so the same alert
-/// from the other source is no news.
-struct AlertNews: Hashable, Sendable {
-  let region: RegionID
-  let level: AirLevel
-}
-
 /// What a person's hromada is under: the alerts on it, on its raion and on its oblast.
 struct PlaceStatus: Equatable, Sendable {
   /// Calm, an alert or unknown: a hromada is never partly under one.
@@ -86,16 +79,10 @@ extension Snapshot {
     )
   }
 
-  /// The air alerts over a place whose start and end are news, each with when it began; a long-running one never is.
-  func news(over place: RegionID, in tree: RegionTree, at now: Date) -> [AlertNews: Date] {
+  /// The air alerts over a place, of any age: while one covers it, it is under alert.
+  func airAlerts(over place: RegionID, in tree: RegionTree) -> Set<Alert> {
     let lineage = Set(tree.lineage(of: place))
-    var news: [AlertNews: Date] = [:]
-    for alert in alerts where lineage.contains(alert.region) {
-      guard let level = alert.airLevel(at: now), level != .longRunning else { continue }
-      let key = AlertNews(region: alert.region, level: level)
-      news[key] = min(news[key] ?? alert.since, alert.since)
-    }
-    return news
+    return alerts.filter { $0.kind == .air && lineage.contains($0.region) }
   }
 
   /// The tab's list: the newest alerts first, long-running ones last.

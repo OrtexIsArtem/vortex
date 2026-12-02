@@ -84,9 +84,11 @@ struct AirAlertsFeature: Sendable {
     /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
     var token: String?
     var tokenProblem: TokenProblem?
-    /// The air alerts over the hromada as last known, with when each began, to tell a new one and the end of the last:
-    /// only live data ends one. Nil before the first answer.
-    var seen: [AlertNews: Date]?
+    /// The air alerts over the hromada, of any age, as live data last saw them: it is under alert while one covers it,
+    /// and only live data ends that. Nil before the first live answer.
+    var seen: Set<Alert>?
+    /// The source changed since the last live answer: the next one only adds to what is seen.
+    var switchedSource = false
     /// Requests sent since the start, for QA.
     var requests = 0
     /// The notch: a new alarm for each new alert over the hromada, a green flash when the last one ends. The numbers
@@ -167,17 +169,12 @@ struct AirAlertsFeature: Sendable {
     }
 
     /// The alert over the hromada the notch shows: the strongest one seen and not ended by live data, since the earliest
-    /// at that level; else a long-running one from the snapshot.
+    /// at that level.
     private var notchAlert: (level: AirLevel, since: Date)? {
-      if let seen, let level = seen.keys.map(\.level).max(),
-         let since = seen.filter({ $0.key.level == level }).values.min() {
-        return (level, since)
-      }
-      guard let hromada, let regions,
-            let status = snapshot?.status(of: hromada.id, in: regions, reading: .live, at: now),
-            status.air.level == .longRunning, let since = status.since
+      guard let seen, let level = seen.compactMap({ $0.airLevel(at: now) }).max(),
+            let since = seen.filter({ $0.airLevel(at: now) == level }).map(\.since).min()
       else { return nil }
-      return (.longRunning, since)
+      return (level, since)
     }
   }
 
@@ -593,21 +590,31 @@ struct AirAlertsFeature: Sendable {
     return after(wait, .reread, id: .reread)
   }
 
-  /// The hromada's news: an alarm in the notch and a notification for each new air alert over it, and a green flash and
-  /// a notification when the last one ends, only from live data. The first answer only tells what is seen.
+  /// The hromada's news, from live data, by presence and never by duration: an alarm in the notch and a notification
+  /// when an air alert comes to cover it, a green flash and a notification when none covers it any more, each only when
+  /// an alert under a day old is involved. So a day passing and a source's other start time are no news. The first
+  /// answer only tells what is seen, and the first after a switch of source only adds to it: a switch ends nothing.
   private func news(_ state: inout State) -> Effect<Action> {
-    guard let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot else { return .none }
-    let current = snapshot.news(over: hromada.id, in: regions, at: state.now)
-    let seen = state.seen
-    // Only live data drops an alert from what is seen: an end waits for it.
-    state.seen = state.reading == .live ? current : (seen ?? [:]).merging(current) { known, _ in known }
-    guard let seen, state.reading != .noData else { return .none }
-    if let level = current.keys.filter({ seen[$0] == nil }).map(\.level).max() {
+    guard state.reading == .live, let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot
+    else { return .none }
+    let current = snapshot.airAlerts(over: hromada.id, in: regions)
+    guard let seen = state.seen else {
+      state.seen = current
+      return .none
+    }
+    state.seen = state.switchedSource ? seen.union(current) : current
+    state.switchedSource = false
+    let now = state.now
+    /// The strongest level among alerts under a day old; nil without one.
+    func fresh(_ alerts: Set<Alert>) -> AirLevel? {
+      alerts.compactMap { $0.airLevel(at: now) }.filter { $0 != .longRunning }.max()
+    }
+    if seen.isEmpty, let level = fresh(current) {
       state.alarms += 1
       state.alarmLevel = level
       return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
     }
-    if current.isEmpty, !seen.isEmpty, state.reading == .live {
+    if state.seen?.isEmpty == true, fresh(seen) != nil {
       state.alarmLevel = nil
       state.endFlashes += 1
       return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)
@@ -624,6 +631,7 @@ struct AirAlertsFeature: Sendable {
   /// alerts.in.ua is no longer asked.
   private func sourceChanged(from before: SourceSwitch.Source, at instant: Duration, _ state: inout State) -> Effect<Action> {
     guard state.source != before else { return .none }
+    state.switchedSource = true
     switch state.source {
     case .fallback:
       state.fallbackFailures = 0
