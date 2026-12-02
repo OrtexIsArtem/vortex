@@ -73,11 +73,15 @@ final class StubProtocol: URLProtocol {
 struct InternetClientTests {
   let session = InternetClient.session(stub: StubProtocol.self)
   let client: InternetClient
+  /// The shell's side of the same gatekeeper.
+  let gate: InternetGate
   let alerts = URL(string: "https://siren.pp.ua/api/v3/alerts")!
 
   init() {
     StubProtocol.reset()
-    client = InternetClient.live(session: session)
+    let gatekeeper = Gatekeeper(session: session)
+    client = gatekeeper.client
+    gate = gatekeeper.gate
   }
 
   @Test
@@ -88,8 +92,8 @@ struct InternetClientTests {
 
   @Test
   func refusesAnotherFeaturesHost() async {
-    await client.allow("airalerts", ["siren.pp.ua"])
-    await client.allow("outages", ["app.yasno.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("outages", ["app.yasno.ua"])
     let yasno = URL(string: "https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/25/dsos/902/planned-outages")!
     await #expect(throws: InternetRefusal.undeclaredHost("app.yasno.ua")) {
       try await client.get("airalerts", InternetRequest(url: yasno))
@@ -104,7 +108,7 @@ struct InternetClientTests {
     "https://127.0.0.1/", "https:///api/v3/alerts",
   ])
   func refusesUndeclaredHost(_ address: String) async throws {
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     let url = try #require(URL(string: address))
     await #expect(throws: InternetRefusal.undeclaredHost(url.host() ?? "")) {
       try await client.get("airalerts", InternetRequest(url: url))
@@ -114,7 +118,7 @@ struct InternetClientTests {
 
   @Test
   func refusesPlainHTTP() async {
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     for address in ["http://siren.pp.ua/api/v3/alerts", "ftp://siren.pp.ua/alerts", "wss://siren.pp.ua/alerts"] {
       await #expect(throws: InternetRefusal.notHTTPS) { try await client.get("airalerts", InternetRequest(url: URL(string: address)!)) }
     }
@@ -123,7 +127,7 @@ struct InternetClientTests {
 
   @Test
   func refusesOtherPorts() async throws {
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     await #expect(throws: InternetRefusal.notPort443) {
       try await client.get("airalerts", InternetRequest(url: URL(string: "https://siren.pp.ua:8443/api/v3/alerts")!))
     }
@@ -135,7 +139,7 @@ struct InternetClientTests {
 
   @Test
   func refusesUserInfo() async {
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     for address in ["https://user:secret@siren.pp.ua/api/v3/alerts", "https://user@siren.pp.ua/api/v3/alerts"] {
       await #expect(throws: InternetRefusal.hasUserInfo) { try await client.get("airalerts", InternetRequest(url: URL(string: address)!)) }
     }
@@ -144,9 +148,9 @@ struct InternetClientTests {
 
   @Test
   func refusesAfterRevoke() async throws {
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     _ = try await client.get("airalerts", InternetRequest(url: alerts))
-    await client.allow("airalerts", nil)
+    await gate.allow("airalerts", nil)
     await #expect(throws: InternetRefusal.notAllowed) { try await client.get("airalerts", InternetRequest(url: alerts)) }
     #expect(StubProtocol.requests.value.count == 1)
   }
@@ -155,10 +159,10 @@ struct InternetClientTests {
   @Test
   func revokeCancelsInFlightRequests() async throws {
     StubProtocol.reset { _ in StubProtocol.Answer(hangs: true) }
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     let request = Task { [client, alerts] in try await client.get("airalerts", InternetRequest(url: alerts)) }
     try await waitUntil { StubProtocol.requests.value.count == 1 }
-    await client.allow("airalerts", nil)
+    await gate.allow("airalerts", nil)
     await #expect(throws: InternetRefusal.notAllowed) { try await request.value }
     try await waitUntil { StubProtocol.stopped.value == 1 }
   }
@@ -166,7 +170,7 @@ struct InternetClientTests {
   @Test
   func refusesRedirectToUndeclaredHost() async {
     StubProtocol.reset { _ in StubProtocol.Answer(redirect: URL(string: "https://example.org/collect")!) }
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     await #expect(throws: InternetRefusal.redirectToUndeclaredHost("example.org")) {
       try await client.get("airalerts", InternetRequest(url: alerts))
     }
@@ -176,7 +180,7 @@ struct InternetClientTests {
   @Test
   func capsTheBody() async throws {
     StubProtocol.reset { _ in StubProtocol.Answer(body: Data(repeating: 65, count: 2_000)) }
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     await #expect(throws: InternetRefusal.tooLarge) {
       try await client.get("airalerts", InternetRequest(url: alerts, maxBytes: 1_999))
     }
@@ -191,7 +195,7 @@ struct InternetClientTests {
     let configuration = session.configuration
     #expect(configuration.httpCookieStorage == nil && !configuration.httpShouldSetCookies)
     #expect(configuration.urlCache == nil)
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     _ = try await client.get("airalerts", InternetRequest(url: alerts))
     _ = try await client.get("airalerts", InternetRequest(url: alerts, headers: ["User-Agent": "curl/8"]))
     let requests = StubProtocol.requests.value
@@ -214,7 +218,7 @@ struct InternetClientTests {
       default: StubProtocol.Answer()
       }
     }
-    await client.allow("airalerts", ["siren.pp.ua", "api.alerts.in.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua", "api.alerts.in.ua"])
     let token = ["Authorization": "Bearer t0k3n"]
     _ = try await client.get("airalerts", InternetRequest(url: URL(string: "https://siren.pp.ua/elsewhere")!, headers: token))
     _ = try await client.get("airalerts", InternetRequest(url: URL(string: "https://siren.pp.ua/here")!, headers: token))
@@ -228,7 +232,7 @@ struct InternetClientTests {
   @Test
   func allowsOneDeclaredRequest() async throws {
     StubProtocol.reset { _ in StubProtocol.Answer(status: 304, headers: ["ETag": "\"7\""]) }
-    await client.allow("airalerts", ["siren.pp.ua"])
+    await gate.allow("airalerts", ["siren.pp.ua"])
     let url = URL(string: "https://siren.pp.ua/api/v3/alerts?token=secret")!
     let response = try await client.get("airalerts", InternetRequest(url: url, headers: ["If-None-Match": "\"6\""]))
     #expect(response.status == 304)
@@ -236,20 +240,36 @@ struct InternetClientTests {
     let requests = StubProtocol.requests.value
     #expect(requests.count == 1)
     #expect(requests.first?.value(forHTTPHeaderField: "If-None-Match") == "\"6\"")
-    let recent = await client.recent("airalerts")
+    let recent = await gate.recent("airalerts")
     #expect(recent.map(\.host) == ["siren.pp.ua"] && recent.map(\.path) == ["/api/v3/alerts"] && recent.map(\.status) == [304])
-    #expect(await client.recent("outages").isEmpty)
+    #expect(await gate.recent("outages").isEmpty)
   }
 
+  /// Waits for something the stub does on its own thread: a request that arrives, or one that stops.
+  private func waitUntil(_ condition: () -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while !condition() {
+      guard ContinuousClock.now < deadline else {
+        Issue.record("timed out")
+        return
+      }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+  }
+}
+
+/// In QA's suite, which runs one test at a time with the simulation they share: the gate and the client are QA's.
+extension QAClientsTests {
   /// The internet of a QA run: the gate as live, the scripts' answers, the longest start first, and offline for the
-  /// rest; requests logged by feature, host and path, never the query. Nothing reaches the network.
+  /// rest; requests, allows and revokes logged by feature, host and path, never the query. Nothing reaches the network.
   @Test
   func qaRunsAreGatedAsLiveScriptedAndOfflineOtherwise() async throws {
     let client = InternetClient.qa
+    let gate = InternetGate.qa
     let feature = "qa-test-internet"
     let url = URL(string: "https://qa-test.example/api/v3/alerts?since=secret")!
     await #expect(throws: InternetRefusal.notAllowed) { try await client.get(feature, InternetRequest(url: url)) }
-    await client.allow(feature, ["qa-test.example"])
+    await gate.allow(feature, ["qa-test.example"])
     await #expect(throws: URLError.self) { try await client.get(feature, InternetRequest(url: url)) }
     QASimulation.update {
       $0.internetScripts = [
@@ -263,23 +283,11 @@ struct InternetClientTests {
     await #expect(throws: InternetRefusal.undeclaredHost("siren.pp.ua")) {
       try await client.get(feature, InternetRequest(url: URL(string: "https://siren.pp.ua/api/v3/alerts")!))
     }
-    await client.allow(feature, nil)
+    await gate.allow(feature, nil)
     await #expect(throws: InternetRefusal.notAllowed) { try await client.get(feature, InternetRequest(url: url)) }
     let logged = QALog.events.value.filter { $0.client == "internet" && $0.detail["feature"] == feature }
-    #expect(logged.map { $0.detail["answer"] ?? "" } == ["offline", "304"])
+    #expect(logged.map(\.event) == ["allow", "get", "get", "revoke"])
+    #expect(logged.map { $0.detail["answer"] ?? "" } == ["", "offline", "304", ""])
     #expect(logged.allSatisfy { !$0.detail.values.contains { $0.contains("secret") } })
-    #expect(StubProtocol.requests.value.isEmpty)
-  }
-
-  /// Waits for something the stub does on its own thread: a request that arrives, or one that stops.
-  private func waitUntil(_ condition: () -> Bool) async throws {
-    let deadline = ContinuousClock.now + .seconds(10)
-    while !condition() {
-      guard ContinuousClock.now < deadline else {
-        Issue.record("timed out")
-        return
-      }
-      try await Task.sleep(for: .milliseconds(10))
-    }
   }
 }

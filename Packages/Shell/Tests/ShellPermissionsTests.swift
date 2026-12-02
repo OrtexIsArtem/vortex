@@ -340,7 +340,7 @@ extension ShellPermissionsTests {
   func optionalNeedNeverShowsTheYellowDot() {
     var settings = ShellSettings()
     settings.addedFeatures = ["timer", "airalerts"]
-    var state = ShellFeature.State(settings: settings, features: [Needing.timer, Self.alerts], onboarding: .finished)
+    let state = ShellFeature.State(settings: settings, features: [Needing.timer, Self.alerts], onboarding: .finished)
     state.$permissionStatuses.withLock { $0 = Self.allOff }
     // No dot on its sidebar icon, its card or its row in Settings › Features, and no yellow mark on its page…
     #expect(state.permissionOff(for: Self.alerts) == nil)

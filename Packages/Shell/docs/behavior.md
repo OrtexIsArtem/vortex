@@ -49,7 +49,7 @@
 ## Settings
 - Settings › Features lists the running features in sidebar order, then the running utilities under "Utilities", each a row with its symbol, name and a chevron; with none, "Features you add with settings show them here".
 - A row there has the yellow dot of the feature's sidebar icon, by the same rule and with the same tooltip; a click on it opens the page, as on the row.
-- A row opens the feature's page: "‹ Features", its name, the shortcut that opens Vortex on its tab, or a utility's shortcuts of its actions, each captioned with what it does, then its own settings with their permission rows, and last, for a feature that goes online, Internet: its hosts and its last request's time, read as the page shows (`InternetClient.recent`); "‹ Features" and Esc go back to the list.
+- A row opens the feature's page: "‹ Features", its name, the shortcut that opens Vortex on its tab, or a utility's shortcuts of its actions, each captioned with what it does, then its own settings with their permission rows, and last, for a feature that goes online, Internet: its hosts and its last request's time, read as the page shows (`InternetGate.recent`); "‹ Features" and Esc go back to the list.
 - Settings remembers the open page while the app runs, as it remembers the segment; once that feature stops running, the list shows.
 - Choosing another language asks for a relaunch; Restart relaunches Vortex. If Vortex hasn't quit within about 10 s, it isn't opened again.
 - The menu bar icon cannot be hidden while a display without a notch is connected or while neither hover nor click opens Vortex; on displays without a notch the indicators appear next to it as text.
