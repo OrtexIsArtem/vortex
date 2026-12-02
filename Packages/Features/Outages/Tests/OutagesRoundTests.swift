@@ -210,6 +210,24 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// A Retry-After on a page the source can do without holds nothing back: POE's regimes ask for two hours, and the
+  /// next round still shows POE's own table, its switching half-hours maybe, not Svitlobot's whole hours.
+  @Test
+  func aRetryAfterOnAPageTheSourceCanDoWithoutHoldsNothingBack() async throws {
+    let harness = Harness()
+    try harness.answer(poe + "dynamicgpv-info.php", fixture: "poe-dynamicgpv-info.html")
+    harness.answer(poe + "dynamic-unloading-info.php", 429, headers: ["Retry-After": "7200"])
+    harness.answer(svitlobot + "poltava/5.1.json", body: try fixture("svitlobot-poltava-1.1.json").replacingGroup())
+    await harness.start()
+    #expect(harness.store.state.schedule?.source == .poe)
+    await harness.pass(minutes: 15)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.store.state.schedule?.source == .poe)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
+    #expect(harness.requests(to: svitlobot).isEmpty)
+    await harness.store.send(.stop)
+  }
+
   /// A Retry-After in seconds or as an HTTP date, a day on at most.
   @Test
   func retryAfterIsSecondsOrADateADayOnAtMost() {
