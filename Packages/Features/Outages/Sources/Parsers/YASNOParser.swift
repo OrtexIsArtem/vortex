@@ -33,7 +33,7 @@ enum YASNOParser {
   private static func day(_ day: Day) throws -> ScheduleDay {
     guard let date = KyivDay(iso: day.date) else { throw ScheduleError.unreadable("a date \(day.date)") }
     return switch day.status {
-    case "ScheduleApplies": ScheduleDay(date, .published, slots: try slots(day.slots))
+    case "ScheduleApplies": ScheduleDay(date, .published, slots: try slots(off: outages(day.slots)))
     case "WaitingForSchedule": ScheduleDay(date, .waiting)
     case "NoOutages": ScheduleDay(date, .noOutages)
     case "EmergencyShutdowns": ScheduleDay(date, .emergency)
@@ -41,23 +41,14 @@ enum YASNOParser {
     }
   }
 
-  /// The half-hours the intervals cover; one none covers is unknown.
-  private static func slots(_ intervals: [Interval]) throws -> [SlotState] {
-    var slots = Array(repeating: SlotState.unknown, count: ScheduleDay.slotCount)
-    for interval in intervals {
-      let state: SlotState = switch interval.type {
-      case "Definite": .off
-      case "NotPlanned": .on
+  /// The intervals off: the `Definite` ones.
+  private static func outages(_ intervals: [Interval]) throws -> [(start: Int, end: Int)] {
+    try intervals.compactMap { interval in
+      switch interval.type {
+      case "Definite": (interval.start, interval.end)
+      case "NotPlanned": nil
       default: throw ScheduleError.unreadable("a slot type \(interval.type)")
       }
-      guard interval.start % 30 == 0, interval.end % 30 == 0, 0 <= interval.start, interval.start < interval.end,
-            interval.end <= 24 * 60
-      else { throw ScheduleError.unreadable("an interval of \(interval.start)–\(interval.end) min") }
-      for slot in interval.start / 30..<interval.end / 30 {
-        guard slots[slot] == .unknown else { throw ScheduleError.unreadable("two intervals over half-hour \(slot)") }
-        slots[slot] = state
-      }
     }
-    return slots
   }
 }
