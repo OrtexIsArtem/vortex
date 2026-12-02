@@ -5,23 +5,35 @@ import Testing
 
 /// The two decoders fill one model from each source's answer.
 struct SnapshotTests {
-  @Test
-  func sirenFixtureDecodesEveryActiveAlert() throws {
-    let data = try Fixture.data("siren-alerts-1.json")
-    // Every alert in the answer, by region and type; a hromada's entry repeats its raion's.
+  @Test(arguments: [("siren-alerts-1.json", 43), ("siren-alerts-2.json", 42)])
+  func sirenFixtureDecodesEveryActiveAlert(fixture: String, distinct: Int) throws {
+    let data = try Fixture.data(fixture)
+    // Every alert in the answer, by region and type; a hromada's entry repeats its raion's, and the repeat is one alert.
     let entries = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
     let listed = Set(entries.flatMap { ($0["activeAlerts"] as? [[String: Any]]) ?? [] }.map {
       "\($0["regionId"] ?? "") \($0["type"] ?? "")"
     })
     let snapshot = try Snapshot(siren: data)
     #expect(Set(snapshot.alerts.map { "\($0.region) \(String(describing: $0.kind).sirenType)" }) == listed)
-    // The repeats are one alert: 45 listed, 43 distinct.
-    #expect(snapshot.alerts.count == 43)
-    let poltava = try #require(snapshot.alerts.first { $0.region == "109" })
+    #expect(snapshot.alerts.count == distinct)
+    #expect(snapshot.alerts.contains(Alert(region: "9999", kind: .air, level: .red, since: Fixture.date("2022-12-10T22:22:00Z"))))
+  }
+
+  @Test
+  func sirenFixturesKeepEachAlertsLevelAndStart() throws {
+    let morning = Fixture.siren
+    let poltava = try #require(morning.alerts.first { $0.region == "109" })
     #expect(poltava.kind == .air && poltava.level == .yellow)
     #expect(abs(poltava.since.timeIntervalSince(Fixture.date("2026-12-02T10:15:22Z")) - 0.18248) < 0.001)
-    #expect(snapshot.alerts.contains(Alert(region: "9999", kind: .air, level: .red, since: Fixture.date("2022-12-10T22:22:00Z"))))
-    #expect(Set(snapshot.alerts.filter { $0.region == "1313" }.map(\.kind)) == [.artillery, .urbanFights])
+    #expect(Set(morning.alerts.filter { $0.region == "1313" }.map(\.kind)) == [.artillery, .urbanFights])
+
+    // 46 minutes later Poltava's alert had ended and started again, and the oblast's other raions were under one too.
+    let later = try Snapshot(siren: Fixture.data("siren-alerts-2.json"))
+    let raions = later.alerts.filter { ["106", "107", "108", "109"].contains($0.region) }
+    #expect(raions.count == 4 && raions.allSatisfy { $0.kind == .air && $0.level == .yellow })
+    let status = later.status(of: "1060", in: Fixture.regions, reading: .live, at: Fixture.date("2026-12-02T11:02:00Z"))
+    #expect(status.air == .alert(.yellow))
+    #expect(status.since.map { abs($0.timeIntervalSince(Fixture.date("2026-12-02T10:50:25Z"))) < 1 } == true)
   }
 
   @Test

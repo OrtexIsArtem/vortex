@@ -5,6 +5,7 @@ Answers of the alert sources, which the tests read from this folder. Nothing her
 | File | Source | Captured |
 | --- | --- | --- |
 | `siren-alerts-1.json` | `GET https://siren.pp.ua/api/v3/alerts`, as served, with `curl` | 2026-12-02 10:15:48 UTC: 39 entries, 43 alerts; `X-Snapshot-Age: 0.564` |
+| `siren-alerts-2.json` | The same, 46 minutes later: Poltava raion's alert ended and started again, and the oblast's other three raions had theirs | 2026-12-02 11:02:02 UTC: 38 entries, 42 alerts; `X-Snapshot-Age: 0.607` |
 | `alerts-in-ua-active.json` | Not a capture: built from the example answer of `GET https://api.alerts.in.ua/v1/alerts/active.json` in the public docs, https://devs.alerts.in.ua/ | 2026-12-02 |
 
 `alerts-in-ua-active.json`:
