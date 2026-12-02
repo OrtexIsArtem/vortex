@@ -1,17 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "24h+" : {
-      "comment" : "An alert that has run for a day or more, in the tab's list",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "24 год+"
-          }
-        }
-      }
-    },
     "A day or more" : {
       "comment" : "How long an alert of a day or more has run",
       "localizations" : {

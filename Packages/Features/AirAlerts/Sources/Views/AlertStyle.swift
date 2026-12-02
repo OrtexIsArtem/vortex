@@ -94,7 +94,7 @@ extension PlaceStatus {
     guard case let .alert(level) = air else { return nil }
     var detail = Text(verbatim: level.name)
     if let since, level != .longRunning {
-      detail = detail + Text(verbatim: " · ") + Text(Duration.since(since, now: now), format: .alertDuration())
+      detail = detail + Text(verbatim: " · ") + Text(Duration.since(since, now: now), format: .alertDuration)
     }
     if reading == .delayed {
       detail = detail + Text(verbatim: " · ") + Text("as last known", bundle: .module)
@@ -111,8 +111,10 @@ extension Duration {
 }
 
 extension FormatStyle where Self == Duration.UnitsFormatStyle {
-  /// How long an alert has run, in the app's language: "1 hr 12 min", «1 год 12 хв»; in a list, "1h 12m".
-  static func alertDuration(_ width: Duration.UnitsFormatStyle.UnitWidth = .condensedAbbreviated) -> Self {
-    .units(allowed: [.days, .hours, .minutes], width: width, maximumUnitCount: 2)
+  /// How long an alert has run, in the app's language: "1 hr 12 min", «1 год 12 хв». The one way the card, the list
+  /// and the notch write it, so an hour reads alike everywhere; an alert of a day or more is the day with a "+",
+  /// "24 hr+".
+  static var alertDuration: Self {
+    .units(allowed: [.hours, .minutes], width: .condensedAbbreviated, maximumUnitCount: 2)
   }
 }

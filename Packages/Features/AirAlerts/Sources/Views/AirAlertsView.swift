@@ -132,9 +132,9 @@ private struct AlertRow: View {
       Spacer(minLength: 6)
       Group {
         if alert.isLongRunning(at: now) {
-          Text("24h+", bundle: .module)
+          Text(Duration.seconds(Alert.longRunningAfter), format: .alertDuration) + Text(verbatim: "+")
         } else {
-          Text(Duration.since(alert.since, now: now), format: .alertDuration(.narrow))
+          Text(Duration.since(alert.since, now: now), format: .alertDuration)
         }
       }
       .font(.system(size: 11).monospacedDigit())

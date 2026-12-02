@@ -181,9 +181,10 @@ struct AirAlertsFeature: Sendable {
       let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
       if let alert, reading != .noData {
+        let style = Duration.UnitsFormatStyle.alertDuration.locale(.vortex)
         let elapsed = alert.level == .longRunning
-          ? String(localized: "24h+", bundle: .module)
-          : Duration.since(alert.since, now: now).formatted(.alertDuration(.narrow).locale(.vortex))
+          ? Duration.seconds(Alert.longRunningAfter).formatted(style) + "+"
+          : Duration.since(alert.since, now: now).formatted(style)
         items = ([.symbol("megaphone.fill")], [.text(elapsed)])
       } else if reading != .live {
         items = ([.symbol(alert == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
