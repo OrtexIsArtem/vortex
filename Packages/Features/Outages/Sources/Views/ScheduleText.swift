@@ -33,12 +33,19 @@ extension Period {
     case .on: Text("Power on in \(left)", bundle: .module)
     case .off: Text("Power off in \(left)", bundle: .module)
     case .maybe: Text("Power may go off in \(left)", bundle: .module)
-    case .unknown: Text("No schedule after \(start.kyivClock(asEnd: true))", bundle: .module)
+    case .unknown: Text("No schedule after \(start.kyivEnd(seenAt: now))", bundle: .module)
     }
   }
 }
 
 extension Date {
+  /// The end of a period on Kyiv's clock, seen at `now`: "17:00", or "04:00 tomorrow" on the next day, the latest a
+  /// schedule of today and tomorrow reaches. Midnight ends the day before it: "24:00".
+  func kyivEnd(seenAt now: Date) -> String {
+    let clock = kyivClock(asEnd: true)
+    return KyivDay(self - 1) > KyivDay(now) ? String(localized: "\(clock) tomorrow", bundle: .module) : clock
+  }
+
   /// "2:02": the hours and minutes left to `date`, rounded up to the minute, so 0:00 shows only once it has come.
   func countdown(to date: Date) -> String {
     let minutes = max(Int((date.timeIntervalSince(self) / 60).rounded(.up)), 0)

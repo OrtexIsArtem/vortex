@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ tomorrow" : {
+      "comment" : "The end of a period on the next day, as in \"until 04:00 tomorrow\": the time, then the day.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ завтра"
+          }
+        }
+      }
+    },
     "%@, Kyiv time" : {
       "comment" : "The notification's queue, on a Mac outside Kyiv's time: Queue 5.1, Kyiv time",
       "localizations" : {

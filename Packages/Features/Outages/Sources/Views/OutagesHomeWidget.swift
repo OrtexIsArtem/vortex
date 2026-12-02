@@ -52,14 +52,16 @@ struct OutagesHomeWidget: View {
     let periods = store.schedule?.periods(from: store.now) ?? []
     if size == .small {
       // No room in the header: the times say they're Kyiv's above them.
-      PeriodView(title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, large: true)
+      PeriodView(
+        title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, now: store.now, large: true
+      )
       Spacer(minLength: 0)
-      PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: false)
+      PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: false)
     } else {
       HStack(alignment: .top, spacing: 16) {
-        PeriodView(title: Text("Now", bundle: .module), period: periods.first, large: true)
+        PeriodView(title: Text("Now", bundle: .module), period: periods.first, now: store.now, large: true)
           .frame(maxWidth: .infinity, alignment: .leading)
-        PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, large: true)
+        PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: true)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       Spacer(minLength: 0)
@@ -88,10 +90,12 @@ struct OutagesHomeWidget: View {
   }
 }
 
-/// A period: its state by colour and name, and its times. Without one, the schedule doesn't say.
+/// A period: its state by colour and name, and its times, an end on the next day named. Without one, the schedule
+/// doesn't say.
 private struct PeriodView: View {
   let title: Text?
   let period: Period?
+  let now: Date
   let large: Bool
 
   var body: some View {
@@ -111,7 +115,7 @@ private struct PeriodView: View {
           .minimumScaleFactor(0.8)
       }
       if let period, period.state != .unknown {
-        Text(verbatim: "\(period.start.kyivClock())–\(period.end.kyivClock(asEnd: true))")
+        Text(verbatim: "\(period.start.kyivClock())–\(period.end.kyivEnd(seenAt: now))")
           .font(.system(size: large ? 12 : 11).monospacedDigit())
           .foregroundStyle(VortexColor.secondaryText)
       }

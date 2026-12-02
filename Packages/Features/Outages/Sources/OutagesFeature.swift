@@ -109,7 +109,7 @@ struct OutagesFeature: Sendable {
       guard isEnabled, settings.showsInNotch else { return nil }
       var indicator = NotchIndicator(leading: [], trailing: [], priority: 5, flash: flashes, flashColor: OutagesFeature.flashColor)
       if let period = schedule?.periods(from: now).first, period.state == .off {
-        let end = period.end.kyivClock(asEnd: true)
+        let end = period.end.kyivEnd(seenAt: now)
         indicator.leading = [.symbol("bolt.slash")]
         indicator.trailing = [
           .text(
@@ -411,7 +411,7 @@ struct OutagesFeature: Sendable {
     if state.settings.showsInNotch { state.flashes += 1 }
     guard state.settings.notifies, let queue = state.queue, let scheme = state.chosenOperator?.queues else { return .none }
     let title = String(
-      localized: "No power from \(outage.start.kyivClock()) to \(outage.end.kyivClock(asEnd: true))",
+      localized: "No power from \(outage.start.kyivClock()) to \(outage.end.kyivEnd(seenAt: state.now))",
       bundle: .module
     )
     let queueName = String(localized: scheme.name(queue))

@@ -94,6 +94,42 @@ struct OutagesWarningTests {
     await harness.store.send(.stop)
   }
 
+  /// An end on the next day says so, where "until 04:00" alone would read as today's: the notification and the notch of
+  /// an outage past midnight. Midnight ends the day before it: "24:00" is today's.
+  @Test
+  func anEndOnTheNextDayNamesIt() async throws {
+    let today = KyivDay(recorded)
+    let evening = try #require(today.time(19 * 60 + 50))
+    #expect(try #require(today.time(17 * 60)).kyivEnd(seenAt: evening) == "17:00")
+    #expect(today.next.start.kyivEnd(seenAt: evening) == "24:00")
+    let end = try #require(today.next.time(4 * 60)).kyivEnd(seenAt: evening)
+    #expect(end != "04:00" && end.contains("04:00"))
+
+    // Off from 20:00 to 04:00 tomorrow.
+    let off = String(repeating: "X", count: 8)
+    let schedule = try OutageSchedule(
+      Reading(days: [
+        ScheduleDay(today, .published, slots: [SlotState](pattern: String(repeating: ".", count: 40) + off)),
+        ScheduleDay(today.next, .published, slots: [SlotState](pattern: off + String(repeating: ".", count: 40))),
+      ]),
+      queue: "5.1", source: .poe, fetched: evening
+    )
+    let harness = Harness(schedule: schedule)
+    harness.now.setValue(evening)
+    harness.store.state.$settings.withLock {
+      $0.showsInNotch = true
+      $0.notifies = true
+    }
+    await harness.store.send(.start)
+    await harness.store.receive(\.roundEnded)
+    await harness.pass(minutes: 10)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.contains(end) == true)
+    @Shared(.notchIndicators) var indicators
+    #expect(indicators[OutagesFeature.id]?.trailing.first.map(Self.text)?.contains(end) == true)
+    await harness.store.send(.stop)
+  }
+
   @Test
   func timesAreLabelledOutsideKyivTime() async throws {
     let kyiv = try harness(notch: true)

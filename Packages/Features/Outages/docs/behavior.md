@@ -42,7 +42,8 @@
 - Under them: «Оновлено N тому» by the operator's stamp, or the fetch if earlier or alone; the source with its credit
   (outage-data-ua: «графік не підтверджує наявності світла»; OE_OUTAGE_DATA: t.me/OUTAGE_CHAT; Svitlobot: CC BY 4.0);
   the disclaimer with the operator's schedule page.
-- Times and dates are Kyiv's, 24-hour; on a Mac that reads another time, the date line, the widget and the notch say so.
+- Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow". On a Mac that reads
+  another time, the date line, the widget and the notch say so.
 - The clock ticks at each ten minutes, and each minute while the tab shows.
 - Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also today's half-hours.
   Without them it says why, in the tab's words: "Updating…", «Не вдалося оновити», emergency outages, the queue gone.
