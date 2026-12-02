@@ -112,7 +112,7 @@
       fetched = state.schedule?.fetched
       updated = state.schedule?.updated
       days = Dictionary(
-        uniqueKeysWithValues: (state.shownSchedule?.days ?? []).map { day in
+        uniqueKeysWithValues: (state.schedule?.days ?? []).map { day in
           (String(format: "%04ld-%02ld-%02ld", day.day.year, day.day.month, day.day.day), "\(day.status) \(day.slots.pattern)")
         }
       )
@@ -122,7 +122,7 @@
       isStale = state.isStale
       updateFailed = state.updateFailed
       couldNotUpdate = state.couldNotUpdate
-      nextChange = state.shownSchedule?.nextChange(after: state.now).map { "\($0.state) at \($0.start.ISO8601Format())" }
+      nextChange = state.schedule?.nextChange(after: state.now).map { "\($0.state) at \($0.start.ISO8601Format())" }
       indicator = state.indicator.map { indicator in
         (indicator.leading + indicator.trailing).map { item in
           switch item {

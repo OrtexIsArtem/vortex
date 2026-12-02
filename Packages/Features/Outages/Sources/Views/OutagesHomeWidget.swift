@@ -31,7 +31,7 @@ struct OutagesHomeWidget: View {
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.tertiaryText)
       } else {
-        let periods = store.shownSchedule?.periods(from: store.now) ?? []
+        let periods = store.schedule?.periods(from: store.now) ?? []
         if size == .small {
           // No room in the header: the times say they're Kyiv's above them.
           PeriodView(title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, large: true)
@@ -47,7 +47,7 @@ struct OutagesHomeWidget: View {
           Spacer(minLength: 0)
           if size == .wide {
             DayStrip(
-              slots: store.shownSchedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
+              slots: store.schedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
               currentSlot: Kyiv.slot(of: store.now)
             )
           }

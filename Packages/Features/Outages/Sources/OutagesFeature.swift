@@ -16,8 +16,7 @@ struct OutagesFeature: Sendable {
   static let longestWait: TimeInterval = 2 * 3600
   /// The network comes back a few seconds after the Mac wakes: the round after a wake waits this long.
   static let wakeDelay: TimeInterval = 3
-  /// A schedule no round has confirmed for an hour is stale: it never says the power is on, and the tab says it couldn't
-  /// update.
+  /// A schedule no round has confirmed for an hour is stale: it stays as it was, and the tab says it couldn't update.
   static let staleAge: TimeInterval = 3600
   /// The notch flashes, and the notification comes, this long before an outage.
   static let warning: TimeInterval = 10 * 60
@@ -83,11 +82,6 @@ struct OutagesFeature: Sendable {
       schedule.map { now.timeIntervalSince($0.fetched) > OutagesFeature.staleAge } ?? false
     }
 
-    /// The schedule as the tab, the widget and the notch show it: a stale one never says the power is on.
-    var shownSchedule: OutageSchedule? {
-      isStale ? schedule?.withoutPowerOn : schedule
-    }
-
     /// The tab says it couldn't update: the latest round failed, and no schedule came in the last hour.
     var couldNotUpdate: Bool {
       updateFailed && (schedule == nil || isStale)
@@ -95,7 +89,7 @@ struct OutagesFeature: Sendable {
 
     /// An outage that starts within ten minutes.
     var upcomingOutage: Period? {
-      shownSchedule?.periods(from: now).first { period in
+      schedule?.periods(from: now).first { period in
         period.state == .off && period.start > now && period.start.timeIntervalSince(now) <= OutagesFeature.warning
       }
     }
@@ -104,7 +98,7 @@ struct OutagesFeature: Sendable {
     var indicator: NotchIndicator? {
       guard isEnabled, settings.showsInNotch else { return nil }
       var indicator = NotchIndicator(leading: [], trailing: [], priority: 5, flash: flashes, flashColor: OutagesFeature.flashColor)
-      if let period = shownSchedule?.periods(from: now).first, period.state == .off {
+      if let period = schedule?.periods(from: now).first, period.state == .off {
         let end = period.end.kyivClock(asEnd: true)
         indicator.leading = [.symbol("bolt.slash")]
         indicator.trailing = [

@@ -225,14 +225,15 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
-  /// With every source failing the day is never green: an hour on, the last good schedule shows only its off and maybe,
-  /// with its age, and the tab says it couldn't update. With none ever, it's grey at once.
+  /// With every source failing, the last good schedule stays as it was, with its age, and once it's over an hour old
+  /// the tab says it couldn't update. A day without a schedule is never green: the tab and the widget draw a day the
+  /// schedule doesn't have grey, here tomorrow, and with no schedule ever, today too.
   @Test
   func allSourcesFailingIsGreyWithTheLastGoodAge() async throws {
     let harness = Harness()
     try harness.answerPOE()
     await harness.start()
-    let fetched = try #require(harness.store.state.schedule?.fetched)
+    let schedule = try #require(harness.store.state.schedule)
     harness.stopAnswering()
 
     // Rounds fail at 12:35 and, 30 minutes on, at 13:05.
@@ -240,29 +241,29 @@ struct OutagesRoundTests {
     await harness.store.receive(\.roundEnded)
     await harness.pass(minutes: 30)
     await harness.store.receive(\.roundEnded)
-    // At 13:19 the feature's clock last ticked at 13:10: 50 minutes after the last good round, still fresh.
+    // At 13:19 the feature's clock last ticked at 13:10: 50 minutes after the last good round.
     await harness.pass(minutes: 14)
     await harness.settle()
     #expect(harness.store.state.updateFailed)
     #expect(!harness.store.state.couldNotUpdate)
-    #expect(harness.store.state.shownSchedule?.day(KyivDay(recorded))?.slots.contains(.on) == true)
 
     // The 13:30 tick: 70 minutes.
     await harness.pass(minutes: 11)
     await harness.settle()
-    #expect(harness.store.state.isStale)
     #expect(harness.store.state.couldNotUpdate)
-    #expect(harness.store.state.schedule?.fetched == fetched)
-    let shown = try #require(harness.store.state.shownSchedule?.day(KyivDay(recorded)))
-    #expect(!shown.slots.contains(.on))
-    #expect(shown.slots.contains(.off) && shown.slots.contains(.maybe))
+    #expect(harness.store.state.schedule == schedule)
+    #expect(schedule.day(KyivDay(recorded).next) == nil)
+    // At 16:00 the last good schedule says the power is on, and so does the tab.
+    await harness.pass(minutes: 150)
+    await harness.settle()
+    #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.schedule?.state(at: harness.store.state.now) == .on)
     await harness.store.send(.stop)
 
     let fresh = Harness()
     await fresh.start()
     #expect(fresh.store.state.schedule == nil)
     #expect(fresh.store.state.couldNotUpdate)
-    #expect(fresh.store.state.shownSchedule?.state(at: recorded) ?? .unknown == .unknown)
     await fresh.store.send(.stop)
   }
 

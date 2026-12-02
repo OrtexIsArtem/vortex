@@ -102,7 +102,7 @@ private struct DayView: View {
   var body: some View {
     let isToday = store.shownDay == .today
     let date = isToday ? KyivDay(store.now) : KyivDay(store.now).next
-    let day = store.shownSchedule?.day(date)
+    let day = store.schedule?.day(date)
     VStack(alignment: .leading, spacing: 10) {
       VStack(alignment: .leading, spacing: 2) {
         Group {
@@ -133,7 +133,7 @@ private struct DayView: View {
   /// Today, the time to the next change; on a day without a schedule to draw, why.
   @ViewBuilder
   private func headline(_ day: ScheduleDay?, isToday: Bool) -> some View {
-    if let schedule = store.shownSchedule {
+    if let schedule = store.schedule {
       switch day?.status {
       case .published, .noOutages:
         if isToday {

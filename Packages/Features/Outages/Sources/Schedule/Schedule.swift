@@ -69,7 +69,7 @@ enum ScheduleError: Error, Equatable {
 struct OutageSchedule: Equatable, Sendable {
   let queue: String
   /// Today in Kyiv when it was fetched, then tomorrow when the source has it.
-  private(set) var days: [ScheduleDay]
+  let days: [ScheduleDay]
   let source: Source
   /// When the operator last changed it, by the source's own stamp, never later than `fetched`: a stamp from the future
   /// would say it's new however old it is. Nil when the source has none.
@@ -100,20 +100,6 @@ struct OutageSchedule: Equatable, Sendable {
   /// The schedule of `day`, if the source gave it.
   func day(_ day: KyivDay) -> ScheduleDay? {
     days.first { $0.day == day }
-  }
-
-  /// What a stale schedule shows: never that the power is on. Its on half-hours, and a day said to have no outages, are
-  /// unknown; off and maybe stay.
-  var withoutPowerOn: OutageSchedule {
-    var schedule = self
-    schedule.days = days.map { day in
-      switch day.status {
-      case .published: ScheduleDay(day.day, .published, slots: day.slots.map { $0 == .on ? .unknown : $0 })
-      case .noOutages: ScheduleDay(day.day, .unknown)
-      case .waiting, .emergency, .unknown: day
-      }
-    }
-    return schedule
   }
 }
 
