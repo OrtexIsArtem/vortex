@@ -22,4 +22,14 @@ struct PermissionMarkTests {
     #expect(needs.firstOff(in: [.notifications: .granted, .screenRecording: .notGranted]) == .screenRecording)
     #expect(needs.firstOff(in: [.notifications: .notGranted, .screenRecording: .notGranted]) == .notifications)
   }
+
+  /// A permission needed only for something the user turns on is never the one off: no dot for it, ever.
+  @Test
+  func anOptionalNeedIsNeverTheOneOff() {
+    let optional = PermissionNeed(.notifications, reason: "a", isOptional: true)
+    #expect(!PermissionNeed(.notifications, reason: "a").isOptional)
+    #expect([optional].firstOff(in: [.notifications: .notGranted]) == nil)
+    let needs = [optional, PermissionNeed(.screenRecording, reason: "b")]
+    #expect(needs.firstOff(in: [.notifications: .notGranted, .screenRecording: .notGranted]) == .screenRecording)
+  }
 }

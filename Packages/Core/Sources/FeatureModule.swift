@@ -56,6 +56,10 @@ public protocol FeatureModule {
   /// feature is on, the onboarding asks for them; the feature itself never asks macOS, it opens the shell's page with
   /// `@Dependency(\.permissionPage)`.
   static var permissionNeeds: [PermissionNeed] { get }
+  /// The hosts the feature reaches on the internet, and why; nil for a feature that never goes online, as most don't.
+  /// The shell shows them before the feature is added, and lets it reach only these while it runs (`InternetClient`).
+  /// Such a feature is never recommended or built in: only the user adds it.
+  static var internetAccess: InternetAccess? { get }
   /// The feature's own page in the onboarding, after the permission pages, if it has one.
   static func makeOnboardingStep() -> OnboardingStep?
 
@@ -71,6 +75,9 @@ public protocol FeatureModule {
   static var isRecommended: Bool { get }
   /// New and may still change: marked "Beta" in the catalog.
   static var isBeta: Bool { get }
+  /// The country the feature is made for, as a short label from its own bundle that the catalog shows as a badge:
+  /// "For Ukraine". Nil for a feature made for everyone.
+  static var regionLabel: LocalizedStringResource? { get }
   /// Always added and running, never in the catalog or the onboarding, never stopped after a crash: Home.
   static var isBuiltIn: Bool { get }
   /// Set by the maintainer for a release in which the feature must not run, with the reason the catalog shows.
@@ -107,9 +114,11 @@ extension FeatureModule {
   public static func setEnabled(_ isEnabled: Bool) {}
   public static func receiveFiles(_ urls: [URL]) {}
   public static var permissionNeeds: [PermissionNeed] { [] }
+  public static var internetAccess: InternetAccess? { nil }
   public static func makeOnboardingStep() -> OnboardingStep? { nil }
   public static var isRecommended: Bool { false }
   public static var isBeta: Bool { false }
+  public static var regionLabel: LocalizedStringResource? { nil }
   public static var isBuiltIn: Bool { false }
   public static var suspension: LocalizedStringResource? { nil }
   public static var keeps: LocalizedStringResource? { nil }
@@ -128,11 +137,13 @@ extension FeatureModule {
       kind: kind,
       acceptsFileDrops: acceptsFileDrops,
       permissionNeeds: permissionNeeds,
+      internetAccess: internetAccess,
       summary: summary,
       details: details,
       author: author,
       isRecommended: isRecommended,
       isBeta: isBeta,
+      regionLabel: regionLabel,
       isBuiltIn: isBuiltIn,
       suspension: suspension,
       keeps: keeps,
@@ -166,12 +177,15 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
   public var acceptsFileDrops: Bool
   /// See `FeatureModule.permissionNeeds`.
   public var permissionNeeds: [PermissionNeed]
+  /// See `FeatureModule.internetAccess`.
+  public var internetAccess: InternetAccess?
   /// The fields below: see the `FeatureModule` requirements of the same names.
   public var summary: LocalizedStringResource
   public var details: LocalizedStringResource
   public var author: String
   public var isRecommended: Bool
   public var isBeta: Bool
+  public var regionLabel: LocalizedStringResource?
   public var isBuiltIn: Bool
   public var suspension: LocalizedStringResource?
   public var keeps: LocalizedStringResource?
@@ -187,6 +201,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     kind: FeatureKind = .feature,
     acceptsFileDrops: Bool = false,
     permissionNeeds: [PermissionNeed] = [],
+    internetAccess: InternetAccess? = nil,
     // No text, made through LocalizationValue(_: String), which Xcode doesn't extract: a "" here, or
     // init(stringLiteral:), puts an empty key in Core's String Catalog at every build.
     summary: LocalizedStringResource = LocalizedStringResource(String.LocalizationValue(String())),
@@ -194,6 +209,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     author: String = "",
     isRecommended: Bool = false,
     isBeta: Bool = false,
+    regionLabel: LocalizedStringResource? = nil,
     isBuiltIn: Bool = false,
     suspension: LocalizedStringResource? = nil,
     keeps: LocalizedStringResource? = nil,
@@ -208,11 +224,13 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     self.kind = kind
     self.acceptsFileDrops = acceptsFileDrops
     self.permissionNeeds = permissionNeeds
+    self.internetAccess = internetAccess
     self.summary = summary
     self.details = details
     self.author = author
     self.isRecommended = isRecommended
     self.isBeta = isBeta
+    self.regionLabel = regionLabel
     self.isBuiltIn = isBuiltIn
     self.suspension = suspension
     self.keeps = keeps

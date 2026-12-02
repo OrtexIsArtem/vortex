@@ -17,9 +17,9 @@ public enum PermissionMark: String, Codable, Sendable {
 }
 
 extension Collection<PermissionNeed> {
-  /// The first of these permissions that is off: the one a sidebar dot names.
+  /// The first of these permissions that is off: the one a sidebar dot names. An optional one never is (`isOptional`).
   public func firstOff(in statuses: [Permission: PermissionStatus]) -> Permission? {
-    first { PermissionMark(statuses[$0.permission]) == .warning }?.permission
+    first { !$0.isOptional && PermissionMark(statuses[$0.permission]) == .warning }?.permission
   }
 }
 

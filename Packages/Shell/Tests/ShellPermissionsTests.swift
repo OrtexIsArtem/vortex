@@ -325,3 +325,65 @@ struct ShellPermissionsTests {
     #expect(!store.state.appBlocked)
   }
 }
+
+/// A permission a feature needs only for something the user turns on, as Air Alerts' notifications, which are off by
+/// default: no yellow anywhere, no page in the onboarding, and its page when the feature asks for it.
+extension ShellPermissionsTests {
+  static let alerts = FeatureDescriptor(
+    id: "airalerts", title: "Air Alerts", symbol: "exclamationmark.triangle",
+    permissionNeeds: [
+      PermissionNeed(.notifications, reason: "Says when an alert starts and ends, if you turn that on.", isOptional: true),
+    ]
+  )
+
+  @Test
+  func optionalNeedNeverShowsTheYellowDot() {
+    var settings = ShellSettings()
+    settings.addedFeatures = ["timer", "airalerts"]
+    var state = ShellFeature.State(settings: settings, features: [Needing.timer, Self.alerts], onboarding: .finished)
+    state.$permissionStatuses.withLock { $0 = Self.allOff }
+    // No dot on its sidebar icon, its card or its row in Settings › Features, and no yellow mark on its page…
+    #expect(state.permissionOff(for: Self.alerts) == nil)
+    #expect(state.permissionMark(Self.alerts.permissionNeeds[0], onPageOf: "airalerts") == nil)
+    // …while the timer, which needs notifications whatever the user turns on, has both.
+    #expect(state.permissionOff(for: Needing.timer) == .notifications)
+    #expect(state.permissionMark(Needing.timer.permissionNeeds[0], onPageOf: "timer") == .warning)
+    #if DEBUG
+      #expect(PermissionsQA.marks(of: Self.alerts, Self.allOff).sidebar == nil)
+    #endif
+  }
+
+  /// No page, no row on Basics and none on Done for a permission only optional needs want, and nothing blocks on it,
+  /// even when required; a feature that needs it whatever the user turns on brings its row back, with both reasons.
+  @Test
+  func onboardingSkipsAPageOnlyOptionalNeedsWant() {
+    let screen = FeatureDescriptor(
+      id: "screen", title: "Screen", symbol: "rectangle.dashed",
+      permissionNeeds: [PermissionNeed(.screenRecording, reason: "Reads the screen, if you turn that on.", isOptional: true)]
+    )
+    var onboarding = OnboardingFeature.State()
+    onboarding.catalog = PermissionCatalog(features: [Needing.home, Self.alerts, screen], required: [.notifications])
+    #expect(onboarding.pages == [.welcome, .basics, .done])
+    #expect(onboarding.rows(on: .basics).isEmpty && onboarding.doneRows.isEmpty)
+    #expect(onboarding.catalog.missingRequired(Self.allOff).isEmpty)
+    onboarding.catalog = PermissionCatalog(features: [Needing.timer, Self.alerts], required: [])
+    #expect(onboarding.rows(on: .basics) == [.notifications])
+    #expect(onboarding.doneRows == [.notifications])
+    #expect(
+      onboarding.catalog.entry(for: .notifications)?.reasons
+        == Needing.timer.permissionNeeds.map(\.reason) + Self.alerts.permissionNeeds.map(\.reason)
+    )
+  }
+
+  /// The feature asks for it as the user turns on what needs it: its page opens, with the feature's reason.
+  @Test
+  func permissionPageOpensForAnOptionalNeed() async {
+    let store = makeStore(features: [Needing.home, Self.alerts])
+    #expect(store.state.onboarding.catalog.entry(for: .notifications)?.reasons == Self.alerts.permissionNeeds.map(\.reason))
+    await store.send(.permissionPageRequested(.notifications))
+    await store.receive(\.onboarding.pageRequested) {
+      $0.onboarding.presentation = .single(.init(permission: .notifications, kind: .request), .window)
+    }
+    await store.finish()
+  }
+}

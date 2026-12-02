@@ -115,6 +115,29 @@ struct ShellSettingsTests {
     #expect(Set(settings.seenFeatures) == ["home", "timer", "tasks", "secrets"])
   }
 
+  /// Only the user adds a feature that goes online: no fresh install does, even for one marked recommended, which the
+  /// registry forbids; nor do settings from before the catalog, nor a settings file that is missing or unreadable,
+  /// which loads as the defaults, so the launch settles it as one of those two.
+  @Test
+  func settleNeverAddsAFeatureThatGoesOnline() throws {
+    var recommended = FeatureDescriptor.alerts
+    recommended.isRecommended = true
+    let all: [FeatureDescriptor] = [.home, .timer, recommended, .outages]
+    var fresh = ShellSettings()
+    fresh.settleAddedFeatures(all: all, isFreshInstall: true)
+    #expect(fresh.addedFeatures == ["home", "timer"])
+    var beforeTheCatalog = try decode(#"{"disabledFeatures": ["timer"]}"#)
+    beforeTheCatalog.settleAddedFeatures(all: all, isFreshInstall: false)
+    #expect(beforeTheCatalog.addedFeatures == ["home"])
+    for isFreshInstall in [true, false] {
+      var missingOrUnreadable = ShellSettings()
+      missingOrUnreadable.settleAddedFeatures(all: all, isFreshInstall: isFreshInstall)
+      #expect(missingOrUnreadable.addedFeatures == ["home", "timer"])
+    }
+    // Seen all the same: the catalog doesn't mark them new on the install that brought them.
+    #expect(fresh.seenFeatures == all.map(\.id))
+  }
+
   @Test
   func settledFeaturesAreNeverResettled() {
     var settings = ShellSettings()

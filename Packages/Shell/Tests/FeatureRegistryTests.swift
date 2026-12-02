@@ -111,15 +111,34 @@ struct FeatureRegistryTests {
     }
   #endif
 
-  /// Keys waits for the user's choice; the maintainer recommends the rest: keyboard cleaning, as Home brought it to
-  /// everyone before it became a utility, and Screen Text.
+  /// Keys and the features that go online wait for the user's choice; the maintainer recommends these six, keyboard
+  /// cleaning among them, as Home brought it to everyone before it became a utility.
   @Test
-  func onlyHomeIsBuiltInAndOnlyKeysIsNotRecommended() {
+  func onlyHomeIsBuiltInAndTheMaintainerRecommendsSix() {
     #expect(FeatureRegistry.all.filter { $0.isBuiltIn }.map { $0.id } == ["home"])
     #expect(
       FeatureRegistry.all.filter { $0.isRecommended }.map { $0.id }
         == ["timer", "tasks", "clipboard", "shelf", "keyboard", "screentext"]
     )
+  }
+
+  /// Only the user adds a feature that goes online, from its catalog page, which shows its hosts: it is never recommended,
+  /// built in or kept added by a one-time migration, and never a utility, which a switch adds without its page. Its
+  /// hosts are as the internet client compares them: plain names in lowercase.
+  @Test
+  func noFeatureThatGoesOnlineIsRecommendedOrBuiltIn() {
+    let migrated = Set(ShellSettings.featureMigrations.map(\.keepsAdded))
+    for module in FeatureRegistry.all {
+      guard let access = module.internetAccess else { continue }
+      #expect(!module.isRecommended && !module.isBuiltIn && !migrated.contains(module.id), "\(module.id)")
+      #expect(module.kind == .feature, "\(module.id) is a utility that goes online")
+      #expect(!access.hosts.isEmpty, "\(module.id) declares no host")
+      for host in access.hosts {
+        let isPlainName = !host.name.isEmpty && host.name == host.name.lowercased()
+          && host.name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }
+        #expect(isPlainName, "\(module.id): \(host.name)")
+      }
+    }
   }
 
   /// The utilities, which have no tab, come in the catalog's order: keyboard cleaning, then Screen Text.

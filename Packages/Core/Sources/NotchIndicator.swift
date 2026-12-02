@@ -24,6 +24,9 @@ public struct NotchIndicator: Equatable, Sendable {
   /// An alarm, such as the timer's time up: the notch flashes in `flashColor` again and again until the user has seen
   /// it, by pointing at the notch or opening the window. A new number starts a new alarm; nil ends it unseen.
   public var alarm: Int?
+  /// The color of its symbols in the ears, as an alert's level; nil draws them as the text is drawn. The text keeps
+  /// the notch's own color.
+  public var tint: ColorValue?
 
   /// An indicator with no items shows no ears; it can still flash the notch.
   public init(
@@ -32,7 +35,8 @@ public struct NotchIndicator: Equatable, Sendable {
     priority: Int = 0,
     flash: Int = 0,
     flashColor: ColorValue = .white,
-    alarm: Int? = nil
+    alarm: Int? = nil,
+    tint: ColorValue? = nil
   ) {
     self.leading = leading
     self.trailing = trailing
@@ -40,6 +44,7 @@ public struct NotchIndicator: Equatable, Sendable {
     self.flash = flash
     self.flashColor = flashColor
     self.alarm = alarm
+    self.tint = tint
   }
 }
 
@@ -53,6 +58,9 @@ public struct NotchEars: Equatable, Sendable {
   /// The features whose indicators fill the ears; a hover or a click on an ear opens its feature.
   public var leftFeature: FeatureID?
   public var rightFeature: FeatureID?
+  /// The color of each ear's symbols: its indicator's `tint`.
+  public var leftTint: ColorValue?
+  public var rightTint: ColorValue?
 
   public var isEmpty: Bool { left.isEmpty && right.isEmpty }
 
@@ -60,12 +68,16 @@ public struct NotchEars: Equatable, Sendable {
     left: [NotchIndicator.Item] = [],
     right: [NotchIndicator.Item] = [],
     leftFeature: FeatureID? = nil,
-    rightFeature: FeatureID? = nil
+    rightFeature: FeatureID? = nil,
+    leftTint: ColorValue? = nil,
+    rightTint: ColorValue? = nil
   ) {
     self.left = left
     self.right = right
     self.leftFeature = leftFeature
     self.rightFeature = rightFeature
+    self.leftTint = leftTint
+    self.rightTint = rightTint
   }
 
   public init(indicators: [FeatureID: NotchIndicator]) {
@@ -77,14 +89,23 @@ public struct NotchEars: Equatable, Sendable {
       self.init()
     case 1:
       let (id, indicator) = ranked[0]
-      self.init(left: indicator.leading, right: indicator.trailing, leftFeature: id, rightFeature: id)
+      self.init(
+        left: indicator.leading,
+        right: indicator.trailing,
+        leftFeature: id,
+        rightFeature: id,
+        leftTint: indicator.tint,
+        rightTint: indicator.tint
+      )
     default:
       let (first, second) = (ranked[0], ranked[1])
       self.init(
         left: first.value.leading + first.value.trailing,
         right: second.value.leading + second.value.trailing,
         leftFeature: first.key,
-        rightFeature: second.key
+        rightFeature: second.key,
+        leftTint: first.value.tint,
+        rightTint: second.value.tint
       )
     }
   }

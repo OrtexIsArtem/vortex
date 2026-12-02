@@ -315,6 +315,7 @@
           "flash": indicator.flash,
           "flashColor": hex(indicator.flashColor),
           "alarm": indicator.alarm.map { $0 as Any } ?? NSNull(),
+          "tint": indicator.tint.map { hex($0) as Any } ?? NSNull(),
         ]
       }
       return [

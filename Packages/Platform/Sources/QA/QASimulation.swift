@@ -40,6 +40,19 @@
     var readDelay: Double = 0
     /// Results of commands, the first whose `match` the command contains; without one a command exits 0, silent.
     var commandRules: [CommandRule] = []
+    /// Answers to requests on the internet, by how their URL starts: `sim internet`. Without one a request fails as
+    /// offline.
+    var internetScripts: [InternetScript] = []
+
+    struct InternetScript: Codable, Equatable, Sendable {
+      /// The start of the URLs it answers; of several that fit, the longest answers.
+      var url: String
+      var status: Int
+      var headers: [String: String]
+      /// A file in the run's fixtures folder, its path there, whose contents are the body, read at each request; nil:
+      /// no body.
+      var file: String?
+    }
 
     struct CommandRule: Codable, Equatable, Sendable {
       var match: String
@@ -97,6 +110,7 @@
       qrCode = value(.qrCode, defaults.qrCode)
       readDelay = value(.readDelay, defaults.readDelay)
       commandRules = value(.commandRules, defaults.commandRules)
+      internetScripts = value(.internetScripts, defaults.internetScripts)
     }
 
     /// Sets the values `sim set` names; an unknown key or a bad value is an error and changes nothing.

@@ -60,10 +60,15 @@ public struct PermissionNeed: Equatable, Sendable {
   public var permission: Permission
   /// One short line from the feature's own bundle: `LocalizedStringResource("…", bundle: .atURL(Bundle.module.bundleURL))`.
   public var reason: LocalizedStringResource
+  /// Needed only for something the user turns on, as notifications that are off by default: no yellow mark, and no
+  /// page in the onboarding. The feature opens its page (`PermissionPage.open`) as the user turns that on, and shows
+  /// its row in its settings (`PermissionRows`) only while that is on.
+  public var isOptional: Bool
 
-  public init(_ permission: Permission, reason: LocalizedStringResource) {
+  public init(_ permission: Permission, reason: LocalizedStringResource, isOptional: Bool = false) {
     self.permission = permission
     self.reason = reason
+    self.isOptional = isOptional
   }
 }
 

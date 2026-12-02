@@ -253,6 +253,24 @@ struct QASimulationTests {
     #expect(throws: QAError.self) { try QASystem.rule(from: ["match": "x", "exit": "0", "delay": "-1"]) }
   }
 
+  /// `sim internet` answers requests by how their URL starts, https only, with a status (200 unless given) and headers.
+  /// Its `file=` is a path in the run's fixtures folder, which QA runs check: no test here reads the data folder.
+  @Test
+  func internetScriptsNeedAnHTTPSStartAndTakeAStatusAndHeaders() throws {
+    let script = try QASystem.internetScript(from: [
+      "url": "https://siren.pp.ua/api/v3/alerts", "status": "304", "headers": "ETag: \"7\"; X-Snapshot-Age: 5",
+    ])
+    #expect(script == QASimulation.InternetScript(
+      url: "https://siren.pp.ua/api/v3/alerts", status: 304, headers: ["ETag": "\"7\"", "X-Snapshot-Age": "5"], file: nil
+    ))
+    #expect(try QASystem.internetScript(from: ["url": "https://siren.pp.ua/"]).status == 200)
+    #expect(throws: QAError.self) { try QASystem.internetScript(from: [:]) }
+    #expect(throws: QAError.self) { try QASystem.internetScript(from: ["url": "http://siren.pp.ua/"]) }
+    #expect(throws: QAError.self) { try QASystem.internetScript(from: ["url": "https://siren.pp.ua/", "status": "ok"]) }
+    #expect(throws: QAError.self) { try QASystem.internetScript(from: ["url": "https://siren.pp.ua/", "status": "700"]) }
+    #expect(throws: QAError.self) { try QASystem.internetScript(from: ["url": "https://siren.pp.ua/", "headers": "ETag"]) }
+  }
+
   @Test
   func copiesAreTextLinksFilesOrImages() throws {
     #expect(try QASystem.copy(from: ["text": "hello"]).content == .text("hello"))
@@ -372,6 +390,25 @@ struct QAClientsTests {
     #expect(QALog.events.value.last { $0.event == event }?.detail["text"] == "Bearer ••••")
     await keychain.delete("io.github.ortexisartem.vortex.qa-test", "token")
     #expect(try await keychain.read("io.github.ortexisartem.vortex.qa-test", "token") == nil)
+  }
+
+  /// The Mac of a QA run sleeps and wakes only by `sim sleep` and `sim wake`.
+  @Test
+  @MainActor
+  func sleepAndWakeComeOnlyFromTheSimCommand() async throws {
+    let events = SystemClient.qa.powerEvents()
+    let received = Task {
+      var all: [PowerEvent] = []
+      for await event in events {
+        all.append(event)
+        if all.count == 2 { break }
+      }
+      return all
+    }
+    let slept = try await QASystem.shared.simulate(["sleep": ""]) as? [String: Int]
+    #expect((slept?["listeners"] ?? 0) >= 1)
+    _ = try await QASystem.shared.simulate(["wake": ""])
+    #expect(await received.value == [.willSleep, .didWake])
   }
 
   @Test
