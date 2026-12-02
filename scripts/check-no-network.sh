@@ -68,6 +68,14 @@ if [ -n "$gate" ]; then
   exit 1
 fi
 
+# `@testable import` reaches a module's internals, Platform's gatekeeper and raw session among them: tests only.
+testable=$(search '@testable[[:space:]]+import' | grep -vE '^[^:]*/Tests/' || true)
+if [ -n "$testable" ]; then
+  echo "error: @testable import is only for tests, in a Tests folder:" >&2
+  echo "$testable" >&2
+  exit 1
+fi
+
 # A command can reach the network (curl), so processes start only in the two Platform clients made for it, and
 # commands run only in Keys.
 processes=$(search '(^|[^A-Za-z0-9_])(Process(\(|\.run)|NSTask|posix_spawn)' |
