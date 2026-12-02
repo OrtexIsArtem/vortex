@@ -90,6 +90,31 @@ struct TokenTests {
     await store.send(.stop)
   }
 
+  /// alerts.in.ua stands in 30 s after siren.pp.ua's last good answer, even while siren.pp.ua's requests take 10 s to fail.
+  @Test
+  func fallbackTakesOverOnTimeWhileRequestsTimeOut() async throws {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning))
+    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: try Fixture.data("alerts-in-ua-active.json"))))
+    let store = harness.makeStore()
+    let get = store.dependencies.internetClient.get
+    let (alerts, asked) = (Harness.alerts, LockIsolated(0))
+    store.dependencies.internetClient.get = { [clock = harness.clock] feature, request in
+      if request.url.path() == alerts, asked.withValue({ $0 += 1; return $0 }) > 1 {
+        try await clock.sleep(for: .seconds(10))
+        throw URLError(.timedOut)
+      }
+      return try await get(feature, request)
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(31)
+    let first = try #require(harness.times(Harness.fallback).first)
+    #expect(first > 30 && first < 30.1)
+    await store.send(.stop)
+  }
+
   @Test
   func primaryReturnsAfterThreeGoodAnswers() async {
     let harness = Harness()

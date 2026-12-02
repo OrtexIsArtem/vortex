@@ -144,18 +144,19 @@ struct AirAlertsFeature: Sendable {
     }
 
     /// The megaphone in the level's colour and how long the alert over the hromada has run, while the switch is on. The
-    /// alert as last known holds through Delayed and No data, which never clear it; No data shows a question mark.
+    /// alert as last known holds through Delayed and No data, which never clear it, and No data adds a question mark;
+    /// late data without one shows a grey question mark, never "no alert".
     var indicator: NotchIndicator? {
       guard isRunning, settings.showsInNotch, hromada != nil else { return nil }
       let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
-      if reading == .noData {
-        items = ([.symbol(alert == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
-      } else if let alert {
+      if let alert, reading != .noData {
         let elapsed = alert.level == .longRunning
           ? String(localized: "24h+", bundle: .module)
           : Duration.since(alert.since, now: now).formatted(.alertDuration(.narrow).locale(.vortex))
         items = ([.symbol("megaphone.fill")], [.text(elapsed)])
+      } else if reading != .live {
+        items = ([.symbol(alert == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
       }
       return NotchIndicator(
         leading: items.leading,
@@ -451,8 +452,9 @@ struct AirAlertsFeature: Sendable {
 
   // MARK: - Answers
 
-  /// siren.pp.ua's answer: a full one or a 304 is good, the rest count as failures. The next request comes 10–12 s
-  /// later, after a doubled wait for each failure in a row, after a 429's Retry-After, or never after a refusal.
+  /// siren.pp.ua's answer: a full one or a 304 that tells its snapshot's age is good, the rest count as failures. The next
+  /// request comes 10–12 s later, after a doubled wait for each failure in a row, after a 429's Retry-After, or never
+  /// after a refusal.
   private func primaryAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
     let instant = elapsedTime()
     state.now = now
@@ -482,14 +484,10 @@ struct AirAlertsFeature: Sendable {
     }
     state.sources.update(at: instant, hasToken: state.hasUsableToken)
 
+    // A failure changes nothing on screen: the data just ages, and the read at its next edge stays.
     var effects = [sourceChanged(from: before, at: instant, &state)]
-    if state.source == .primary {
-      if let age, let answer = state.primary {
-        effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
-      } else {
-        state.freshness.failed()
-        effects.append(reread(at: instant, &state))
-      }
+    if state.source == .primary, let age, let answer = state.primary {
+      effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
     }
     if let wait = next(after: outcome, every: Polling.primaryEvery, failures: state.primaryFailures, isGood: age != nil) {
       // Up to 2 s more after a good answer, so Macs don't ask in step.
@@ -526,9 +524,6 @@ struct AirAlertsFeature: Sendable {
     guard state.source == .fallback else { return .merge(effects) }
     if isGood, let answer = state.fallback {
       effects.append(show(answer.snapshot, at: instant, snapshotAge: .zero, &state))
-    } else {
-      state.freshness.failed()
-      effects.append(reread(at: instant, &state))
     }
     if let wait = next(after: outcome, every: Polling.fallbackEvery, failures: state.fallbackFailures, isGood: isGood) {
       effects.append(after(wait, .pollFallback, id: .fallback))

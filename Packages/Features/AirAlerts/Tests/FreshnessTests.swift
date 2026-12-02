@@ -28,10 +28,6 @@ struct FreshnessTests {
     #expect(freshness.reading(at: .seconds(41)) == .delayed)
     #expect(freshness.reading(at: .seconds(190)) == .delayed)
     #expect(freshness.reading(at: .seconds(191)) == .noData)
-    // Failing requests don't end the wait: the last answer keeps aging.
-    freshness.failed()
-    #expect(freshness.reading(at: .seconds(20)) == .delayed)
-    #expect(freshness.reading(at: .seconds(191)) == .noData)
     freshness.answered(at: .seconds(300))
     #expect(freshness.reading(at: .seconds(300)) == .live)
     // The next edges, just past them: when the feature reads it again.

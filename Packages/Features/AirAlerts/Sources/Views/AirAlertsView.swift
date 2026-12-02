@@ -80,12 +80,13 @@ struct AirAlertsView: View {
       }
       .font(.system(size: 12).monospacedDigit())
       .foregroundStyle(VortexColor.secondaryText)
+      // Only live data says there are none.
       if list.isEmpty {
         Group {
-          if store.reading == .noData {
-            Text("No data", bundle: .module)
-          } else {
-            Text("No alerts", bundle: .module)
+          switch store.reading {
+          case .live: Text("No alerts", bundle: .module)
+          case .delayed: Text("Delayed", bundle: .module)
+          case .noData: Text("No data", bundle: .module)
           }
         }
         .font(.system(size: 12))

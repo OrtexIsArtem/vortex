@@ -67,6 +67,25 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// Spec B: after a wake, start in Delayed. A 5 s sleep leaves the last answer 5 s old, yet never Live until the next.
+  @Test
+  func aShortSleepWakesInDelayed() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    harness.power(.willSleep)
+    await store.receive(\.power)
+    await harness.pass(5)
+    harness.power(.didWake)
+    await store.receive(\.power)
+    #expect(store.state.reading == .delayed)
+    await harness.pass(3)
+    #expect(store.state.reading == .live)
+    await store.send(.stop)
+  }
+
   @Test
   func pollsEvery10To12sWithIfNoneMatch() async {
     let harness = Harness()

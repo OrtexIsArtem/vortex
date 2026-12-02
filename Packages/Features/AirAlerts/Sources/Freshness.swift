@@ -1,5 +1,6 @@
-/// How fresh the alerts on screen are, measured on the Mac from the last good answer, never from the source's clock.
-/// Times are on a monotonic timeline that keeps counting while the Mac sleeps (`elapsedTime`).
+/// How fresh the alerts on screen are, measured on the Mac from the last good answer, never from the source's clock: by
+/// age only, so a failure never ends Live by itself, it just doesn't refresh the age. Times are on a monotonic timeline
+/// that keeps counting while the Mac sleeps (`elapsedTime`).
 struct Freshness: Equatable, Sendable {
   enum Reading: Equatable, Sendable {
     /// At most 30 s old, from a snapshot at most 60 s old: the only data that may say there is no alert.
@@ -19,7 +20,7 @@ struct Freshness: Equatable, Sendable {
   private var answeredAt: Duration?
   /// How old the source said its data was then: the data ages from there.
   private var snapshotAge = Duration.zero
-  /// No failure, wake or old snapshot since that answer.
+  /// No wake since that answer, and its snapshot young enough.
   private var mayBeLive = false
 
   /// A good answer: parsed in full, or a 304 saying the last one still holds.
@@ -27,11 +28,6 @@ struct Freshness: Equatable, Sendable {
     answeredAt = instant
     self.snapshotAge = snapshotAge
     mayBeLive = snapshotAge <= Self.oldestLiveSnapshot
-  }
-
-  /// A request that failed, or an answer that wasn't good: never live until the next good one. The data keeps aging.
-  mutating func failed() {
-    mayBeLive = false
   }
 
   /// The Mac woke from sleep: never live until the next good answer.

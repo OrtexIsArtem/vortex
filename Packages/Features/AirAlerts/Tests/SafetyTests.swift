@@ -42,8 +42,15 @@ struct SafetyTests {
     #expect(store.state.reading == .live)
     #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.yellow.colorValue)
 
-    // Five minutes offline: Delayed, then No data; the alert stays in the notch, with a question mark.
-    await harness.pass(300)
+    // A minute offline, Delayed: the alert as last known, with its time.
+    await harness.pass(60)
+    #expect(store.state.reading == .delayed)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+    #expect(indicators[AirAlertsFeature.id]?.trailing.isEmpty == false)
+    #expect(indicators[AirAlertsFeature.id]?.trailing != [.text("?")])
+
+    // Five minutes offline, No data: the alert stays in the notch, with a question mark.
+    await harness.pass(240)
     #expect(store.state.reading == .noData)
     #expect(store.state.hromadaStatus?.air == .unknown)
     #expect(harness.posted.value.isEmpty)
@@ -52,6 +59,58 @@ struct SafetyTests {
     #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
     #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.yellow.colorValue)
     await store.send(.stop)
+  }
+
+  /// Freshness goes by age only: a failure 5 s after a good answer leaves it Live. At 31 s the data is late, and a calm
+  /// hromada shows a grey question mark in the notch, never "no alert".
+  @Test
+  func aFailureLeavesLiveAndLateDataAsksInTheNotch() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.calm), .failed)
+    let store = harness.makeStore { $0.$settings.withLock { $0.showsInNotch = true } }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [])
+
+    await harness.pass(5)
+    await store.send(.primaryAnswered(.failed))
+    #expect(store.state.reading == .live)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [])
+
+    await harness.pass(26)
+    #expect(store.state.reading == .delayed)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone")])
+    #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
+    #expect(indicators[AirAlertsFeature.id]?.tint == nil)
+    await store.send(.stop)
+  }
+
+  /// siren.pp.ua tells its snapshot's age in every answer, 304s included (captured on 2026-12-02): an answer without it is
+  /// never good, so a feed that stops telling it is never Live and ends in No data.
+  @Test
+  func anAnswerWithoutSnapshotAgeIsNeverLive() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .answer(InternetResponse(status: 304)))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.reading == .live)
+    await harness.pass(31)
+    #expect(store.state.reading == .delayed)
+    await harness.pass(150)
+    #expect(store.state.reading == .noData)
+    await store.send(.stop)
+
+    // A full answer without it shows nothing.
+    let other = Harness()
+    other.answer(Harness.alerts, .answer(InternetResponse(status: 200, headers: ["ETag": "\"a\""], body: Harness.morning)))
+    let next = other.makeStore()
+    await next.send(.start)
+    await next.receive(\.primaryAnswered)
+    #expect(next.state.snapshot == nil)
+    #expect(next.state.reading == .noData)
+    await next.send(.stop)
   }
 
   @Test

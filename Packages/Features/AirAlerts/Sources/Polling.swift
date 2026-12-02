@@ -31,11 +31,11 @@ enum Polling {
     return .seconds(max(seconds, 0))
   }
 
-  /// How old siren.pp.ua says its snapshot was when it answered (`X-Snapshot-Age`, in seconds). Zero when it doesn't
-  /// say, as alerts.in.ua never does.
-  static func snapshotAge(_ response: InternetResponse) -> Duration {
+  /// How old siren.pp.ua says its snapshot was when it answered (`X-Snapshot-Age`, in seconds), as it does in every
+  /// answer, 304s included; nil when it doesn't say, and such an answer is never good.
+  static func snapshotAge(_ response: InternetResponse) -> Duration? {
     guard let seconds = response.header("X-Snapshot-Age").flatMap(Double.init), seconds.isFinite, seconds >= 0 else {
-      return .zero
+      return nil
     }
     return .seconds(seconds)
   }
