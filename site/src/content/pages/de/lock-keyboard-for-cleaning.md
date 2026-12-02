@@ -29,7 +29,7 @@ faq:
   - q: Ist Vortex kostenlos?
     a: >-
       Ja. Vortex ist kostenlos und Open Source unter der MIT-Lizenz, ohne Konto, für macOS 14 oder neuer auf Macs mit
-      Apple silicon. Vortex geht nie von selbst online.
+      Apple silicon. Vortex geht nur online, wenn du es willst.
 ---
 
 Am sichersten reinigst du die Tastatur deines MacBooks so, wie Apple es beschreibt: ausschalten, Netzteil trennen und die Tasten mit einem weichen, fusselfreien Tuch abwischen. Soll dein Mac lieber eingeschaltet bleiben, sperre vorher die Tastatur. Dann tippt das Tuch nichts, beendet keine App und dreht nicht die Lautstärke auf. Diese Anleitung zeigt beides und wie [Vortex](../), eine kostenlose Mac-App, jede Taste mit einem Klick sperrt und mit einem zweiten wieder freigibt.
@@ -82,7 +82,7 @@ Also schaltest du entweder aus oder sperrst vorher die Tasten.
 - **Das Fenster bleibt offen.** Solange die Tasten gesperrt sind, geht es nicht zu: nicht, wenn der Zeiger es verlässt, nicht bei einem Klick daneben und auch nicht über Esc, die Notch oder das Symbol in der Menüleiste. Vortex kommt nach vorn: Rutscht doch eine Taste durch, landet sie in Vortex und geht nicht weiter.
 - **Die Tasten kommen von selbst zurück,** wenn Vortex beendet wird oder abstürzt oder wenn du Vortex während der Sperre die Berechtigung „Bedienungshilfen“ entziehst.
 
-Dafür braucht Vortex die Berechtigung „Bedienungshilfen“, denn nur damit lässt macOS eine App Tasten zurückhalten. Vortex fragt macOS erst danach, wenn du auf „Turn on“ klickst, und geht nie von selbst online. Nach welchen Regeln die Sperre arbeitet, steht in der [Doku von Vortex](https://github.com/OrtexIsArtem/vortex/blob/main/Packages/Features/KeyboardCleaning/docs/behavior.md) (auf Englisch).
+Dafür braucht Vortex die Berechtigung „Bedienungshilfen“, denn nur damit lässt macOS eine App Tasten zurückhalten. Vortex fragt macOS erst danach, wenn du auf „Turn on“ klickst, und geht nur online, wenn du es willst. Nach welchen Regeln die Sperre arbeitet, steht in der [Doku von Vortex](https://github.com/OrtexIsArtem/vortex/blob/main/Packages/Features/KeyboardCleaning/docs/behavior.md) (auf Englisch).
 
 ### Was sich nicht sperren lässt
 

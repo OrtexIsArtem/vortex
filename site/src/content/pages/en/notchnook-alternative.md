@@ -40,7 +40,7 @@ This site is Vortex’s, so read its column with that in mind. Every line about 
 
 ## Who each app is for
 
-**Vortex** is for people who work on a Mac all day, developers especially. A focus timer, clipboard history and a shelf for files sit one hover away, a shortcut turns anything on screen into a task, Screen Text copies text you can’t select, and Claude Code can use your database URLs and API tokens without seeing them. You add only the features you need. It’s free, open source under MIT, and never goes online by itself.
+**Vortex** is for people who work on a Mac all day, developers especially. A focus timer, clipboard history and a shelf for files sit one hover away, a shortcut turns anything on screen into a task, Screen Text copies text you can’t select, and Claude Code can use your database URLs and API tokens without seeing them. You add only the features you need. It’s free, open source under MIT, and goes online only when you say so.
 
 **NotchNook** is for people who want a notch full of extras and are happy to pay for it. Its site lists music controls, your next meeting with join buttons, a tray for files with AirDrop, clipboard history, notes, timers, a camera mirror and your Shortcuts. Its Pro edition also lists synced lyrics, Pomodoro and to-dos, a file converter, Live Activities and approving Claude Code and Codex from the notch. Pro and Classic each come as a monthly plan or a lifetime license.
 
@@ -69,7 +69,7 @@ As checked on 24 November 2026: NotchNook’s facts are from its official page a
 | Claude Code | Uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
 | Keyboard-cleaning lock | Yes | Not listed | Not listed |
 | Macs without a notch | Yes, under the menu bar icon | Yes, external displays too | Yes, at a height you set |
-| Goes online by itself | Never | To check its license, which stays valid offline for up to 30 days | Optional update checks |
+| Goes online by itself | Only for features you add that say so, and through commands you allow in Keys | To check its license, which stays valid offline for up to 30 days | Optional update checks |
 
 Sources:
 
@@ -107,7 +107,7 @@ Of the three, only Vortex lists these:
 - **Tasks from your screen.** A shortcut freezes the screen. Frame an area and press Return: the task keeps the picture, with the app, the window title and the page address. Text on it is recognized on your Mac, so search finds the task by any word in the picture.
 - **A shelf that catches builds.** Point Vortex at your build folder, and every new .ipa, .apk or .aab lands on the shelf once it’s fully written. Unpinned files leave after a day.
 - **Keyboard cleaning.** Its button among Home’s utilities, or a shortcut you set, locks every key, media keys included, while the mouse and trackpad keep working.
-- **Offline by design.** Vortex never goes online by itself: no analytics, no update checks, no account. Its one listener is the MCP server for Claude Code, on this Mac only, with a token.
+- **Online only when you say so.** Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys. It has no analytics, no update checks and no account. Its one listener is the MCP server for Claude Code, on this Mac only, with a token.
 
 ## Try Vortex in your browser
 
