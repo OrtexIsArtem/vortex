@@ -15,7 +15,7 @@
 - siren.pp.ua tells its snapshot's age (`X-Snapshot-Age`) on every answer, 304s too: an answer without it isn't good.
 
 ## Sources
-- Asked only while something shows the alerts: a view of the feature on screen, the notch or notifications; at once when one does.
+- Asked only while a view on screen, the notch or notifications show the alerts; what fell due meanwhile goes once one does.
 - siren.pp.ua's whole list, every 10 s and up to 2 s more, with its ETag; a 304 says it holds. Never one region.
 - Errors double the wait to a minute at most; a 429 waits the longer of that and its Retry-After, else 1 min (alerts.in.ua: 10 min).
 - A refusal stops the polling. Asleep, nothing is asked; 3 s after a wake, siren.pp.ua is.

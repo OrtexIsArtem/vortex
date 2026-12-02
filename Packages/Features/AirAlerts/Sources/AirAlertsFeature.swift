@@ -82,6 +82,8 @@ struct AirAlertsFeature: Sendable {
     var isRunning = false
     /// The feature's views on screen: the tab, the widgets on Home, the settings.
     var viewsOnScreen = 0
+    /// The requests whose time came while nothing showed the alerts: they go once something does, and no other moves.
+    var waiting: [Action] = []
     /// The alerts shown: the last good answer of the source in use. Nil until the first, as snapshots are never saved.
     var snapshot: Snapshot?
     var freshness = Freshness()
@@ -312,8 +314,8 @@ struct AirAlertsFeature: Sendable {
         return .none
 
       case .pollPrimary:
-        // Nothing asks while nothing shows the alerts: each loop ends at its next request.
-        guard state.isRunning, state.isShown else { return .none }
+        guard state.isRunning else { return .none }
+        guard state.isShown else { return whenShown(.pollPrimary, &state) }
         state.requests += 1
         let headers = state.primary?.validator.map { ["If-None-Match": $0] } ?? [:]
         return fetch(InternetRequest(url: Self.alertsURL, headers: headers, maxBytes: 1_000_000), id: .primary) {
@@ -325,7 +327,8 @@ struct AirAlertsFeature: Sendable {
         return primaryAnswered(outcome, &state)
 
       case .pollFallback:
-        guard state.isRunning, state.isShown, state.source == .fallback, let token = state.token else { return .none }
+        guard state.isRunning, state.source == .fallback, let token = state.token else { return .none }
+        guard state.isShown else { return whenShown(.pollFallback, &state) }
         state.requests += 1
         var headers = ["Authorization": "Bearer \(token)"]
         headers["If-Modified-Since"] = state.fallback?.validator
@@ -338,8 +341,9 @@ struct AirAlertsFeature: Sendable {
         return fallbackAnswered(outcome, &state)
 
       case .checkToken:
-        guard state.isRunning, state.isShown, state.source == .primary, state.hasUsableToken, let token = state.token
+        guard state.isRunning, state.source == .primary, state.hasUsableToken, let token = state.token
         else { return .none }
+        guard state.isShown else { return whenShown(.checkToken, &state) }
         state.requests += 1
         let request = InternetRequest(url: Self.tokenCheckURL, headers: ["Authorization": "Bearer \(token)"], maxBytes: 10_000)
         return fetch(request, id: .tokenCheck) { .tokenChecked($0) }
@@ -360,7 +364,8 @@ struct AirAlertsFeature: Sendable {
         }
 
       case .refreshRegions:
-        guard state.isRunning, state.isShown else { return .none }
+        guard state.isRunning else { return .none }
+        guard state.isShown else { return whenShown(.refreshRegions, &state) }
         state.requests += 1
         state.regionsAskedAt = elapsedTime()
         let headers = state.regionsCheck?.etag.map { ["If-None-Match": $0] } ?? [:]
@@ -487,8 +492,11 @@ struct AirAlertsFeature: Sendable {
     }
     .onChange(of: \.isShown) { _, isShown in
       Reduce { state, _ in
-        // Something shows the alerts again: they are asked for at once.
-        isShown ? resume(after: .zero, state) : .none
+        // Something shows the alerts again: the requests that came due meanwhile go at once.
+        guard isShown else { return .none }
+        let waiting = state.waiting
+        state.waiting = []
+        return .merge(waiting.map { .send($0) })
       }
     }
   }
@@ -693,10 +701,15 @@ struct AirAlertsFeature: Sendable {
     return sourceChanged(from: before, at: elapsedTime(), &state)
   }
 
-  /// Asks again after a pause, for sleep or because nothing showed the alerts, while something shows them: siren.pp.ua
-  /// after `wait`, alerts.in.ua too while it stands in, else the token 15 minutes on; the region list when due.
+  /// Nothing shows the alerts: the request waits until something does, and no other moves meanwhile.
+  private func whenShown(_ action: Action, _ state: inout State) -> Effect<Action> {
+    if !state.waiting.contains(action) { state.waiting.append(action) }
+    return .none
+  }
+
+  /// Asks again after a wake, as the sleep cancelled every request and its wait: siren.pp.ua after `wait`, alerts.in.ua
+  /// too while it stands in, else the token 15 minutes on; the region list when due.
   private func resume(after wait: Duration, _ state: State) -> Effect<Action> {
-    guard state.isRunning, state.isShown else { return .none }
     let others = state.source == .fallback
       ? after(wait, .pollFallback, id: .fallback)
       : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)

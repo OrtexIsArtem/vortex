@@ -63,6 +63,34 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// Opening the window moves no schedule: the weekly list, overdue and failing, is asked for once an hour at most, and
+  /// the token's check keeps its 15 minutes, however often the window opens.
+  @Test
+  func openingTheWindowMovesNoSchedule() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 503)))
+    harness.answer(Harness.tokenCheck, .answer(InternetResponse(status: 200, body: Data("NNNN".utf8))))
+    let week = Harness.start.addingTimeInterval(-8 * 24 * 60 * 60)
+    let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: week) } }
+    await store.send(.start)
+    await store.receive(\.tokenRead)
+    await harness.pass(1)
+
+    // Both switches off: the window closes and opens again five times in ten minutes.
+    for _ in 0..<5 {
+      await store.send(.viewHidden)
+      await harness.pass(60)
+      await store.send(.viewShown)
+      await harness.pass(60)
+    }
+    await harness.pass(300)
+    #expect(harness.times(Harness.regions) == [0])
+    #expect(harness.times(Harness.tokenCheck) == [900])
+    await store.send(.stop)
+  }
+
   /// A refusal, as when the feature is removed and the shell takes its hosts back, ends the loop.
   @Test
   func refusalStopsPolling() async {
