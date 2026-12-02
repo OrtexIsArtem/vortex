@@ -20,7 +20,7 @@ search() {
 # straight from a web address, and AppleScript's shell.
 network='URLRequest|URLProtocol|NSURLConnection|resourceBytes|NWConnection|NWListener|NWBrowser|NWPathMonitor|import[[:space:]]+Network'
 network="$network"'|CFSocket|CFStream|CF(Read|Write)Stream|CFHTTP|CFHost|getStreamsToHost'
-network="$network"'|(^|[^A-Za-z0-9_.]|Darwin\.|Glibc\.)(socket|getaddrinfo|gethostbyname)\(|(^|[^A-Za-z0-9_.]|Foundation\.)Host\((name|address):'
+network="$network"'|(^|[^A-Za-z0-9_.]|Darwin\.|Glibc\.|Foundation\.)(socket|getaddrinfo|gethostbyname)\(|(^|[^A-Za-z0-9_.]|Foundation\.)Host\((name|address):'
 network="$network"'|NetService|SCNetworkReachability|WebSocket|AsyncImage|LinkPresentation|LPMetadataProvider|WebKit|WKWebView'
 network="$network"'|MapKit|CLGeocoder|contentsOf: *(URL(\.init)?|\.init)\(string:|do shell script'
 # By exact path: the internet client and its test, Keys' MCP server and its test.
