@@ -15,8 +15,10 @@
     /// - `notch=on|off` and `notify=on|off` flip the switches; `force=on|off` the debug switch "Use alerts.in.ua";
     /// - `token=<value>` saves an alerts.in.ua token, as the settings' field does; `token=` with nothing removes it;
     /// - `press=turnOn|restart` presses the Notifications row in the settings.
-    /// The state section `airalerts` has the source in use, the freshness, the hromada's status, the request count and
-    /// the token's state. The windows `airalerts` (the tab) and `airalerts-settings` draw them, off every display.
+    /// The state section `airalerts` has the source in use, the freshness, the hromada's status, the request count, the
+    /// token's state and whether anything shows the alerts. The windows `airalerts` (the tab) and `airalerts-settings`
+    /// draw them, off every display, as a closed window does: kept for the next snapshot, they never count as on
+    /// screen.
     static func registerQACommands() {
       guard QA.isActive, !isRegistered else { return }
       isRegistered = true
@@ -84,6 +86,8 @@
       var forcesFallback: Bool
       var showsInNotch: Bool
       var notifies: Bool
+      /// A view on screen, the notch or notifications show the alerts: the sources are asked only then.
+      var isShown: Bool
 
       @MainActor
       init(_ state: AirAlertsFeature.State) {
@@ -100,6 +104,7 @@
         forcesFallback = state.forcesFallback
         showsInNotch = state.settings.showsInNotch
         notifies = state.settings.notifies
+        isShown = state.isShown
       }
     }
 
@@ -112,7 +117,6 @@
           .foregroundStyle(VortexColor.primaryText)
           .toggleStyle(.vortex)
           .background(VortexColor.windowBackground)
-          .environment(\.isWindowOpen, true)
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view)

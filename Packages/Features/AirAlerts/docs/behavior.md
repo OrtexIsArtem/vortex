@@ -55,6 +55,6 @@
 - Start: the same command with `file=siren-alerts-1.json`: Poltava under a yellow alert, the notch alarms, `airalerts.start`.
 - End: back to `file=calm.json`: one green flash, `airalerts.end` logged.
 - Delayed and No data: `sim internet clear`: Delayed after 30 s, No data after 3 min; the notch keeps an alert, else shows "?".
-- Sleep: `sim sleep` stops the requests; `sim wake` asks 3 s later. With no view on screen, `notch=off notify=off` stops them too.
+- Sleep: `sim sleep` stops the requests; `sim wake` asks 3 s later. `notch=off notify=off` stops them too, while `isShown` is false.
 - Fallback: `airalerts token=test`, `sim internet url=https://api.alerts.in.ua/ file=alerts-in-ua-active.json` with siren.pp.ua
   unscripted: alerts.in.ua serves 30 s on; script siren.pp.ua again and it takes over after 3 answers.
