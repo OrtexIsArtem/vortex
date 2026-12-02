@@ -5,29 +5,107 @@ import VortexCore
 import VortexPlatform
 
 /// Air-raid alerts across Ukraine: a map by raion and the status of the person's hromada, from the official Ukraine
-/// Alarm data. Stale or missing data never reads as "no alert".
+/// Alarm data through siren.pp.ua, or through alerts.in.ua with the person's token while siren.pp.ua is stale. Stale or
+/// missing data never reads as "no alert".
 @Reducer
 struct AirAlertsFeature: Sendable {
   static let id: FeatureID = "airalerts"
+  /// Whether the fallback ships: false until the owner has checked alerts.in.ua live with his token (decision 12).
+  static let fallbackIsReleased = false
+
+  static let alertsURL = URL(string: "https://siren.pp.ua/api/v3/alerts")!
+  static let regionsURL = URL(string: "https://siren.pp.ua/api/v3/regions")!
+  static let fallbackURL = URL(string: "https://api.alerts.in.ua/v1/alerts/active.json")!
+  /// alerts.in.ua's smallest answer, 27 letters: whether the token works.
+  static let tokenCheckURL = URL(string: "https://api.alerts.in.ua/v1/iot/active_air_raid_alerts_by_oblast.json")!
   static let sirenURL = URL(string: "https://siren.pp.ua/")!
   static let mapDataURL = URL(string: "https://data.humdata.org/dataset/cod-ab-ukr")!
+  static let tokenRequestURL = URL(string: "https://alerts.in.ua/api-request")!
+  static let tokenService = "io.github.ortexisartem.vortex.airalerts"
+  static let tokenAccount = "alerts.in.ua"
+  static let startNotification = "airalerts.start"
+  static let endNotification = "airalerts.end"
+  /// The notch's flash when the last alert over the hromada ends.
+  static let allClear = ColorValue(hex: 0x34C759)
+
+  /// Whether alerts.in.ua is offered: always in a debug build, so it can be checked; in a release once it is released.
+  static var offersFallback: Bool {
+    #if DEBUG
+      true
+    #else
+      fallbackIsReleased
+    #endif
+  }
+
+  /// The region list the last weekly check brought, which replaces the bundled one.
+  static var regionsFile: URL {
+    DataFolder.url.appending(path: "AirAlerts/regions.json")
+  }
+
+  /// The hosts the feature reaches: siren.pp.ua, and alerts.in.ua while it is offered.
+  static func internetAccess(withFallback: Bool) -> InternetAccess {
+    let fallback = InternetAccess.Host(
+      name: "api.alerts.in.ua",
+      note: LocalizedStringResource("only if you add your alerts.in.ua token", bundle: .atURL(Bundle.module.bundleURL))
+    )
+    return InternetAccess(
+      hosts: [InternetAccess.Host(name: "siren.pp.ua")] + (withFallback ? [fallback] : []),
+      reason: LocalizedStringResource("Checks for alerts every 10 seconds, and the list of regions once a week.", bundle: .atURL(Bundle.module.bundleURL))
+    )
+  }
 
   @ObservableState
   struct State: Equatable {
     @Shared(.airAlertsSettings) var settings
+    @Shared(.airAlertsRegionsCheck) var regionsCheck
+    @Shared(.notchIndicators) var indicators
+    /// What macOS says about Notifications, read by the shell: the settings row.
+    @SharedReader(.permissionStatuses) var permissionStatuses
     /// The official region tree and the map, read once off the main thread.
     var regions: RegionTree?
     var map: UkraineMap?
-    /// The last good snapshot; nil until the first answer, as snapshots are never saved.
+    var isRunning = false
+    /// The alerts shown: the last good answer of the source in use. Nil until the first, as snapshots are never saved.
     var snapshot: Snapshot?
+    var freshness = Freshness()
     /// How fresh the snapshot is now.
     var reading = Freshness.Reading.noData
-    /// When the last good answer came: "updated 4 s ago".
+    var sources = SourceSwitch(startedAt: .zero)
+    /// siren.pp.ua's and alerts.in.ua's last full answers: a 304 says they still hold.
+    var primary: Answer?
+    var fallback: Answer?
+    /// Failed requests in a row, which lengthen the wait.
+    var primaryFailures = 0
+    var fallbackFailures = 0
+    /// When the last good answer came, on the wall clock: "updated 4 s ago".
     var answeredAt: Date?
     /// The time alerts are measured against: how long each has run, and which ran for a day.
     var now = Date.distantPast
+    /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
+    var token: String?
+    var tokenProblem: TokenProblem?
+    /// The hromada's air alerts in the last good answer, to tell a new one and the end of the last; nil before the first.
+    var seen: Set<AlertNews>?
+    /// Requests sent since the start, for QA.
+    var requests = 0
+    /// The notch: a new alarm for each new alert over the hromada, a green flash when the last one ends. The numbers
+    /// outlive a run: the notch counts only growth.
+    var alarms = 0
+    var alarmLevel: AirLevel?
+    var endFlashes = 0
+    /// Debug builds: alerts.in.ua whatever siren.pp.ua does, to check it with a token.
+    var forcesFallback = false
+    /// `AirAlertsFeature.offersFallback`, kept here so tests can try a release that doesn't offer it.
+    var offersFallback = AirAlertsFeature.offersFallback
     /// What the hromada picker searches for.
     var query = ""
+
+    enum TokenProblem: Equatable, Sendable {
+      /// The keychain gave no answer, as when the person refused its prompt after an update: "Try again".
+      case unreadable
+      /// alerts.in.ua answered 401.
+      case refused
+    }
 
     init() {}
 
@@ -52,19 +130,92 @@ struct AirAlertsFeature: Sendable {
     var results: [Region] {
       regions?.localities(matching: query) ?? []
     }
+
+    var hasUsableToken: Bool {
+      offersFallback && token != nil && tokenProblem != .refused
+    }
+
+    /// Where the alerts come from now.
+    var source: SourceSwitch.Source {
+      forcesFallback && hasUsableToken ? .fallback : sources.source
+    }
+
+    /// The megaphone in the level's colour and how long the alert over the hromada has run, while the switch is on. What
+    /// the last answer said holds through Delayed and No data, which never clear it; No data adds a question mark.
+    var indicator: NotchIndicator? {
+      guard isRunning, settings.showsInNotch, let hromada, let regions else { return nil }
+      let status = snapshot?.status(of: hromada.id, in: regions, reading: .live, at: now)
+      let level = status?.air.level
+      var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
+      if reading == .noData {
+        items = ([.symbol(level == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
+      } else if let level, let since = status?.since {
+        let elapsed = level == .longRunning
+          ? String(localized: "24h+", bundle: .module)
+          : Duration.since(since, now: now).formatted(.alertDuration(.narrow).locale(.vortex))
+        items = ([.symbol("megaphone.fill")], [.text(elapsed)])
+      }
+      return NotchIndicator(
+        leading: items.leading,
+        trailing: items.trailing,
+        priority: 25,
+        flash: endFlashes,
+        flashColor: alarmLevel?.colorValue ?? AirAlertsFeature.allClear,
+        alarm: alarmLevel == nil ? nil : alarms,
+        tint: level?.colorValue
+      )
+    }
   }
 
   enum Action: Equatable, Sendable {
     case start
+    case stop
     case loaded(RegionTree, UkraineMap)
+    case tokenRead(String?)
+    case tokenUnreadable
+    case pollPrimary
+    case primaryAnswered(Outcome)
+    case pollFallback
+    case fallbackAnswered(Outcome)
+    case checkToken
+    case tokenChecked(Outcome)
+    case refreshRegions
+    case regionsAnswered(Outcome)
+    /// The data has aged past an edge of its freshness.
+    case reread
+    case minute
+    case power(PowerEvent)
     case queryChanged(String)
     case hromadaChosen(RegionID)
     case notchSwitched(Bool)
     case notificationsSwitched(Bool)
+    case tokenSaveTapped(String)
+    case tokenSaved(String)
+    case tokenRemoveTapped
+    case tryTokenAgainTapped
+    case forceFallbackSwitched(Bool)
     case linkTapped(URL)
+    case settingsShown
+    /// "Turn on" in the Notifications row: the shell's page.
+    case turnOnTapped(Permission)
+    case restartTapped
   }
 
+  @Dependency(\.continuousClock) var clock
+  @Dependency(\.date.now) var now
+  @Dependency(\.elapsedTime) var elapsedTime
   @Dependency(\.fileClient) var files
+  @Dependency(\.internetClient) var internet
+  @Dependency(\.keychainClient) var keychain
+  @Dependency(\.notificationClient) var notifications
+  @Dependency(\.permissionPage) var permissionPage
+  @Dependency(\.permissionsClient) var permissions
+  @Dependency(\.systemClient) var system
+  @Dependency(\.withRandomNumberGenerator) var random
+
+  private enum CancelID: CaseIterable {
+    case load, token, primary, fallback, tokenCheck, regions, reread, minute, power
+  }
 
   init() {}
 
@@ -72,17 +223,132 @@ struct AirAlertsFeature: Sendable {
     Reduce { state, action in
       switch action {
       case .start:
-        guard state.regions == nil else { return .none }
-        return .run { send in
-          await send(.loaded(try RegionTree.bundled(), try UkraineMap.bundled()))
-        } catch: { error, _ in
-          logger.error("Reading the bundled regions and map failed: \(error, privacy: .public)")
-        }
+        guard !state.isRunning else { return .none }
+        state.isRunning = true
+        state.sources = SourceSwitch(startedAt: elapsedTime())
+        state.now = now
+        return .merge(
+          load(state),
+          readToken(state),
+          .send(.pollPrimary),
+          after(regionsDue(state), .refreshRegions, id: .regions),
+          listenToPower(),
+          minuteTicks()
+        )
+
+      case .stop:
+        // Nothing a run learned outlives it, so the next start shows No data: only what isn't the run's carries over.
+        var stopped = State()
+        stopped.regions = state.regions
+        stopped.map = state.map
+        stopped.alarms = state.alarms
+        stopped.endFlashes = state.endFlashes
+        stopped.forcesFallback = state.forcesFallback
+        stopped.offersFallback = state.offersFallback
+        stopped.query = state.query
+        state = stopped
+        return .merge(CancelID.allCases.map { .cancel(id: $0) })
 
       case let .loaded(regions, map):
         state.regions = regions
         state.map = map
         return .none
+
+      case let .tokenRead(token):
+        state.token = token
+        state.tokenProblem = nil
+        return token == nil ? .none : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+
+      case .tokenUnreadable:
+        state.tokenProblem = .unreadable
+        return .none
+
+      case .pollPrimary:
+        guard state.isRunning else { return .none }
+        state.requests += 1
+        let headers = state.primary?.validator.map { ["If-None-Match": $0] } ?? [:]
+        return fetch(InternetRequest(url: Self.alertsURL, headers: headers, maxBytes: 1_000_000), id: .primary) {
+          .primaryAnswered($0)
+        }
+
+      case let .primaryAnswered(outcome):
+        guard state.isRunning else { return .none }
+        return primaryAnswered(outcome, &state)
+
+      case .pollFallback:
+        guard state.isRunning, state.source == .fallback, let token = state.token else { return .none }
+        state.requests += 1
+        var headers = ["Authorization": "Bearer \(token)"]
+        headers["If-Modified-Since"] = state.fallback?.validator
+        return fetch(InternetRequest(url: Self.fallbackURL, headers: headers, maxBytes: 1_000_000), id: .fallback) {
+          .fallbackAnswered($0)
+        }
+
+      case let .fallbackAnswered(outcome):
+        guard state.isRunning, state.source == .fallback else { return .none }
+        return fallbackAnswered(outcome, &state)
+
+      case .checkToken:
+        guard state.isRunning, state.source == .primary, let token = state.token else { return .none }
+        state.requests += 1
+        let request = InternetRequest(url: Self.tokenCheckURL, headers: ["Authorization": "Bearer \(token)"], maxBytes: 10_000)
+        return fetch(request, id: .tokenCheck) { .tokenChecked($0) }
+
+      case let .tokenChecked(outcome):
+        guard state.isRunning else { return .none }
+        if case .refused = outcome { return .none }
+        if case let .answer(response) = outcome, [200, 401].contains(response.status) {
+          let before = state.source
+          state.tokenProblem = response.status == 401 ? .refused : nil
+          return .merge(
+            sourceChanged(from: before, at: elapsedTime(), &state),
+            after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+          )
+        }
+        return after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+
+      case .refreshRegions:
+        guard state.isRunning else { return .none }
+        state.requests += 1
+        let headers = state.regionsCheck?.etag.map { ["If-None-Match": $0] } ?? [:]
+        return fetch(InternetRequest(url: Self.regionsURL, headers: headers, maxBytes: 2_000_000), id: .regions) {
+          .regionsAnswered($0)
+        }
+
+      case let .regionsAnswered(outcome):
+        guard state.isRunning else { return .none }
+        return regionsAnswered(outcome, &state)
+
+      case .reread:
+        guard state.isRunning else { return .none }
+        let instant = elapsedTime()
+        state.now = now
+        let before = state.source
+        state.sources.update(at: instant, hasToken: state.hasUsableToken)
+        return .merge(reread(at: instant, &state), sourceChanged(from: before, at: instant, &state))
+
+      case .minute:
+        state.now = now
+        return .none
+
+      case .power(.willSleep):
+        // Asleep, nothing is asked; the data ages on the clock that counts sleep.
+        return .merge([CancelID.primary, .fallback, .tokenCheck, .regions, .reread].map { .cancel(id: $0) })
+
+      case .power(.didWake):
+        guard state.isRunning else { return .none }
+        state.freshness.woke()
+        state.now = now
+        let instant = elapsedTime()
+        let others = state.source == .fallback
+          ? after(Polling.afterWake, .pollFallback, id: .fallback)
+          : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+        return .merge(
+          reread(at: instant, &state),
+          after(Polling.afterWake, .pollPrimary, id: .primary),
+          others,
+          after(regionsDue(state), .refreshRegions, id: .regions)
+        )
 
       case let .queryChanged(query):
         state.query = query
@@ -91,7 +357,10 @@ struct AirAlertsFeature: Sendable {
       case let .hromadaChosen(id):
         state.$settings.withLock { $0.hromada = id }
         state.query = ""
-        return .none
+        // Another hromada's alerts are no news: what shows now is only what is seen.
+        state.seen = nil
+        state.alarmLevel = nil
+        return news(&state)
 
       case let .notchSwitched(isOn):
         state.$settings.withLock { $0.showsInNotch = isOn }
@@ -99,12 +368,328 @@ struct AirAlertsFeature: Sendable {
 
       case let .notificationsSwitched(isOn):
         state.$settings.withLock { $0.notifies = isOn }
-        return .none
+        guard isOn, state.permissionStatuses[.notifications] != .granted else { return .none }
+        return .run { _ in await permissionPage.open(.notifications) }
+
+      case let .tokenSaveTapped(text):
+        let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard state.offersFallback, !token.isEmpty else { return .none }
+        return .run { send in
+          try await keychain.save(Self.tokenService, Self.tokenAccount, token, "Vortex: Air Alerts token")
+          await send(.tokenSaved(token))
+        } catch: { error, _ in
+          logger.error("Saving the alerts.in.ua token failed: \(error, privacy: .public)")
+        }
+
+      case let .tokenSaved(token):
+        state.token = token
+        state.tokenProblem = nil
+        // A new token is checked at once, then every 15 minutes while siren.pp.ua serves.
+        return .send(.checkToken)
+
+      case .tokenRemoveTapped:
+        let before = state.source
+        state.token = nil
+        state.tokenProblem = nil
+        state.sources.update(at: elapsedTime(), hasToken: false)
+        return .merge(
+          .run { _ in await keychain.delete(Self.tokenService, Self.tokenAccount) },
+          .cancel(id: CancelID.tokenCheck),
+          sourceChanged(from: before, at: elapsedTime(), &state)
+        )
+
+      case .tryTokenAgainTapped:
+        return readToken(state)
+
+      case let .forceFallbackSwitched(isOn):
+        let before = state.source
+        state.forcesFallback = isOn
+        return sourceChanged(from: before, at: elapsedTime(), &state)
 
       case let .linkTapped(url):
         return .run { _ in await files.open(url) }
+
+      case .settingsShown:
+        // The Notifications row shows what macOS says now.
+        return .run { _ in await permissions.refresh() }
+
+      case let .turnOnTapped(permission):
+        return .run { _ in await permissionPage.open(permission) }
+
+      case .restartTapped:
+        return .run { _ in await system.relaunch() }
       }
     }
+    .onChange(of: \.indicator) { _, indicator in
+      Reduce { state, _ in
+        state.$indicators.withLock { $0[Self.id] = indicator }
+        return .none
+      }
+    }
+  }
+
+  // MARK: - Answers
+
+  /// siren.pp.ua's answer: a full one or a 304 is good, the rest count as failures. The next request comes 10–12 s
+  /// later, after a doubled wait for each failure in a row, after a 429's Retry-After, or never after a refusal.
+  private func primaryAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
+    let instant = elapsedTime()
+    state.now = now
+    let before = state.source
+    var age: Duration?
+    switch outcome {
+    case let .answer(response) where response.status == 200:
+      if let snapshot = try? Snapshot(siren: response.body) {
+        state.primary = Answer(validator: response.header("ETag"), snapshot: snapshot)
+        age = Polling.snapshotAge(response)
+      }
+    case let .answer(response) where response.status == 304 && state.primary != nil:
+      age = Polling.snapshotAge(response)
+    case .answer, .refused, .failed:
+      break
+    }
+    if let age {
+      state.primaryFailures = 0
+      if age <= Freshness.oldestLiveSnapshot {
+        state.sources.primaryAnswered(at: instant)
+      } else {
+        state.sources.primaryFailed()
+      }
+    } else {
+      state.primaryFailures += 1
+      state.sources.primaryFailed()
+    }
+    state.sources.update(at: instant, hasToken: state.hasUsableToken)
+
+    var effects = [sourceChanged(from: before, at: instant, &state)]
+    if state.source == .primary {
+      if let age, let answer = state.primary {
+        effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
+      } else {
+        state.freshness.failed()
+        effects.append(reread(at: instant, &state))
+      }
+    }
+    if let wait = next(after: outcome, every: Polling.primaryEvery, failures: state.primaryFailures, isGood: age != nil) {
+      effects.append(after(wait, .pollPrimary, id: .primary))
+    }
+    return .merge(effects)
+  }
+
+  /// alerts.in.ua's answer, while it stands in: as siren.pp.ua's, every 20 s; a 401 means the token was refused, and
+  /// siren.pp.ua is back on its own.
+  private func fallbackAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
+    let instant = elapsedTime()
+    state.now = now
+    let before = state.source
+    var isGood = false
+    switch outcome {
+    case let .answer(response) where response.status == 200:
+      if let snapshot = try? Snapshot(alertsInUA: response.body) {
+        state.fallback = Answer(validator: response.header("Last-Modified"), snapshot: snapshot)
+        isGood = true
+      }
+    case let .answer(response) where response.status == 304:
+      isGood = state.fallback != nil
+    case let .answer(response) where response.status == 401:
+      state.tokenProblem = .refused
+    case .answer, .refused, .failed:
+      break
+    }
+    state.fallbackFailures = isGood ? 0 : state.fallbackFailures + 1
+    state.sources.update(at: instant, hasToken: state.hasUsableToken)
+
+    var effects = [sourceChanged(from: before, at: instant, &state)]
+    guard state.source == .fallback else { return .merge(effects) }
+    if isGood, let answer = state.fallback {
+      effects.append(show(answer.snapshot, at: instant, snapshotAge: .zero, &state))
+    } else {
+      state.freshness.failed()
+      effects.append(reread(at: instant, &state))
+    }
+    if let wait = next(after: outcome, every: Polling.fallbackEvery, failures: state.fallbackFailures, isGood: isGood) {
+      effects.append(after(wait, .pollFallback, id: .fallback))
+    }
+    return .merge(effects)
+  }
+
+  /// The weekly region list: a full one, parsed as the bundled one is, replaces it on screen and on disk; a 304 says it
+  /// holds. A failed try comes again an hour later.
+  private func regionsAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
+    let checked = now
+    switch outcome {
+    case let .answer(response) where response.status == 200:
+      guard let tree = try? RegionTree(json: response.body) else { break }
+      state.regions = tree
+      state.$regionsCheck.withLock { $0 = RegionsCheck(etag: response.header("ETag"), checkedAt: checked) }
+      return .merge(
+        .run { _ in try await files.write(response.body, Self.regionsFile) } catch: { error, _ in
+          logger.error("Saving the region list failed: \(error, privacy: .public)")
+        },
+        after(Polling.regionsEvery, .refreshRegions, id: .regions)
+      )
+    case let .answer(response) where response.status == 304:
+      state.$regionsCheck.withLock { $0?.checkedAt = checked }
+      return after(Polling.regionsEvery, .refreshRegions, id: .regions)
+    case .refused:
+      return .none
+    case .answer, .failed:
+      break
+    }
+    return after(Polling.regionsRetry, .refreshRegions, id: .regions)
+  }
+
+  /// The wait before a source's next request; nil after a refusal, which stops its loop.
+  private func next(after outcome: Outcome, every: Duration, failures: Int, isGood: Bool) -> Duration? {
+    switch outcome {
+    case .refused:
+      return nil
+    case let .answer(response) where response.status == 429:
+      return Polling.retryAfter(response)
+    case .answer, .failed:
+      guard isGood else { return Polling.wait(every: every, failures: failures) }
+      return every + random { .milliseconds(Int.random(in: Polling.jitterMilliseconds, using: &$0)) }
+    }
+  }
+
+  // MARK: - What shows
+
+  /// A good answer of the source in use goes on screen: its alerts, its freshness, and its news over the hromada.
+  private func show(_ snapshot: Snapshot, at instant: Duration, snapshotAge: Duration, _ state: inout State) -> Effect<Action> {
+    state.snapshot = snapshot
+    state.freshness.answered(at: instant, snapshotAge: snapshotAge)
+    state.answeredAt = now
+    return .merge(reread(at: instant, &state), news(&state))
+  }
+
+  /// The reading as the data's age gives it, read again just past its next edge.
+  private func reread(at instant: Duration, _ state: inout State) -> Effect<Action> {
+    state.reading = state.freshness.reading(at: instant)
+    guard let wait = state.freshness.untilChange(at: instant) else { return .cancel(id: CancelID.reread) }
+    return after(wait, .reread, id: .reread)
+  }
+
+  /// The hromada's news: an alarm in the notch and a notification for each new air alert over it, and a green flash and
+  /// a notification when the last one ends, only from live data. The first answer only tells what is seen.
+  private func news(_ state: inout State) -> Effect<Action> {
+    guard let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot else { return .none }
+    let current = snapshot.news(over: hromada.id, in: regions, at: state.now)
+    let seen = state.seen
+    // Only live data drops an alert from what is seen: an end waits for it.
+    state.seen = state.reading == .live ? current : current.union(seen ?? [])
+    guard let seen, state.reading != .noData else { return .none }
+    if let level = current.subtracting(seen).map(\.level).max() {
+      state.alarms += 1
+      state.alarmLevel = level
+      return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
+    }
+    if current.isEmpty, !seen.isEmpty, state.reading == .live {
+      state.alarmLevel = nil
+      state.endFlashes += 1
+      return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)
+    }
+    return .none
+  }
+
+  private func post(_ id: String, _ title: String, _ body: String, _ state: State) -> Effect<Action> {
+    guard state.settings.notifies else { return .none }
+    return .run { _ in await notifications.post(id, title, body, []) }
+  }
+
+  /// When the source changes: alerts.in.ua is asked at once, siren.pp.ua's token check waits; back on siren.pp.ua,
+  /// alerts.in.ua is no longer asked.
+  private func sourceChanged(from before: SourceSwitch.Source, at instant: Duration, _ state: inout State) -> Effect<Action> {
+    guard state.source != before else { return .none }
+    switch state.source {
+    case .fallback:
+      state.fallbackFailures = 0
+      return .merge(.send(.pollFallback), .cancel(id: CancelID.tokenCheck))
+    case .primary:
+      let check: Effect<Action> = state.token == nil ? .none : after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
+      return .merge(.cancel(id: CancelID.fallback), check)
+    }
+  }
+
+  // MARK: - Effects
+
+  /// Sends the request and reports how it ended.
+  private func fetch(
+    _ request: InternetRequest,
+    id: CancelID,
+    then answer: @escaping @Sendable (Outcome) -> Action
+  ) -> Effect<Action> {
+    .run { send in
+      let outcome: Outcome
+      do {
+        outcome = .answer(try await internet.get(Self.id, request))
+      } catch let refusal as InternetRefusal {
+        outcome = .refused(refusal)
+      } catch {
+        outcome = .failed
+      }
+      await send(answer(outcome))
+    }
+    .cancellable(id: id, cancelInFlight: true)
+  }
+
+  private func after(_ wait: Duration, _ action: Action, id: CancelID) -> Effect<Action> {
+    .run { send in
+      try await clock.sleep(for: wait)
+      await send(action)
+    }
+    .cancellable(id: id, cancelInFlight: true)
+  }
+
+  /// The region list the last weekly check saved, or else the bundled one, and the map.
+  private func load(_ state: State) -> Effect<Action> {
+    guard state.regions == nil || state.map == nil else { return .none }
+    return .run { send in
+      let saved = try? await files.read(Self.regionsFile)
+      let tree = try saved.flatMap { try? RegionTree(json: $0) } ?? RegionTree.bundled()
+      await send(.loaded(tree, try UkraineMap.bundled()))
+    } catch: { error, _ in
+      logger.error("Reading the regions and the map failed: \(error, privacy: .public)")
+    }
+    .cancellable(id: CancelID.load, cancelInFlight: true)
+  }
+
+  /// The token, once per start: a refused read shows "Try again", and siren.pp.ua serves alone.
+  private func readToken(_ state: State) -> Effect<Action> {
+    guard state.offersFallback else { return .none }
+    return .run { send in
+      do {
+        await send(.tokenRead(try await keychain.read(Self.tokenService, Self.tokenAccount)))
+      } catch {
+        await send(.tokenUnreadable)
+      }
+    }
+    .cancellable(id: CancelID.token, cancelInFlight: true)
+  }
+
+  /// How long until the region list is a week old; at once when it was never checked.
+  private func regionsDue(_ state: State) -> Duration {
+    guard let checked = state.regionsCheck?.checkedAt else { return .zero }
+    let left = checked.addingTimeInterval(Double(Polling.regionsEvery.components.seconds)).timeIntervalSince(now)
+    return .seconds(max(left, 0))
+  }
+
+  private func listenToPower() -> Effect<Action> {
+    .run { send in
+      for await event in system.powerEvents() {
+        await send(.power(event))
+      }
+    }
+    .cancellable(id: CancelID.power, cancelInFlight: true)
+  }
+
+  /// Durations and the notch's elapsed time move on every minute.
+  private func minuteTicks() -> Effect<Action> {
+    .run { send in
+      for await _ in clock.timer(interval: .seconds(60)) {
+        await send(.minute)
+      }
+    }
+    .cancellable(id: CancelID.minute, cancelInFlight: true)
   }
 }
 

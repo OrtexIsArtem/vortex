@@ -147,10 +147,18 @@ private struct AlertRow: View {
 /// credit.
 private struct AboutTheData: View {
   let store: StoreOf<AirAlertsFeature>
+  @Environment(\.isWindowOpen) private var isWindowOpen
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      source
+      // The age ticks only while the window shows it.
+      if isWindowOpen {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          source(at: context.date)
+        }
+      } else {
+        source(at: store.now)
+      }
       Text("This is not an official warning system. Follow the sirens and the official Air Alert app.", bundle: .module)
       Text("Map: COD-AB Ukraine by Kartographia and OCHA, CC BY 3.0 IGO", bundle: .module)
     }
@@ -159,12 +167,18 @@ private struct AboutTheData: View {
     .lineLimit(1)
   }
 
-  private var source: Text {
+  /// Where the alerts come from, and how long ago it answered; "no data" when that isn't known.
+  private func source(at now: Date) -> Text {
+    let isFallback = store.source == .fallback
     guard store.reading != .noData, store.snapshot != nil, let answeredAt = store.answeredAt else {
-      return Text("Data: Ukraine Alarm via siren.pp.ua · no data", bundle: .module)
+      return isFallback
+        ? Text("Data: alerts.in.ua · no data", bundle: .module)
+        : Text("Data: Ukraine Alarm via siren.pp.ua · no data", bundle: .module)
     }
-    let age = Text(Duration.since(answeredAt, now: store.now), format: .units(width: .abbreviated, maximumUnitCount: 1))
-    return Text("Data: Ukraine Alarm via siren.pp.ua · updated \(age) ago", bundle: .module)
+    let age = Text(Duration.since(answeredAt, now: now), format: .units(width: .abbreviated, maximumUnitCount: 1))
+    return isFallback
+      ? Text("Data: alerts.in.ua · updated \(age) ago", bundle: .module)
+      : Text("Data: Ukraine Alarm via siren.pp.ua · updated \(age) ago", bundle: .module)
   }
 }
 

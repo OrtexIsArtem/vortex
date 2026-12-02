@@ -44,6 +44,21 @@ enum AreaState: Hashable, Sendable {
     case (.delayed, _), (.noData, _): .unknown
     }
   }
+
+  /// The level of its alert, over all of it or a part; nil without one.
+  var level: AirLevel? {
+    switch self {
+    case let .alert(level), let .partial(level): level
+    case .calm, .unknown: nil
+    }
+  }
+}
+
+/// An air alert over the person's hromada as its news knows it: where and how strong, not since when, so the same alert
+/// from the other source is no news.
+struct AlertNews: Hashable, Sendable {
+  let region: RegionID
+  let level: AirLevel
 }
 
 /// What a person's hromada is under: the alerts on it, on its raion and on its oblast.
@@ -69,6 +84,15 @@ extension Snapshot {
       since: covering.filter { level != nil && $0.airLevel(at: now) == level }.map(\.since).min(),
       others: Alert.Kind.allCases.filter { kind in kind != .air && covering.contains { $0.kind == kind } }
     )
+  }
+
+  /// The air alerts over a place whose start and end are news; a long-running one never is.
+  func news(over place: RegionID, in tree: RegionTree, at now: Date) -> Set<AlertNews> {
+    let lineage = Set(tree.lineage(of: place))
+    return Set(alerts.compactMap { alert in
+      guard lineage.contains(alert.region), let level = alert.airLevel(at: now), level != .longRunning else { return nil }
+      return AlertNews(region: alert.region, level: level)
+    })
   }
 
   /// The tab's list: the newest alerts first, long-running ones last.

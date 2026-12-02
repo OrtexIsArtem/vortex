@@ -3,14 +3,30 @@ import VortexCore
 
 extension AirLevel {
   /// The official map's colours, the one exception to Vortex's monochrome: yellow for drones, red for missiles, a darker
-  /// red for an alert of a day or more.
-  var color: Color {
+  /// red for an alert of a day or more. The notch tints its megaphone with them.
+  var colorValue: ColorValue {
     switch self {
-    case .yellow: ColorValue(hex: 0xFFC200).color
-    case .red: ColorValue(hex: 0xD45B50).color
-    case .longRunning: ColorValue(hex: 0x7E2B25).color
+    case .yellow: ColorValue(hex: 0xFFC200)
+    case .red: ColorValue(hex: 0xD45B50)
+    case .longRunning: ColorValue(hex: 0x7E2B25)
     }
   }
+
+  var color: Color { colorValue.color }
+
+  /// "Red level", for a notification.
+  var name: String {
+    switch self {
+    case .red: String(localized: "Red level", bundle: .module)
+    case .yellow: String(localized: "Yellow level", bundle: .module)
+    case .longRunning: String(localized: "A day or more", bundle: .module)
+    }
+  }
+}
+
+extension Locale {
+  /// The language Vortex speaks, for text made outside a view, as the notch's.
+  static let vortex = Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en")
 }
 
 extension Alert.Kind {
