@@ -65,7 +65,7 @@ struct HromadaStatusView: View {
   let status: PlaceStatus
   let reading: Freshness.Reading
   let now: Date
-  /// The icon over the texts, for a Small widget; beside them elsewhere.
+  /// The icon over the texts and the name in two lines, for a Small widget; beside them and in three elsewhere.
   var isStacked = false
 
   var body: some View {
@@ -75,9 +75,12 @@ struct HromadaStatusView: View {
       VStack(alignment: .leading, spacing: 3) {
         Text(verbatim: name)
           .font(.system(size: 12.5, weight: .medium))
-          .lineLimit(3)
+          .lineLimit(isStacked ? 2 : 3)
+        // «Повітряна тривога» is a little wider than Small: one line, so the level and its duration fit under it.
         status.title
           .font(.system(size: 13, weight: .semibold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.85)
         status.detail(reading: reading, now: now)?
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.secondaryText)
