@@ -101,16 +101,18 @@ struct AirAlertsFeature: Sendable {
     /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
     var token: String?
     var tokenProblem: TokenProblem?
-    /// The air alerts over the hromada, of any age, as live data last saw them: it is under alert while one covers it,
-    /// and only live data ends that. Nil before the first live answer.
+    /// The air alerts over the hromada, of any age, as the data last saw them: it is under alert while one covers it.
+    /// Live data tells them all; late data only adds to them, so only live data ends an alert. Nil before the first
+    /// answer.
     var seen: Set<Alert>?
-    /// The source changed since the last live answer: the next one only adds to what is seen.
+    /// The source changed since the last answer shown: the next one only adds to what is seen, and weighs presence
+    /// alone.
     var switchedSource = false
     /// Requests sent since the start, for QA.
     var requests = 0
     /// When the region list was last asked for, on `elapsedTime`: an alert on an unknown region asks at most hourly.
     var regionsAskedAt: Duration?
-    /// The notch: an alarm when an alert comes to cover the hromada, a green flash when none covers it any more. The
+    /// The notch: an alarm for each start over the hromada, in its level's colour, a green flash for each end. The
     /// numbers outlive a run: the notch counts only growth.
     var alarms = 0
     var alarmLevel: AirLevel?
@@ -169,8 +171,8 @@ struct AirAlertsFeature: Sendable {
     }
 
     /// The megaphone in the level's colour and how long the alert over the hromada has run, while the switch is on. The
-    /// alert as last known holds through Delayed and No data, which never clear it, and No data adds a question mark;
-    /// late data without one shows a grey question mark, never "no alert".
+    /// alert as last known, from live or late data, holds through Delayed and No data, which never clear it, and No
+    /// data adds a question mark; late data without one shows a grey question mark, never "no alert".
     var indicator: NotchIndicator? {
       guard isRunning, settings.showsInNotch, hromada != nil else { return nil }
       let alert = notchAlert
@@ -636,26 +638,34 @@ struct AirAlertsFeature: Sendable {
     return after(wait, .reread, id: .reread)
   }
 
-  /// The hromada's news, from live data, by presence and never by duration: an alarm in the notch and a notification
-  /// when an air alert comes to cover it, a green flash and a notification when none covers it any more, each only when
-  /// an alert under a day old is involved. So a day passing and a source's other start time are no news. The first
-  /// answer only tells what is seen, and the first after a switch of source only adds to it: a switch ends nothing.
+  /// The hromada's news, never by duration: an alarm in the notch and a notification when a region over it newly
+  /// carries an air alert, or the source's level over it rises from yellow to red; a green flash and a notification
+  /// when none covers it any more. Each only when an alert under a day old is involved, so a day passing and a source's
+  /// other start time are no news. A start may come from late data, an end only from live data. The first answer only
+  /// tells what is seen; late data, and the first answer after a switch of source, only add to it, and that one weighs
+  /// presence alone: a switch ends nothing.
   private func news(_ state: inout State) -> Effect<Action> {
-    guard state.reading == .live, let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot
+    guard state.reading != .noData, let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot
     else { return .none }
     let current = snapshot.airAlerts(over: hromada.id, in: regions)
     guard let seen = state.seen else {
       state.seen = current
       return .none
     }
-    state.seen = state.switchedSource ? seen.union(current) : current
+    let switched = state.switchedSource
+    state.seen = state.reading == .live && !switched ? current : seen.union(current)
     state.switchedSource = false
     let now = state.now
     /// The strongest level among alerts under a day old; nil without one.
     func fresh(_ alerts: Set<Alert>) -> AirLevel? {
       alerts.compactMap { $0.airLevel(at: now) }.filter { $0 != .longRunning }.max()
     }
-    if seen.isEmpty, let level = fresh(current) {
+    // What is new: an alert on a region that carried none, or a red one over a yellow level, except on a switch's first
+    // answer.
+    let carried = Set(seen.map(\.region))
+    let wasYellow = !seen.isEmpty && !seen.contains { $0.level == .red }
+    let new = current.filter { !carried.contains($0.region) || (wasYellow && !switched && $0.level == .red) }
+    if let level = fresh(new) {
       state.alarms += 1
       state.alarmLevel = level
       return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)

@@ -6,11 +6,125 @@ import VortexPlatform
 
 @testable import FeatureAirAlerts
 
-/// Spec B's news, by presence and never by duration: a start when an air alert comes to cover the hromada, an end when
-/// none covers it any more, from live data only. A day passing, a source's new start time and a switch of source are no
-/// news.
+/// Spec B's news, never by duration: a start when a region over the hromada newly carries an air alert or the level
+/// over it rises from yellow to red, from live or late data; an end when none covers it any more, from live data only.
+/// A day passing, a source's new start time and a switch of source are no news.
 @MainActor
 struct NewsTests {
+  /// A yellow alert comes over Poltava's hromada, then the level rises to red: on the same alert, or as a red alert on
+  /// the oblast. Red means "to the shelter at once" (resolution No. 1092), so each is a start, with its level. The cases
+  /// run one after the other: they share the test's notch indicators.
+  @Test(.serialized, arguments: [false, true])
+  func aRiseFromYellowToRedIsAStart(onTheOblast: Bool) async {
+    let harness = Harness()
+    let yellow = Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-02T10:16:05Z")])
+    let red = onTheOblast
+      ? Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-02T10:16:05Z"), ("19", "AIR", ["Red"], "2026-12-02T10:16:30Z")])
+      : Fixture.siren([("109", "AIR", ["Yellow", "Red"], "2026-12-02T10:16:30Z")])
+    harness.answer(Harness.alerts, Harness.siren(Harness.calm), Harness.siren(yellow, etag: "\"y\""), Harness.siren(red, etag: "\"r\""))
+    let store = harness.makeStore(watching)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+
+    await harness.pass(11)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.last?.contains(AirLevel.yellow.name) == true)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(harness.posted.value.last?.contains(AirLevel.red.name) == true)
+    #expect(store.state.alarms == 2)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == store.state.alarms)
+    #expect(indicators[AirAlertsFeature.id]?.flashColor == AirLevel.red.colorValue)
+    #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.red.colorValue)
+    await store.send(.stop)
+  }
+
+  /// Lypetska hromada (1284) has stood under an air alert of its own since March, as in the capture of 2 December; then
+  /// its raion, 124, declares a new red one: a region over the hromada newly carries an alert, which is a start.
+  @Test
+  func aNewAlertOverAStandingOneIsAStart() async {
+    let harness = Harness()
+    let standing = ("1284", "AIR", ["Red"] as [String]?, "2026-03-10T14:01:38Z")
+    let raion = ("124", "AIR", ["Red"] as [String]?, "2026-12-02T10:16:10Z")
+    harness.answer(Harness.alerts, Harness.siren(Fixture.siren([standing])), Harness.siren(Fixture.siren([standing, raion]), etag: "\"b\""))
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "1284" }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+
+    await harness.pass(12)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(harness.posted.value.first?.contains(AirLevel.red.name) == true)
+    #expect(store.state.alarms == 1)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == store.state.alarms)
+    #expect(indicators[AirAlertsFeature.id]?.flashColor == AirLevel.red.colorValue)
+    await store.send(.stop)
+  }
+
+  /// Live and calm; then an answer whose snapshot is 90 s old lists a red alert over the hromada. Late data may start
+  /// an alert: it is posted once, and the notch shows it in red with its time, never "?". Late data never ends it.
+  @Test
+  func aStartSeenInLateDataIsNews() async {
+    let harness = Harness()
+    let red = Fixture.siren([("109", "AIR", ["Red"], "2026-12-02T10:16:00Z")])
+    harness.answer(Harness.alerts, Harness.siren(Harness.calm), Harness.siren(red, etag: "\"r\"", age: 90))
+    let store = harness.makeStore(watching)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+
+    await harness.pass(11)
+    #expect(store.state.reading == .delayed)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(store.state.alarms == 1)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+    #expect(indicators[AirAlertsFeature.id]?.trailing.isEmpty == false)
+    #expect(indicators[AirAlertsFeature.id]?.trailing != [.text("?")])
+    #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.red.colorValue)
+
+    // A minute more of the same late answers is no more news.
+    await harness.pass(60)
+    #expect(store.state.reading == .delayed)
+    #expect(harness.posted.value.count == 1)
+    #expect(store.state.alarms == 1 && store.state.endFlashes == 0)
+    #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.red.colorValue)
+    await store.send(.stop)
+  }
+
+  /// siren.pp.ua shows Poltava raion's alert as yellow, then goes offline; alerts.in.ua, standing in, gives the same
+  /// alert no level, which reads red. The first answer after a switch weighs presence alone: no start, then or later.
+  @Test
+  func aSwitchsOtherLevelIsNoStart() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-02T10:15:00Z")])), .failed)
+    let noLevel = Data(#"{"alerts": [{"location_uid": "109", "alert_type": "air_raid", "started_at": "2026-12-02T10:15:00.000Z"}]}"#.utf8)
+    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: noLevel)))
+    let store = harness.makeStore(watching)
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+
+    await harness.pass(55)
+    #expect(harness.times(Harness.fallback).count == 2)
+    #expect(store.state.source == .fallback)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.isEmpty)
+    #expect(store.state.alarms == 0)
+    await store.send(.stop)
+  }
+
   /// A red alert over Poltava raion, 23 h 59 min 30 s old at the start, goes on past a day: nothing ends.
   @Test
   func anAlertTurningADayOldIsNoNews() async {
