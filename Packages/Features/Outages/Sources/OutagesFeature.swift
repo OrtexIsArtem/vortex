@@ -143,7 +143,7 @@ struct OutagesFeature: Sendable {
     /// "Turn on" in the notifications row of the settings: the shell's page.
     case turnOnTapped(Permission)
     case restartTapped
-    /// A round now: the poll's time, a wake, a new queue.
+    /// A round now: the poll's time, or QA's `outages refresh`.
     case refresh
     case lastGoodLoaded(OutageSchedule?)
     case roundEnded(queue: String, RoundResult, afterWake: Bool)
