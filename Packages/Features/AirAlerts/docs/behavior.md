@@ -46,8 +46,8 @@
 - An end when none is left. Both past the first answer, with an alert under a day old: a day passing or a new start time is no news.
 - A switch of source ends nothing: its first answer only adds to what is seen, and weighs presence alone.
 - A start, from live or late data, alarms the notch at the hromada's level; an end, from live data only, flashes it green.
-- Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, for the hromada only. Turning them on opens the
-  Notifications page while macOS hasn't allowed them; the need is optional, never a yellow mark.
+- Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, hromada only. Turning them on opens the Notifications
+  page while macOS hasn't allowed them. Optional: never a yellow dot in the sidebar; the settings row asks only while they're on.
 
 ## QA (a run with `--qa-features airalerts`; copy Fixtures/*.json, and a calm.json holding `[]`, into its fixtures/)
 - `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json
