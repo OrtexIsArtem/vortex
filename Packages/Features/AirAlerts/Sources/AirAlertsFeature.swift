@@ -91,6 +91,8 @@ struct AirAlertsFeature: Sendable {
     var switchedSource = false
     /// Requests sent since the start, for QA.
     var requests = 0
+    /// When the region list was last asked for, on `elapsedTime`: an alert on an unknown region asks at most hourly.
+    var regionsAskedAt: Duration?
     /// The notch: a new alarm for each new alert over the hromada, a green flash when the last one ends. The numbers
     /// outlive a run: the notch counts only growth.
     var alarms = 0
@@ -193,6 +195,8 @@ struct AirAlertsFeature: Sendable {
     case tokenChecked(Outcome)
     case refreshRegions
     case regionsAnswered(Outcome)
+    /// A full region list as read off the main thread; nil when it doesn't read or doesn't hold together.
+    case regionsRead(RegionTree?, InternetResponse)
     /// The data has aged past an edge of its freshness.
     case reread
     case minute
@@ -330,6 +334,7 @@ struct AirAlertsFeature: Sendable {
       case .refreshRegions:
         guard state.isRunning else { return .none }
         state.requests += 1
+        state.regionsAskedAt = elapsedTime()
         let headers = state.regionsCheck?.etag.map { ["If-None-Match": $0] } ?? [:]
         return fetch(InternetRequest(url: Self.regionsURL, headers: headers, maxBytes: 2_000_000), id: .regions) {
           .regionsAnswered($0)
@@ -338,6 +343,18 @@ struct AirAlertsFeature: Sendable {
       case let .regionsAnswered(outcome):
         guard state.isRunning else { return .none }
         return regionsAnswered(outcome, &state)
+
+      case let .regionsRead(tree, response):
+        guard state.isRunning else { return .none }
+        guard let tree else { return after(Polling.regionsRetry, .refreshRegions, id: .regions) }
+        state.regions = tree
+        state.$regionsCheck.withLock { $0 = RegionsCheck(etag: response.header("ETag"), checkedAt: now) }
+        return .merge(
+          .run { _ in try await files.write(response.body, Self.regionsFile) } catch: { error, _ in
+            logger.error("Saving the region list failed: \(error, privacy: .public)")
+          },
+          after(Polling.regionsEvery, .refreshRegions, id: .regions)
+        )
 
       case .reread:
         guard state.isRunning else { return .none }
@@ -460,11 +477,13 @@ struct AirAlertsFeature: Sendable {
     state.now = now
     let before = state.source
     var age: Duration?
+    var regions: Effect<Action> = .none
     switch outcome {
     case let .answer(response) where response.status == 200:
       if let snapshot = try? Snapshot(siren: response.body) {
         state.primary = Answer(validator: response.header("ETag"), snapshot: snapshot)
         age = Polling.snapshotAge(response)
+        regions = askForRegions(ifUnknownIn: snapshot, at: instant, state)
       }
     case let .answer(response) where response.status == 304 && state.primary != nil:
       age = Polling.snapshotAge(response)
@@ -485,7 +504,7 @@ struct AirAlertsFeature: Sendable {
     state.sources.update(at: instant, hasToken: state.hasUsableToken)
 
     // A failure changes nothing on screen: the data just ages, and the read at its next edge stays.
-    var effects = [sourceChanged(from: before, at: instant, &state)]
+    var effects = [sourceChanged(from: before, at: instant, &state), regions]
     if state.source == .primary, let age, let answer = state.primary {
       effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
     }
@@ -531,21 +550,23 @@ struct AirAlertsFeature: Sendable {
     return .merge(effects)
   }
 
-  /// The weekly region list: a full one, parsed as the bundled one is, replaces it on screen and on disk; a 304 says it
-  /// holds. A failed try comes again an hour later.
+  /// siren.pp.ua names a region the tree doesn't know, as after a renumbering: the list is asked for at once, at most
+  /// once an hour.
+  private func askForRegions(ifUnknownIn snapshot: Snapshot, at instant: Duration, _ state: State) -> Effect<Action> {
+    guard let tree = state.regions, snapshot.alerts.contains(where: { tree.regions[$0.region] == nil }),
+          state.regionsAskedAt.map({ instant - $0 >= Polling.regionsRetry }) ?? true
+    else { return .none }
+    return .send(.refreshRegions)
+  }
+
+  /// The weekly region list: a full one is read off the main thread, as the bundled one is, and replaces it on screen
+  /// and on disk (`.regionsRead`); a 304 says it holds. A failed try, or a list that doesn't hold together, comes again
+  /// an hour later.
   private func regionsAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
     let checked = now
     switch outcome {
     case let .answer(response) where response.status == 200:
-      guard let tree = try? RegionTree(json: response.body) else { break }
-      state.regions = tree
-      state.$regionsCheck.withLock { $0 = RegionsCheck(etag: response.header("ETag"), checkedAt: checked) }
-      return .merge(
-        .run { _ in try await files.write(response.body, Self.regionsFile) } catch: { error, _ in
-          logger.error("Saving the region list failed: \(error, privacy: .public)")
-        },
-        after(Polling.regionsEvery, .refreshRegions, id: .regions)
-      )
+      return .run { send in await send(.regionsRead(try? RegionTree(json: response.body), response)) }
     case let .answer(response) where response.status == 304:
       state.$regionsCheck.withLock { $0?.checkedAt = checked }
       return after(Polling.regionsEvery, .refreshRegions, id: .regions)

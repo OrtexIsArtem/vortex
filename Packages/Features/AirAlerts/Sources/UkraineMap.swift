@@ -103,7 +103,8 @@ struct UkraineMap: Equatable, Sendable {
   }
 
   /// What each shape shows, by its id: the air alerts on its region and the regions above it fill it; those on a
-  /// hromada or a city inside it hatch it; then as `reading` allows.
+  /// hromada or a city inside it hatch it; then as `reading` allows. A shape whose region the tree no longer knows, a
+  /// raion renumbered since the map was made, is unknown: its alerts can't be told.
   func areas(_ snapshot: Snapshot?, tree: RegionTree, reading: Freshness.Reading, at now: Date) -> [String: AreaState] {
     var levels: [RegionID: AirLevel] = [:]
     for alert in snapshot?.alerts ?? [] {
@@ -122,7 +123,7 @@ struct UkraineMap: Equatable, Sendable {
       let whole = tree.lineage(of: shape.region).compactMap { levels[$0] }.max()
       let part = [hromadasByRaion[shape.region], citiesByShape[shape.id]].compactMap { $0 }.max()
       let state = whole.map(AreaState.alert) ?? part.map(AreaState.partial) ?? .calm
-      return (shape.id, snapshot == nil ? .unknown : state.read(reading))
+      return (shape.id, snapshot == nil || tree.regions[shape.region] == nil ? .unknown : state.read(reading))
     })
   }
 

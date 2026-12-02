@@ -35,6 +35,10 @@ struct RegionTree: Equatable, Sendable {
       guard let kind = Node.kinds[node.regionType], !node.regionId.isEmpty else {
         throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Region \(node.regionId) of type \(node.regionType)"))
       }
+      // Each id once: then every region's parent is the one it is listed under, so it is present, and no lineage loops.
+      guard regions[node.regionId] == nil else {
+        throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Region \(node.regionId) listed twice"))
+      }
       let english = node.regionEngName.flatMap { $0.isEmpty ? nil : $0 } ?? Transliteration.latin(node.regionName)
       regions[node.regionId] = Region(id: node.regionId, kind: kind, parent: parent, name: node.regionName, englishName: english)
       for child in node.regionChildIds ?? [] {

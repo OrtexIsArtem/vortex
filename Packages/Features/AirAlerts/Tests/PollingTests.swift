@@ -151,6 +151,57 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// The weekly list is read off the main thread, after its answer: the answer itself changes nothing.
+  @Test
+  func aRegionListIsReadAfterItsAnswer() async {
+    let harness = Harness()
+    let store = harness.makeStore { $0.isRunning = true }
+    let list = Data(#"{"states": [{"regionId": "19", "regionName": "Полтавська область", "regionType": "State"}]}"#.utf8)
+    await store.send(.regionsAnswered(.answer(InternetResponse(status: 200, body: list))))
+    #expect(store.state.regions == Fixture.regions)
+    await store.receive(\.regionsRead, timeout: .seconds(30))
+    #expect(store.state.regions?.regions.keys.sorted() == ["19"])
+    #expect(harness.written.value == [AirAlertsFeature.regionsFile])
+    await store.send(.stop)
+  }
+
+  /// A weekly list that doesn't hold together, an id listed twice, is turned down: the tree in use stays, nothing is
+  /// saved, and the list is asked for again an hour later.
+  @Test
+  func aRegionListThatDoesntHoldTogetherIsTurnedDown() async {
+    let harness = Harness()
+    let twice = Data(#"{"states": [{"regionId": "1", "regionName": "А", "regionType": "State", "regionChildIds": [{"regionId": "2", "regionName": "Б", "regionType": "District", "regionChildIds": [{"regionId": "1", "regionName": "В", "regionType": "Community"}]}]}]}"#.utf8)
+    harness.answer(Harness.alerts, .refused(.notAllowed))
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 200, headers: ["ETag": "\"r\""], body: twice)))
+    let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = nil } }
+    await store.send(.start)
+    await harness.clock.advance()
+    await store.receive(\.regionsRead, timeout: .seconds(30))
+    #expect(store.state.regions == Fixture.regions)
+    #expect(harness.written.value.isEmpty)
+    await harness.pass(3600)
+    #expect(harness.times(Harness.regions) == [0, 3600])
+    await store.send(.stop)
+  }
+
+  /// siren.pp.ua names a region the tree doesn't know, as after a renumbering: the list is asked for at once, and again at
+  /// most once an hour.
+  @Test
+  func anUnknownRegionAsksForTheListAtOnceAndAtMostHourly() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Fixture.siren([("9109", "AIR", ["Red"], "2026-12-02T10:15:00Z")])))
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 304)))
+    let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: Harness.start) } }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(3599)
+    #expect(harness.times(Harness.regions) == [0])
+    // siren.pp.ua is asked every 11 s: the first answer past the hour, at 3608 s, asks for the list again.
+    await harness.pass(20)
+    #expect(harness.times(Harness.regions) == [0, 3608])
+    await store.send(.stop)
+  }
+
   @Test
   func regionTreeRefreshesWeeklyWithIfNoneMatch() async throws {
     let list = try Self.bundledRegions()
@@ -161,7 +212,8 @@ struct PollingTests {
     first.answer(Harness.regions, .answer(InternetResponse(status: 200, headers: ["ETag": "\"r\""], body: list)))
     let store = first.makeStore { $0.$regionsCheck.withLock { $0 = nil } }
     await store.send(.start)
-    await first.pass(1)
+    await first.clock.advance()
+    await store.receive(\.regionsRead, timeout: .seconds(30))
     #expect(first.requests(to: Harness.regions).map { $0.headers["If-None-Match"] } == [nil])
     #expect(first.written.value == [AirAlertsFeature.regionsFile])
     #expect(store.state.regionsCheck == RegionsCheck(etag: "\"r\"", checkedAt: Harness.start))
@@ -184,7 +236,7 @@ struct PollingTests {
     await next.send(.stop)
   }
 
-  static func bundledRegions() throws -> Data {
+  nonisolated static func bundledRegions() throws -> Data {
     try Data(contentsOf: #require(Bundle.module.url(forResource: "regions", withExtension: "json")))
   }
 }

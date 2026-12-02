@@ -57,6 +57,32 @@ struct MapTests {
     #expect(filled.filter { $0.key.hasPrefix("UA63") }.values.allSatisfy { $0 == .alert(.red) })
   }
 
+  /// siren.pp.ua renumbers Poltava raion, 109 to 9109, and the refreshed list says so: its alerts reach Poltava's
+  /// hromada, but the map's shape still names 109, which the tree no longer knows. That shape reads unknown, never calm,
+  /// even under the oblast's alert.
+  @Test
+  func aRenumberedRaionsShapeIsUnknownNeverCalm() throws {
+    var root = try #require(try JSONSerialization.jsonObject(with: PollingTests.bundledRegions()) as? [String: Any])
+    var states = try #require(root["states"] as? [[String: Any]])
+    let poltava = try #require(states.firstIndex { $0["regionId"] as? String == "19" })
+    var raions = try #require(states[poltava]["regionChildIds"] as? [[String: Any]])
+    let raion = try #require(raions.firstIndex { $0["regionId"] as? String == "109" })
+    raions[raion]["regionId"] = "9109"
+    states[poltava]["regionChildIds"] = raions
+    root["states"] = states
+    let tree = try RegionTree(json: JSONSerialization.data(withJSONObject: root))
+    let since = Fixture.date("2026-12-02T10:15:00Z")
+
+    let raionAlert = Snapshot(alerts: [Alert(region: "9109", kind: .air, level: .red, since: since)])
+    #expect(raionAlert.status(of: "1060", in: tree, reading: .live, at: Fixture.now).air == .alert(.red))
+    #expect(Fixture.map.areas(raionAlert, tree: tree, reading: .live, at: Fixture.now)["UA5308"] == .unknown)
+
+    let oblastAlert = Snapshot(alerts: [Alert(region: "19", kind: .air, level: .red, since: since)])
+    let areas = Fixture.map.areas(oblastAlert, tree: tree, reading: .live, at: Fixture.now)
+    #expect(areas["UA5308"] == .unknown)
+    #expect(["UA5302", "UA5304", "UA5306"].allSatisfy { areas[$0] == .alert(.red) })
+  }
+
   @Test
   func mapFileStaysUnder100KB() throws {
     let url = try #require(Bundle.module.url(forResource: "ukraine", withExtension: "topojson"))
