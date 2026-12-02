@@ -285,6 +285,53 @@ struct NewsTests {
     await store.send(.stop)
   }
 
+  /// A relaunch reads the tree and the map again, here for a second, while siren.pp.ua would answer at once. Its first
+  /// answer counts only with the tree: a red alert over the hromada is in the notch as soon as it comes.
+  @Test
+  func aRedFirstAnswerAfterARelaunchShowsAtOnce() async {
+    let harness = Harness()
+    harness.readTakes = .seconds(1)
+    harness.answer(Harness.alerts, Harness.siren(Fixture.siren([("109", "AIR", ["Red"], "2026-12-02T10:10:00Z")])))
+    let store = harness.makeStore(relaunched)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await harness.clock.advance(by: .seconds(1))
+    await store.receive(\.primaryAnswered, timeout: .seconds(30))
+    #expect(store.state.reading == .live)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+    #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.red.colorValue)
+    await store.send(.stop)
+  }
+
+  /// The same relaunch, its first answer calm and the next one red: the red one is a start.
+  @Test
+  func aStartAfterACalmFirstAnswerAfterARelaunchIsPosted() async {
+    let harness = Harness()
+    harness.readTakes = .seconds(1)
+    let red = Fixture.siren([("109", "AIR", ["Red"], "2026-12-02T10:16:05Z")])
+    harness.answer(Harness.alerts, Harness.siren(Harness.calm), Harness.siren(red, etag: "\"r\""))
+    let store = harness.makeStore(relaunched)
+    await store.send(.start)
+    await harness.clock.advance(by: .seconds(1))
+    await store.receive(\.primaryAnswered, timeout: .seconds(30))
+    #expect(harness.posted.value.isEmpty)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(store.state.alarms == 1)
+    await store.send(.stop)
+  }
+
+  /// A relaunched app with the notch and notifications on: nothing read yet.
+  private func relaunched(_ state: inout AirAlertsFeature.State) {
+    watching(&state)
+    state.regions = nil
+    state.map = nil
+  }
+
   /// The notch and notifications on.
   private func watching(_ state: inout AirAlertsFeature.State) {
     state.$settings.withLock {

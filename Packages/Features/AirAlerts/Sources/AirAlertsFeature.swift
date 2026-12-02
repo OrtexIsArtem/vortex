@@ -274,9 +274,9 @@ struct AirAlertsFeature: Sendable {
         state.sources = SourceSwitch(startedAt: elapsedTime())
         state.now = now
         return .merge(
+          // The tree and the map: siren.pp.ua is asked once they are read (`.loaded`).
           load(state),
           readToken(state),
-          .send(.pollPrimary),
           // A siren.pp.ua that never answers is stale 30 s after the start, as after its last good answer.
           after(SourceSwitch.staleAfter + .milliseconds(1), .reread, id: .reread),
           after(regionsDue(state), .refreshRegions, id: .regions),
@@ -301,7 +301,8 @@ struct AirAlertsFeature: Sendable {
       case let .loaded(regions, map):
         state.regions = regions
         state.map = map
-        return .none
+        // The first answer counts only with the tree, which tells what is over the hromada: asked now.
+        return .send(.pollPrimary)
 
       case let .tokenRead(token):
         let used = use(token: token, &state)
@@ -763,9 +764,10 @@ struct AirAlertsFeature: Sendable {
     .cancellable(id: id, cancelInFlight: true)
   }
 
-  /// The region list the last weekly check saved, or else the bundled one, and the map.
+  /// The region list the last weekly check saved, or else the bundled one, and the map; a run that follows another keeps
+  /// those it read.
   private func load(_ state: State) -> Effect<Action> {
-    guard state.regions == nil || state.map == nil else { return .none }
+    if let regions = state.regions, let map = state.map { return .send(.loaded(regions, map)) }
     return .run { send in
       let saved = try? await files.read(Self.regionsFile)
       let tree = try saved.flatMap { try? RegionTree(json: $0) } ?? RegionTree.bundled()
