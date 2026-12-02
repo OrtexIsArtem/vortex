@@ -15,6 +15,9 @@ struct Freshness: Equatable, Sendable {
   static let delayedFor = Duration.seconds(180)
   /// The oldest snapshot a source may answer with for live data: siren.pp.ua tells its age in `X-Snapshot-Age`.
   static let oldestLiveSnapshot = Duration.seconds(60)
+  /// How far two answers about one snapshot may disagree on when it was taken: siren.pp.ua's nginx caches its age, which
+  /// can read a few seconds low (Fixtures/README.md).
+  static let sameSnapshotSlack = Duration.seconds(5)
 
   /// When the last good answer came.
   private var answeredAt: Duration?
@@ -33,6 +36,13 @@ struct Freshness: Equatable, Sendable {
   /// The Mac woke from sleep: never live until the next good answer.
   mutating func woke() {
     mayBeLive = false
+  }
+
+  /// Whether an answer at `instant`, from a snapshot `snapshotAge` old, was taken before the data shown, by more than
+  /// the slack: it never replaces it.
+  func isOlder(at instant: Duration, snapshotAge: Duration) -> Bool {
+    guard let answeredAt else { return false }
+    return (answeredAt - self.snapshotAge) - (instant - snapshotAge) > Self.sameSnapshotSlack
   }
 
   func reading(at now: Duration) -> Reading {

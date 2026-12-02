@@ -221,11 +221,11 @@ struct PollingTests {
     let shown = store.state.snapshot
     #expect(shown == Fixture.siren)
 
-    // 34 s after the full answer, three 304s have said it still holds: live.
+    // 34 s after the full answer, three 304s have said it still holds: live, updated as of the last one less its 1 s.
     await harness.pass(34)
     #expect(store.state.snapshot == shown)
     #expect(store.state.reading == .live)
-    #expect(store.state.answeredAt == Harness.start.addingTimeInterval(33))
+    #expect(store.state.updatedAt == Harness.start.addingTimeInterval(32))
     await store.send(.stop)
   }
 

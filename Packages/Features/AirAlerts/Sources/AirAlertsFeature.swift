@@ -96,8 +96,9 @@ struct AirAlertsFeature: Sendable {
     /// Failed requests in a row, which lengthen the wait.
     var primaryFailures = 0
     var fallbackFailures = 0
-    /// When the last good answer came, on the wall clock: "updated 4 s ago".
-    var answeredAt: Date?
+    /// When the data shown was taken, on the wall clock: the last good answer's receipt less its snapshot's age. "Updated
+    /// 4 s ago".
+    var updatedAt: Date?
     /// The time alerts are measured against: how long each has run, and which ran for a day.
     var now = Date.distantPast
     /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
@@ -505,9 +506,9 @@ struct AirAlertsFeature: Sendable {
 
   // MARK: - Answers
 
-  /// siren.pp.ua's answer: a full one or a 304 that tells its snapshot's age is good, the rest count as failures. The next
-  /// request comes 10–12 s later, after a doubled wait for each failure in a row, after a 429's Retry-After, or never
-  /// after a refusal.
+  /// siren.pp.ua's answer: a full one or a 304 that tells its snapshot's age is good, unless that snapshot was taken
+  /// before the one shown; the rest count as failures. The next request comes 10–12 s later, after a doubled wait for
+  /// each failure in a row, after a 429's Retry-After, or never after a refusal.
   private func primaryAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
     let instant = elapsedTime()
     state.now = now
@@ -515,6 +516,8 @@ struct AirAlertsFeature: Sendable {
     var age: Duration?
     var regions: Effect<Action> = .none
     switch outcome {
+    case let .answer(response) where isOlderThanShown(response, at: instant, state):
+      break
     case let .answer(response) where response.status == 200:
       if let snapshot = try? Snapshot(siren: response.body) {
         state.primary = Answer(validator: response.header("ETag"), snapshot: snapshot)
@@ -590,6 +593,13 @@ struct AirAlertsFeature: Sendable {
     return .merge(effects)
   }
 
+  /// Whether siren.pp.ua's answer, in use, tells a snapshot taken before the one shown: it never replaces it. alerts.in.ua
+  /// tells no age, so while it stands in nothing is compared.
+  private func isOlderThanShown(_ response: InternetResponse, at instant: Duration, _ state: State) -> Bool {
+    guard state.source == .primary, let age = Polling.snapshotAge(response) else { return false }
+    return state.freshness.isOlder(at: instant, snapshotAge: age)
+  }
+
   /// siren.pp.ua names a region the tree doesn't know, as after a renumbering: the list is asked for at once, at most
   /// once an hour.
   private func askForRegions(ifUnknownIn snapshot: Snapshot, at instant: Duration, _ state: State) -> Effect<Action> {
@@ -636,7 +646,7 @@ struct AirAlertsFeature: Sendable {
   private func show(_ snapshot: Snapshot, at instant: Duration, snapshotAge: Duration, _ state: inout State) -> Effect<Action> {
     state.snapshot = snapshot
     state.freshness.answered(at: instant, snapshotAge: snapshotAge)
-    state.answeredAt = now
+    state.updatedAt = now.addingTimeInterval(-(snapshotAge / .seconds(1)))
     return .merge(reread(at: instant, &state), news(&state))
   }
 

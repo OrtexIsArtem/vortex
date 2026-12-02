@@ -129,13 +129,13 @@ struct NewsTests {
     await store.send(.stop)
   }
 
-  /// Live and calm; then an answer whose snapshot is 90 s old lists a red alert over the hromada. Late data may start
-  /// an alert: it is posted once, and the notch shows it in red with its time, never "?". Late data never ends it.
+  /// siren.pp.ua lags, its snapshots 90 s old: calm, then the next lists a red alert over the hromada. Late data may
+  /// start an alert: it is posted once, and the notch shows it in red with its time, never "?". Late data never ends it.
   @Test
   func aStartSeenInLateDataIsNews() async {
     let harness = Harness()
     let red = Fixture.siren([("109", "AIR", ["Red"], "2026-12-02T10:16:00Z")])
-    harness.answer(Harness.alerts, Harness.siren(Harness.calm), Harness.siren(red, etag: "\"r\"", age: 90))
+    harness.answer(Harness.alerts, Harness.siren(Harness.calm, age: 90), Harness.siren(red, etag: "\"r\"", age: 90))
     let store = harness.makeStore(watching)
     @Shared(.notchIndicators) var indicators
     await store.send(.start)

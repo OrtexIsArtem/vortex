@@ -12,7 +12,7 @@
 - Delayed, the data up to 3 min old: areas under an alert keep it, "as last known"; the others are unknown, grey and hatched.
 - No data, older or never loaded, as at every start (snapshots are never saved): every area is unknown, every surface says "No data".
 - Age alone sets it, counted on the Mac, sleep included: a failure never ends Live; after a wake, never Live until an answer.
-- siren.pp.ua tells `X-Snapshot-Age` in every answer, 304s too: one without it, or with `X-Cache-Status: STALE`, isn't good.
+- siren.pp.ua tells `X-Snapshot-Age` in every answer, 304s too; one without it, served `STALE`, or over 5 s older than the data shown fails.
 
 ## Sources
 - Asked only while a view on screen, the notch or notifications show the alerts; what fell due meanwhile goes once one does.
@@ -34,7 +34,7 @@
 - A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
 - The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last.
 - An empty list says "No alerts" only in Live; else "Delayed" or "No data".
-- Always at the bottom: the source and how long ago it answered, that this isn't an official warning system, the map's credit.
+- Always at the bottom: the source and how long ago its data was taken, that this isn't an official warning system, the map's credit.
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
 - `airalerts.status`: the hromada's icon, name and status, Small stacked. `airalerts.map`: Wide adds the status, Full raions.
