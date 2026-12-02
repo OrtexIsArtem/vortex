@@ -18,6 +18,7 @@
       fileClient = .qa
       frontWindowClient = .qa
       hotkeyClient = .qa
+      internetClient = .qa
       keyboardLockClient = .qa
       keychainClient = .qa
       launchAtLoginClient = .qa
@@ -201,6 +202,45 @@
       client.reset = { hotkey in QALog.record("hotkeys", "reset", ["name": hotkey.name]) }
       return client
     }()
+  }
+
+  extension InternetClient {
+    /// Never the network: the gate works as live, then the `sim internet` script for the URL answers, its body from the
+    /// run's fixtures folder; without one the request fails as offline. Requests, allows and revokes are logged by
+    /// feature, host and path: never a query or a header.
+    static let qa: InternetClient = {
+      var client = InternetGate().client { feature, request, _ in try answer(feature, request) }
+      let allow = client.allow
+      client.allow = { feature, hosts in
+        let hostList = (hosts ?? []).sorted().joined(separator: " ")
+        QALog.record("internet", hosts == nil ? "revoke" : "allow", ["feature": feature, "hosts": hostList])
+        await allow(feature, hosts)
+      }
+      return client
+    }()
+
+    private static func answer(_ feature: FeatureID, _ request: InternetRequest) throws -> InternetResponse {
+      let url = request.url.absoluteString
+      let script = simulation.internetScripts.filter { url.hasPrefix($0.url) }.max { $0.url.count < $1.url.count }
+      var detail = ["feature": feature, "host": request.url.host() ?? "", "path": request.url.path()]
+      func fail(_ answer: String, _ error: any Error) -> any Error {
+        detail["answer"] = answer
+        QALog.record("internet", "get", detail)
+        return error
+      }
+      guard let script else { throw fail("offline", URLError(.notConnectedToInternet)) }
+      var body = Data()
+      if let file = script.file {
+        guard let data = QAPaths.fixture(file).flatMap({ FileManager.default.contents(atPath: $0.path) }) else {
+          throw fail("no fixture \(file)", URLError(.fileDoesNotExist))
+        }
+        body = data
+      }
+      guard body.count <= request.maxBytes else { throw fail("too large", InternetRefusal.tooLarge) }
+      detail["answer"] = "\(script.status)"
+      QALog.record("internet", "get", detail)
+      return InternetResponse(status: script.status, headers: script.headers, body: body)
+    }
   }
 
   extension KeyboardLockClient {
@@ -390,7 +430,8 @@
 
   extension SystemClient {
     /// The theme as in the app, which touches only this process; the language from the launch arguments, a new one
-    /// kept for the next relaunch; relaunch and quit through QA, after the reply.
+    /// kept for the next relaunch; relaunch and quit through QA, after the reply; sleep and wake only by `sim sleep` and
+    /// `sim wake`.
     static let qa: SystemClient = {
       let live = SystemClient.liveValue
       var client = SystemClient()
@@ -409,6 +450,7 @@
       }
       // Logged, never run: no helper outlives a run to open Vortex.
       client.reopenAfterQuit = { QALog.record("system", "reopenAfterQuit") }
+      client.powerEvents = { QASystem.shared.powerEvents() }
       return client
     }()
   }

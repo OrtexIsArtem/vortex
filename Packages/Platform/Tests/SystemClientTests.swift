@@ -1,7 +1,28 @@
+import AppKit
 import Foundation
 import Testing
 
 @testable import VortexPlatform
+
+/// Sleep and wake as macOS tells them, through NSWorkspace's notifications: here posted inside this test process only.
+struct PowerEventsTests {
+  @Test
+  func powerEventsFollowMacOSSleepAndWake() async {
+    let events = SystemClient.liveValue.powerEvents()
+    let received = Task {
+      var all: [PowerEvent] = []
+      for await event in events {
+        all.append(event)
+        if all.count == 2 { break }
+      }
+      return all
+    }
+    let center = NSWorkspace.shared.notificationCenter
+    center.post(name: NSWorkspace.willSleepNotification, object: nil)
+    center.post(name: NSWorkspace.didWakeNotification, object: nil)
+    #expect(await received.value == [.willSleep, .didWake])
+  }
+}
 
 struct RelaunchTests {
   @Test

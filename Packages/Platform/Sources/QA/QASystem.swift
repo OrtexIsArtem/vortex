@@ -160,23 +160,64 @@
       return listeners.count
     }
 
+    // MARK: - Sleep and wake
+
+    private let powerListeners = LockIsolated<[UUID: AsyncStream<PowerEvent>.Continuation]>([:])
+
+    /// The Mac going to sleep and waking: only as `sim sleep` and `sim wake` say.
+    func powerEvents() -> AsyncStream<PowerEvent> {
+      AsyncStream { continuation in
+        let id = UUID()
+        powerListeners.withValue { $0[id] = continuation }
+        continuation.onTermination = { _ in QASystem.shared.powerListeners.withValue { $0[id] = nil } }
+      }
+    }
+
+    func power(_ event: PowerEvent) -> Int {
+      let listeners = powerListeners.value.values
+      listeners.forEach { $0.yield(event) }
+      QALog.record("system", event == .willSleep ? "sleep" : "wake", ["listeners": "\(listeners.count)"])
+      return listeners.count
+    }
+
     // MARK: - The `sim` command
 
     /// `sim` shows the simulation; `sim set key=value…` changes it; `sim copy text=|link=|file=|image= [concealed=true]
     /// [source=<bundle id>]` copies in another app; `sim press notification=<id> button=<id>` presses a notification's
     /// button; `sim shell match=<text> exit=<code> [stdout=] [stderr=] [delay=<seconds>] [echo=true]` scripts the commands
     /// that contain the text (a delay that reaches the time limit ends it there: exit 143, timed out);
-    /// `sim shell clear` forgets the scripts.
+    /// `sim shell clear` forgets the scripts. `sim internet url=<start> [status=<code>] [file=<fixture>]
+    /// [headers=<Name: value; …>]` scripts the answer to requests whose URL starts so, in place of a script for the same
+    /// start, the body read from the run's fixtures folder at each request; `sim internet clear` forgets them.
+    /// `sim sleep` and `sim wake` put the Mac to sleep and wake it, for whoever listens.
     @MainActor
     func simulate(_ arguments: [String: String]) throws -> Any? {
       var values = arguments
-      let actions = ["set", "copy", "press", "shell"].filter { values[$0] == "" }
-      guard actions.count <= 1 else { throw QAError("sim takes one of set, copy, press or shell") }
+      let actions = ["set", "copy", "press", "shell", "internet", "sleep", "wake"].filter { values[$0] == "" }
+      guard actions.count <= 1 else { throw QAError("sim takes one of set, copy, press, shell, internet, sleep or wake") }
       actions.first.map { values[$0] = nil }
       switch actions.first {
       case nil:
-        guard values.isEmpty else { throw QAError("sim takes set, copy, press or shell") }
+        guard values.isEmpty else { throw QAError("sim takes set, copy, press, shell, internet, sleep or wake") }
         return QAState.json(QASimulation.current.value)
+
+      case "internet":
+        if values["clear"] != nil {
+          QASimulation.update { $0.internetScripts = [] }
+          return nil
+        }
+        let script = try Self.internetScript(from: values)
+        QASimulation.update { simulation in
+          simulation.internetScripts.removeAll { $0.url == script.url }
+          simulation.internetScripts.append(script)
+        }
+        return QAState.json(QASimulation.current.value.internetScripts)
+
+      case "sleep":
+        return ["listeners": power(.willSleep)]
+
+      case "wake":
+        return ["listeners": power(.didWake)]
 
       case "set":
         let changes = values
@@ -251,6 +292,28 @@
         delay: delay ?? 0,
         echo: values["echo"] == "true"
       )
+    }
+
+    static func internetScript(from values: [String: String]) throws -> QASimulation.InternetScript {
+      guard let url = values["url"], url.hasPrefix("https://") else {
+        throw QAError("sim internet needs url=<the start of https URLs> [status=] [file=] [headers=], or clear")
+      }
+      let status = try values["status"].map { text in
+        guard let status = Int(text), (100...599).contains(status) else {
+          throw QAError("status= takes an HTTP status, not \(text)")
+        }
+        return status
+      }
+      if let file = values["file"], QAPaths.fixture(file) == nil {
+        throw QAError("file= takes a file in the run's fixtures folder, by its path there, not \(file)")
+      }
+      var headers: [String: String] = [:]
+      for header in (values["headers"] ?? "").split(separator: ";") {
+        guard let colon = header.firstIndex(of: ":") else { throw QAError("headers= takes Name: value; …, not \(header)") }
+        let name = header[..<colon].trimmingCharacters(in: .whitespaces)
+        headers[name] = header[header.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+      }
+      return QASimulation.InternetScript(url: url, status: status ?? 200, headers: headers, file: values["file"])
     }
 
     // MARK: - Apps in front

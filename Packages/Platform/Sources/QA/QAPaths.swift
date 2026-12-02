@@ -20,6 +20,12 @@
     /// Files a tester puts in for the simulated services: screen.png, the display a capture sees.
     static var fixturesFolder: URL { DataFolder.url.appending(path: "fixtures", directoryHint: .isDirectory) }
 
+    /// A file of the fixtures folder by its path there, as `sim internet file=` names it; nil for a path that leads out.
+    static func fixture(_ path: String) -> URL? {
+      let url = fixturesFolder.appending(path: path)
+      return !path.hasPrefix("/") && isSafe(url, allowed: [fixturesFolder], forbidden: [userFolder]) ? url : nil
+    }
+
     /// Where a QA run may write and read: its own data folder and the temporary folders.
     static var allowedFolders: [URL] {
       [DataFolder.url, FileManager.default.temporaryDirectory, URL(fileURLWithPath: "/tmp", isDirectory: true)]
