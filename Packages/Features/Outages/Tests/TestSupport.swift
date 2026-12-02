@@ -35,7 +35,12 @@ final class Harness {
   let power = AsyncStream.makeStream(of: PowerEvent.self)
   let store: TestStoreOf<OutagesFeature>
 
-  init(region: String = "poltava", queue: String? = "5.1", timeZone: TimeZone = Kyiv.timeZone, schedule: OutageSchedule? = nil) {
+  /// `random` is every number the random generator gives: by default the middle one, so a poll's random minute either
+  /// way is none; 1 is a minute early, `.max` a minute late.
+  init(
+    region: String = "poltava", queue: String? = "5.1", timeZone: TimeZone = Kyiv.timeZone, schedule: OutageSchedule? = nil,
+    random: UInt64 = 1 << 63
+  ) {
     var state = OutagesFeature.State()
     let chosen = Region.all.first { $0.id == region }
     state.$settings.withLock {
@@ -50,7 +55,7 @@ final class Harness {
       $0.continuousClock = clock
       $0.date = DateGenerator { now.value }
       $0.timeZone = timeZone
-      $0.withRandomNumberGenerator = WithRandomNumberGenerator(MiddleGenerator())
+      $0.withRandomNumberGenerator = WithRandomNumberGenerator(FixedGenerator(value: random))
       $0.internetClient.get = { feature, request in
         requests.withValue { $0.append(request) }
         let url = request.url.absoluteString
@@ -125,9 +130,11 @@ final class Harness {
   }
 }
 
-/// A generator whose every number is the middle one: a poll's random minute either way is none.
-struct MiddleGenerator: RandomNumberGenerator {
-  mutating func next() -> UInt64 { 1 << 63 }
+/// A generator whose every number is the same.
+struct FixedGenerator: RandomNumberGenerator {
+  let value: UInt64
+
+  mutating func next() -> UInt64 { value }
 }
 
 let poe = "https://www.poe.pl.ua/customs/"

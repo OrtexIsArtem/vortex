@@ -9,38 +9,51 @@ import VortexPlatform
 /// Rounds over the region's sources: when they run, what they ask, which answer is shown, and what failing shows.
 @MainActor
 struct OutagesRoundTests {
+  /// Nothing is asked before start or after stop, whatever asks for a round; in between, only the chosen region's
+  /// source.
   @Test
   func noRequestBeforeStartAndNoneAfterStop() async throws {
     let harness = Harness()
     try harness.answerPOE()
+    await askForRounds(harness, queue: "5.2")
     await harness.pass(minutes: 60)
     #expect(harness.requests.value.isEmpty)
 
     await harness.start()
-    // Only the chosen region's source, POE's two pages: its answer gives the schedule.
+    // POE's two pages: its answer gives the schedule.
     #expect(harness.requests.value.map(\.url.host) == ["www.poe.pl.ua", "www.poe.pl.ua"])
     #expect(harness.store.state.schedule?.source == .poe)
 
     await harness.store.send(.stop)
     let count = harness.requests.value.count
+    await askForRounds(harness, queue: "5.1")
     await harness.pass(minutes: 3 * 60)
     #expect(harness.requests.value.count == count)
   }
 
-  @Test
-  func pollsEvery15MinutesWithJitterAndAfterWake() async throws {
-    let harness = Harness()
+  /// Everything that asks for a round: the tab showing, a refresh, a new queue and a wake.
+  private func askForRounds(_ harness: Harness, queue: String) async {
+    await harness.store.send(.tabShown)
+    await harness.store.send(.tabHidden)
+    await harness.store.send(.refresh)
+    await harness.store.send(.queueChosen(queue))
+    await harness.store.send(.powerChanged(.didWake))
+  }
+
+  /// A round every 15 minutes, a minute either way at random: 14 minutes on with the generator's least number (1: 0
+  /// makes the standard library ask again for ever), 16 with its greatest. Asleep, nothing is asked; a wake asks once
+  /// the network is back, 3 s later.
+  @Test(arguments: [(UInt64(1), 14), (UInt64.max, 16)])
+  func pollsEvery15MinutesWithJitterAndAfterWake(random: UInt64, minutes: Int) async throws {
+    let harness = Harness(random: random)
     try harness.answerPOE()
     await harness.start()
+    await harness.pass(minutes: minutes - 1)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 1)
-    await harness.pass(minutes: 14)
-    #expect(harness.requests(to: poe + "dynamicgpv").count == 1)
-    // 15 minutes and the generator's random minute either way, here none.
     await harness.pass(minutes: 1)
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
 
-    // Asleep, nothing is asked; a wake asks once the network is back, 3 s later.
     harness.power.continuation.yield(.willSleep)
     await harness.store.receive(\.powerChanged)
     await harness.pass(minutes: 40)

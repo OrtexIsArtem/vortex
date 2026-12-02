@@ -3,6 +3,9 @@
 Real answers of each source, recorded with `curl` on 2026-12-02 between 12:19 and 12:24 Kyiv time, each kept whole.
 `recorded` in TestSupport.swift is that moment. Where a source takes a queue, the first one was asked for.
 
+POE, Prykarpattia, ZTOE, Mykolaiv and OE_OUTAGE_DATA have no second answer, of "no schedule" or emergency outages: none
+of them showed one when the fixtures were recorded. Record one when a source does.
+
 | File | Recorded from | What it shows |
 | --- | --- | --- |
 | yasno-dnipro-301.json | https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/3/dsos/301/planned-outages | DTEK Dnipro's 18 queues: today's schedule, tomorrow `WaitingForSchedule` |
