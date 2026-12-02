@@ -1,6 +1,38 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@, Kyiv time" : {
+      "comment" : "The notification's queue, on a Mac outside Kyiv's time: Queue 5.1, Kyiv time",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, за київським часом"
+          }
+        }
+      }
+    },
+    "10 minutes before the power goes off, by the schedule." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "За 10 хвилин до відключення за графіком."
+          }
+        }
+      }
+    },
+    "a schedule doesn't confirm there's power" : {
+      "comment" : "outage-data-ua's credit",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "графік не підтверджує наявності світла"
+          }
+        }
+      }
+    },
     "CEK" : {
       "comment" : "A distribution operator in Dnipropetrovsk Oblast",
       "localizations" : {
@@ -8,6 +40,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ЦЕК"
+          }
+        }
+      }
+    },
+    "Checks your region's schedule every 15 minutes." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перевіряє графік вашого регіону кожні 15 хвилин."
           }
         }
       }
@@ -142,6 +184,16 @@
         }
       }
     },
+    "Couldn't update" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося оновити"
+          }
+        }
+      }
+    },
     "Dnipropetrovsk Oblast" : {
       "localizations" : {
         "uk" : {
@@ -220,6 +272,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дізнатися чергу за адресою…"
+          }
+        }
+      }
+    },
+    "For Ukraine" : {
+      "comment" : "The catalog's badge",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для України"
           }
         }
       }
@@ -326,6 +389,17 @@
         }
       }
     },
+    "Kyiv time" : {
+      "comment" : "After the date, or in the widget: the times are Kyiv's",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "за київським часом"
+          }
+        }
+      }
+    },
     "Lviv Oblast" : {
       "localizations" : {
         "uk" : {
@@ -388,6 +462,17 @@
         }
       }
     },
+    "No power from %@ to %@" : {
+      "comment" : "The notification 10 minutes before an outage",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла не буде з %@ до %@"
+          }
+        }
+      }
+    },
     "No schedule" : {
       "comment" : "A half-hour or period the schedule doesn't cover",
       "localizations" : {
@@ -420,6 +505,16 @@
         }
       }
     },
+    "Notify before an outage" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сповіщати перед відключенням"
+          }
+        }
+      }
+    },
     "Now" : {
       "comment" : "The widget on Home: its name in Home's editor, and the current period's title",
       "localizations" : {
@@ -437,6 +532,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Одеська область"
+          }
+        }
+      }
+    },
+    "only for Chernivtsi Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише для Чернівецької області"
+          }
+        }
+      }
+    },
+    "only for Ivano-Frankivsk Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише для Івано-Франківської області"
+          }
+        }
+      }
+    },
+    "only for Kyiv and Dnipropetrovsk Oblast" : {
+      "comment" : "When the feature reaches a host",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише для Києва та Дніпропетровської області"
+          }
+        }
+      }
+    },
+    "only for Mykolaiv Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише для Миколаївської області"
+          }
+        }
+      }
+    },
+    "only for Poltava Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише для Полтавської області"
+          }
+        }
+      }
+    },
+    "only for Rivne Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише для Рівненської області"
+          }
+        }
+      }
+    },
+    "only for Zhytomyr Oblast" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише для Житомирської області"
           }
         }
       }
@@ -547,12 +713,12 @@
         }
       }
     },
-    "Power outage schedules for your queue" : {
+    "Power outage schedules in Ukraine, for your queue" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Графіки відключень світла для вашої черги"
+            "value" : "Графіки відключень світла в Україні для вашої черги"
           }
         }
       }
@@ -619,6 +785,17 @@
         }
       }
     },
+    "report errors at" : {
+      "comment" : "OE_OUTAGE_DATA's credit, before its chat",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "про помилки пишіть у"
+          }
+        }
+      }
+    },
     "Rivne Oblast" : {
       "localizations" : {
         "uk" : {
@@ -649,6 +826,48 @@
         }
       }
     },
+    "Schedules come from open sources and may be inaccurate or out of date. The official schedule is on" : {
+      "comment" : "Followed by the operator's site, as a link",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графіки з відкритих джерел і можуть бути неточними або застарілими. Офіційний графік — на"
+          }
+        }
+      }
+    },
+    "Show in the notch" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показувати у вирізі"
+          }
+        }
+      }
+    },
+    "Source:" : {
+      "comment" : "Under the schedule, before the source's name",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Джерело:"
+          }
+        }
+      }
+    },
+    "Tells you 10 minutes before the power goes off." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попереджає за 10 хвилин до відключення світла."
+          }
+        }
+      }
+    },
     "Ternopil Oblast" : {
       "localizations" : {
         "uk" : {
@@ -669,6 +888,17 @@
         }
       }
     },
+    "the open mirrors of the schedules, for most regions" : {
+      "comment" : "When the feature reaches a host",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "відкриті дзеркала графіків, для більшості регіонів"
+          }
+        }
+      }
+    },
     "Today" : {
       "localizations" : {
         "uk" : {
@@ -679,12 +909,12 @@
         }
       }
     },
-    "Today's and tomorrow's schedule for your region and queue." : {
+    "Today's and tomorrow's schedule for your region and queue, half-hour by half-hour, with the time to the next change. From the operators' own pages and open mirrors of them; the notch and a notification can warn you 10 minutes before an outage." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Графік на сьогодні й завтра для вашого регіону та черги."
+            "value" : "Графік на сьогодні й завтра для вашого регіону та черги, по пів години, з часом до наступної зміни. З власних сторінок операторів і відкритих дзеркал їхніх графіків; виріз і сповіщення можуть попередити за 10 хвилин до відключення."
           }
         }
       }
@@ -705,6 +935,79 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Графік на завтра ще не опубліковано"
+          }
+        }
+      }
+    },
+    "until %@" : {
+      "comment" : "The notch while the power is off: until 17:00",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "до %@"
+          }
+        }
+      }
+    },
+    "until %@ Kyiv time" : {
+      "comment" : "The notch while the power is off, on a Mac outside Kyiv's time",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "до %@ за київським часом"
+          }
+        }
+      }
+    },
+    "Updated %@ ago" : {
+      "comment" : "How long ago: 5 min, 2 h",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновлено %@ тому"
+          }
+        }
+      }
+    },
+    "Updated just now" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновлено щойно"
+          }
+        }
+      }
+    },
+    "Updating…" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновлюється…"
+          }
+        }
+      }
+    },
+    "While the schedule says the power is off, until when. The notch flashes 10 minutes before an outage." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поки за графіком світла немає — до котрої. За 10 хвилин до відключення виріз блимне."
+          }
+        }
+      }
+    },
+    "Your region and queue, and the last schedule each source gave." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваш регіон і чергу та останній графік від кожного джерела."
           }
         }
       }

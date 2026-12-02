@@ -57,7 +57,7 @@ struct OutagesView: View {
           ScheduleFooter(store: store)
         }
       }
-      .padding(.top, 14)
+      .padding(.top, 10)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     .padding(.leading, 10)
@@ -103,7 +103,7 @@ private struct DayView: View {
     let isToday = store.shownDay == .today
     let date = isToday ? KyivDay(store.now) : KyivDay(store.now).next
     let day = store.shownSchedule?.day(date)
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 10) {
       VStack(alignment: .leading, spacing: 2) {
         Group {
           if store.readsKyivTime {
@@ -240,7 +240,7 @@ private struct ScheduleFooter: View {
     case .outageDataUA:
       credit + Text(verbatim: ", ") + Text("a schedule doesn't confirm there's power", bundle: .module)
     case .oeOutageData:
-      credit + Text(verbatim: ", ") + Text("errors to", bundle: .module) + Text(verbatim: " ")
+      credit + Text(verbatim: ", ") + Text("report errors at", bundle: .module) + Text(verbatim: " ")
         + link("t.me/OUTAGE_CHAT", URL(string: "https://t.me/OUTAGE_CHAT")!)
     case .svitlobot:
       credit + Text(verbatim: " (CC BY 4.0)")

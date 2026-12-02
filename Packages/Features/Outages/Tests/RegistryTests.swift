@@ -4,12 +4,6 @@ import Testing
 @testable import FeatureOutages
 
 struct RegistryTests {
-  /// The hosts spec C declares: no source may reach another.
-  static let declaredHosts: Set<String> = [
-    "app.yasno.ua", "raw.githubusercontent.com", "www.poe.pl.ua", "be-svitlo.oe.if.ua", "www.ztoe.com.ua",
-    "www.roe.vsei.ua", "oblenergo.cv.ua", "off.energy.mk.ua",
-  ]
-
   @Test
   func registryHas18RegionsEachWithASourceAndAKnownQueueScheme() {
     #expect(Region.all.count == 18)
@@ -25,19 +19,30 @@ struct RegistryTests {
     }
   }
 
-  @Test
-  func everyRequestGoesToADeclaredHostOverHTTPS() {
+  /// The feature declares spec C's 8 hosts, each one a source reaches, and no source reaches another.
+  @Test @MainActor
+  func everyRequestGoesToADeclaredHostOverHTTPS() throws {
+    let declared = Set(try #require(OutagesModule.internetAccess).hosts.map(\.name))
+    #expect(
+      declared == [
+        "app.yasno.ua", "raw.githubusercontent.com", "www.poe.pl.ua", "be-svitlo.oe.if.ua", "www.ztoe.com.ua",
+        "www.roe.vsei.ua", "oblenergo.cv.ua", "off.energy.mk.ua",
+      ]
+    )
+    var reached: Set<String> = []
     for chosen in Region.all.flatMap(\.operators) {
       for source in chosen.sources {
         for queue in chosen.queues.queues {
           let requests = source.requests(queue: queue)
           #expect(!requests.isEmpty, "\(source) \(queue)")
           for request in requests {
-            #expect(request.scheme == "https" && Self.declaredHosts.contains(request.host() ?? ""), "\(request)")
+            #expect(request.scheme == "https" && declared.contains(request.host() ?? ""), "\(request)")
+            reached.insert(request.host() ?? "")
           }
         }
       }
     }
+    #expect(reached == declared)
   }
 
   @Test

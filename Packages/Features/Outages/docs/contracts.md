@@ -1,13 +1,17 @@
 # Contracts
 
 ## Provides
-- `OutagesModule`: id `outages`, title "Power Outages", symbol `bolt`, `makeTab()`, `makeSettings()`, `makeHomeWidgets()`.
+- `OutagesModule`: id `outages`, title "Power Outages", symbol `bolt`, Beta, "For Ukraine"; in Features/Registry after Keys.
+- `internetAccess`: the 8 hosts below, each with when it's reached, and "Checks your region's schedule every 15 minutes".
 - Home widget `outages.now` ("Now") on the grid: Small first, then Medium and Wide.
-- Not in Features/Registry yet.
+- The notch indicator, priority 5, while its switch is on; the notification `outages.off`.
+- An optional need: notifications, asked for only as their switch turns on.
 
 ## Uses
-- VortexCore: `FeatureModule`, `HomeWidget`, the design system (`SegmentedPicker`, `SettingsRow`, `.quietCapsule`).
-- VortexPlatform: `FileClient.open` for the operator's page in the browser.
+- VortexCore: `FeatureModule`, `InternetAccess`, `HomeWidget`, `NotchIndicator`, `PermissionNeed`, the design system.
+- VortexPlatform: `InternetClient.get` for every request, under the feature's id; `FileClient` for the saved answers
+  and for the pages opened in the browser; `NotificationClient.post`; `PermissionPage.open`; `SystemClient.powerEvents`
+  and `relaunch`; `PermissionsClient.refresh`. QA: `QA`, `QAPermissions`, `sim internet`, `sim sleep`, `sim wake`.
 
 ## Sources (Registry/)
 - Each region's operators, each with its schedule page, its "find your queue" page, its numbering and its sources in order.

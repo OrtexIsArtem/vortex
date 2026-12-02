@@ -69,6 +69,7 @@ struct OutagesFeatureTests {
     #expect(state.queue == "5.1")
   }
 
+  /// "Find your queue" and the links under the schedule open in the browser.
   @Test
   func findYourQueueOpensTheOperatorsPage() async {
     let opened = LockIsolated<[URL]>([])
@@ -83,16 +84,36 @@ struct OutagesFeatureTests {
         $0.operatorID = "chernivtsioblenergo"
       }
     }
-    await store.send(.queueLookupTapped)
-    #expect(opened.value == [URL(string: "https://oblenergo.cv.ua/shutdowns-search/")!])
+    let lookup = URL(string: "https://oblenergo.cv.ua/shutdowns-search/")!
+    #expect(store.state.chosenOperator?.queueLookup == lookup)
+    await store.send(.linkTapped(lookup))
+    #expect(opened.value == [lookup])
+  }
+
+  /// The warnings are off at first; turning notifications on asks for them on the shell's page, as long as macOS hasn't
+  /// granted them.
+  @Test
+  func turningNotificationsOnAsksForThemOnlyWhenNotGranted() async {
+    let harness = Harness()
+    #expect(!harness.store.state.settings.showsInNotch && !harness.store.state.settings.notifies)
+    await harness.store.send(.notificationsToggled(true))
+    #expect(harness.store.state.settings.notifies)
+    #expect(harness.permissionPages.value == [.notifications])
+    await harness.store.send(.notificationsToggled(false))
+    @Shared(.permissionStatuses) var statuses
+    $statuses.withLock { $0[.notifications] = .granted }
+    await harness.store.send(.notificationsToggled(true))
+    #expect(harness.permissionPages.value == [.notifications])
   }
 
   @Test
   func brokenSettingsKeysAreNotChosen() throws {
-    let settings = try JSONDecoder().decode(OutagesSettings.self, from: Data(#"{"region": 5, "operator": "poltavaoblenergo"}"#.utf8))
+    let json = #"{"region": 5, "operator": "poltavaoblenergo", "showsInNotch": "yes"}"#
+    let settings = try JSONDecoder().decode(OutagesSettings.self, from: Data(json.utf8))
     #expect(settings.region == nil)
     #expect(settings.operatorID == "poltavaoblenergo")
     #expect(settings.queue == nil)
+    #expect(!settings.showsInNotch && !settings.notifies)
   }
 
   /// The widget follows Home's rules: at most two widgets, each with one to three sizes, ids that start with the

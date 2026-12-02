@@ -17,7 +17,7 @@ struct ScheduleGrid: View {
   }
 
   private func column(hours: Range<Int>) -> some View {
-    VStack(spacing: 3) {
+    VStack(spacing: 2) {
       ForEach(hours, id: \.self) { hour in
         let isCurrent = currentSlot.map { $0 / 2 == hour } ?? false
         let time = String(format: "%02ld:00", hour)
