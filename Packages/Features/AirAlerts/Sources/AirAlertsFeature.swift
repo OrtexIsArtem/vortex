@@ -646,12 +646,12 @@ struct AirAlertsFeature: Sendable {
     return after(wait, .reread, id: .reread)
   }
 
-  /// The hromada's news, never by duration: an alarm in the notch and a notification when a region over it newly
-  /// carries an air alert, or the source's level over it rises from yellow to red; a green flash and a notification
-  /// when none covers it any more. Each only when an alert under a day old is involved, so a day passing and a source's
-  /// other start time are no news. A start may come from late data, an end only from live data. The first answer only
-  /// tells what is seen; late data, and the first answer after a switch of source, only add to it, and that one weighs
-  /// presence alone: a switch ends nothing.
+  /// The hromada's news, never by duration: an alarm in the notch and a notification, at the level its card shows,
+  /// when a region over it newly carries an air alert, or the source's level over it rises from yellow to red; a green
+  /// flash and a notification when none covers it any more. Each only when an alert under a day old is involved, so a
+  /// day passing and a source's other start time are no news. A start may come from late data, an end only from live
+  /// data. The first answer only tells what is seen; late data, and the first answer after a switch of source, only
+  /// add to it, and that one weighs presence alone: a switch ends nothing.
   private func news(_ state: inout State) -> Effect<Action> {
     guard state.reading != .noData, let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot
     else { return .none }
@@ -664,21 +664,21 @@ struct AirAlertsFeature: Sendable {
     state.seen = state.reading == .live && !switched ? current : seen.union(current)
     state.switchedSource = false
     let now = state.now
-    /// The strongest level among alerts under a day old; nil without one.
-    func fresh(_ alerts: Set<Alert>) -> AirLevel? {
-      alerts.compactMap { $0.airLevel(at: now) }.filter { $0 != .longRunning }.max()
+    /// Whether an alert under a day old is among them.
+    func hasFresh(_ alerts: Set<Alert>) -> Bool {
+      alerts.contains { !$0.isLongRunning(at: now) }
     }
     // What is new: an alert on a region that carried none, or a red one over a yellow level, except on a switch's first
     // answer.
     let carried = Set(seen.map(\.region))
     let wasYellow = !seen.isEmpty && !seen.contains { $0.level == .red }
     let new = current.filter { !carried.contains($0.region) || (wasYellow && !switched && $0.level == .red) }
-    if let level = fresh(new) {
+    if hasFresh(new), let level = state.hromadaStatus?.air.level {
       state.alarms += 1
       state.alarmLevel = level
       return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
     }
-    if state.seen?.isEmpty == true, fresh(seen) != nil {
+    if state.seen?.isEmpty == true, hasFresh(seen) {
       state.alarmLevel = nil
       state.endFlashes += 1
       return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)

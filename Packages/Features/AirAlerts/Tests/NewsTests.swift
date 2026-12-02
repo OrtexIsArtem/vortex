@@ -71,6 +71,29 @@ struct NewsTests {
     await store.send(.stop)
   }
 
+  /// A red alert stands on Poltava oblast; then Poltava raion declares a yellow one. The start carries the level the
+  /// hromada's card shows, red, not the yellow that arrived.
+  @Test
+  func aStartCarriesTheLevelTheCardShows() async {
+    let harness = Harness()
+    let oblast = ("19", "AIR", ["Red"] as [String]?, "2026-12-02T10:10:00Z")
+    let raion = ("109", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:05Z")
+    harness.answer(Harness.alerts, Harness.siren(Fixture.siren([oblast])), Harness.siren(Fixture.siren([oblast, raion]), etag: "\"b\""))
+    let store = harness.makeStore(watching)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(harness.posted.value.isEmpty)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.contains(AirLevel.red.name) == true)
+    #expect(store.state.alarmLevel == .red)
+    #expect(indicators[AirAlertsFeature.id]?.flashColor == AirLevel.red.colorValue)
+    await store.send(.stop)
+  }
+
   /// Live and calm; then an answer whose snapshot is 90 s old lists a red alert over the hromada. Late data may start
   /// an alert: it is posted once, and the notch shows it in red with its time, never "?". Late data never ends it.
   @Test
