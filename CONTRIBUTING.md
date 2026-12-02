@@ -33,7 +33,7 @@ For daily use, run `make install` instead of a debug session. A debug session en
 | `make build` | compile the app without signing, into `build/`, under a bundle id of its own |
 | `make install` | build a release, put it in /Applications and open it |
 | `make test` | run the package tests |
-| `make check` | no network code outside Secrets, and no processes outside Platform's command and system clients |
+| `make check` | network code only in Platform's internet client and Keys' MCP server, and processes only in Platform's command and system clients |
 | `make hooks` | run `make check` and the tests before every push |
 | `make install-cli` | link the `vortex` command (`vortex shelf add <files>`) into /opt/homebrew/bin |
 
@@ -43,7 +43,7 @@ For daily use, run `make install` instead of a debug session. A debug session en
 | App | App/ | the entry point: starts the shell |
 | VortexShell | Packages/Shell | the notch window, menu bar icon, sidebar, settings, onboarding, the utilities dock and the window covers |
 | VortexCore | Packages/Core | contracts between the shell and features (including the permissions they need), notch indicators, the database, the design system |
-| VortexPlatform | Packages/Platform | system clients:<br>• hotkeys, pasteboard, files, Quick Look<br>• screen capture, text recognition<br>• keychain, commands in the user's shell<br>• permissions, login item, QA mode |
+| VortexPlatform | Packages/Platform | system clients:<br>• hotkeys, pasteboard, files, Quick Look<br>• screen capture, text recognition<br>• keychain, commands in the user's shell<br>• the internet, sleep and wake<br>• permissions, login item, QA mode |
 | FeatureRegistry | Packages/Features/Registry | the features the app ships, in sidebar order |
 | FeatureHome | Packages/Features/Home | Home: lays out the widgets the features hand over |
 | FeatureTimer | Packages/Features/Timer | one timer at a time, with the countdown in the notch |
@@ -76,14 +76,24 @@ Read the module's README first. When a change contradicts a line in these docs, 
    - a feature's tables go in the shared database, named `<id>_…`, with migrations `<id>.v1`, `<id>.v2`…; a test in the feature proves it (`migrator.names()`, see `_Template`), as Erase Data finds them by the id;
    - its settings go in `<id>.json`, its files in its folder (`dataFolder`);
    - whatever it keeps elsewhere (keychain items, its own shortcuts) its `eraseData()` deletes.
-10. Network code lives only in Features/Secrets, and processes start only in Platform's `CommandClient` and `SystemClient`. `make check` fails the build otherwise.
+10. A feature reaches the internet only through Platform's `InternetClient`, and only the hosts it declares (see "A feature that goes online"); the only other network code is Keys' MCP server, on this Mac's loopback. Processes start only in Platform's `CommandClient` and `SystemClient`. `make check` fails the build otherwise.
 
 ## The catalog
 Users add features from the catalog; a feature that isn't added runs no code. Describe yours in its module:
 - `summary` (one line for its card), `details` (two to four lines for its page), `author` (a name or a GitHub handle), `keeps` (what it stores, in one line), `dataFolder`, `eraseNote` if erasing does more than delete its data, `hasOnboardingStep` if it has a setup page.
-- `isRecommended` puts it on a fresh install and marks it "Recommended": only the maintainer sets it. `isBeta` marks it "Beta".
+- `isRecommended` puts it on a fresh install and marks it "Recommended": only the maintainer sets it. `isBeta` marks it "Beta". `regionLabel`, for a feature made for one country, is a short label from its own bundle, as "For Ukraine", which the card and the page show beside Beta.
+- `internetAccess`, for a feature that goes online: see "A feature that goes online".
 - Media: a 5–10 s HEVC video of the feature at work and a still, in `Sources/Resources/Catalog`, set in `preview`; the interface in them is in English. `make check` keeps each feature's media under 1.5 MB.
 - Pausing a feature for a release: set `suspension` with the reason the catalog shows; it stays in the build and in users' lists but doesn't run. A feature that doesn't compile is left out of the build instead: remove its name from `features` in `Packages/Package.swift` and its line from `Features/Registry`, and keep its folder.
+
+## A feature that goes online
+Vortex goes online only for features you add that say so, and only to the hosts they list. A feature that needs the internet:
+- **Declares it** in `internetAccess`: every host, exact and in lowercase ("siren.pp.ua"), a note for one it reaches only sometimes, and what it does there and how often. The catalog shows this before Add, and such a feature is never recommended, so only the user adds it. `make check` fails a feature that uses `internetClient` without declaring it.
+- **Goes through `internetClient`, with its own id:** `get(Self.id, InternetRequest(url:headers:maxBytes:))`. The shell allows the declared hosts just before `setEnabled(true)` and takes them back just after `setEnabled(false)`, which cancels requests in flight. Everything else is refused (`InternetRefusal`): another host, http, another port, user info in the URL, a redirect elsewhere, a body over `maxBytes`. Every HTTP status comes back as a response: a 304 or a 429 is the feature's to read.
+- **Asks for what everyone gets**, as the whole country's alerts or the whole schedule file, and picks the user's part on the Mac: a request never carries the user's town, address or anything personal.
+- **Ships no key.** One the user brings goes in the keychain (`KeychainClient`), is read once per start, never in a loop, and travels only in a header; `eraseData()` deletes it.
+- **Asks gently:** conditional requests (`If-None-Match`, `If-Modified-Since`), a longer wait after each error, `Retry-After` honoured, and nothing while the Mac sleeps (`SystemClient.powerEvents()`).
+- **Never goes online in a test:** tests substitute `internetClient`, whose test value fails any request a test doesn't expect, and QA runs answer from `sim internet` scripts (App/docs/README.md).
 
 ## Make a utility
 A utility does one clear thing and needs no screen of its own, as Screen Text (the text in a frame on the screen) and Keyboard Cleaning do. It has no tab: its button lives in Home's utilities dock, and a user who doesn't want it removes it with one switch in the catalog's Utilities section. Make one when your idea is an action, not a place to look at; make a feature (above) when it needs a tab.
