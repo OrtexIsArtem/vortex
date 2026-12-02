@@ -4,8 +4,8 @@ import Foundation
 enum Source: Hashable, Sendable {
   /// YASNO's public schedule of one region and operator (DSO).
   case yasno(region: Int, dso: Int)
-  /// A file of github.com/uapowerguardkit/outage-data-ua, in DTEK's format. In `dnipro`, CEK's queues are "GPV1001.1"….
-  case outageDataUA(file: String, keyPrefix: String = "GPV")
+  /// A file of github.com/uapowerguardkit/outage-data-ua, in DTEK's format.
+  case outageDataUA(file: String)
   /// A file of github.com/yaroslav2901/OE_OUTAGE_DATA, in DTEK's format.
   case oeOutageData(file: String)
   /// Poltavaoblenergo's page of every sub-queue, and its regimes in force.
@@ -29,7 +29,7 @@ enum Source: Hashable, Sendable {
     switch self {
     case let .yasno(region, dso):
       addresses = ["https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/\(region)/dsos/\(dso)/planned-outages"]
-    case let .outageDataUA(file, _):
+    case let .outageDataUA(file):
       addresses = ["https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/\(file).json"]
     case let .oeOutageData(file):
       addresses = ["https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/\(file).json"]
@@ -62,8 +62,7 @@ enum Source: Hashable, Sendable {
     guard answers.count == requests(queue: queue).count else { throw ScheduleError.unreadable("\(answers.count) answers") }
     let reading = switch self {
     case .yasno: try YASNOParser.reading(answers[0], queue: queue)
-    case let .outageDataUA(_, keyPrefix): try DTEKParser.reading(answers[0], queue: queue, key: keyPrefix + queue)
-    case .oeOutageData: try DTEKParser.reading(answers[0], queue: queue, key: "GPV" + queue)
+    case .outageDataUA, .oeOutageData: try DTEKParser.reading(answers[0], queue: queue)
     case .poe: try POEParser.reading(page: answers[0], regimes: answers[1], queue: queue, now: now)
     case .prykarpattia: try PrykarpattiaParser.reading(answers[0], queue: queue)
     case .ztoe: try ZTOEParser.reading(answers[0], queue: queue)

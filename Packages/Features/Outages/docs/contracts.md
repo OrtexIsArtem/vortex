@@ -11,9 +11,10 @@
 
 ## Sources (Registry/)
 - Each region's operators, each with its schedule page, its "find your queue" page, its numbering and its sources in order.
-- The sources and their order are spec C's: YASNO, then outage-data-ua, for Kyiv and Dnipropetrovsk Oblast.
+- Kyiv and DTEK Dnipro: YASNO, then outage-data-ua. CEK: YASNO, then Svitlobot (outage-data-ua has no CEK queues).
 - Kyiv Oblast and Odesa: outage-data-ua, then Svitlobot.
-- Poltava, Ivano-Frankivsk, Zhytomyr, Rivne: the operator's own page or API, then OE_OUTAGE_DATA, then Svitlobot.
+- Poltava: POE, then Svitlobot. OE_OUTAGE_DATA reads POE's switching half-hour after an outage as on, so it's left out.
+- Ivano-Frankivsk, Zhytomyr, Rivne: the operator's own page or API, then OE_OUTAGE_DATA, then Svitlobot.
 - Chernivtsi and Mykolaiv: the operator's own page or API only.
 - Lviv, Cherkasy, Chernihiv, Kharkiv, Khmelnytskyi, Ternopil, Zakarpattia, Zaporizhzhia: OE_OUTAGE_DATA, then Svitlobot.
 - Every request goes to one of 8 hosts over https: app.yasno.ua, raw.githubusercontent.com, www.poe.pl.ua,

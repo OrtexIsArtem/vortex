@@ -68,7 +68,8 @@ extension Region {
         id: "cek", name: localized("CEK"),
         schedulePage: "https://cek.dp.ua/index.php/cpojivaham/vidkliuchennia.html",
         queueLookup: "https://cek.dp.ua/index.php/cpojivaham/pobutovi-spozhyvachi/viznachennya-chergy.html",
-        queues: .halves(6), sources: [.yasno(region: 3, dso: 303), .outageDataUA(file: "dnipro", keyPrefix: "GPV100")]
+        // outage-data-ua's dnipro.json has no CEK queues.
+        queues: .halves(6), sources: [.yasno(region: 3, dso: 303), .svitlobot(region: "dnipro_cek")]
       ),
     ]),
     Region(id: "odesa", name: localized("Odesa Oblast"), operators: [
@@ -83,7 +84,8 @@ extension Region {
         id: "poltavaoblenergo", name: localized("Poltavaoblenergo"),
         schedulePage: "https://www.poe.pl.ua/disconnection/power-outages/",
         queueLookup: "https://www.poe.pl.ua/disconnection/poshuk-vidkliuchennia-za-osobovym-rakhunkom/",
-        queues: .halves(6), sources: [.poe, .oeOutageData(file: "Poltavaoblenergo"), .svitlobot(region: "poltava")]
+        // Not OE_OUTAGE_DATA: it reads POE's switching half-hour after an outage as on. Svitlobot reads it as off.
+        queues: .halves(6), sources: [.poe, .svitlobot(region: "poltava")]
       ),
     ]),
     Region(id: "ivano-frankivsk", name: localized("Ivano-Frankivsk Oblast"), operators: [

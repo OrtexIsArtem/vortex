@@ -1,14 +1,14 @@
 import Foundation
 
 /// DTEK's format, which the mirrors outage-data-ua and OE_OUTAGE_DATA copy: each day under the Unix time of its Kyiv
-/// midnight, each queue under its key ("GPV5.1") as hours "1"…"24", each a word for the hour or one half of it.
-/// outage-data-ua adds the operator's emergency notice (`attention`).
+/// midnight, each queue under "GPV" and its name ("GPV5.1") as hours "1"…"24", each a word for the hour or one half of
+/// it. outage-data-ua adds the operator's emergency notice (`attention`).
 enum DTEKParser {
-  static func reading(_ data: Data, queue: String, key: String) throws -> Reading {
+  static func reading(_ data: Data, queue: String) throws -> Reading {
     let file = try decode(File.self, from: data)
     let days = try file.fact.data.map { midnight, queues in
       guard let seconds = TimeInterval(midnight) else { throw ScheduleError.unreadable("a day \(midnight)") }
-      guard let hours = queues[key] else { throw ScheduleError.unknownQueue(queue) }
+      guard let hours = queues["GPV" + queue] else { throw ScheduleError.unknownQueue(queue) }
       return ScheduleDay(KyivDay(Date(timeIntervalSince1970: seconds)), .published, slots: try slots(hours))
     }
     let notice = file.attention?.text?.trimmingCharacters(in: .whitespacesAndNewlines)

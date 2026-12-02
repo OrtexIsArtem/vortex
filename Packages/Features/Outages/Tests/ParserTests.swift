@@ -37,7 +37,8 @@ struct ParserTests {
   }
 
   /// The mirror writes POE's "off, then switching" hour as "msecond", on then maybe: its 08:00–08:30 is on where POE's
-  /// own table (below) has it off.
+  /// own table (below) has it off. So Poltava doesn't read it (`poltavaReadsPOEThenSvitlobotOnly`); the format is the
+  /// one the other oblenergos' files use.
   @Test
   func oeOutageDataFixtureGivesQueue5_1() throws {
     let schedule = try Source.oeOutageData(file: "Poltavaoblenergo").read([fixture("oe-poltava.json")], queue: "5.1", now: recorded)
