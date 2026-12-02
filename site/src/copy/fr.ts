@@ -35,7 +35,7 @@ export const fr: Copy = {
     eyebrow: 'App gratuite et open\u00a0source pour l’encoche du\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: en.hero.wordmark,
     tagline: 'L’encoche de votre MacBook se met au travail.',
-    lead: 'Un minuteur, l’historique du presse-papiers, une étagère pour vos fichiers, des tâches et du texte tirés de l’écran, et des clés que Claude Code peut utiliser sans les voir. N’ajoutez que ce qui vous sert et disposez Home à votre façon. Un survol suffit, et Vortex ne se connecte que si vous le décidez.',
+    lead: 'Un minuteur, l’historique du presse-papiers, une étagère pour vos fichiers, des tâches et du texte tirés de l’écran, et des clés que Claude Code peut utiliser sans les voir. N’ajoutez que ce qui vous sert et disposez Home à votre façon. Un survol suffit.',
     download: 'Télécharger pour Mac',
     star: 'Mettre une étoile sur GitHub',
     note: (version: string) => `Version ${version} · Gratuit · Licence MIT`,
@@ -196,7 +196,7 @@ export const fr: Copy = {
     ...en.choose,
     title: 'Seulement ce qu’il vous faut.',
     titleQuiet: 'Choisissez vos fonctionnalités, et changez-les quand vous voulez.',
-    body: 'Tout est intégré à Vortex. Ajoutez ce qui vous sert, retirez le reste. Vortex ne se connecte à Internet que pour les fonctions que vous ajoutez et qui l’annoncent, uniquement aux hôtes qu’elles indiquent, et via les commandes que vous autorisez dans Keys.',
+    body: 'Tout est intégré à Vortex. Ajoutez ce qui vous sert, retirez le reste.',
     facts: [
       { label: 'À la configuration', text: 'vous choisissez vos fonctionnalités, les recommandées déjà cochées' },
       { label: 'Plus tard', text: 'ajoutez-en ou retirez-en dans «\u00a0Features\u00a0», la pièce de puzzle de la barre latérale' },
@@ -247,20 +247,20 @@ export const fr: Copy = {
     ],
   },
   privacy: {
-    title: 'En ligne seulement si vous le décidez.',
-    titleQuiet: 'Vortex ne se connecte à Internet que pour les fonctions que vous ajoutez et qui l’annoncent, uniquement aux hôtes qu’elles indiquent, et via les commandes que vous autorisez dans Keys.',
-    body: 'Ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Une fonction qui se connecte indique ses hôtes sur sa page avant que vous l’ajoutiez.',
+    title: 'Fonctionne sans Internet.',
+    titleQuiet: 'Vos données restent sur votre Mac.',
+    body: 'Les fonctions essentielles se passent d’Internet. Ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Une fonction qui a besoin d’Internet, comme Air Alerts, indique où elle se connecte avant que vous l’ajoutiez.',
     facts: [
       { label: 'Vos données', text: en.privacy.facts[0].text },
       { label: 'Vos secrets', text: 'votre trousseau de session' },
       { label: 'Texte reconnu', text: 'sur votre Mac' },
       { label: 'Le seul à l’écoute', text: 'un serveur MCP pour Claude Code, uniquement sur ce Mac, avec jeton' },
-      { label: 'La règle', text: 'la compilation échoue si du code réseau apparaît ailleurs que dans ce serveur et un seul client, qui ne joint que les hôtes des fonctions ajoutées' },
+      { label: 'La règle', text: 'la compilation échoue si du code réseau apparaît ailleurs que dans ce serveur et un seul client' },
       { label: 'Ce site', text: 'aucun cookie, aucune mesure d’audience, aucune requête vers des tiers' },
     ],
     figure: {
       ...en.privacy.figure,
-      label: 'Ni statistiques, ni vérification des mises à jour, ni compte\u00a0: rien de tout cela ne quitte votre Mac. Claude Code joint Vortex sur 127.0.0.1.',
+      label: 'Ni statistiques, ni vérification des mises à jour, ni compte. Claude Code joint Vortex sur 127.0.0.1.',
       mac: 'Votre Mac',
       internet: 'Internet',
       blocked: ['Statistiques', 'Mises à jour', 'Comptes'],
@@ -326,7 +326,7 @@ export const fr: Copy = {
       },
       {
         q: 'Vortex collecte-t-il des données\u202f?',
-        a: 'Non. Il n’y a ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Vortex ne se connecte à Internet que pour les fonctions que vous ajoutez et qui l’annoncent, uniquement aux hôtes qu’elles indiquent, et via les commandes que vous autorisez dans Keys. Vos données restent dans `~/Library/Application Support/Vortex`, et vos secrets dans votre trousseau de session.',
+        a: 'Non. Il n’y a ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Vos données restent dans `~/Library/Application Support/Vortex`, et vos secrets dans votre trousseau de session.',
       },
       {
         q: 'Puis-je désactiver ce dont je n’ai pas besoin\u202f?',
@@ -346,7 +346,7 @@ export const fr: Copy = {
       },
       {
         q: 'En quoi Vortex diffère-t-il de NotchNook, de Boring Notch et des autres apps façon Dynamic Island\u202f?',
-        a: 'Vortex est pensé pour le travail\u00a0: une étagère pour les builds et les fichiers, des tâches et du texte tirés de l’écran, des clés pour Claude Code, un minuteur et l’historique du presse-papiers. Il ne se connecte que si vous le décidez, et il est open source sous licence MIT. Il n’a ni commandes de musique ni calendrier. [Comparez les trois côte à côte](../notchnook-alternative/) (en anglais).',
+        a: 'Vortex est pensé pour le travail\u00a0: une étagère pour les builds et les fichiers, des tâches et du texte tirés de l’écran, des clés pour Claude Code, un minuteur et l’historique du presse-papiers. Il est open source sous licence MIT. Il n’a ni commandes de musique ni calendrier. [Comparez les trois côte à côte](../notchnook-alternative/) (en anglais).',
       },
       {
         q: 'Comment mettre à jour Vortex\u202f?',

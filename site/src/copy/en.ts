@@ -33,7 +33,7 @@ export const en = {
     eyebrow: 'Free, open-source notch app for\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: 'Vortex',
     tagline: "Your MacBook's notch, put to work.",
-    lead: 'A timer, clipboard history, a shelf for files, tasks and text from your screen, and keys Claude Code can use without seeing them. Add only what you need and lay out Home your way. One hover away, and online only when you say so.',
+    lead: 'A timer, clipboard history, a shelf for files, tasks and text from your screen, and keys Claude Code can use without seeing them. Add only what you need and lay out Home your way. One hover away.',
     download: 'Download for Mac',
     star: 'Star on GitHub',
     note: (version: string) => `Version ${version} · Free · MIT license`,
@@ -334,7 +334,7 @@ export const en = {
     title: 'Only what you need.',
     titleQuiet: 'Choose your features, and change them any time.',
     /** The app's own words on its Features page. */
-    body: "Everything is built into Vortex. Add what you need, remove what you don't. Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys.",
+    body: "Everything is built into Vortex. Add what you need, remove what you don't.",
     facts: [
       { label: 'During setup', text: 'you choose your features, with the recommended ones checked' },
       { label: 'Later', text: 'add or remove any of them in Features, the puzzle piece in the sidebar' },
@@ -385,19 +385,19 @@ export const en = {
     ],
   },
   privacy: {
-    title: 'Online only when you say so.',
-    titleQuiet: 'Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys.',
-    body: 'No analytics, no update checks, no accounts. A feature that goes online names its hosts on its page before you add it.',
+    title: 'Works without the internet.',
+    titleQuiet: 'Your data stays on your Mac.',
+    body: 'The core features work without the internet. No analytics, no update checks, no accounts. A feature that needs the internet, such as Air Alerts, shows where it connects before you add it.',
     facts: [
       { label: 'Your data', text: '`~/Library/Application Support/Vortex`' },
       { label: 'Your secrets', text: 'your login keychain' },
       { label: 'Text recognition', text: 'on your Mac' },
       { label: 'The one listener', text: 'an MCP server for Claude Code, on this Mac only, with a token' },
-      { label: 'The rule', text: 'a build check fails if network code appears outside the listener and one client, which reaches only the hosts of features you added' },
+      { label: 'The rule', text: 'a build check fails if network code appears outside the listener and one client' },
       { label: 'This website', text: 'no cookies, no analytics, no third-party requests' },
     ],
     figure: {
-      label: 'No analytics, no update checks, no accounts: none of these leave your Mac. Claude Code reaches Vortex on 127.0.0.1.',
+      label: 'No analytics, no update checks, no accounts. Claude Code reaches Vortex on 127.0.0.1.',
       mac: 'Your Mac',
       internet: 'Internet',
       blocked: ['Analytics', 'Update checks', 'Accounts'],
@@ -478,7 +478,7 @@ export const en = {
       },
       {
         q: 'Does Vortex collect any data?',
-        a: 'No. There are no analytics, no update checks and no accounts. Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys. Your data stays in `~/Library/Application Support/Vortex` and your secrets in your login keychain.',
+        a: 'No. There are no analytics, no update checks and no accounts. Your data stays in `~/Library/Application Support/Vortex` and your secrets in your login keychain.',
       },
       {
         q: "Can I turn off what I don't need?",
@@ -498,7 +498,7 @@ export const en = {
       },
       {
         q: 'How is Vortex different from NotchNook, Boring Notch and other Dynamic Island apps?',
-        a: "Vortex is built around work: a shelf for builds and files, tasks and text from your screen, keys for Claude Code, a timer and clipboard history. It goes online only when you say so, and it's open source under MIT. It has no music controls or calendar. [Compare the three side by side](notchnook-alternative/).",
+        a: "Vortex is built around work: a shelf for builds and files, tasks and text from your screen, keys for Claude Code, a timer and clipboard history. It's open source under MIT. It has no music controls or calendar. [Compare the three side by side](notchnook-alternative/).",
       },
       {
         q: 'How do I update Vortex?',
