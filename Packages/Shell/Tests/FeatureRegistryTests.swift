@@ -122,14 +122,16 @@ struct FeatureRegistryTests {
     )
   }
 
-  /// Only the user adds a feature that goes online: it is never recommended, built in or kept added by a one-time
-  /// migration. Its hosts are as the internet client compares them: plain names in lowercase.
+  /// Only the user adds a feature that goes online, from its catalog page, which shows its hosts: it is never recommended,
+  /// built in or kept added by a one-time migration, and never a utility, which a switch adds without its page. Its
+  /// hosts are as the internet client compares them: plain names in lowercase.
   @Test
   func noFeatureThatGoesOnlineIsRecommendedOrBuiltIn() {
     let migrated = Set(ShellSettings.featureMigrations.map(\.keepsAdded))
     for module in FeatureRegistry.all {
       guard let access = module.internetAccess else { continue }
       #expect(!module.isRecommended && !module.isBuiltIn && !migrated.contains(module.id), "\(module.id)")
+      #expect(module.kind == .feature, "\(module.id) is a utility that goes online")
       #expect(!access.hosts.isEmpty, "\(module.id) declares no host")
       for host in access.hosts {
         let isPlainName = !host.name.isEmpty && host.name == host.name.lowercased()

@@ -300,8 +300,10 @@ struct ShellFeature {
       // Features with their own step, running or not, in sidebar order; only a running one shows its step.
       let stepOrder = orderedFeatures.map(\.id).filter(stepFeatures.contains)
       let running = Set(runningFeatures.map(\.id))
-      // The Features page shows only in an onboarding not done yet; a finished one has nothing to choose there.
-      let choosable = onboarding.progress.completed ? [] : catalogFeatures.filter { $0.suspension == nil }
+      // The Features page shows only in an onboarding not done yet; a finished one has nothing to choose there. A feature
+      // that goes online isn't offered: it is added from its catalog page, which shows the hosts it reaches.
+      let choosable = onboarding.progress.completed
+        ? [] : catalogFeatures.filter { $0.suspension == nil && $0.internetAccess == nil }
       return OnboardingContext(
         catalog: permissionCatalog,
         steps: stepOrder.filter(running.contains),
@@ -698,7 +700,8 @@ struct ShellFeature {
         case let .onboarding(.featureToggled(id)):
           // Added or removed at once, without a trial or a page: before the user's choice nothing runs anyway, and the
           // onboarding then asks only for the chosen features' permissions.
-          guard let feature = state.features.first(where: { $0.id == id }), !feature.isBuiltIn, feature.suspension == nil
+          guard let feature = state.features.first(where: { $0.id == id }), !feature.isBuiltIn, feature.suspension == nil,
+                feature.internetAccess == nil
           else { return .none }
           state.setAdded(id, !state.isAdded(feature))
           return .none

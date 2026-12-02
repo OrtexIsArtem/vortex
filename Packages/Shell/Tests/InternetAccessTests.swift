@@ -97,6 +97,19 @@ struct InternetAccessTests {
     #expect(calls.value.suffix(2) == ["airalerts:false", "allow airalerts: nil"])
   }
 
+  /// The onboarding's Features page never offers a feature that goes online, and its check adds none: the user adds it
+  /// from its catalog page, which shows the hosts it reaches.
+  @Test
+  func theOnboardingNeverOffersAFeatureThatGoesOnline() async {
+    var settings = ShellSettings()
+    settings.settleAddedFeatures(all: [.home, .timer, .alerts], isFreshInstall: true)
+    let state = ShellFeature.State(settings: settings, features: [.home, .timer, .alerts], onboarding: .at(.features))
+    let store = TestStore(initialState: state) { ShellFeature() }
+    #expect(store.state.onboarding.choosable.map(\.id) == ["timer"])
+    await store.send(.onboarding(.featureToggled("airalerts")))
+    #expect(store.state.settings.addedFeatures == ["home", "timer"])
+  }
+
   /// Its page in Settings › Features reads when it last went online, as the page shows.
   @Test
   func itsSettingsPageShowsWhenItLastWentOnline() async {

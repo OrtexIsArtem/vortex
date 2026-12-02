@@ -4,7 +4,7 @@
 
   extension FeatureDescriptor {
     /// A feature that goes online and is made for one country, for the previews of what the shell shows of such a
-    /// feature: in the catalog, on its page, on the onboarding's Features page and in Settings › Features.
+    /// feature: in the catalog, on its page and in Settings › Features.
     static let onlinePreview = FeatureDescriptor(
       id: "weather",
       title: verbatim("Weather"),

@@ -84,8 +84,7 @@ struct FeaturesPage: View {
   }
 }
 
-/// A feature to check or uncheck: its box, symbol, name and line, and what it needs: the permissions the onboarding asks
-/// for, and the internet if it goes online.
+/// A feature to check or uncheck: its box, symbol, name and line, and the permissions it needs, optional ones aside.
 private struct FeatureChoiceRow: View {
   let feature: FeatureDescriptor
   let isChosen: Bool
@@ -148,15 +147,6 @@ private struct FeatureChoiceRow: View {
   }
 
   private var needs: [String] {
-    let permissions = feature.permissionNeeds.filter { !$0.isOptional }.map { String(localized: $0.permission.title) }
-    return permissions + (feature.internetAccess == nil ? [] : [String(localized: "Internet", bundle: .module)])
+    feature.permissionNeeds.filter { !$0.isOptional }.map { String(localized: $0.permission.title) }
   }
 }
-
-#if DEBUG
-  #Preview("A feature that goes online") {
-    FeatureChoiceRow(feature: .onlinePreview, isChosen: false) {}
-      .padding(.horizontal, 40)
-      .frame(width: 560)
-  }
-#endif

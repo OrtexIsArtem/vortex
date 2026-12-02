@@ -8,7 +8,7 @@
 - The permissions Vortex asks for come from the added features and utilities, paused ones and optional needs (`isOptional`, which a feature asks for itself) left out: Accessibility only with keyboard cleaning.
 
 ## The onboarding's Features page
-- Right after Welcome, while the onboarding isn't completed: every feature but Home and the paused ones, then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names what the feature needs: its permissions but the optional ones, and Internet for one that goes online.
+- Right after Welcome, while the onboarding isn't completed: every feature but Home, the paused ones and those that go online, which the user adds from their catalog page, where it shows the hosts; then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names the permissions the feature needs but the optional ones.
 - The footer counts the checked features and names the permissions the next pages ask for; leaving the page with Next, or closing the onboarding, starts the checked ones.
 
 ## The catalog

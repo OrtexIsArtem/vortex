@@ -575,7 +575,7 @@
       }
     },
     "Internet" : {
-      "comment" : "A feature that goes online: its catalog badge, the row among its needs and on its page in Settings › Features, and on the onboarding's Features page",
+      "comment" : "A feature that goes online: its catalog badge, and the row among its needs and on its page in Settings › Features",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
