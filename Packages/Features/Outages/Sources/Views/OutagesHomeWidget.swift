@@ -22,10 +22,6 @@ struct OutagesHomeWidget: View {
           Text(chosenOperator.queues.name(queue))
             .foregroundStyle(VortexColor.tertiaryText)
         }
-        if size != .small, !store.readsKyivTime {
-          Text("Kyiv time", bundle: .module)
-            .foregroundStyle(VortexColor.tertiaryText)
-        }
       }
       .font(.system(size: 12))
       .foregroundStyle(VortexColor.secondaryText)
@@ -57,14 +53,19 @@ struct OutagesHomeWidget: View {
   @ViewBuilder
   private var currentAndNext: some View {
     let periods = store.schedule?.periods(from: store.now) ?? []
+    // Outside Kyiv time, the times say they're Kyiv's on a line above them: Small's header has room only for the name,
+    // and «Графіки відключень» and the queue fill Medium's.
+    let kyivTime = store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module)
     if size == .small {
-      // No room in the header: the times say they're Kyiv's above them.
-      PeriodView(
-        title: store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module), period: periods.first, now: store.now, large: true
-      )
+      PeriodView(title: kyivTime, period: periods.first, now: store.now, large: true)
       Spacer(minLength: 0)
       PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: false)
     } else {
+      if let kyivTime {
+        kyivTime
+          .font(.system(size: 11))
+          .foregroundStyle(VortexColor.tertiaryText)
+      }
       HStack(alignment: .top, spacing: 16) {
         PeriodView(title: Text("Now", bundle: .module), period: periods.first, now: store.now, large: true)
           .frame(maxWidth: .infinity, alignment: .leading)

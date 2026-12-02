@@ -53,7 +53,7 @@
 - A notification `outages.off` 10 minutes before each off, once each, a relaunch included, never before a maybe.
 - Turning notifications on opens their permission page unless macOS already allows them.
 
-## QA
+## QA (a run with `--qa-features outages`; `onboarding press=close` first, so that `notify=on` opens the permission page)
 - `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00 notch=on notify=off`, then per fixture in `fixtures/`:
   `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`; `state` section `outages`.
 - A notice: kyiv-region; a dead queue: dnipropetrovsk 5.1, answers without it; no schedule today: POE's URL, an empty
