@@ -36,13 +36,14 @@ struct ParserTests {
     #expect(schedule.notice?.hasPrefix("За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах") == true)
   }
 
-  /// The mirror writes POE's "off, then switching" hour as "msecond", on then maybe: its 08:00–08:30 is on where POE's
-  /// own table (below) has it off. So Poltava doesn't read it (`poltavaReadsPOEThenSvitlobotOnly`); the format is the
-  /// one the other oblenergos' files use.
+  /// The mirror writes POE's "off, then switching" hour as "msecond", which DTEK's legend reads as on, then maybe:
+  /// 08:00–08:30 would be on where POE's own table (below) has it off. In the mirror's files an m-word is maybe all hour.
+  /// Poltava still reads POE first (`poltavaReadsPOEThenSvitlobotOnly`); the format is the other oblenergos' files'.
   @Test
   func oeOutageDataFixtureGivesQueue5_1() throws {
     let schedule = try Source.oeOutageData(file: "Poltavaoblenergo").read([fixture("oe-poltava.json")], queue: "5.1", now: recorded)
-    #expect(schedule.days[0].slots.pattern == "............XXXX.~......XXXXXX.~....XXXXXX~.....")
+    #expect(schedule.days[0].slots.pattern == "............XXXX~~......XXXXXX~~....XXXXXX~~....")
+    #expect(schedule.state(at: today.time(8 * 60)!) == .maybe)
     #expect(schedule.updated == Kyiv.date(dotted: "01.12.2026 19:21"))
   }
 
@@ -135,14 +136,18 @@ struct ParserTests {
     #expect(schedule.days[1].slots == Array(repeating: .on, count: 48))
   }
 
+  /// DTEK's own legend, in outage-data-ua's files: "mfirst" is maybe for the first half only. In OE_OUTAGE_DATA's, an
+  /// m-word is maybe all hour.
   @Test
   func dtekHalvesAndMaybesMapToSlots() throws {
     let words = ["yes", "no", "first", "second", "maybe", "mfirst", "msecond"] + Array(repeating: "yes", count: 17)
     let hours = words.enumerated().map { #""\#($0.offset + 1)": "\#($0.element)""# }.joined(separator: ", ")
     let midnight = Int(today.start.timeIntervalSince1970)
-    let answer = #"{"fact": {"data": {"\#(midnight)": {"GPV2.1": {\#(hours)}}}, "update": "02.12.2026 08:00"}}"#
-    let schedule = try Source.oeOutageData(file: "Lvivoblenerho").read([Data(answer.utf8)], queue: "2.1", now: recorded)
-    #expect(schedule.days[0].slots.pattern == "..XXX..X~~~..~" + String(repeating: ".", count: 34))
+    let answer = Data(#"{"fact": {"data": {"\#(midnight)": {"GPV2.1": {\#(hours)}}}, "update": "02.12.2026 08:00"}}"#.utf8)
+    let dtek = try Source.outageDataUA(file: "kyiv-region").read([answer], queue: "2.1", now: recorded)
+    #expect(dtek.days[0].slots.pattern == "..XXX..X~~~..~" + String(repeating: ".", count: 34))
+    let oe = try Source.oeOutageData(file: "Lvivoblenerho").read([answer], queue: "2.1", now: recorded)
+    #expect(oe.days[0].slots.pattern == "..XXX..X~~~~~~" + String(repeating: ".", count: 34))
   }
 
   @Test

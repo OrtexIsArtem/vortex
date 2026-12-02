@@ -84,7 +84,8 @@ extension Region {
         id: "poltavaoblenergo", name: localized("Poltavaoblenergo"),
         schedulePage: "https://www.poe.pl.ua/disconnection/power-outages/",
         queueLookup: "https://www.poe.pl.ua/disconnection/poshuk-vidkliuchennia-za-osobovym-rakhunkom/",
-        // Not OE_OUTAGE_DATA: it reads POE's switching half-hour after an outage as on. Svitlobot reads it as off.
+        // Not OE_OUTAGE_DATA: it writes POE's "off, then switching" hour as "msecond", whose off half reads only as maybe.
+        // Svitlobot reads it as off.
         queues: .halves(6), sources: [.poe, .svitlobot(region: "poltava")]
       ),
     ]),

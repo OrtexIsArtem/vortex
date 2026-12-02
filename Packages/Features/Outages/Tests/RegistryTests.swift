@@ -53,8 +53,8 @@ struct RegistryTests {
     #expect(QueueScheme.groups(12).queues == (1...12).map(String.init))
   }
 
-  /// Poltava never reads OE_OUTAGE_DATA, which shows POE's switching half-hour after an outage as on (see
-  /// `oeOutageDataFixtureGivesQueue5_1`); Svitlobot errs the safe way, showing it off.
+  /// Poltava never reads OE_OUTAGE_DATA, which writes POE's "off, then switching" hour as "msecond", so its off half
+  /// reads only as maybe (see `oeOutageDataFixtureGivesQueue5_1`); Svitlobot shows it off.
   @Test
   func poltavaReadsPOEThenSvitlobotOnly() {
     let poltava = Region.all.first { $0.id == "poltava" }?.operators.map(\.sources)

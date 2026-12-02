@@ -95,7 +95,8 @@ enum Source: Hashable, Sendable {
     guard answers.count == requests(queue: queue).count else { throw ScheduleError.unreadable("\(answers.count) answers") }
     let reading = switch self {
     case .yasno: try YASNOParser.reading(answers[0], queue: queue)
-    case .outageDataUA, .oeOutageData: try DTEKParser.reading(answers[0], queue: queue)
+    case .outageDataUA: try DTEKParser.reading(answers[0], queue: queue, maybeAllHour: false)
+    case .oeOutageData: try DTEKParser.reading(answers[0], queue: queue, maybeAllHour: true)
     case .poe: try POEParser.reading(page: answers[0], regimes: answers[1], queue: queue, now: now)
     case .prykarpattia: try PrykarpattiaParser.reading(answers[0], queue: queue)
     case .ztoe: try ZTOEParser.reading(answers[0], queue: queue)

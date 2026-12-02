@@ -25,9 +25,9 @@
 - When the clocks go forward, the skipped hour never comes; when they go back, both passes read the same half-hours.
 - Each half-hour is on (green), off (red), maybe (yellow: switching, or the operator's "may be off") or unknown (grey).
 - A day that is waiting, unknown or under emergency outages is grey all day; one with no outages is on.
-- An answer is shown only if every day has 48 half-hours, no day comes twice and Kyiv's today is there; days other
-  than today and tomorrow are left out. One that fails, or lacks the queue, is rejected and the next source is tried.
-- YASNO: Definite off, NotPlanned on. DTEK's format: first/second off for that half hour, maybe/mfirst/msecond maybe.
+- An answer is shown only with 48 half-hours a day, each day once, and Kyiv's today there; other days are left out.
+- YASNO: Definite off, NotPlanned on. DTEK's format: first/second off and mfirst/msecond maybe for that half; maybe both.
+- In OE_OUTAGE_DATA's files an m-word is maybe all hour, never on: it writes "off, then switching" as msecond.
 - POE's switching half-hour is maybe; its empty page means no schedule today. Chernivtsi's "можливо заживлені" is maybe.
 - Mykolaiv: OFF and SURE_OFF off, PROBABLY_OFF maybe. Svitlobot per hour: 0 on, 1 off, 2 off then on, 3 on then off.
 - The emergency notice is the source's own words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today ("ГАВ з 08:00").
