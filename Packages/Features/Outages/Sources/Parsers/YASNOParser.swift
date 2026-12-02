@@ -33,7 +33,7 @@ enum YASNOParser {
   private static func day(_ day: Day) throws -> ScheduleDay {
     guard let date = KyivDay(iso: day.date) else { throw ScheduleError.unreadable("a date \(day.date)") }
     return switch day.status {
-    case "ScheduleApplies": ScheduleDay(date, .published, slots: try slots(off: outages(day.slots)))
+    case "ScheduleApplies": ScheduleDay(date, .published, slots: try halfHours(day.slots))
     case "WaitingForSchedule": ScheduleDay(date, .waiting)
     case "NoOutages": ScheduleDay(date, .noOutages)
     case "EmergencyShutdowns": ScheduleDay(date, .emergency)
@@ -41,14 +41,12 @@ enum YASNOParser {
     }
   }
 
-  /// The intervals off: the `Definite` ones.
-  private static func outages(_ intervals: [Interval]) throws -> [(start: Int, end: Int)] {
-    try intervals.compactMap { interval in
-      switch interval.type {
-      case "Definite": (interval.start, interval.end)
-      case "NotPlanned": nil
-      default: throw ScheduleError.unreadable("a slot type \(interval.type)")
-      }
+  /// `Definite` off, `NotPlanned` on, and a half-hour neither covers unknown.
+  private static func halfHours(_ intervals: [Interval]) throws -> [SlotState] {
+    if let other = intervals.first(where: { !["Definite", "NotPlanned"].contains($0.type) }) {
+      throw ScheduleError.unreadable("a slot type \(other.type)")
     }
+    let ofType = { (type: String) in intervals.filter { $0.type == type }.map { (start: $0.start, end: $0.end) } }
+    return try slots(off: ofType("Definite"), on: ofType("NotPlanned"))
   }
 }

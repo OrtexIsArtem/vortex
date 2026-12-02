@@ -63,14 +63,17 @@ func interval(_ text: some StringProtocol) throws -> (start: Int, end: Int) {
   return (start, end == 0 || end == 23 * 60 + 59 ? 24 * 60 : end)
 }
 
-/// A day's 48 half-hours: off in the intervals given, on in the rest. Each interval starts and ends on a half-hour.
-func slots(off intervals: [(start: Int, end: Int)]) throws -> [SlotState] {
-  var slots = Array(repeating: SlotState.on, count: ScheduleDay.slotCount)
-  for (start, end) in intervals {
-    guard start % 30 == 0, end % 30 == 0, 0 <= start, start < end, end <= 24 * 60 else {
-      throw ScheduleError.unreadable("an interval of \(start)–\(end) min, not whole half-hours of a day")
+/// A day's 48 half-hours: off in the intervals given, on in the rest; or, when the source lists the intervals `on` too,
+/// on in those and unknown in the rest. Each interval starts and ends on a half-hour.
+func slots(off: [(start: Int, end: Int)], on: [(start: Int, end: Int)]? = nil) throws -> [SlotState] {
+  var slots = Array(repeating: on == nil ? SlotState.on : .unknown, count: ScheduleDay.slotCount)
+  for (intervals, state) in [(on ?? [], SlotState.on), (off, .off)] {
+    for (start, end) in intervals {
+      guard start % 30 == 0, end % 30 == 0, 0 <= start, start < end, end <= 24 * 60 else {
+        throw ScheduleError.unreadable("an interval of \(start)–\(end) min, not whole half-hours of a day")
+      }
+      for slot in start / 30..<end / 30 { slots[slot] = state }
     }
-    for slot in start / 30..<end / 30 { slots[slot] = .off }
   }
   return slots
 }

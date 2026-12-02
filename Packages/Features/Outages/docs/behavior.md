@@ -27,7 +27,7 @@
 - Each half-hour is on (green), off (red), maybe (yellow: switching, or the operator's "may be off") or unknown (grey).
 - A day that is waiting, unknown or under emergency outages is grey all day; one with no outages is on.
 - An answer is shown only with 48 half-hours a day, each day once, and Kyiv's today there; other days are left out.
-- YASNO: Definite off, NotPlanned on. DTEK's format: first/second off and mfirst/msecond maybe for that half; maybe both.
+- YASNO: Definite off, NotPlanned on, a half-hour neither covers unknown. DTEK's format: first/second off and mfirst/msecond maybe for that half; maybe both.
 - In OE_OUTAGE_DATA's files an m-word is maybe all hour, never on: it writes "off, then switching" as msecond.
 - POE's switching half-hour is maybe; its empty page means no schedule today. Chernivtsi's "можливо заживлені" is maybe.
 - Mykolaiv: OFF and SURE_OFF off, PROBABLY_OFF maybe; a day without the queue's rows is unknown; another queue's id

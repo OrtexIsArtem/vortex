@@ -172,6 +172,18 @@ struct ParserTests {
 
   /// DTEK's own legend, in outage-data-ua's files: "mfirst" is maybe for the first half only. In OE_OUTAGE_DATA's, an
   /// m-word is maybe all hour.
+  /// A half-hour no interval covers says nothing: unknown, never on.
+  @Test
+  func yasnoUncoveredHalfHourIsUnknown() throws {
+    let answer = """
+      {"1.1": {"today": {"slots": [{"start": 0, "end": 60, "type": "NotPlanned"}, {"start": 90, "end": 1440, "type": "Definite"}],
+      "date": "2026-12-02T00:00:00+02:00", "status": "ScheduleApplies"},
+      "tomorrow": {"slots": [], "date": "2026-12-03T00:00:00+02:00", "status": "WaitingForSchedule"}}}
+      """
+    let schedule = try Source.yasno(region: 3, dso: 301).read([Data(answer.utf8)], queue: "1.1", now: recorded)
+    #expect(schedule.days[0].slots.pattern == "..?" + String(repeating: "X", count: 45))
+  }
+
   @Test
   func dtekHalvesAndMaybesMapToSlots() throws {
     let words = ["yes", "no", "first", "second", "maybe", "mfirst", "msecond"] + Array(repeating: "yes", count: 17)
