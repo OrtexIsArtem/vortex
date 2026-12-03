@@ -20,8 +20,7 @@
 - A schedule unconfirmed for an hour stays, with its age; «Не вдалося оновити» under it and as the widget's title.
 
 ## A schedule
-- Kyiv wall-clock time: half-hour i of a day is minutes 30·i to 30·i + 30 after Kyiv midnight.
-- When the clocks go forward, the skipped hour never comes; when they go back, both passes read the same half-hours.
+- Kyiv wall-clock time: half-hour i is minutes 30·i to 30·i + 30 after midnight; DST skips an hour or reads one twice.
 - Each half-hour is on (green), off (red), maybe (yellow: switching, or the operator's "may be off") or unknown (grey).
 - A day that is waiting, unknown or under emergency outages is grey all day; one with no outages is on.
 - An answer is shown only with 48 half-hours a day, each day once, and Kyiv's today there; other days are left out.
@@ -33,10 +32,10 @@
 - The notice, on its own day only, is the source's words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today with
   its note; when POE's regimes fail, its table shows without one. It means emergency outages if POE's, or if a clause
   of `attention` names екстрені/аварійні відключення or ГАВ, not called off. Tab and widget say so; Small drops Next for it.
-- The next change: while on, the first half-hour off, maybe or unknown; while off or maybe, the first on or unknown.
+- Yellow counts as on in every "when"; yellow by a change adds a possible time at its far end: on 16:30, possibly 17:00.
 
 ## The tab and Home
-- Today or Tomorrow, the menus, the day's date, then today "Power on in 2:02" in the current state's colour.
+- Today or Tomorrow, the menus, the date, then today the half-hour's dot, "Power on in 0:59", quiet "or 1:29" if ahead.
 - No schedule for today: "No schedule for today"; tomorrow not out: "Tomorrow's schedule isn't out yet"; emergency
   outages: "Emergency outages instead of the schedule"; none fetched yet: "Updating…" or «Не вдалося оновити».
 - Then the notice, and 24 hour rows in three columns, split into half-hours, the current hour outlined.
@@ -45,16 +44,17 @@
   the disclaimer with the operator's schedule page.
 - Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow". On a Mac that reads
   another time, the date line, the widget and the notch say so. The clock ticks each minute, the tab shown or not.
-- Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also today's half-hours.
-  Without them it says why, in the tab's words: "Updating…", «Не вдалося оновити», emergency outages, the queue gone.
+- Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also 12 hour bars.
+  Without them it says why, in the tab's words. Its header counts down, "Queue 5.1 · outage in 3:50", else the name.
+- An on period notes its yellow: "possibly from 17:00", "possibly until 12:30", both, or "possible outage 14:00–14:30".
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.
-- A notification `outages.off` 10 minutes before each off, once each, a relaunch included, never before a maybe.
-- Turning notifications on opens their permission page unless macOS already allows them.
+- A notification `outages.off` 10 minutes before each off, once each, a relaunch included.
+- While possible outages show, both come 10 minutes before the yellow just before an off: "…, possibly from 12:30".
 
 ## QA (a run with `--qa-features outages`; `onboarding press=close` first, so that `notify=on` opens the permission page)
-- `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00 notch=on notify=off`, then per fixture in `fixtures/`:
-  `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`; `state` section `outages`.
+- `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00 notch=on notify=off possible=on`, then per fixture in
+  `fixtures/`: `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`; `state`'s `outages`.
 - An emergency notice: kyiv-region; a dead queue: dnipropetrovsk 5.1, answers without it; no schedule today: POE's
   URL, an empty file; a DST day: a Svitlobot file for 2026-03-29 with `now=2026-03-29T05:00:00+03:00`.

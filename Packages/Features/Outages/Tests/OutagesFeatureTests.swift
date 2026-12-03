@@ -126,13 +126,75 @@ struct OutagesFeatureTests {
 
   @Test
   func brokenSettingsKeysAreNotChosen() throws {
-    let json = #"{"region": 5, "operator": "poltavaoblenergo", "showsInNotch": "yes", "warnedOutage": "soon"}"#
+    let json = #"{"region": 5, "operator": "poltavaoblenergo", "showsPossibleOutages": "no", "showsInNotch": "yes", "warnedOutage": "soon"}"#
     let settings = try JSONDecoder().decode(OutagesSettings.self, from: Data(json.utf8))
     #expect(settings.region == nil)
     #expect(settings.operatorID == "poltavaoblenergo")
     #expect(settings.queue == nil)
+    #expect(settings.showsPossibleOutages)
     #expect(!settings.showsInNotch && !settings.notifies)
     #expect(settings.warnedOutage == nil)
+  }
+
+  /// Possible outages show at first, in a file saved before the switch came too; turned off, they stay off.
+  @Test
+  func possibleOutagesShowAtFirstAndTheSwitchSavesTheChoice() async throws {
+    #expect(OutagesSettings().showsPossibleOutages)
+    let older = #"{"region": "poltava", "operator": "poltavaoblenergo", "queue": "5.1", "showsInNotch": true}"#
+    #expect(try JSONDecoder().decode(OutagesSettings.self, from: Data(older.utf8)).showsPossibleOutages)
+
+    let store = TestStore(initialState: OutagesFeature.State()) {
+      OutagesFeature()
+    }
+    await store.send(.possibleOutagesToggled(false)) {
+      $0.$settings.withLock { $0.showsPossibleOutages = false }
+    }
+    let saved = try JSONEncoder().encode(store.state.settings)
+    #expect(try !JSONDecoder().decode(OutagesSettings.self, from: saved).showsPossibleOutages)
+  }
+
+  /// The widget's header counts down to the next change, on or off, only while there's one to count to; otherwise it
+  /// names the feature, or says it couldn't update, as before.
+  @Test
+  func widgetsHeaderCountsDownOnlyToAKnownChange() throws {
+    let today = KyivDay(recorded)
+    // Poltava's 5.1 at 12:20: off till 15:30, the yellow after it.
+    let published = [ScheduleDay(today, .published, slots: [SlotState](pattern: "............XXXXX~......XXXXXXX~....XXXXXX~....."))]
+    #expect(try state(days: published).headerChange?.period.state == .on)
+    #expect(try state(days: published).headerChange?.period.start == today.start + 31 * Kyiv.halfHour)
+
+    // Updating, and a round that failed with no schedule.
+    var noSchedule = try state(days: nil)
+    #expect(noSchedule.headerChange == nil)
+    noSchedule.lastRound = .failed
+    #expect(noSchedule.headerChange == nil)
+    // A schedule no round has confirmed for an hour: the header says it couldn't update.
+    var stale = try state(days: published)
+    stale.lastRound = .failed
+    stale.now = recorded + OutagesFeature.staleAge + 60
+    #expect(stale.keepsStaleSchedule && stale.headerChange == nil)
+    // No known next change: on to the schedule's end, or emergency outages, unknown all day.
+    #expect(try state(days: [ScheduleDay(today, .noOutages)]).headerChange == nil)
+    #expect(try state(days: [ScheduleDay(today, .emergency)]).headerChange == nil)
+    // No queue, one the operator doesn't have, and one no source has any more.
+    #expect(try state(queue: nil, days: nil).headerChange == nil)
+    #expect(try state(queue: "7.1", days: published).headerChange == nil)
+    var gone = try state(days: published)
+    gone.lastRound = .queueGone
+    #expect(gone.headerChange == nil)
+  }
+
+  /// Poltava's `queue`, at 12:20 on 2 December, with a schedule of `days`, on settings of its own.
+  func state(queue: String? = "5.1", days: [ScheduleDay]?) throws -> OutagesFeature.State {
+    var settings = OutagesSettings()
+    settings.region = "poltava"
+    settings.operatorID = "poltavaoblenergo"
+    settings.queue = queue
+    var state = OutagesFeature.State()
+    state.$settings = Shared(value: settings)
+    state.now = recorded
+    state.schedule = try days.map { try OutageSchedule(Reading(days: $0), queue: queue ?? "5.1", source: .poe, fetched: recorded) }
+    return state
   }
 
   /// The widget follows Home's rules: at most two widgets, each with one to three sizes, ids that start with the

@@ -2,8 +2,8 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// Power Outages in Settings › Features: the region, its operator and the queue, and the warnings before an outage, in
-/// the notch and as a notification, both off at first.
+/// Power Outages in Settings › Features: the region, its operator and the queue, whether possible outages show, on at
+/// first, and the warnings before an outage, in the notch and as a notification, both off at first.
 struct OutagesSettingsView: View {
   let store: StoreOf<OutagesFeature>
 
@@ -30,6 +30,11 @@ struct OutagesSettingsView: View {
           QueueMenu(store: store)
         }
       }
+      SettingsRow(
+        title: Text("Show possible outages", bundle: .module),
+        caption: Text("When it's off, the yellow half-hours, when there may be no power, count as power on everywhere.", bundle: .module),
+        isOn: Binding(get: { store.settings.showsPossibleOutages }, set: { store.send(.possibleOutagesToggled($0)) })
+      )
       SettingsRow(
         title: Text("Show in the notch", bundle: .module),
         caption: Text("While the schedule says the power is off, until when. The notch flashes 10 minutes before an outage.", bundle: .module),

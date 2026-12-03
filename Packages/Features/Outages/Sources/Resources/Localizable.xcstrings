@@ -506,6 +506,17 @@
         }
       }
     },
+    "No power from %@ to %@, possibly from %@" : {
+      "comment" : "The notification before an outage the yellow may bring forward: 13:00, 16:00, then 12:30",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла не буде з %@ до %@, можливо вже з %@"
+          }
+        }
+      }
+    },
     "No schedule" : {
       "comment" : "A half-hour or period the schedule doesn't cover",
       "localizations" : {
@@ -671,6 +682,39 @@
         }
       }
     },
+    "or %@" : {
+      "comment" : "The tab's headline, after the time to the next change: when it may come instead, as the yellow allows, 1:29",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "або %@"
+          }
+        }
+      }
+    },
+    "outage in %@" : {
+      "comment" : "Home widget's header, after the queue: hours and minutes until the next outage, 3:50",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "відключення через %@"
+          }
+        }
+      }
+    },
+    "Outage in %@" : {
+      "comment" : "Home widget's header on Small, which has no room for the queue: until the next outage, 0:50",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнуть через %@"
+          }
+        }
+      }
+    },
     "Poltava Oblast" : {
       "localizations" : {
         "uk" : {
@@ -691,6 +735,72 @@
         }
       }
     },
+    "possible outage %@–%@" : {
+      "comment" : "Home widget, under a period with power with a possible outage inside it: 14:00, 14:30",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "можливе відключення %@–%@"
+          }
+        }
+      }
+    },
+    "possibly from %@" : {
+      "comment" : "Home widget, under a period with power that a possible outage starts: the power may come only then, 17:00",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "можливо з %@"
+          }
+        }
+      }
+    },
+    "possibly from %@ until %@" : {
+      "comment" : "Home widget, under a period with power that possible outages start and end: 17:00, 20:00",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "можливо з %@ до %@"
+          }
+        }
+      }
+    },
+    "possibly until %@" : {
+      "comment" : "Home widget, under a period with power that a possible outage ends: the power may go off from then, 12:30",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "можливо до %@"
+          }
+        }
+      }
+    },
+    "power back in %@" : {
+      "comment" : "Home widget's header, after the queue: hours and minutes until the power comes back, 0:59",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "світло через %@"
+          }
+        }
+      }
+    },
+    "Power back in %@" : {
+      "comment" : "Home widget's header on Small, which has no room for the queue: until the power comes back, 0:59",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світло через %@"
+          }
+        }
+      }
+    },
     "Power may be off" : {
       "comment" : "A half-hour or period of the schedule: switching, or the operator's maybe",
       "localizations" : {
@@ -698,17 +808,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Світла може не бути"
-          }
-        }
-      }
-    },
-    "Power may go off in %@" : {
-      "comment" : "Hours and minutes to the next change, 0:40",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Світла може не бути через %@"
           }
         }
       }
@@ -880,6 +979,17 @@
         }
       }
     },
+    "Show possible outages" : {
+      "comment" : "A switch in the settings: the yellow half-hours, when the power may be off",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показувати можливі відключення"
+          }
+        }
+      }
+    },
     "Source:" : {
       "comment" : "Under the schedule, before the source's name",
       "localizations" : {
@@ -1021,6 +1131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оновлюється…"
+          }
+        }
+      }
+    },
+    "When it's off, the yellow half-hours, when there may be no power, count as power on everywhere." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Якщо вимкнути, жовті пів години, коли світла може не бути, всюди рахуються як світло."
           }
         }
       }

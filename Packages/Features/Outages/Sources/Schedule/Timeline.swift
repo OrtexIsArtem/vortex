@@ -1,10 +1,44 @@
 import Foundation
 
-/// A stretch of real time in one state: half-hours in a row that read the same.
+/// A stretch of real time in one state: half-hours in a row that read the same, the yellow, a possible outage, as on.
 struct Period: Equatable, Sendable {
+  /// On, off or unknown: never maybe, which counts as on.
   let state: SlotState
   let start: Date
-  let end: Date
+  var end: Date
+  /// The yellow in an on period, in order: half-hours in a row when the power may be off.
+  var possibleOutages: [DateInterval] = []
+
+  /// The yellow at an on period's start, short of its end: the power comes possibly as late as the yellow's end.
+  var lateStart: Date? {
+    guard let first = possibleOutages.first, first.start == start, first.end < end else { return nil }
+    return first.end
+  }
+
+  /// The yellow at an on period's end, short of its start: the power goes possibly as early as the yellow's start.
+  var earlyEnd: Date? {
+    guard let last = possibleOutages.last, last.end == end, last.start > start else { return nil }
+    return last.start
+  }
+}
+
+/// A change of the power by the schedule: the period it begins and, when the yellow touches it, when it may come
+/// instead, the yellow's other edge: power on possibly as late as its end, off possibly as early as its start.
+struct Change: Equatable, Sendable {
+  let period: Period
+  let possibly: Date?
+}
+
+extension Change {
+  /// The change from `before` to `period`, which begins as `before` ends.
+  init(to period: Period, from before: Period) {
+    self.period = period
+    possibly = switch period.state {
+    case .on: period.lateStart
+    case .off: before.earlyEnd
+    case .maybe, .unknown: nil
+    }
+  }
 }
 
 extension OutageSchedule {
@@ -13,34 +47,43 @@ extension OutageSchedule {
     day(KyivDay(date))?.slots[Kyiv.slot(of: date)] ?? .unknown
   }
 
-  /// The periods in real time from the one `date` falls in to the end of the schedule's last day: empty when the
-  /// schedule doesn't have `date`'s day.
+  /// The periods in real time from the one `date` falls in to the end of the schedule's last day, the yellow in the on
+  /// periods: empty when the schedule doesn't have `date`'s day.
   func periods(from date: Date) -> [Period] {
     var periods: [Period] = []
     var day = KyivDay(date)
     while let schedule = self.day(day) {
       for (start, slot) in Kyiv.halfHours(of: day) {
-        let state = schedule.slots[slot]
-        let end = start + Kyiv.halfHour
-        if let last = periods.last, last.state == state {
-          periods[periods.count - 1] = Period(state: state, start: last.start, end: end)
-        } else {
-          periods.append(Period(state: state, start: start, end: end))
+        let isPossibleOutage = schedule.slots[slot] == .maybe
+        let state = isPossibleOutage ? .on : schedule.slots[slot]
+        if periods.last?.state != state {
+          periods.append(Period(state: state, start: start, end: start))
         }
+        periods[periods.count - 1].append(DateInterval(start: start, duration: Kyiv.halfHour), isPossibleOutage: isPossibleOutage)
       }
       day = day.next
     }
     return Array(periods.drop { $0.end <= date })
   }
 
-  /// The power's next change after `date`, as the period it begins: while on, the first off, maybe or unknown; while
-  /// off or maybe, the first on or unknown. Past the schedule's last day is unknown, with no end. Nil while the state
-  /// is unknown.
-  func nextChange(after date: Date) -> Period? {
+  /// The power's next change after `date`: while on, to off or unknown; while off, to on or unknown. Past the
+  /// schedule's last day is unknown, with no end. Nil while the state is unknown.
+  func nextChange(after date: Date) -> Change? {
     let periods = periods(from: date)
     guard let now = periods.first, now.state != .unknown else { return nil }
-    let ends: Set<SlotState> = now.state == .on ? [.off, .maybe, .unknown] : [.on, .unknown]
-    return periods.dropFirst().first { ends.contains($0.state) }
-      ?? Period(state: .unknown, start: periods[periods.count - 1].end, end: .distantFuture)
+    return Change(to: periods.dropFirst().first ?? Period(state: .unknown, start: now.end, end: .distantFuture), from: now)
+  }
+}
+
+extension Period {
+  /// Takes in the half-hour that follows it, the yellow or not.
+  fileprivate mutating func append(_ halfHour: DateInterval, isPossibleOutage: Bool) {
+    end = halfHour.end
+    guard isPossibleOutage else { return }
+    if possibleOutages.last?.end == halfHour.start {
+      possibleOutages[possibleOutages.count - 1].end = halfHour.end
+    } else {
+      possibleOutages.append(halfHour)
+    }
   }
 }

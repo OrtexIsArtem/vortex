@@ -120,13 +120,14 @@ private struct DayView: View {
         NoticeView(notice: notice)
       }
       ScheduleGrid(
-        slots: day?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
+        slots: (day?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount)).map(store.state.shown),
         currentSlot: isToday ? Kyiv.slot(of: store.now) : nil
       )
     }
   }
 
-  /// Today, the time to the next change; on a day without a schedule to draw, why.
+  /// Today, the time to the next change, by the current half-hour's colour, the yellow's too; on a day without a schedule
+  /// to draw, why.
   @ViewBuilder
   private func headline(_ date: KyivDay, isToday: Bool) -> some View {
     switch store.state.headline(date) {
@@ -134,9 +135,10 @@ private struct DayView: View {
       if isToday, let schedule = store.schedule {
         HStack(spacing: 8) {
           Circle()
-            .fill(schedule.state(at: store.now).color)
+            .fill(store.state.shown(schedule.state(at: store.now)).color)
             .frame(width: 10, height: 10)
-          schedule.nextChange(after: store.now)?.changeText(from: store.now) ?? SlotState.unknown.label
+          schedule.nextChange(after: store.now)?.text(from: store.now, showsPossibly: store.settings.showsPossibleOutages)
+            ?? SlotState.unknown.label
         }
       } else {
         Text("Schedule published", bundle: .module)

@@ -93,25 +93,59 @@ struct OutagesWarningTests {
     await relaunched.store.send(.stop)
   }
 
-  /// A maybe right after power on gets no warning; the outage after it does, once.
+  /// The yellow before an outage may bring it forward: while possible outages show, the warning comes ten minutes before
+  /// the yellow and says it may start then; once, the outage's own ten minutes included.
   @Test
-  func aMaybeBeforeAnOutageWarnsOnlyOfTheOutage() async throws {
+  func aYellowBeforeAnOutageWarnsBeforeItWhilePossibleOutagesShow() async throws {
+    let harness = try await yellowBeforeAnOutage(showsPossibleOutages: true)
+    @Shared(.notchIndicators) var indicators
+    // 12:50, ten minutes before the yellow: the outage, 13:30 to 15:00, possibly from 13:00.
+    await harness.pass(minutes: 30)
+    #expect(harness.posted.value.count == 1)
+    let posted = try #require(harness.posted.value.first)
+    #expect(posted.contains("13:30") && posted.contains("15:00") && posted.contains("13:00"))
+    #expect(indicators[OutagesFeature.id]?.flash == 1)
+    // 13:20, ten minutes before the outage: warned of already.
+    await harness.pass(minutes: 30)
+    #expect(harness.posted.value.count == 1)
+    #expect(indicators[OutagesFeature.id]?.flash == 1)
+    await harness.store.send(.stop)
+  }
+
+  /// Hidden, the yellow is power on: the warning comes ten minutes before the outage, as before any other.
+  @Test
+  func aYellowBeforeAnOutageWarnsOfTheOutageWhilePossibleOutagesAreHidden() async throws {
+    let harness = try await yellowBeforeAnOutage(showsPossibleOutages: false)
+    @Shared(.notchIndicators) var indicators
+    // 12:50: nothing. 13:20: the outage, 13:30 to 15:00, without the yellow's 13:00.
+    await harness.pass(minutes: 30)
+    #expect(harness.posted.value.isEmpty)
+    #expect(indicators[OutagesFeature.id]?.flash == 0)
+    await harness.pass(minutes: 30)
+    #expect(harness.posted.value.count == 1)
+    let posted = try #require(harness.posted.value.first)
+    #expect(posted.contains("13:30") && posted.contains("15:00") && !posted.contains("13:00"))
+    #expect(indicators[OutagesFeature.id]?.flash == 1)
+    await harness.store.send(.stop)
+  }
+
+  /// Started at 12:20 with both warnings on, on a schedule that is on to 13:00, the yellow till 13:30, then off till
+  /// 15:00.
+  func yellowBeforeAnOutage(showsPossibleOutages: Bool) async throws -> Harness {
     let today = KyivDay(recorded)
-    // On to 13:00, maybe 13:00–13:30, off 13:30–15:00.
     let slots = [SlotState](pattern: String(repeating: ".", count: 26) + "~XXX" + String(repeating: ".", count: 18))
     let schedule = try OutageSchedule(
       Reading(days: [ScheduleDay(today, .published, slots: slots)]), queue: "5.1", source: .poe, fetched: recorded
     )
     let harness = Harness(schedule: schedule)
-    harness.store.state.$settings.withLock { $0.notifies = true }
+    harness.store.state.$settings.withLock {
+      $0.showsPossibleOutages = showsPossibleOutages
+      $0.showsInNotch = true
+      $0.notifies = true
+    }
     await harness.store.send(.start)
     await harness.store.receive(\.roundEnded)
-    // 12:50: the maybe is ten minutes off. 13:20: the outage.
-    await harness.pass(minutes: 30)
-    #expect(harness.posted.value.isEmpty)
-    await harness.pass(minutes: 30)
-    #expect(harness.posted.value.count == 1)
-    await harness.store.send(.stop)
+    return harness
   }
 
   /// An end on the next day says so, where "until 04:00" alone would read as today's: the notification and the notch of

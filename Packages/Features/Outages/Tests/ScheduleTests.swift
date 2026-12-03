@@ -82,7 +82,7 @@ struct ScheduleTests {
     // A day the schedule doesn't have is unknown too: past its last day, and a day it never had.
     let published = try schedule([ScheduleDay(today, .published, slots: on)])
     #expect(published.state(at: today.next.start + 3600) == .unknown)
-    #expect(published.nextChange(after: recorded) == Period(state: .unknown, start: today.next.start, end: .distantFuture))
+    #expect(published.nextChange(after: recorded)?.period == Period(state: .unknown, start: today.next.start, end: .distantFuture))
   }
 
   // MARK: Kyiv time
@@ -127,7 +127,7 @@ struct ScheduleTests {
     #expect(schedule.state(at: change - 60) == .on)
     #expect(schedule.state(at: change) == .on)
     #expect(
-      schedule.nextChange(after: change - 15 * 60)
+      schedule.nextChange(after: change - 15 * 60)?.period
         == Period(state: .off, start: change + 2 * Kyiv.halfHour, end: change + 3 * Kyiv.halfHour)
     )
   }
@@ -148,28 +148,137 @@ struct ScheduleTests {
     let schedule = try schedule([ScheduleDay(day, .published, slots: slots)], now: change)
     #expect(schedule.state(at: change - 45 * 60) == .off)
     #expect(schedule.state(at: change + 15 * 60) == .off)
-    #expect(schedule.nextChange(after: change - 45 * 60) == Period(state: .on, start: change + 3600, end: day.next.start))
-    #expect(schedule.nextChange(after: change + 15 * 60) == Period(state: .on, start: change + 3600, end: day.next.start))
+    #expect(schedule.nextChange(after: change - 45 * 60)?.period == Period(state: .on, start: change + 3600, end: day.next.start))
+    #expect(schedule.nextChange(after: change + 15 * 60)?.period == Period(state: .on, start: change + 3600, end: day.next.start))
     #expect(schedule.periods(from: change - 45 * 60).first == Period(state: .off, start: change - 3600, end: change + 3600))
   }
 
   @Test
-  func nextChangeCountsToTheFirstDifferentSlot() throws {
-    let at = { (slot: Int) in today.start + TimeInterval(slot) * Kyiv.halfHour }
-    let slots = [SlotState](pattern: "..XX~..~X?" + String(repeating: ".", count: 38))
-    let schedule = try schedule([ScheduleDay(today, .published, slots: slots)])
-    // On: to the first off or maybe.
-    #expect(schedule.nextChange(after: at(0)) == Period(state: .off, start: at(2), end: at(4)))
-    #expect(schedule.nextChange(after: at(5)) == Period(state: .maybe, start: at(7), end: at(8)))
-    // Off: past the maybe, to the first on.
-    #expect(schedule.nextChange(after: at(2) + 60) == Period(state: .on, start: at(5), end: at(7)))
+  func nextChangeIsTheNextPeriod() throws {
+    let schedule = try schedule("..XX.X?" + String(repeating: ".", count: 41))
+    #expect(schedule.nextChange(after: at(0)) == Change(period: Period(state: .off, start: at(2), end: at(4)), possibly: nil))
+    #expect(schedule.nextChange(after: at(2) + 60)?.period == Period(state: .on, start: at(4), end: at(5)))
     // Off into unknown: the count ends there.
-    #expect(schedule.nextChange(after: at(8)) == Period(state: .unknown, start: at(9), end: at(10)))
+    #expect(schedule.nextChange(after: at(5))?.period == Period(state: .unknown, start: at(6), end: at(7)))
     // Unknown: no count.
-    #expect(schedule.nextChange(after: at(9)) == nil)
+    #expect(schedule.nextChange(after: at(6)) == nil)
     // On to the day's end, without tomorrow: the schedule ends there.
-    #expect(schedule.nextChange(after: at(20)) == Period(state: .unknown, start: today.next.start, end: .distantFuture))
+    #expect(schedule.nextChange(after: at(20))?.period == Period(state: .unknown, start: today.next.start, end: .distantFuture))
     #expect(schedule.periods(from: at(2) + 60).first == Period(state: .off, start: at(2), end: at(4)))
+  }
+
+  // MARK: The yellow
+
+  /// Off, the yellow, on: the power comes as the yellow starts, possibly as late as its end.
+  @Test
+  func theYellowAfterAnOutageMayDelayThePower() throws {
+    let schedule = try schedule("XX~~" + String(repeating: ".", count: 44))
+    #expect(halfHours(schedule.periods(from: at(0))) == ["off 0–2", "on 2–48 ~2–4"])
+    #expect(schedule.nextChange(after: at(1))?.period.start == at(2))
+    #expect(schedule.nextChange(after: at(1))?.possibly == at(4))
+    // In the yellow, the power counts as on, to the day's end.
+    #expect(schedule.state(at: at(3)) == .maybe)
+    #expect(schedule.periods(from: at(3)).first?.state == .on)
+  }
+
+  /// On, the yellow, off: the power goes as the outage starts, possibly as early as the yellow.
+  @Test
+  func theYellowBeforeAnOutageMayBringItForward() throws {
+    let schedule = try schedule("..~XX" + String(repeating: ".", count: 43))
+    #expect(halfHours(schedule.periods(from: at(0))) == ["on 0–3 ~2–3", "off 3–5", "on 5–48"])
+    #expect(schedule.nextChange(after: at(0)) == Change(period: Period(state: .off, start: at(3), end: at(5)), possibly: at(2)))
+    // In the yellow, the outage is still to come; its possible start has passed.
+    #expect(schedule.nextChange(after: at(2) + 60)?.period.start == at(3))
+    #expect(schedule.nextChange(after: at(2) + 60)?.possibly == at(2))
+  }
+
+  /// On, the yellow, on: one period, the yellow inside it touching no change.
+  @Test
+  func theYellowBetweenTwoOnsIsInTheirPeriod() throws {
+    let schedule = try schedule("..~..XX" + String(repeating: ".", count: 41))
+    let periods = schedule.periods(from: at(0))
+    #expect(halfHours(periods) == ["on 0–5 ~2–3", "off 5–7", "on 7–48"])
+    #expect(periods[0].lateStart == nil && periods[0].earlyEnd == nil)
+    #expect(schedule.nextChange(after: at(0)) == Change(period: periods[1], possibly: nil))
+  }
+
+  /// The yellow at both ends of an on period moves both its changes; one that fills a period moves neither.
+  @Test
+  func theYellowAtBothEndsOfAnOnPeriod() throws {
+    let schedule = try schedule("X~~..~XX~X" + String(repeating: ".", count: 38))
+    let periods = schedule.periods(from: at(0))
+    #expect(halfHours(periods) == ["off 0–1", "on 1–6 ~1–3 ~5–6", "off 6–8", "on 8–9 ~8–9", "off 9–10", "on 10–48"])
+    #expect(periods[1].lateStart == at(3) && periods[1].earlyEnd == at(5))
+    #expect(schedule.nextChange(after: at(0))?.possibly == at(3))
+    #expect(schedule.nextChange(after: at(3))?.possibly == at(5))
+    // Off, the yellow alone, off: the power may not come at all, and no other time is given.
+    #expect(periods[3].lateStart == nil && periods[3].earlyEnd == nil)
+    #expect(schedule.nextChange(after: at(7))?.possibly == nil)
+    #expect(schedule.nextChange(after: at(8))?.possibly == nil)
+  }
+
+  /// The yellow runs on past midnight into tomorrow's: one stretch of it, the change on either side of midnight.
+  @Test
+  func theYellowRunsAcrossMidnight() throws {
+    let evening = String(repeating: ".", count: 44)
+    // Off till 23:30, then the yellow till 00:30: the power comes at 23:30, possibly as late as 00:30.
+    let comingBack = try schedule(evening + "XXX~", tomorrow: "~" + String(repeating: ".", count: 47))
+    #expect(comingBack.periods(from: at(46)).dropFirst().first?.possibleOutages == [DateInterval(start: at(47), end: at(49))])
+    #expect(comingBack.nextChange(after: at(46))?.period.start == at(47))
+    #expect(comingBack.nextChange(after: at(46))?.possibly == at(49))
+    // On, then the yellow from 23:30 till 00:30, then off: the power goes at 00:30, possibly as early as 23:30.
+    let goingOff = try schedule(evening + "...~", tomorrow: "~XX" + String(repeating: ".", count: 45))
+    #expect(goingOff.nextChange(after: at(46))?.period.start == at(49))
+    #expect(goingOff.nextChange(after: at(46))?.possibly == at(47))
+  }
+
+  /// Poltava's yellow follows each outage, so it may delay the power; Mykolaiv's comes before them too, so it may bring
+  /// them forward.
+  @Test
+  func fixturesPeriodsHoldTheirYellow() throws {
+    let poe = try Source.poe.read(
+      [fixture("poe-dynamicgpv-info.html"), fixture("poe-dynamic-unloading-info.json")], queue: "5.1", now: recorded
+    )
+    #expect(
+      halfHours(poe.periods(from: today.start))
+        == ["on 0–12", "off 12–17", "on 17–24 ~17–18", "off 24–31", "on 31–36 ~31–32", "off 36–42", "on 42–48 ~42–43"]
+    )
+    // 12:20: off till 15:30, as the notch says, the power possibly as late as 16:00.
+    #expect(poe.nextChange(after: recorded) == Change(period: poe.periods(from: recorded)[1], possibly: at(32)))
+    #expect(poe.nextChange(after: recorded)?.period.start == at(31))
+
+    let mykolaiv = try Source.mykolaiv.read(
+      [fixture("mykolaiv-schedule-active.json"), fixture("mykolaiv-outage-queue-by-type-3.json")], queue: "1.1", now: recorded
+    )
+    #expect(
+      halfHours(mykolaiv.periods(from: today.start))
+        == ["on 0–17 ~16–17", "off 17–21", "on 21–31 ~21–23 ~30–31", "off 31–36", "on 36–45 ~36–37 ~44–45", "off 45–48"]
+    )
+    // 12:20: on till 15:30, possibly only till 15:00.
+    #expect(mykolaiv.nextChange(after: recorded)?.period.start == at(31))
+    #expect(mykolaiv.nextChange(after: recorded)?.possibly == at(30))
+  }
+
+  /// The start of today's half-hour `slot`; 48 and on are tomorrow's.
+  func at(_ slot: Int) -> Date {
+    today.start + TimeInterval(slot) * Kyiv.halfHour
+  }
+
+  /// Today's schedule from a line of 48 half-hours, as `[SlotState](pattern:)` reads it, and tomorrow's if given.
+  func schedule(_ pattern: String, tomorrow: String? = nil) throws -> OutageSchedule {
+    try schedule(
+      [ScheduleDay(today, .published, slots: [SlotState](pattern: pattern))]
+        + (tomorrow.map { [ScheduleDay(today.next, .published, slots: [SlotState](pattern: $0))] } ?? [])
+    )
+  }
+
+  /// Periods by today's half-hours: "on 17–24 ~17–18", the yellow in it after each "~".
+  func halfHours(_ periods: [Period]) -> [String] {
+    let slot = { (date: Date) in Int((date.timeIntervalSince(today.start) / Kyiv.halfHour).rounded()) }
+    return periods.map { period in
+      (["\(period.state) \(slot(period.start))–\(slot(period.end))"] + period.possibleOutages.map { "~\(slot($0.start))–\(slot($0.end))" })
+        .joined(separator: " ")
+    }
   }
 
   @Test
@@ -181,7 +290,8 @@ struct ScheduleTests {
     ])
     let tenPM = today.start + 44 * Kyiv.halfHour
     #expect(
-      schedule.nextChange(after: tenPM) == Period(state: .on, start: today.next.start + 4 * Kyiv.halfHour, end: today.next.next.start)
+      schedule.nextChange(after: tenPM)?.period
+        == Period(state: .on, start: today.next.start + 4 * Kyiv.halfHour, end: today.next.next.start)
     )
     #expect(schedule.periods(from: tenPM).first == Period(state: .off, start: tenPM, end: today.next.start + 4 * Kyiv.halfHour))
   }

@@ -12,7 +12,8 @@
 
     /// QA mode's `outages` command, each argument as the person's or the clock's:
     /// - `region=<id>`, `operator=<id>`, `queue=<name>`, `day=today|tomorrow`: the menus and the day;
-    /// - `notch=on|off`, `notify=on|off`: the switches of the two warnings, as the settings flip them;
+    /// - `possible=on|off`, `notch=on|off`, `notify=on|off`: the switches of possible outages and of the two warnings,
+    ///   as the settings flip them;
     /// - `now=<ISO 8601>|clear`: the feature's time, as when the fixtures were recorded, then a tick;
     /// - `refresh`: a round now, against `sim internet`'s answers;
     /// - `press=turnOn|restart`: the notifications row on the settings page.
@@ -42,13 +43,14 @@
           restart: { store.send(.restartTapped) }
         )
         if pressed { return }
-        let known = ["region", "operator", "queue", "day", "notch", "notify", "now", "refresh"]
+        let known = ["region", "operator", "queue", "day", "possible", "notch", "notify", "now", "refresh"]
         guard !arguments.isEmpty, arguments.keys.allSatisfy(known.contains) else {
           throw QAError(
-            "outages takes region= operator= queue= day=today|tomorrow notch=on|off notify=on|off now=<ISO 8601>|clear refresh, press=turnOn|restart"
+            "outages takes region= operator= queue= day=today|tomorrow possible=on|off notch=on|off notify=on|off now=<ISO 8601>|clear refresh, press=turnOn|restart"
           )
         }
         // Every argument is checked before any applies, so a refused command changes nothing.
+        let possible = try QA.onOff("possible", in: arguments)
         let notch = try QA.onOff("notch", in: arguments)
         let notify = try QA.onOff("notify", in: arguments)
         let days = ["today": OutagesFeature.ShownDay.today, "tomorrow": .tomorrow]
@@ -59,6 +61,7 @@
         if let region = arguments["region"] { store.send(.regionChosen(region)) }
         if let id = arguments["operator"] { store.send(.operatorChosen(id)) }
         if let queue = arguments["queue"] { store.send(.queueChosen(queue)) }
+        if let possible { store.send(.possibleOutagesToggled(possible)) }
         if let notch { store.send(.notchToggled(notch)) }
         if let notify { store.send(.notificationsToggled(notify)) }
         if let day = arguments["day"].flatMap({ days[$0] }) { store.send(.dayChosen(day)) }
@@ -76,6 +79,7 @@
     var region: String?
     var operatorID: String?
     var queue: String?
+    var showsPossibleOutages: Bool
     var showsInNotch: Bool
     var notifies: Bool
     var goneQueue: String?
@@ -93,7 +97,7 @@
     var isStale: Bool
     /// How the latest round ended: updated, failed or queueGone; nil before it ends.
     var lastRound: String?
-    /// "on at 2026-12-02T14:00:00Z".
+    /// "on at 2026-12-02T14:00:00Z", and while the yellow touches it, "possibly at 2026-12-02T14:30:00Z".
     var nextChange: String?
     var indicator: [String]?
     var flashes: Int
@@ -103,6 +107,7 @@
       region = state.settings.region
       operatorID = state.settings.operatorID
       queue = state.settings.queue
+      showsPossibleOutages = state.settings.showsPossibleOutages
       showsInNotch = state.settings.showsInNotch
       notifies = state.settings.notifies
       goneQueue = state.goneQueue
@@ -120,7 +125,10 @@
       readsKyivTime = state.readsKyivTime
       isStale = state.isStale
       lastRound = state.lastRound.map { "\($0)" }
-      nextChange = state.schedule?.nextChange(after: state.now).map { "\($0.state) at \($0.start.ISO8601Format())" }
+      nextChange = state.schedule?.nextChange(after: state.now).map { change in
+        "\(change.period.state) at \(change.period.start.ISO8601Format())"
+          + (change.possibly.map { ", possibly at \($0.ISO8601Format())" } ?? "")
+      }
       indicator = state.indicator.map { indicator in
         (indicator.leading + indicator.trailing).map { item in
           switch item {

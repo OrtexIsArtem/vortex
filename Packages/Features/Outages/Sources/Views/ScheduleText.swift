@@ -24,16 +24,38 @@ extension SlotState {
   }
 }
 
-extension Period {
-  /// The change to this period, as the tab's headline: "Power on in 2:02"; at the end of the schedule, "No schedule
-  /// after 24:00".
-  func changeText(from now: Date) -> Text {
-    let left = now.countdown(to: start)
-    return switch state {
+extension Change {
+  /// The tab's headline: "Power on in 0:59"; at the end of the schedule, "No schedule after 24:00". While possible
+  /// outages show and the yellow may move it to a time still ahead, that time follows, quieter: "or 1:29".
+  func text(from now: Date, showsPossibly: Bool) -> Text {
+    let left = now.countdown(to: period.start)
+    let text = switch period.state {
     case .on: Text("Power on in \(left)", bundle: .module)
     case .off: Text("Power off in \(left)", bundle: .module)
-    case .maybe: Text("Power may go off in \(left)", bundle: .module)
-    case .unknown: Text("No schedule after \(start.kyivEnd(seenAt: now))", bundle: .module)
+    // A period is never the yellow, which counts as on.
+    case .maybe, .unknown: Text("No schedule after \(period.start.kyivEnd(seenAt: now))", bundle: .module)
+    }
+    guard showsPossibly, let possibly, possibly > now else { return text }
+    let quiet = Text("or \(now.countdown(to: possibly))", bundle: .module)
+      .font(.system(size: 15).monospacedDigit())
+      .foregroundStyle(VortexColor.tertiaryText)
+    return text + Text(verbatim: " ") + quiet
+  }
+}
+
+extension Period {
+  /// Under an on period on Home, the yellow in it: "possibly from 17:00" at its start, "possibly until 12:30" at its end,
+  /// "possibly from 17:00 until 20:00" at both, or else the first, "possible outage 14:00–14:30". Nil without the yellow.
+  func possibleOutageNote(seenAt now: Date) -> Text? {
+    switch (lateStart, earlyEnd) {
+    case let (from?, until?):
+      Text("possibly from \(from.kyivClock()) until \(until.kyivEnd(seenAt: now))", bundle: .module)
+    case let (from?, nil):
+      Text("possibly from \(from.kyivClock())", bundle: .module)
+    case let (nil, until?):
+      Text("possibly until \(until.kyivEnd(seenAt: now))", bundle: .module)
+    case (nil, nil):
+      possibleOutages.first.map { Text("possible outage \($0.start.kyivClock())–\($0.end.kyivEnd(seenAt: now))", bundle: .module) }
     }
   }
 }

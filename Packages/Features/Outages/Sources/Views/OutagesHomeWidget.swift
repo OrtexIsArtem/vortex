@@ -2,38 +2,21 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The schedule on Home: the current period and the next, with their times, which change only at the half-hours. Small
-/// stacks them; Medium sets them side by side; Wide adds today's 48 half-hours. Without them, it says why, as the tab.
+/// The schedule on Home: the time to the next change in the header, then the current period and the next, with their
+/// times, which change only at the half-hours. Small stacks them; Medium sets them side by side; Wide adds the next 12
+/// hours. Without them, it says why, as the tab.
 struct OutagesHomeWidget: View {
   let store: StoreOf<OutagesFeature>
   @Environment(\.homeWidgetSize) private var size
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 6) {
-        // A stale schedule stays, and the name's line says it couldn't update: Small has no room for another.
-        if store.keepsStaleSchedule {
-          Text("Couldn't update", bundle: .module)
-        } else {
-          Text("Power Outages", bundle: .module)
-        }
-        // Small has room only for the name.
-        if size != .small, store.goneQueue == nil, let queue = store.queue, let chosenOperator = store.chosenOperator {
-          Text(chosenOperator.queues.name(queue))
-            .foregroundStyle(VortexColor.tertiaryText)
-        }
-        // Wide's half-hours leave no room for it under the periods once a Mac outside Kyiv time adds its own line, and
-        // its header has the width.
-        if size == .wide, emergencyOutages {
-          Spacer(minLength: 12)
-          EmergencyLine()
-        }
-      }
-      .font(.system(size: 12))
-      .foregroundStyle(VortexColor.secondaryText)
-      .lineLimit(1)
-      // «Графіки відключень» is a little wider than Small.
-      .minimumScaleFactor(0.9)
+      header
+        .font(.system(size: 12))
+        .foregroundStyle(VortexColor.secondaryText)
+        .lineLimit(1)
+        // «Графіки відключень» is a little wider than Small.
+        .minimumScaleFactor(0.9)
 
       if let chosenOperator = store.chosenOperator, let queue = store.goneQueue {
         prompt(chosenOperator.queues.gone(queue))
@@ -55,27 +38,65 @@ struct OutagesHomeWidget: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
+  /// The queue, then the time to the next change: "Queue 5.1 · power back in 0:59", on Small, which has no room for the
+  /// queue, "Power back in 0:59". Without a change to count to, the feature's name and the queue, or that it couldn't
+  /// update.
+  @ViewBuilder
+  private var header: some View {
+    if let change = store.headerChange, let queue = store.queue, let chosenOperator = store.chosenOperator {
+      let left = store.now.countdown(to: change.period.start)
+      let isOn = change.period.state == .on
+      if size == .small {
+        (isOn ? Text("Power back in \(left)", bundle: .module) : Text("Outage in \(left)", bundle: .module))
+          .foregroundStyle(VortexColor.primaryText)
+      } else {
+        Text(chosenOperator.queues.name(queue)) + Text(verbatim: " · ")
+          + (isOn ? Text("power back in \(left)", bundle: .module) : Text("outage in \(left)", bundle: .module))
+          .foregroundStyle(VortexColor.primaryText)
+      }
+    } else {
+      HStack(spacing: 6) {
+        // A stale schedule stays, and the name's line says it couldn't update: Small has no room for another.
+        if store.keepsStaleSchedule {
+          Text("Couldn't update", bundle: .module)
+        } else {
+          Text("Power Outages", bundle: .module)
+        }
+        // Small has room only for the name.
+        if size != .small, store.goneQueue == nil, let queue = store.queue, let chosenOperator = store.chosenOperator {
+          Text(chosenOperator.queues.name(queue))
+            .foregroundStyle(VortexColor.tertiaryText)
+        }
+      }
+    }
+  }
+
   /// The source says emergency outages are on today, so the schedule may not hold: a line says so, on Small in Next's
-  /// place, as there's no room for both, on Medium under the periods, on Wide in the header.
+  /// place, as there's no room for both, on Medium and Wide under the periods.
   private var emergencyOutages: Bool {
     store.schedule?.notice(on: KyivDay(store.now))?.isEmergency == true
   }
 
-  /// The current period and the next, and on Wide today's half-hours.
+  /// The current period and the next, each with the yellow in it while possible outages show, and on Wide the next 12
+  /// hours.
   @ViewBuilder
   private var currentAndNext: some View {
     let periods = store.schedule?.periods(from: store.now) ?? []
-    // Outside Kyiv time, the times say they're Kyiv's on a line above them: Small's header has room only for the name,
-    // and «Графіки відключень» and the queue fill Medium's.
+    let (current, next) = (periods.first, periods.dropFirst().first)
+    // Outside Kyiv time, the times say they're Kyiv's on a line above them: Small's header has room only for the
+    // countdown, and the queue and the countdown fill Medium's.
     let kyivTime = store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module)
     if size == .small {
-      PeriodView(title: kyivTime, period: periods.first, now: store.now, large: true)
-      Spacer(minLength: 0)
-      if emergencyOutages {
-        EmergencyLine()
-      } else {
-        PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: false)
+      PeriodView(title: kyivTime, period: current, note: note(current), now: store.now, large: true)
+      // At the bottom, with no spacing over the room between.
+      Group {
+        if emergencyOutages {
+          EmergencyLine()
+        } else {
+          PeriodView(title: Text("Next", bundle: .module), period: next, note: note(next), now: store.now, large: false)
+        }
       }
+      .frame(maxHeight: .infinity, alignment: .bottomLeading)
     } else {
       if let kyivTime {
         kyivTime
@@ -83,22 +104,24 @@ struct OutagesHomeWidget: View {
           .foregroundStyle(VortexColor.tertiaryText)
       }
       HStack(alignment: .top, spacing: 16) {
-        PeriodView(title: Text("Now", bundle: .module), period: periods.first, now: store.now, large: true)
+        PeriodView(title: Text("Now", bundle: .module), period: current, note: note(current), now: store.now, large: true)
           .frame(maxWidth: .infinity, alignment: .leading)
-        PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: true)
+        PeriodView(title: Text("Next", bundle: .module), period: next, note: note(next), now: store.now, large: true)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
-      if size == .medium, emergencyOutages {
+      if emergencyOutages {
         EmergencyLine()
       }
-      Spacer(minLength: 0)
-      if size == .wide {
-        DayStrip(
-          slots: store.schedule?.day(KyivDay(store.now))?.slots ?? Array(repeating: .unknown, count: ScheduleDay.slotCount),
-          currentSlot: Kyiv.slot(of: store.now)
-        )
+      if size == .wide, let schedule = store.schedule {
+        HourStrip(now: store.now) { store.state.shown(schedule.state(at: $0)) }
+          .frame(maxHeight: .infinity, alignment: .bottom)
       }
     }
+  }
+
+  /// The yellow in `period`, while possible outages show.
+  private func note(_ period: Period?) -> Text? {
+    store.settings.showsPossibleOutages ? period?.possibleOutageNote(seenAt: store.now) : nil
   }
 
   /// Why there are no periods to show, in the tab's words, as large as the current period.
@@ -117,11 +140,12 @@ struct OutagesHomeWidget: View {
   }
 }
 
-/// A period: its state by colour and name, and its times, an end on the next day named. Without one, the schedule
-/// doesn't say.
+/// A period: its state by colour and name, its times, an end on the next day named, and the note on the yellow in it.
+/// Without one, the schedule doesn't say.
 private struct PeriodView: View {
   let title: Text?
   let period: Period?
+  let note: Text?
   let now: Date
   let large: Bool
 
@@ -132,23 +156,36 @@ private struct PeriodView: View {
           .font(.system(size: 11))
           .foregroundStyle(VortexColor.tertiaryText)
       }
-      // Maybe's name, «Світла може не бути», is too long for one line even scaled: it takes two, the dot by the first.
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         Circle()
           .fill((period?.state ?? .unknown).color)
           .frame(width: large ? 9 : 7, height: large ? 9 : 7)
         (period?.state ?? .unknown).label
           .font(.system(size: large ? 15 : 12, weight: large ? .medium : .regular))
-          .lineLimit(period?.state == .maybe ? 2 : 1)
+          .lineLimit(1)
           .minimumScaleFactor(0.8)
-          .fixedSize(horizontal: false, vertical: true)
       }
       if let period, period.state != .unknown {
         Text(verbatim: "\(period.start.kyivClock())–\(period.end.kyivEnd(seenAt: now))")
           .font(.system(size: large ? 12 : 11).monospacedDigit())
           .foregroundStyle(VortexColor.secondaryText)
       }
+      if let note {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+          Circle()
+            .fill(SlotState.maybe.color)
+            .frame(width: 6, height: 6)
+          note
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(VortexColor.secondaryText)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .padding(.top, 2)
+      }
     }
+    // Its full height, never scaled down to share it with Wide's hours or the room over Small's Next.
+    .fixedSize(horizontal: false, vertical: true)
   }
 }
 
@@ -166,39 +203,45 @@ private struct EmergencyLine: View {
   }
 }
 
-/// Today's 48 half-hours in a row, the past ones dimmed and the current one marked, with the hours 00, 06, 12, 18 and 24
-/// under it.
-private struct DayStrip: View {
-  let slots: [SlotState]
-  let currentSlot: Int
+/// The 12 hours from the current one, each its two half-hours side by side over its hour: "15:00". The current hour is
+/// outlined, its passed half dimmed, and «00:00» starts the next day in secondary text.
+private struct HourStrip: View {
+  let now: Date
+  /// A half-hour's state as drawn, by its start.
+  let state: (Date) -> SlotState
 
   var body: some View {
-    VStack(spacing: 3) {
-      HStack(spacing: 1) {
-        ForEach(slots.indices, id: \.self) { slot in
-          Rectangle()
-            .fill(slots[slot].color)
-            .opacity(slot < currentSlot ? 0.45 : 1)
+    // Kyiv's clocks are whole hours off UTC, so its hours start with UTC's; the clocks' changes skip or repeat one.
+    let hour = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 3600).rounded(.down) * 3600)
+    let radius: CGFloat = 14 / 3
+    HStack(spacing: 4) {
+      ForEach(0..<12, id: \.self) { index in
+        let start = hour + TimeInterval(index) * 3600
+        VStack(spacing: 4) {
+          HStack(spacing: 1.5) {
+            UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: radius)
+              .fill(state(start).color)
+              .opacity(index == 0 && now >= start + Kyiv.halfHour ? 0.45 : 1)
+            UnevenRoundedRectangle(bottomTrailingRadius: radius, topTrailingRadius: radius)
+              .fill(state(start + Kyiv.halfHour).color)
+          }
+          .frame(height: 14)
+          .overlay {
+            if index == 0 {
+              // 2.5 pt out, and quieter than the tab's 1.5 pt.
+              RoundedRectangle(cornerRadius: radius + 2.5).strokeBorder(VortexColor.primaryText, lineWidth: 1).padding(-2.5)
+            }
+          }
+          Text(verbatim: start.kyivClock())
+            .font(.system(size: 9.5).monospacedDigit())
+            .foregroundStyle(
+              index == 0
+                ? VortexColor.primaryText : Kyiv.slot(of: start) == 0 ? VortexColor.secondaryText : VortexColor.tertiaryText
+            )
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
       }
-      .frame(height: 12)
-      .clipShape(RoundedRectangle(cornerRadius: 3))
-      .overlay(alignment: .leading) {
-        GeometryReader { proxy in
-          Rectangle()
-            .fill(VortexColor.primaryText)
-            .frame(width: 2, height: 16)
-            .offset(x: proxy.size.width * CGFloat(currentSlot) / CGFloat(slots.count), y: -2)
-        }
-      }
-      HStack {
-        ForEach([0, 6, 12, 18, 24], id: \.self) { hour in
-          Text(verbatim: String(format: "%02ld", hour))
-          if hour < 24 { Spacer(minLength: 0) }
-        }
-      }
-      .font(.system(size: 9.5).monospacedDigit())
-      .foregroundStyle(VortexColor.tertiaryText)
     }
   }
 }

@@ -96,11 +96,28 @@ struct OutagesFeature: Sendable {
       }
     }
 
-    /// An outage that starts within ten minutes.
-    var upcomingOutage: Period? {
-      schedule?.periods(from: now).first { period in
-        period.state == .off && period.start > now && period.start.timeIntervalSince(now) <= OutagesFeature.warning
-      }
+    /// The next outage, from ten minutes before it starts or, while possible outages show, before the yellow that may
+    /// bring it forward, until it starts.
+    var upcomingOutage: Change? {
+      guard let periods = schedule?.periods(from: now) else { return nil }
+      let changes = zip(periods, periods.dropFirst()).lazy.map { Change(to: $1, from: $0) }
+      guard let outage = changes.first(where: { $0.period.state == .off }) else { return nil }
+      let warning = (settings.showsPossibleOutages ? outage.possibly : nil) ?? outage.period.start
+      return warning.timeIntervalSince(now) <= OutagesFeature.warning ? outage : nil
+    }
+
+    /// The change the widget's header counts down to, on or off. Nil when the header names the feature instead: no
+    /// queue or a gone one, no schedule or a stale one, which says it couldn't update, or no known next change.
+    var headerChange: Change? {
+      guard queue != nil, goneQueue == nil, !keepsStaleSchedule, let change = schedule?.nextChange(after: now),
+            change.period.state != .unknown
+      else { return nil }
+      return change
+    }
+
+    /// A half-hour as the grid draws it: the yellow as on while possible outages are hidden.
+    func shown(_ slot: SlotState) -> SlotState {
+      slot == .maybe && !settings.showsPossibleOutages ? .on : slot
     }
 
     /// While the schedule says off, a slashed bolt and until when; a flash at each warning.
@@ -163,6 +180,7 @@ struct OutagesFeature: Sendable {
     case regionChosen(String)
     case operatorChosen(String)
     case queueChosen(String)
+    case possibleOutagesToggled(Bool)
     case dayChosen(ShownDay)
     /// A link of the tab or the settings: the operator's pages, a source's.
     case linkTapped(URL)
@@ -245,6 +263,10 @@ struct OutagesFeature: Sendable {
         guard queue != state.settings.queue, state.chosenOperator?.queues.queues.contains(queue) == true else { return .none }
         state.$settings.withLock { $0.queue = queue }
         return queueChanged(&state)
+
+      case let .possibleOutagesToggled(isOn):
+        state.$settings.withLock { $0.showsPossibleOutages = isOn }
+        return .none
 
       case let .dayChosen(day):
         state.shownDay = day
@@ -401,19 +423,22 @@ struct OutagesFeature: Sendable {
     .cancellable(id: CancelID.power, cancelInFlight: true)
   }
 
-  /// The clock moved: the time the views and the notch read, whether the Mac reads Kyiv's time, and the warning ten
-  /// minutes before an outage, once for each: a flash, a notification, as the settings say.
+  /// The clock moved: the time the views and the notch read, whether the Mac reads Kyiv's time, and the warning before
+  /// an outage, once for each: a flash, a notification, as the settings say.
   private func clockMoved(_ state: inout State) -> Effect<Action> {
     state.now = now
     state.readsKyivTime = state.now.readsKyivTime(in: timeZone)
-    guard let outage = state.upcomingOutage, outage.start != state.settings.warnedOutage else { return .none }
-    state.$settings.withLock { $0.warnedOutage = outage.start }
+    guard let outage = state.upcomingOutage, outage.period.start != state.settings.warnedOutage else { return .none }
+    state.$settings.withLock { $0.warnedOutage = outage.period.start }
     if state.settings.showsInNotch { state.flashes += 1 }
     guard state.settings.notifies, let queue = state.queue, let scheme = state.chosenOperator?.queues else { return .none }
-    let title = String(
-      localized: "No power from \(outage.start.kyivClock()) to \(outage.end.kyivEnd(seenAt: state.now))",
-      bundle: .module
-    )
+    let (start, end) = (outage.period.start.kyivClock(), outage.period.end.kyivEnd(seenAt: state.now))
+    // The yellow before it may bring it forward.
+    let title = if state.settings.showsPossibleOutages, let possibly = outage.possibly {
+      String(localized: "No power from \(start) to \(end), possibly from \(possibly.kyivClock())", bundle: .module)
+    } else {
+      String(localized: "No power from \(start) to \(end)", bundle: .module)
+    }
     let queueName = String(localized: scheme.name(queue))
     let message = state.readsKyivTime ? queueName : String(localized: "\(queueName), Kyiv time", bundle: .module)
     return .run { _ in await notifications.post(Self.warningID, title, message, []) }
