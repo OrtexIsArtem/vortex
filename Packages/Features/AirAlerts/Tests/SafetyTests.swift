@@ -49,11 +49,13 @@ struct SafetyTests {
     #expect(indicators[AirAlertsFeature.id]?.trailing.isEmpty == false)
     #expect(indicators[AirAlertsFeature.id]?.trailing != [.text("?")])
 
-    // Five minutes offline, No data: the alert stays in the notch, with a question mark.
+    // Five minutes offline, No data: the alert stays in the notch, with a question mark. Nothing ends; a notification
+    // says only that the data is gone.
     await harness.pass(240)
     #expect(store.state.reading == .noData)
     #expect(store.state.hromadaStatus?.air == .unknown)
-    #expect(harness.posted.value.isEmpty)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.noDataNotification) == true)
     #expect(store.state.endFlashes == 0)
     #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
     #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])

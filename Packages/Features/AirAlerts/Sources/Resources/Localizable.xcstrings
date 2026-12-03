@@ -32,6 +32,28 @@
         }
       }
     },
+    "Add a token" : {
+      "comment" : "Button on the tab while siren.pp.ua isn't answering: opens the alerts.in.ua token field",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додати токен"
+          }
+        }
+      }
+    },
+    "Add an alerts.in.ua token as a backup source" : {
+      "comment" : "After \"siren.pp.ua hasn't answered for 45 sec · \" on the tab, and in the notification that the data is gone",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додайте токен alerts.in.ua як запасне джерело"
+          }
+        }
+      }
+    },
     "Air alert" : {
       "localizations" : {
         "uk" : {
@@ -196,6 +218,17 @@
         }
       }
     },
+    "data from alerts.in.ua" : {
+      "comment" : "After \"siren.pp.ua hasn't answered for 45 sec · \": alerts.in.ua stands in",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "дані з alerts.in.ua"
+          }
+        }
+      }
+    },
     "Data: alerts.in.ua · no data" : {
       "localizations" : {
         "uk" : {
@@ -338,6 +371,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тривоги немає"
+          }
+        }
+      }
+    },
+    "No alert data" : {
+      "comment" : "The title of the notification posted once when the data is gone because siren.pp.ua isn't answering",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Немає даних про тривоги"
           }
         }
       }
@@ -495,6 +539,28 @@
         }
       }
     },
+    "siren.pp.ua hasn't answered for %@" : {
+      "comment" : "On the tab once siren.pp.ua has gone 30 s without a good answer; the argument is how long, as \"45 sec\"",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "siren.pp.ua не відповідає %@"
+          }
+        }
+      }
+    },
+    "siren.pp.ua isn't answering" : {
+      "comment" : "The body of the notification that the alert data is gone",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "siren.pp.ua не відповідає"
+          }
+        }
+      }
+    },
     "Street fighting" : {
       "localizations" : {
         "uk" : {
@@ -511,6 +577,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Повідомляє, коли над вашою громадою починається й закінчується тривога, якщо це ввімкнути."
+          }
+        }
+      }
+    },
+    "the backup source is unavailable" : {
+      "comment" : "After \"siren.pp.ua hasn't answered for 45 sec · \": alerts.in.ua refused the token, or it couldn't be read",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "запасне джерело недоступне"
           }
         }
       }

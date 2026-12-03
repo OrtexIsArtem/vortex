@@ -25,6 +25,7 @@ struct AirAlertsFeature: Sendable {
   static let tokenAccount = "alerts.in.ua"
   static let startNotification = "airalerts.start"
   static let endNotification = "airalerts.end"
+  static let noDataNotification = "airalerts.nodata"
   /// The notch's flash when the last alert over the hromada ends.
   static let allClear = ColorValue(hex: 0x34C759)
 
@@ -96,6 +97,13 @@ struct AirAlertsFeature: Sendable {
     /// Failed requests in a row, which lengthen the wait.
     var primaryFailures = 0
     var fallbackFailures = 0
+    /// When siren.pp.ua last gave a good answer, on the wall clock, or was asked again after a pause: the start, a wake,
+    /// the alerts showing again. How long it isn't answering counts from there.
+    var primaryHeardAt: Date?
+    /// siren.pp.ua's last answer since then wasn't good, or none came: it isn't answering.
+    var primaryIsSilent = false
+    /// The data is gone because siren.pp.ua isn't answering, and a notification said so: not again until live data.
+    var toldNoData = false
     /// When the data shown was taken, on the wall clock: the last good answer's receipt less its snapshot's age. "Updated
     /// 4 s ago".
     var updatedAt: Date?
@@ -134,7 +142,35 @@ struct AirAlertsFeature: Sendable {
       case refused
     }
 
+    /// What the tab adds to "siren.pp.ua hasn't answered for 45 s".
+    enum Outage: Equatable, Sendable {
+      /// alerts.in.ua stands in.
+      case fallbackServes
+      /// alerts.in.ua can't: its token was refused, or couldn't be read.
+      case fallbackUnavailable
+      /// A token would let alerts.in.ua stand in: "Add a token".
+      case addToken
+      /// Nothing: alerts.in.ua isn't offered, or is about to stand in.
+      case alone
+    }
+
     init() {}
+
+    /// How long siren.pp.ua hasn't answered at `date`, once that's 30 s or more, as when alerts.in.ua takes over; nil
+    /// before, and while its last answer was good.
+    func primarySilence(at date: Date) -> Duration? {
+      guard primaryIsSilent, let primaryHeardAt else { return nil }
+      let silence = Duration.since(primaryHeardAt, now: date)
+      return silence >= SourceSwitch.staleAfter ? silence : nil
+    }
+
+    /// What stands in for siren.pp.ua while it isn't answering, or would.
+    var outage: Outage {
+      if source == .fallback { return .fallbackServes }
+      guard offersFallback else { return .alone }
+      if tokenProblem != nil { return .fallbackUnavailable }
+      return token == nil ? .addToken : .alone
+    }
 
     /// The person's hromada; nil until they choose one.
     var hromada: Region? {
@@ -271,6 +307,7 @@ struct AirAlertsFeature: Sendable {
         state.isRunning = true
         state.sources = SourceSwitch(startedAt: elapsedTime())
         state.now = now
+        askedAgain(&state)
         return .merge(
           // The tree and the map: siren.pp.ua is asked once they are read (`.loaded`).
           load(state),
@@ -410,6 +447,7 @@ struct AirAlertsFeature: Sendable {
         guard state.isRunning else { return .none }
         state.freshness.woke()
         state.now = now
+        askedAgain(&state)
         return .merge(reread(at: elapsedTime(), &state), resume(after: Polling.afterWake, state))
 
       case .viewShown:
@@ -494,6 +532,7 @@ struct AirAlertsFeature: Sendable {
       Reduce { state, _ in
         // Something shows the alerts again: the requests that came due meanwhile go at once.
         guard isShown else { return .none }
+        askedAgain(&state)
         let waiting = state.waiting
         state.waiting = []
         return .merge(waiting.map { .send($0) })
@@ -530,17 +569,21 @@ struct AirAlertsFeature: Sendable {
       state.primaryFailures = 0
       if age <= Freshness.oldestLiveSnapshot {
         state.sources.primaryAnswered(at: instant)
+        state.primaryHeardAt = now
+        state.primaryIsSilent = false
       } else {
         state.sources.primaryFailed()
+        state.primaryIsSilent = true
       }
     } else {
       state.primaryFailures += 1
       state.sources.primaryFailed()
+      state.primaryIsSilent = true
     }
     state.sources.update(at: instant, hasToken: state.hasUsableToken)
 
     // A failure changes nothing on screen: the data just ages, and the read at its next edge stays.
-    var effects = [sourceChanged(from: before, at: instant, &state), regions]
+    var effects = [sourceChanged(from: before, at: instant, &state), regions, noDataNews(&state)]
     if state.source == .primary, let age, let answer = state.primary {
       effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
     }
@@ -651,8 +694,22 @@ struct AirAlertsFeature: Sendable {
   /// stays: the start's, which tells when siren.pp.ua that never answered is stale.
   private func reread(at instant: Duration, _ state: inout State) -> Effect<Action> {
     state.reading = state.freshness.reading(at: instant)
-    guard let wait = state.freshness.untilChange(at: instant) else { return .none }
-    return after(wait, .reread, id: .reread)
+    let told = noDataNews(&state)
+    guard let wait = state.freshness.untilChange(at: instant) else { return told }
+    return .merge(told, after(wait, .reread, id: .reread))
+  }
+
+  /// A notification when the data is gone because siren.pp.ua isn't answering, and alerts.in.ua doesn't stand in, with
+  /// the hint when a token would let it: once, not again until live data.
+  private func noDataNews(_ state: inout State) -> Effect<Action> {
+    if state.reading == .live { state.toldNoData = false }
+    guard state.reading == .noData, !state.toldNoData, state.primarySilence(at: now) != nil else { return .none }
+    state.toldNoData = true
+    var body = String(localized: "siren.pp.ua isn't answering", bundle: .module)
+    if state.outage == .addToken {
+      body += " · " + String(localized: "Add an alerts.in.ua token as a backup source", bundle: .module)
+    }
+    return post(Self.noDataNotification, String(localized: "No alert data", bundle: .module), body, state)
   }
 
   /// The hromada's news, never by duration: an alarm in the notch and a notification, at the level its card shows,
@@ -711,6 +768,13 @@ struct AirAlertsFeature: Sendable {
     state.tokenProblem = nil
     state.sources.update(at: elapsedTime(), hasToken: state.hasUsableToken)
     return sourceChanged(from: before, at: elapsedTime(), &state)
+  }
+
+  /// siren.pp.ua is asked from now on, at the start or after a pause, a sleep or nothing showing the alerts: how long it
+  /// isn't answering counts from now, not from before the pause.
+  private func askedAgain(_ state: inout State) {
+    state.primaryHeardAt = now
+    state.primaryIsSilent = false
   }
 
   /// Nothing shows the alerts: the request waits until something does, and no other moves meanwhile.

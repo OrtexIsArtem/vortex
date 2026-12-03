@@ -21,8 +21,7 @@
 - A refusal stops the polling. Asleep, nothing is asked; 3 s after a wake, siren.pp.ua is, and no other check moves.
 - The region list: weekly with its ETag, an hour after a failed try, and at once, at most hourly, for an alert on an unknown id.
 - An answer with a missing or malformed field, or of the wrong shape, is an error; an unknown type is "Other alert".
-- alerts.in.ua, with the person's token only: once siren.pp.ua has had no good answer for 30 s, every 20 s with
-  If-Modified-Since, until siren.pp.ua gives 3 good answers in a row. Crimea's 29 and Sevastopol's 30 are Crimea, 9999.
+- alerts.in.ua, with the person's token only: once siren.pp.ua has had no good answer for 30 s, every 20 s with If-Modified-Since, until siren.pp.ua gives 3 good answers in a row. Crimea's 29 and Sevastopol's 30 are Crimea, 9999.
 - The token is read once per start; a refused read shows "Try again" and siren.pp.ua serves alone.
 - A 401 or a 403 refuses the token: neither checked nor used to stand in until another is saved, or the next start.
 - While siren.pp.ua serves, the token is checked every 15 minutes, and at once when saved.
@@ -35,6 +34,7 @@
 - The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last.
 - An empty list says "No alerts" only in Live; else "Delayed" or "No data".
 - Always at the bottom: the source and how long ago its data was taken, that this isn't an official warning system, the map's credit.
+- After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long, and that alerts.in.ua stands in, can't (its token refused or unread), or would with a token, with "Add a token" for its field.
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
 - `airalerts.status`: the hromada's icon, name and status, Small stacked. `airalerts.map`: Wide adds the status, Full raions.
@@ -48,13 +48,13 @@
 - A start, from live or late data, alarms the notch at the hromada's level; an end, from live data only, flashes it green.
 - Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, hromada only. Turning them on opens the Notifications
   page while macOS hasn't allowed them. Optional: never a yellow dot in the sidebar; the settings row asks only while they're on.
+- `airalerts.nodata`, once the data turns to No data while siren.pp.ua isn't answering, with the token hint when a token would help; not again until live data.
 
 ## QA (a run with `--qa-features airalerts`; copy Fixtures/*.json, and a calm.json holding `[]`, into its fixtures/)
 - `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json headers=X-Snapshot-Age: 1`: state `airalerts` reads live, calm.
 - Start: in fixtures/, `sed -E "s/2026-12-02T10:15:22[.0-9]*Z/$(date -u +%FT%TZ)/g" siren-alerts-1.json > start.json`, then the same
   command with `file=start.json`: Poltava raion's yellow alert starts now; the notch alarms, `airalerts.start` is logged.
 - End: back to `file=calm.json`: one green flash, `airalerts.end` logged.
-- Delayed and No data: `sim internet clear`: Delayed after 30 s, No data after 3 min; the notch keeps an alert, else shows "?".
+- Delayed and No data: `sim internet clear`: Delayed after 30 s, No data after 3 min; the notch keeps an alert, else shows "?"; `silentSince` and the tab's line from 30 s on, `airalerts.nodata` at No data.
 - Sleep: `sim sleep` stops the requests; `sim wake` asks 3 s later. `notch=off notify=off` stops them too, while `isShown` is false.
-- Fallback: `airalerts token=test`, `sim internet url=https://api.alerts.in.ua/ file=alerts-in-ua-active.json` with siren.pp.ua
-  unscripted: alerts.in.ua serves 30 s on; script siren.pp.ua again and it takes over after 3 answers.
+- Fallback: `airalerts token=test`, `sim internet url=https://api.alerts.in.ua/ file=alerts-in-ua-active.json` with siren.pp.ua unscripted: alerts.in.ua serves 30 s on; script siren.pp.ua again and it takes over after 3 answers.

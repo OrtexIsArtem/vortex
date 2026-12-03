@@ -113,9 +113,18 @@ extension Duration {
   /// The one way the card, the list and the notch write it, so an hour reads alike everywhere, whatever the Mac's
   /// region ("hrs" in en_UA).
   var alertText: String {
-    let style = Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: .condensedAbbreviated, maximumUnitCount: 2)
-      .locale(.vortex)
+    let style = Self.style([.hours, .minutes], count: 2)
     let day = Duration.seconds(Alert.longRunningAfter)
     return self < day ? formatted(style) : day.formatted(style) + "+"
+  }
+
+  /// How long ago, or for how long, in its largest unit and the same words: "45 sec", «45 с»; "2 min", «2 хв».
+  var ageText: String {
+    formatted(Self.style([.hours, .minutes, .seconds], count: 1))
+  }
+
+  /// The one style of every span the feature writes.
+  private static func style(_ units: Set<UnitsFormatStyle.Unit>, count: Int) -> UnitsFormatStyle {
+    UnitsFormatStyle(allowedUnits: units, width: .condensedAbbreviated, maximumUnitCount: count).locale(.vortex)
   }
 }
