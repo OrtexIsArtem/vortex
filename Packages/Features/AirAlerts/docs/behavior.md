@@ -39,7 +39,7 @@
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
 - `airalerts.status`: the hromada's icon, name and status; Small stacked, without badges. `airalerts.map`: Wide adds the status, Full raions.
-- Both widgets head "Air Alerts", and right of it, while the data isn't live: "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; it ticks each second while the window is open, as the tab's bottom line does. Small has no room for both: from 2 min the age takes the title's place.
+- Both widgets head "Air Alerts". While the data isn't live, the map's says on the right "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; the hromada's only that age, from 2 min, as its status says the rest, and at Small in the title's place. Both tick each second while the window is open, as the tab's bottom line does.
 
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run; No data adds "?".

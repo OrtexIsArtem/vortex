@@ -9,7 +9,7 @@ struct HromadaWidget: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      WidgetHeader(store: store)
+      WidgetHeader(store: store, saysAgeOnly: true)
       if let hromada = store.hromada, let status = store.hromadaStatus {
         HromadaStatusView(name: hromada.shownName, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
       } else {
@@ -39,7 +39,7 @@ struct MapWidget: View {
             ownOblast: store.ownOblast,
             showsRaions: size == .full,
             showsCityNames: size == .full && store.settings.showsCityNames,
-            thinLines: true,
+            thinLines: size != .full,
             background: VortexColor.dock
           )
         }
@@ -57,12 +57,14 @@ struct MapWidget: View {
   }
 }
 
-/// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live: "No data"
-/// before any, "Delayed" under 2 min old, then "Updated 5 min ago". Small's title fills its line, and a line more would
-/// push its status out: from 2 min on the age takes the title's place, and the status tells the rest. It ticks every
-/// second while the window is open.
+/// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live. The map's
+/// says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago"; the hromada's only that age, as its
+/// status says the rest. Small's title fills its line, and a line more would push its status out: there the age takes
+/// the title's place. It ticks every second while the window is open.
 private struct WidgetHeader: View {
   let store: StoreOf<AirAlertsFeature>
+  /// Only the age, from 2 min: the hromada's, whose status already says Delayed or No data.
+  var saysAgeOnly = false
   @Environment(\.homeWidgetSize) private var size
   @Environment(\.isWindowOpen) private var isWindowOpen
 
@@ -99,10 +101,10 @@ private struct WidgetHeader: View {
         Text("Air Alerts", bundle: .module)
         Spacer(minLength: 0)
         switch label {
-        case nil: EmptyView()
-        case .delayed: Text("Delayed", bundle: .module)
-        case .noData: Text("No data", bundle: .module)
         case let .updated(age): Text("Updated \(age.ageText) ago", bundle: .module)
+        case .delayed where !saysAgeOnly: Text("Delayed", bundle: .module)
+        case .noData where !saysAgeOnly: Text("No data", bundle: .module)
+        default: EmptyView()
         }
       }
     }

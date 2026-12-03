@@ -13,7 +13,7 @@ struct AlertMapView: View {
   var showsRaions = true
   /// The capitals' dots and names: the tab's map and the Full widget's, while the settings have them.
   var showsCityNames = false
-  /// A widget's lines are a little thinner than the tab's.
+  /// The smaller widgets' lines are a little thinner than the tab's; Full's map is as big as the tab's, and so are its.
   var thinLines = false
   /// The colour under the map.
   var background = VortexColor.windowBackground
