@@ -41,19 +41,18 @@ struct OutagesView: View {
         QueueMenu(store: store)
       }
 
-      Group {
+      VStack(alignment: .leading, spacing: 10) {
         if let prompt {
-          VStack(alignment: .leading, spacing: 10) {
-            prompt
-              .font(.system(size: 12.5))
-              .foregroundStyle(VortexColor.secondaryText)
-            if store.chosenOperator != nil {
-              QueueLookupButton(store: store)
-            }
+          prompt
+            .font(.system(size: 12.5))
+            .foregroundStyle(VortexColor.secondaryText)
+          if store.chosenOperator != nil {
+            QueueLookupButton(store: store)
           }
         } else {
+          // The day takes the height the footer leaves, its hours growing into it, and the footer stays at the bottom.
           DayView(store: store)
-          Spacer(minLength: 0)
+            .frame(maxHeight: .infinity, alignment: .top)
           ScheduleFooter(store: store)
         }
       }
