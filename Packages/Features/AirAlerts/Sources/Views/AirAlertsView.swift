@@ -183,6 +183,10 @@ private struct AboutTheData: View {
               TokenRow(store: store)
                 .padding(.horizontal, 16)
                 .frame(width: 460)
+                // The settings' type, not the footer's small grey single line, which the popover would inherit.
+                .font(.system(size: 13))
+                .foregroundStyle(VortexColor.primaryText)
+                .lineLimit(nil)
             }
           }
         }
