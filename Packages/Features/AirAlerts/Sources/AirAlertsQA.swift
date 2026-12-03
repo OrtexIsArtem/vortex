@@ -39,16 +39,22 @@
           restart: { store.send(.restartTapped) }
         )
         if pressedRow { return }
-        guard arguments.keys.contains(where: ["hromada", "notch", "notify", "force", "token"].contains) else {
+        let actions = ["hromada", "notch", "notify", "force", "token"]
+        guard arguments.keys.contains(where: actions.contains),
+              arguments.keys.allSatisfy((actions + ["id"]).contains)
+        else {
           throw QAError("airalerts takes hromada id=, notch=on|off, notify=on|off, force=on|off, token=<value>, press=turnOn|restart")
         }
-        if arguments["hromada"] != nil {
-          guard let id = arguments["id"], store.regions?.regions[id] != nil else { throw QAError("hromada takes id=<a region id>") }
-          store.send(.hromadaChosen(id))
-        }
-        if let isOn = try QA.onOff("notch", in: arguments) { store.send(.notchSwitched(isOn)) }
-        if let isOn = try QA.onOff("notify", in: arguments) { store.send(.notificationsSwitched(isOn)) }
-        if let isOn = try QA.onOff("force", in: arguments) { store.send(.forceFallbackSwitched(isOn)) }
+        // Every argument is checked before any applies, so a refused command changes nothing.
+        let hromada: RegionID? = arguments["hromada"] == nil ? nil : arguments["id"] ?? ""
+        if let hromada, store.regions?.regions[hromada] == nil { throw QAError("hromada takes id=<a region id>") }
+        let notch = try QA.onOff("notch", in: arguments)
+        let notify = try QA.onOff("notify", in: arguments)
+        let force = try QA.onOff("force", in: arguments)
+        if let hromada { store.send(.hromadaChosen(hromada)) }
+        if let notch { store.send(.notchSwitched(notch)) }
+        if let notify { store.send(.notificationsSwitched(notify)) }
+        if let force { store.send(.forceFallbackSwitched(force)) }
         if let token = arguments["token"] {
           store.send(token.isEmpty ? .tokenRemoveTapped : .tokenSaveTapped(token))
         }

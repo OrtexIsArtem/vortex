@@ -48,19 +48,21 @@
             "outages takes region= operator= queue= day=today|tomorrow notch=on|off notify=on|off now=<ISO 8601>|clear refresh, press=turnOn|restart"
           )
         }
+        // Every argument is checked before any applies, so a refused command changes nothing.
+        let notch = try QA.onOff("notch", in: arguments)
+        let notify = try QA.onOff("notify", in: arguments)
+        let days = ["today": OutagesFeature.ShownDay.today, "tomorrow": .tomorrow]
+        if let day = arguments["day"], days[day] == nil { throw QAError("day takes today or tomorrow") }
+        if let now = arguments["now"], now != "clear", isoDate(now) == nil {
+          throw QAError("now takes an ISO 8601 time, or clear")
+        }
         if let region = arguments["region"] { store.send(.regionChosen(region)) }
         if let id = arguments["operator"] { store.send(.operatorChosen(id)) }
         if let queue = arguments["queue"] { store.send(.queueChosen(queue)) }
-        if let isOn = try QA.onOff("notch", in: arguments) { store.send(.notchToggled(isOn)) }
-        if let isOn = try QA.onOff("notify", in: arguments) { store.send(.notificationsToggled(isOn)) }
-        if let day = arguments["day"] {
-          guard let shown = ["today": OutagesFeature.ShownDay.today, "tomorrow": .tomorrow][day] else {
-            throw QAError("day takes today or tomorrow")
-          }
-          store.send(.dayChosen(shown))
-        }
+        if let notch { store.send(.notchToggled(notch)) }
+        if let notify { store.send(.notificationsToggled(notify)) }
+        if let day = arguments["day"].flatMap({ days[$0] }) { store.send(.dayChosen(day)) }
         if let now = arguments["now"] {
-          guard now == "clear" || isoDate(now) != nil else { throw QAError("now takes an ISO 8601 time, or clear") }
           qaNow.setValue(now == "clear" ? nil : isoDate(now))
           store.send(.tick)
         }
