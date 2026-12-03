@@ -69,7 +69,6 @@ As checked on 24 November 2026: NotchNook’s facts are from its official page a
 | Claude Code | Uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
 | Keyboard-cleaning lock | Yes | Not listed | Not listed |
 | Macs without a notch | Yes, under the menu bar icon | Yes, external displays too | Yes, at a height you set |
-| Works without the internet | Core features | For up to 30 days, then it checks its license online | Yes; update checks are optional |
 
 Sources:
 
