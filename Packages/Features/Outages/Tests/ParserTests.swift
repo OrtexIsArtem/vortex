@@ -33,7 +33,44 @@ struct ParserTests {
     #expect(schedule.days.map(\.day) == [today])
     #expect(schedule.days[0].slots.pattern == ".....XXXXXXXXX.............XXXXXXXXXXXXXXX......")
     #expect(schedule.updated == Kyiv.date(dotted: "02.12.2026 11:14"))
-    #expect(schedule.notice?.hasPrefix("За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах") == true)
+    // Emergency outages in two raions, stabilisation outages in the others: the queue's schedule may not hold.
+    #expect(schedule.notice?.text.hasPrefix("За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах") == true)
+    #expect(schedule.notice?.isEmergency == true)
+  }
+
+  /// Kyiv oblast's answer with another `attention`.
+  func kyivRegion(attention: Any) throws -> Data {
+    var file = try #require(try JSONSerialization.jsonObject(with: fixture("outage-data-ua-kyiv-region.json")) as? [String: Any])
+    file["attention"] = attention
+    return try JSONSerialization.data(withJSONObject: file)
+  }
+
+  /// The operator's words say emergency outages are on while a clause of them names them and doesn't call them off:
+  /// stabilisation outages alone, emergency outages called off and emergency repairs don't.
+  @Test(arguments: [
+    ("За наказом НЕК Укренерго у Києві діють стабілізаційні відключення.", false),
+    ("За командою НЕК «Укренерго» застосовано ГАВ.", true),
+    ("Діють графіки аварійних відключень.", true),
+    ("Застосовано екстрені відключення, графіки стабілізаційних відключень не діють.", true),
+    ("Екстрені відключення скасовано. Діють графіки стабілізаційних відключень.", false),
+    ("Укренерго скасувало аварійні відключення", false),
+    ("Замість екстрених відключень знову діють графіки стабілізаційних відключень.", false),
+    ("Тривають аварійно-відновлювальні роботи.", false),
+  ])
+  func outageDataUANoticeIsEmergencyByItsWords(attention: String, isEmergency: Bool) throws {
+    let answer = try kyivRegion(attention: ["text": "\n\(attention) "])
+    let schedule = try Source.outageDataUA(file: "kyiv-region").read([answer], queue: "1.1", now: recorded)
+    #expect(schedule.notice == Notice(text: attention, isEmergency: isEmergency))
+  }
+
+  /// A null `attention`, or one without words, is no notice.
+  @Test
+  func outageDataUAWithoutAttentionHasNoNotice() throws {
+    let attentions: [Any] = [NSNull(), ["text": NSNull()], ["text": " \n"]]
+    for attention in attentions {
+      let schedule = try Source.outageDataUA(file: "kyiv-region").read([kyivRegion(attention: attention)], queue: "1.1", now: recorded)
+      #expect(schedule.notice == nil)
+    }
   }
 
   /// The mirror writes POE's "off, then switching" hour as "msecond", which DTEK's legend reads as on, then maybe:
@@ -209,8 +246,8 @@ struct ParserTests {
     #expect(schedule.days[0].slots.pattern == ".X~" + String(repeating: ".", count: 45))
   }
 
-  /// Today's ГАВ as the site words it, its type and its note; yesterday's СГАВ is over, and a row's empty hour is no
-  /// matter.
+  /// Today's ГАВ as the site words it, its type and its note, says emergency outages are on; yesterday's СГАВ is over,
+  /// and a row's empty hour is no matter.
   @Test
   func poeEmergencyRegimeTodayIsTheNotice() throws {
     let regimes = #"""
@@ -218,7 +255,7 @@ struct ParserTests {
        {"unloaddata":"01-12-2026","beginhour":9,"unloadingtypeid":2,"unloadingtypename":"СГАВ","note":"з 09:30 по 23:59"}]
       """#
     let schedule = try Source.poe.read([fixture("poe-dynamicgpv-info.html"), Data(regimes.utf8)], queue: "5.1", now: recorded)
-    #expect(schedule.notice == "ГАВ з 08:00 по 23:59")
+    #expect(schedule.notice == Notice(text: "ГАВ з 08:00 по 23:59", isEmergency: true))
   }
 
   /// The regimes give only the notice: when they can't be read, POE's table shows without one.

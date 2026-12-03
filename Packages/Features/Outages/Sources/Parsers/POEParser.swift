@@ -84,10 +84,10 @@ enum POEParser {
 
   /// Today's emergency outages as the site words them, each its type and its note, "ГАВ з 00:00 по 23:59": its codes 1
   /// (ГАВ) and 2 (СГАВ).
-  private static func notice(_ data: Data, today: KyivDay) throws -> String? {
+  private static func notice(_ data: Data, today: KyivDay) throws -> Notice? {
     let lines = try decode([Regime].self, from: data)
       .filter { [1, 2].contains($0.unloadingtypeid) && KyivDay(dotted: $0.unloaddata.replacing("-", with: ".")) == today }
       .map { "\($0.unloadingtypename) \($0.note ?? "")".trimmingCharacters(in: .whitespaces) }
-    return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    return lines.isEmpty ? nil : Notice(text: lines.joined(separator: "\n"), isEmergency: true)
   }
 }

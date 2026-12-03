@@ -22,6 +22,12 @@ struct OutagesHomeWidget: View {
           Text(chosenOperator.queues.name(queue))
             .foregroundStyle(VortexColor.tertiaryText)
         }
+        // Wide's half-hours leave no room for it under the periods once a Mac outside Kyiv time adds its own line, and
+        // its header has the width.
+        if size == .wide, emergencyOutages {
+          Spacer(minLength: 12)
+          EmergencyLine()
+        }
       }
       .font(.system(size: 12))
       .foregroundStyle(VortexColor.secondaryText)
@@ -49,6 +55,12 @@ struct OutagesHomeWidget: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
+  /// The source says emergency outages are on today, so the schedule may not hold: a line says so, on Small in Next's
+  /// place, as there's no room for both, on Medium under the periods, on Wide in the header.
+  private var emergencyOutages: Bool {
+    store.schedule?.notice(on: KyivDay(store.now))?.isEmergency == true
+  }
+
   /// The current period and the next, and on Wide today's half-hours.
   @ViewBuilder
   private var currentAndNext: some View {
@@ -59,7 +71,11 @@ struct OutagesHomeWidget: View {
     if size == .small {
       PeriodView(title: kyivTime, period: periods.first, now: store.now, large: true)
       Spacer(minLength: 0)
-      PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: false)
+      if emergencyOutages {
+        EmergencyLine()
+      } else {
+        PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: false)
+      }
     } else {
       if let kyivTime {
         kyivTime
@@ -71,6 +87,9 @@ struct OutagesHomeWidget: View {
           .frame(maxWidth: .infinity, alignment: .leading)
         PeriodView(title: Text("Next", bundle: .module), period: periods.dropFirst().first, now: store.now, large: true)
           .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if size == .medium, emergencyOutages {
+        EmergencyLine()
       }
       Spacer(minLength: 0)
       if size == .wide {
@@ -130,6 +149,20 @@ private struct PeriodView: View {
           .foregroundStyle(VortexColor.secondaryText)
       }
     }
+  }
+}
+
+/// "Emergency outages are on", as the source says: the queue's schedule may not hold. Two lines on Small.
+private struct EmergencyLine: View {
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 5) {
+      Image(systemName: "exclamationmark.triangle")
+        .font(.system(size: 10.5, weight: .semibold))
+      Text("Emergency outages are on", bundle: .module)
+        .font(.system(size: 12, weight: .medium))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .foregroundStyle(VortexColor.primaryText)
   }
 }
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// DTEK's format, which the mirrors outage-data-ua and OE_OUTAGE_DATA copy: each day under the Unix time of its Kyiv
 /// midnight, each queue under "GPV" and its name ("GPV5.1") as hours "1"…"24", each a word for the hour or one half of
-/// it. outage-data-ua adds the operator's emergency notice (`attention`).
+/// it. outage-data-ua adds the operator's notice (`attention`), which may say emergency outages are on.
 enum DTEKParser {
   /// `maybeAllHour`: an m-word makes the whole hour maybe, as in OE_OUTAGE_DATA's files, whose collector writes another
   /// operator's "off, then switching" hour as "msecond": its other half is never read as on.
@@ -15,13 +15,31 @@ enum DTEKParser {
         KyivDay(Date(timeIntervalSince1970: seconds)), .published, slots: try slots(hours, maybeAllHour: maybeAllHour)
       )
     }
-    let notice = file.attention?.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let attention = file.attention?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return Reading(
       days: days.sorted { $0.day < $1.day },
       updated: file.fact.update.flatMap(Kyiv.date(dotted:)),
-      notice: notice?.isEmpty == false ? notice : nil
+      notice: attention.isEmpty ? nil : Notice(text: attention, isEmergency: saysEmergencyOutages(attention))
     )
   }
+
+  /// Whether the operator's own words say emergency outages are on: a clause of them names екстрені or аварійні
+  /// відключення, ГАВ or СГАВ, and doesn't call them off. Kyiv oblast's notice of 2 December does, for two of its
+  /// raions; "діють стабілізаційні відключення", stabilisation outages alone, doesn't.
+  private static func saysEmergencyOutages(_ text: String) -> Bool {
+    text.lowercased().split(whereSeparator: { ".,;!?\n".contains($0) }).contains { clause in
+      let names = clause.split { !$0.isLetter }.contains { $0 == "гав" || $0 == "сгав" }
+        || (clause.contains("відключ") && (clause.contains("екстрен") || clause.contains("аварійн")))
+      return names && !callingOff.contains { clause.contains($0) }
+    }
+  }
+
+  /// What calls emergency outages off in the clause that names them: "скасовано", "скасування", "відмінено",
+  /// "завершено", "припинено", "знято", "не застосовуються", "не діють", "більше не", "замість екстрених".
+  private static let callingOff = [
+    "скасов", "скасув", "відмін", "завершен", "припинен", "знят", "не застосов", "не діют", "не діє", "більше не",
+    "замість екстрен", "замість аварійн",
+  ]
 
   private struct File: Decodable {
     let fact: Fact

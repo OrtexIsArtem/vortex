@@ -49,8 +49,14 @@ struct Reading: Sendable {
   var days: [ScheduleDay]
   /// When the operator last changed the schedule, by the source's own stamp.
   var updated: Date?
-  /// The source's emergency notice, word for word.
-  var notice: String?
+  var notice: Notice?
+}
+
+/// The source's notice for the day it answered, word for word: outage-data-ua's `attention`, POE's ГАВ and СГАВ.
+struct Notice: Equatable, Sendable {
+  let text: String
+  /// It says emergency outages are on, so the queue's schedule may not hold.
+  let isEmergency: Bool
 }
 
 /// Why a source's answer isn't used: the next source is tried.
@@ -75,8 +81,7 @@ struct OutageSchedule: Equatable, Sendable {
   /// would say it's new however old it is. Nil when the source has none.
   let updated: Date?
   let fetched: Date
-  /// The source's emergency notice, word for word.
-  let notice: String?
+  let notice: Notice?
 
   /// Checks a reading: every day has 48 half-hours, a day comes once, and today is there. Days other than today and
   /// tomorrow are left out, as a source's week is. Anything else throws, and the next source is tried.
@@ -103,7 +108,7 @@ struct OutageSchedule: Equatable, Sendable {
   }
 
   /// The notice on `day`: the source gives it for the day it answered, its today, and for no other.
-  func notice(on day: KyivDay) -> String? {
+  func notice(on day: KyivDay) -> Notice? {
     day == days[0].day ? notice : nil
   }
 }

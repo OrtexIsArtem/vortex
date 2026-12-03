@@ -256,6 +256,28 @@
         }
       }
     },
+    "Emergency outages are on" : {
+      "comment" : "Home widget, under the periods when the source says emergency outages are on",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Діють аварійні відключення"
+          }
+        }
+      }
+    },
+    "Emergency outages are on. The schedule may not hold." : {
+      "comment" : "The tab, above the source's notice when it says emergency outages are on",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Діють аварійні відключення. Графік може не діяти."
+          }
+        }
+      }
+    },
     "Emergency outages instead of the schedule" : {
       "localizations" : {
         "uk" : {

@@ -63,10 +63,9 @@ struct ScheduleTests {
   @Test
   func aNoticeIsItsDaysOnly() throws {
     let days = [ScheduleDay(today, .published, slots: Array(repeating: .on, count: 48)), ScheduleDay(today.next, .waiting)]
-    let schedule = try OutageSchedule(
-      Reading(days: days, notice: "ГАВ з 00:00 по 23:59"), queue: "5.1", source: .poe, fetched: recorded
-    )
-    #expect(schedule.notice(on: today) == "ГАВ з 00:00 по 23:59")
+    let notice = Notice(text: "ГАВ з 00:00 по 23:59", isEmergency: true)
+    let schedule = try OutageSchedule(Reading(days: days, notice: notice), queue: "5.1", source: .poe, fetched: recorded)
+    #expect(schedule.notice(on: today) == notice)
     #expect(schedule.notice(on: today.next) == nil)
   }
 

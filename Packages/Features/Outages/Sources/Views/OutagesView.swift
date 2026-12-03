@@ -3,7 +3,7 @@ import SwiftUI
 import VortexCore
 
 /// The Power Outages tab: Today or Tomorrow, the region, operator and queue, then the day: its date, the time to the next
-/// change, the operator's emergency notice, its 24 hours, and under them when the schedule was updated, its source and
+/// change, the source's notice, its 24 hours, and under them when the schedule was updated, its source and
 /// the disclaimer.
 struct OutagesView: View {
   let store: StoreOf<OutagesFeature>
@@ -89,7 +89,7 @@ struct OutagesView: View {
 }
 
 /// The day shown: its date, then what it holds now (the time to the next change, or why there's no schedule to draw),
-/// the operator's emergency notice, and its hours.
+/// the source's notice, and its hours.
 private struct DayView: View {
   let store: StoreOf<OutagesFeature>
   @Environment(\.locale) private var locale
@@ -170,19 +170,28 @@ private struct DayView: View {
   }()
 }
 
-/// The operator's emergency notice, word for word.
+/// The source's notice, word for word; when it says emergency outages are on, a line above it says so, as the queue's
+/// schedule may not hold.
 private struct NoticeView: View {
-  let notice: String
+  let notice: Notice
 
   var body: some View {
     HStack(alignment: .top, spacing: 8) {
       Image(systemName: "exclamationmark.triangle")
         .font(.system(size: 11, weight: .semibold))
-      Text(verbatim: notice)
-        .font(.system(size: 11.5))
-        .lineLimit(3)
-        .fixedSize(horizontal: false, vertical: true)
-        .help(Text(verbatim: notice))
+      VStack(alignment: .leading, spacing: 2) {
+        if notice.isEmergency {
+          Text("Emergency outages are on. The schedule may not hold.", bundle: .module)
+            .font(.system(size: 12, weight: .semibold))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Text(verbatim: notice.text)
+          .font(.system(size: 11.5))
+          .foregroundStyle(notice.isEmergency ? VortexColor.secondaryText : VortexColor.primaryText)
+          .lineLimit(3)
+          .fixedSize(horizontal: false, vertical: true)
+          .help(Text(verbatim: notice.text))
+      }
     }
     .foregroundStyle(VortexColor.primaryText)
     .padding(.horizontal, 10)

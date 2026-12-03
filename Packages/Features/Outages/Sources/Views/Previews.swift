@@ -10,7 +10,7 @@
     /// The queue chosen, with the schedule its operator's first source gave at `previewNow`, on a settings file of its
     /// own, so previews don't share one.
     static func preview(
-      region: String = "poltava", queue: String = "5.1", days: [ScheduleDay]?, notice: String? = nil,
+      region: String = "poltava", queue: String = "5.1", days: [ScheduleDay]?, notice: Notice? = nil,
       shownDay: OutagesFeature.ShownDay = .today
     ) -> Self {
       let chosen = Region.all.first { $0.id == region }!
@@ -38,6 +38,23 @@
         ScheduleDay(KyivDay(previewNow), .published, slots: [SlotState](pattern: pattern)),
         ScheduleDay(KyivDay(previewNow).next, .waiting),
       ])
+    }
+
+    /// Kyiv oblast's queue 1.1 on 2 December 2026, under the operator's notice of emergency outages in two raions.
+    static var previewEmergencyNotice: Self {
+      .preview(
+        region: "kyiv-oblast", queue: "1.1",
+        days: [
+          ScheduleDay(
+            KyivDay(previewNow), .published,
+            slots: [SlotState](pattern: "....~XXXXXXXX..........XXXXXXXXXXXXXX...........")
+          ),
+        ],
+        notice: Notice(
+          text: "За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах застосовуються екстрені відключення.\nВ інших районах діють графіки стабілізаційних відключень.",
+          isEmergency: true
+        )
+      )
     }
   }
 
@@ -71,14 +88,7 @@
   }
 
   #Preview("Tab, emergency notice") {
-    let today = KyivDay(OutagesFeature.State.previewNow)
-    return tab(
-      .preview(
-        region: "kyiv-oblast", queue: "1.1",
-        days: [ScheduleDay(today, .published, slots: [SlotState](pattern: "....~XXXXXXXX..........XXXXXXXXXXXXXX..........."))],
-        notice: "За розпорядженням НЕК Укренерго в Бучанському та Вишгородському районах застосовуються екстрені відключення.\nВ інших районах діють графіки стабілізаційних відключень."
-      )
-    )
+    tab(.previewEmergencyNotice)
   }
 
   #Preview("Tab, queue gone") {
@@ -95,6 +105,14 @@
 
   #Preview("Widget, Wide") {
     HomeWidgetPreview(widget(.previewPublished), size: .wide)
+  }
+
+  #Preview("Widget, Small, emergency notice") {
+    HomeWidgetPreview(widget(.previewEmergencyNotice), size: .small)
+  }
+
+  #Preview("Widget, Wide, emergency notice") {
+    HomeWidgetPreview(widget(.previewEmergencyNotice), size: .wide)
   }
 
   #Preview("Widget, no queue") {

@@ -30,8 +30,9 @@
 - POE's switching half-hour is maybe; its empty page means no schedule today. Chernivtsi's "можливо заживлені" is maybe.
 - Mykolaiv: OFF and SURE_OFF off, PROBABLY_OFF maybe; a day without the queue's rows is unknown; another queue's id
   rejects the answer. Svitlobot per hour: 0 on, 1 off, 2 off then on, 3 on then off.
-- The emergency notice, on its own day only, is the source's words: outage-data-ua's `attention`, POE's ГАВ or СГАВ
-  today with its note ("ГАВ з 00:00 по 23:59"); when POE's regimes fail, its table shows without one.
+- The notice, on its own day only, is the source's words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today with
+  its note; when POE's regimes fail, its table shows without one. It means emergency outages if POE's, or if a clause
+  of `attention` names екстрені/аварійні відключення or ГАВ, not called off. Tab and widget say so; Small drops Next for it.
 - The next change: while on, the first half-hour off, maybe or unknown; while off or maybe, the first on or unknown.
 
 ## The tab and Home
@@ -43,8 +44,7 @@
   (outage-data-ua: «графік не підтверджує наявності світла»; OE_OUTAGE_DATA: t.me/OUTAGE_CHAT; Svitlobot: CC BY 4.0);
   the disclaimer with the operator's schedule page.
 - Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow". On a Mac that reads
-  another time, the date line, the widget and the notch say so.
-- The clock ticks on each minute from the start, the tab shown or not.
+  another time, the date line, the widget and the notch say so. The clock ticks each minute, the tab shown or not.
 - Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also today's half-hours.
   Without them it says why, in the tab's words: "Updating…", «Не вдалося оновити», emergency outages, the queue gone.
 
@@ -56,5 +56,5 @@
 ## QA (a run with `--qa-features outages`; `onboarding press=close` first, so that `notify=on` opens the permission page)
 - `outages region=poltava queue=5.1 now=2026-12-02T12:20:00+02:00 notch=on notify=off`, then per fixture in `fixtures/`:
   `sim internet url=<its URL> file=<name>`, `outages refresh`, `snapshot window=outages`; `state` section `outages`.
-- A notice: kyiv-region; a dead queue: dnipropetrovsk 5.1, answers without it; no schedule today: POE's URL, an empty
-  file; a DST day: a Svitlobot file for 2026-03-29 with `now=2026-03-29T05:00:00+03:00`.
+- An emergency notice: kyiv-region; a dead queue: dnipropetrovsk 5.1, answers without it; no schedule today: POE's
+  URL, an empty file; a DST day: a Svitlobot file for 2026-03-29 with `now=2026-03-29T05:00:00+03:00`.

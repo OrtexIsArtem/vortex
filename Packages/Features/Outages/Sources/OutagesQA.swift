@@ -86,6 +86,8 @@
     /// Each day shown, by its Kyiv date: its status, and its half-hours as "." on, "X" off, "~" maybe, "?" unknown.
     var days: [String: String]
     var notice: String?
+    /// The notice says emergency outages are on.
+    var emergencyOutages: Bool
     var now: Date
     var readsKyivTime: Bool
     var isStale: Bool
@@ -112,7 +114,8 @@
           (String(format: "%04ld-%02ld-%02ld", day.day.year, day.day.month, day.day.day), "\(day.status) \(day.slots.pattern)")
         }
       )
-      notice = state.schedule?.notice
+      notice = state.schedule?.notice?.text
+      emergencyOutages = state.schedule?.notice?.isEmergency == true
       now = state.now
       readsKyivTime = state.readsKyivTime
       isStale = state.isStale
