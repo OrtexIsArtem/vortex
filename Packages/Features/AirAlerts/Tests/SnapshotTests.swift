@@ -98,6 +98,27 @@ struct SnapshotTests {
     }
   }
 
+  /// Decision 12's live check: siren.pp.ua and alerts.in.ua, captured in the same second, 23:14:27 UTC on 2 December
+  /// 2026, put the same areas under an air alert, at the same levels. Crimea is 29 at alerts.in.ua, which the decoder
+  /// maps to the official 9999. alerts.in.ua also lists cities of its own, with ids the official tree doesn't know, each
+  /// beside its hromada's alert: 5564, the city of Zaporizhzhia (564), the known difference; and 5351, the city of
+  /// Nikopol (351), which the known differences don't name, pinned here until it is ruled on.
+  @Test
+  func bothSourcesInOneSecondPutTheSameAreasUnderAnAirAlert() throws {
+    let siren = try Snapshot(siren: Fixture.data("siren-20261202T231427Z.json"))
+    let alertsInUA = try Snapshot(alertsInUA: Fixture.data("alertsinua-20261202T231427Z.json"))
+    func air(_ snapshot: Snapshot) -> [RegionID: Alert.Level] {
+      Dictionary(snapshot.alerts.filter { $0.kind == .air }.map { ($0.region, $0.level) }) { first, _ in first }
+    }
+    let cities: [RegionID: RegionID] = ["5564": "564", "5351": "351"]
+    #expect(air(siren).count == 23)
+    #expect(air(alertsInUA).filter { cities[$0.key] == nil } == air(siren))
+    for (city, hromada) in cities {
+      #expect(Fixture.regions.regions[city] == nil)
+      #expect(air(alertsInUA)[city] == air(siren)[hromada])
+    }
+  }
+
   @Test
   func alertsInUAFixtureMapsCrimeaAndCityIds() throws {
     let snapshot = try Snapshot(alertsInUA: Fixture.data("alerts-in-ua-active.json"))
