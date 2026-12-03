@@ -41,6 +41,15 @@ struct QACommandTests {
   func theChannelIsTheRunsOwn() {
     #expect(QA.channel(for: "A") == "io.github.ortexisartem.vortex.qa.A")
   }
+
+  /// A feature's switch, `notch=on|off`: nil when it isn't given, an error for anything but on or off.
+  @Test
+  func aSwitchIsOnOrOff() throws {
+    #expect(try QA.onOff("notch", in: ["notch": "on"]) == true)
+    #expect(try QA.onOff("notch", in: ["notch": "off", "notify": "on"]) == false)
+    #expect(try QA.onOff("notch", in: ["notify": "on"]) == nil)
+    #expect(throws: QAError.self) { try QA.onOff("notch", in: ["notch": "yes"]) }
+  }
 }
 
 struct QAProcessesTests {

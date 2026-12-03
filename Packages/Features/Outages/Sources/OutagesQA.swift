@@ -1,5 +1,4 @@
 #if DEBUG
-  import AppKit
   import ComposableArchitecture
   import SwiftUI
   import VortexCore
@@ -10,7 +9,6 @@
 
   extension OutagesModule {
     private static var isRegistered = false
-    private static var windows: [String: NSWindow] = [:]
 
     /// QA mode's `outages` command, each argument as the person's or the clock's:
     /// - `region=<id>`, `operator=<id>`, `queue=<name>`, `day=today|tomorrow`: the menus and the day;
@@ -25,10 +23,15 @@
       guard QA.isActive, !isRegistered else { return }
       isRegistered = true
       QA.registerState(section: "outages") { QAState(store.state) }
-      QA.registerWindow(id: "outages") { window("outages", OutagesView(store: store).frame(width: 624, height: 440)) }
-      QA.registerWindow(id: "outages-settings") {
+      QA.registerSnapshotWindow(id: "outages") {
+        OutagesView(store: store)
+          .frame(width: VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth, height: VortexMetrics.windowSize.height)
+      }
+      QA.registerSnapshotWindow(id: "outages-settings") {
         // The window's width less the sidebar and the paddings of the settings' scroll view (SettingsView).
-        window("outages-settings", OutagesSettingsView(store: store).frame(width: 680 - 56 - 10 - 18).padding(.vertical, 6))
+        OutagesSettingsView(store: store)
+          .frame(width: VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth - 10 - 18)
+          .padding(.vertical, 6)
       }
       QA.register(command: "outages") { arguments in
         let pressed = try QAPermissions.pressRow(
@@ -48,15 +51,8 @@
         if let region = arguments["region"] { store.send(.regionChosen(region)) }
         if let id = arguments["operator"] { store.send(.operatorChosen(id)) }
         if let queue = arguments["queue"] { store.send(.queueChosen(queue)) }
-        let switches: [(String, (Bool) -> OutagesFeature.Action)] = [
-          ("notch", OutagesFeature.Action.notchToggled),
-          ("notify", OutagesFeature.Action.notificationsToggled),
-        ]
-        for (name, action) in switches {
-          guard let value = arguments[name] else { continue }
-          guard ["on", "off"].contains(value) else { throw QAError("\(name)= takes on or off") }
-          store.send(action(value == "on"))
-        }
+        if let isOn = try QA.onOff("notch", in: arguments) { store.send(.notchToggled(isOn)) }
+        if let isOn = try QA.onOff("notify", in: arguments) { store.send(.notificationsToggled(isOn)) }
         if let day = arguments["day"] {
           guard let shown = ["today": OutagesFeature.ShownDay.today, "tomorrow": .tomorrow][day] else {
             throw QAError("day takes today or tomorrow")
@@ -70,24 +66,6 @@
         }
         if arguments["refresh"] != nil { store.send(.refresh) }
       }
-    }
-
-    /// A window off every display with the view, made at its first snapshot.
-    private static func window(_ id: String, _ view: some View) -> NSWindow {
-      let window = windows[id] ?? {
-        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(
-          rootView: view
-            .font(.system(size: 13))
-            .foregroundStyle(VortexColor.primaryText)
-            .background(VortexColor.windowBackground)
-        )
-        windows[id] = window
-        return window
-      }()
-      window.setFrame(QA.offscreen(CGRect(origin: .zero, size: window.contentView?.fittingSize ?? .zero)), display: false)
-      return window
     }
   }
 

@@ -1,5 +1,4 @@
 #if DEBUG
-  import AppKit
   import ComposableArchitecture
   import SwiftUI
   import VortexCore
@@ -7,8 +6,6 @@
 
   extension AirAlertsModule {
     private static var isRegistered = false
-    /// The `airalerts` and `airalerts-settings` windows, made at their first snapshot.
-    private static var windows: [String: NSWindow] = [:]
 
     /// QA mode's `airalerts` command, which stands for the person in the tab and the settings:
     /// - `hromada id=<region id>` chooses the hromada (`1060` is Poltava's);
@@ -23,16 +20,15 @@
       guard QA.isActive, !isRegistered else { return }
       isRegistered = true
       QA.registerState(section: "airalerts") { QAState(store.state) }
-      QA.registerWindow(id: "airalerts") {
-        qaWindow("airalerts", width: VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth, height: VortexMetrics.windowSize.height) {
-          AirAlertsView(store: store)
-        }
+      QA.registerSnapshotWindow(id: "airalerts") {
+        AirAlertsView(store: store)
+          .frame(width: VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth, height: VortexMetrics.windowSize.height)
       }
-      QA.registerWindow(id: "airalerts-settings") {
+      QA.registerSnapshotWindow(id: "airalerts-settings") {
         // The window's width less the sidebar and the paddings of the settings' scroll view (SettingsView).
-        qaWindow("airalerts-settings", width: VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth - 10 - 18, height: nil) {
-          AirAlertsSettingsView(store: store).padding(.vertical, 6)
-        }
+        AirAlertsSettingsView(store: store)
+          .frame(width: VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth - 10 - 18)
+          .padding(.vertical, 6)
       }
       QA.register(command: "airalerts") { arguments in
         let pressedRow = try QAPermissions.pressRow(
@@ -50,16 +46,9 @@
           guard let id = arguments["id"], store.regions?.regions[id] != nil else { throw QAError("hromada takes id=<a region id>") }
           store.send(.hromadaChosen(id))
         }
-        let switches: [(String, (Bool) -> AirAlertsFeature.Action)] = [
-          ("notch", AirAlertsFeature.Action.notchSwitched),
-          ("notify", AirAlertsFeature.Action.notificationsSwitched),
-          ("force", AirAlertsFeature.Action.forceFallbackSwitched),
-        ]
-        for (name, action) in switches {
-          guard let value = arguments[name] else { continue }
-          guard ["on", "off"].contains(value) else { throw QAError("\(name)= takes on or off") }
-          store.send(action(value == "on"))
-        }
+        if let isOn = try QA.onOff("notch", in: arguments) { store.send(.notchSwitched(isOn)) }
+        if let isOn = try QA.onOff("notify", in: arguments) { store.send(.notificationsSwitched(isOn)) }
+        if let isOn = try QA.onOff("force", in: arguments) { store.send(.forceFallbackSwitched(isOn)) }
         if let token = arguments["token"] {
           store.send(token.isEmpty ? .tokenRemoveTapped : .tokenSaveTapped(token))
         }
@@ -112,26 +101,6 @@
         notifies = state.settings.notifies
         isShown = state.isShown
       }
-    }
-
-    /// A view with the live store, drawn off every display at its size; without a height, as tall as it is now.
-    private static func qaWindow(_ id: String, width: CGFloat, height: CGFloat?, content: () -> some View) -> NSWindow {
-      let window = windows[id] ?? {
-        let view = content()
-          .frame(width: width, height: height)
-          .font(.system(size: 13))
-          .foregroundStyle(VortexColor.primaryText)
-          .toggleStyle(.vortex)
-          .background(VortexColor.windowBackground)
-        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: view)
-        windows[id] = window
-        return window
-      }()
-      let size = window.contentView?.fittingSize ?? .zero
-      window.setFrame(QA.offscreen(CGRect(origin: .zero, size: size)), display: false)
-      return window
     }
   }
 #endif

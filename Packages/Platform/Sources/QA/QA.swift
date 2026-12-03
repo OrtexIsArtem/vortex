@@ -1,6 +1,7 @@
 #if DEBUG
   import AppKit
   import ComposableArchitecture
+  import SwiftUI
   import VortexCore
 
   /// The answer to a command that went wrong: the reply says `"ok": false` with this message.
@@ -88,6 +89,37 @@
       provider: @escaping @MainActor () -> NSWindow?
     ) {
       QARegistry.windows[id] = QARegistry.Window(provider: provider, mode: mode)
+    }
+
+    /// Adds a window `snapshot window=<id>` draws: `content`, with the live store, in the window's font, colours and
+    /// switches, off every display (`offscreen`) as a closed window is, so it never counts as on screen. Made at its
+    /// first snapshot and kept for the next, at `content`'s size, as tall as it is now when it sets no height.
+    @MainActor
+    public static func registerSnapshotWindow(id: String, content: @escaping @MainActor () -> some View) {
+      registerWindow(id: id) {
+        let window = QARegistry.snapshotWindows[id] ?? {
+          let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+          window.isReleasedWhenClosed = false
+          window.contentView = NSHostingView(
+            rootView: content()
+              .font(.system(size: 13))
+              .foregroundStyle(VortexColor.primaryText)
+              .toggleStyle(.vortex)
+              .background(VortexColor.windowBackground)
+          )
+          QARegistry.snapshotWindows[id] = window
+          return window
+        }()
+        window.setFrame(offscreen(CGRect(origin: .zero, size: window.contentView?.fittingSize ?? .zero)), display: false)
+        return window
+      }
+    }
+
+    /// A command's switch, `<name>=on|off`: nil when it isn't given; anything else is an error.
+    public static func onOff(_ name: String, in arguments: [String: String]) throws -> Bool? {
+      guard let value = arguments[name] else { return nil }
+      guard ["on", "off"].contains(value) else { throw QAError("\(name)= takes on or off") }
+      return value == "on"
     }
 
     /// A frame of the same size that no display shows: every window of a QA run goes there. Below and left of all
@@ -228,5 +260,7 @@
     static var commands: [String: QA.Handler] = [:]
     static var sections: [String: @MainActor () -> any Encodable] = [:]
     static var windows: [String: Window] = [:]
+    /// The windows `registerSnapshotWindow` made, by id.
+    static var snapshotWindows: [String: NSWindow] = [:]
   }
 #endif
