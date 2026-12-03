@@ -94,7 +94,7 @@ struct OutageTests {
   }
 
   /// What the tab adds: that alerts.in.ua stands in while its data shows, can't with its token refused or unread, would
-  /// with a token, or nothing while it isn't offered or none of its data shows.
+  /// with a token, or nothing while it isn't offered or none of its data shows; offline, only that, with no token hint.
   @Test
   func theTabSaysWhatStandsIn() {
     var state = AirAlertsFeature.State()
@@ -118,6 +118,10 @@ struct OutageTests {
     state.tokenProblem = nil
     state.offersFallback = false
     #expect(state.outage == .alone)
+    state.offersFallback = true
+    #expect(state.outage == .addToken)
+    state.isOffline = true
+    #expect(state.outage == .offline)
   }
 
   /// siren.pp.ua fails from 11 s on, and the data turns to No data at 179 s: one notification says why, with the token's
@@ -168,12 +172,12 @@ struct OutageTests {
     await store.send(.stop)
   }
 
-  /// The Mac sleeps ten minutes, the data gone by the wake; siren.pp.ua then fails. It isn't answering since the wake,
-  /// not since before the sleep: nothing is said until 30 s after the wake.
+  /// The Mac sleeps ten minutes, the data gone by the wake, and wakes with no connection yet. It is offline since the
+  /// wake, not since before the sleep: nothing is said until 30 s after the wake, and then that there's no internet.
   @Test
   func aSleepIsNoSilence() async {
     let harness = Harness()
-    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .offline)
     let store = harness.makeStore(notifying)
     await store.send(.start)
     await store.receive(\.primaryAnswered)
@@ -188,9 +192,57 @@ struct OutageTests {
     #expect(harness.times(Harness.alerts) == [0, 603])
     #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(604)) == nil)
     #expect(harness.posted.value.isEmpty)
-    // Asked again at 623 s and 663 s: 63 s since the wake, the notification.
+    // Asked again at 623 s and 663 s: 63 s since the wake, the notification, "id title · body", with no hint.
     await harness.pass(60)
     #expect(harness.posted.value.count == 1)
+    #expect(store.state.outage == .offline)
+    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
+    await store.send(.stop)
+  }
+
+  /// The Mac loses its connection, as in a blackout: no source is to blame. 30 s on, the tab's line says there's no
+  /// internet, with no token hint; the data runs out, and the notification says so too, with no word on siren.pp.ua.
+  @Test
+  func noConnectionBlamesNoSource() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .offline)
+    let store = harness.makeStore(notifying)
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(31)
+    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(31)) != nil)
+    #expect(store.state.outage == .offline)
+
+    await harness.pass(169)
+    #expect(store.state.reading == .noData)
+    #expect(harness.posted.value.count == 1)
+    // "id title · body": no hint, and siren.pp.ua isn't named.
+    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
+    #expect(harness.posted.value.first?.contains("siren.pp.ua") == false)
+    await store.send(.stop)
+  }
+
+  /// With no hromada chosen, nothing shows the alerts once the tab closes, so siren.pp.ua is asked no more: the data
+  /// that then runs out is no news, though siren.pp.ua's last answer failed.
+  @Test
+  func noDataBecauseNothingAsksIsNoNews() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let store = harness.makeStore {
+      $0.$settings.withLock {
+        $0.hromada = nil
+        $0.notifies = true
+      }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(12)
+    await store.send(.viewHidden)
+    #expect(!store.state.isShown)
+    await harness.pass(200)
+    #expect(store.state.reading == .noData)
+    #expect(harness.times(Harness.alerts) == [0, 11])
+    #expect(harness.posted.value.isEmpty)
     await store.send(.stop)
   }
 

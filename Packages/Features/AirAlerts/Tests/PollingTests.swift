@@ -387,6 +387,17 @@ struct PollingTests {
     await next.send(.stop)
   }
 
+  /// A request that brings no answer keeps why: no connection is the Mac's, never a source's; anything else, as a
+  /// timeout, the source's.
+  @Test
+  func aFailureKeepsItsKind() {
+    #expect(Outcome(URLError(.notConnectedToInternet)) == .offline)
+    #expect(Outcome(URLError(.networkConnectionLost)) == .offline)
+    #expect(Outcome(URLError(.timedOut)) == .failed)
+    #expect(Outcome(URLError(.cannotFindHost)) == .failed)
+    #expect(Outcome(InternetRefusal.notAllowed) == .refused(.notAllowed))
+  }
+
   nonisolated static func bundledRegions() throws -> Data {
     try Data(contentsOf: #require(Bundle.module.url(forResource: "regions", withExtension: "json")))
   }

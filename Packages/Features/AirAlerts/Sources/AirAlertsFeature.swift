@@ -105,6 +105,9 @@ struct AirAlertsFeature: Sendable {
     var primaryHeardAt: Date?
     /// siren.pp.ua's last answer since then wasn't good, or none came: it isn't answering.
     var primaryIsSilent = false
+    /// Its last request found the Mac with no connection: the tab and the notification say so, not that it isn't
+    /// answering.
+    var isOffline = false
     /// The data is gone because siren.pp.ua isn't answering, and a notification said so: not again until live data.
     var toldNoData = false
     /// When the data shown was taken, on the wall clock: the last good answer's receipt less its snapshot's age. "Updated
@@ -143,8 +146,10 @@ struct AirAlertsFeature: Sendable {
       case refused
     }
 
-    /// What the tab adds to "siren.pp.ua hasn't answered for 45 s".
+    /// What the tab adds to "siren.pp.ua hasn't answered for 45 s", or says instead.
     enum Outage: Equatable, Sendable {
+      /// The Mac has no connection: "No internet" alone, as no source is to blame and no token would help.
+      case offline
       /// alerts.in.ua stands in, and its data shows.
       case fallbackServes
       /// alerts.in.ua can't: its token was refused, or couldn't be read.
@@ -165,9 +170,10 @@ struct AirAlertsFeature: Sendable {
       return silence >= SourceSwitch.staleAfter ? silence : nil
     }
 
-    /// What stands in for siren.pp.ua while it isn't answering, or would. That alerts.in.ua does is said only while its
-    /// data shows, as the footer names it: right after the switch, siren.pp.ua's still shows.
+    /// What stands in for siren.pp.ua while it isn't answering, or would; or that the Mac is offline. That alerts.in.ua
+    /// does is said only while its data shows, as the footer names it: right after the switch, siren.pp.ua's still shows.
     var outage: Outage {
+      if isOffline { return .offline }
       if source == .fallback, shownSource == .fallback, reading != .noData { return .fallbackServes }
       guard offersFallback else { return .alone }
       if tokenProblem != nil { return .fallbackUnavailable }
@@ -395,7 +401,7 @@ struct AirAlertsFeature: Sendable {
           return .none
         case let .answer(response) where response.status == 429:
           return after(max(SourceSwitch.standbyCheck, response.retryAfter(now: now) ?? .zero), .checkToken, id: .tokenCheck)
-        case .answer, .failed:
+        case .answer, .offline, .failed:
           return after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
         }
 
@@ -561,9 +567,10 @@ struct AirAlertsFeature: Sendable {
       }
     case let .answer(response) where response.status == 304 && state.primary != nil:
       age = Polling.snapshotAge(response)
-    case .answer, .refused, .failed:
+    case .answer, .refused, .offline, .failed:
       break
     }
+    state.isOffline = outcome == .offline
     if let age {
       state.primaryFailures = 0
       if age <= Freshness.oldestLiveSnapshot {
@@ -614,7 +621,7 @@ struct AirAlertsFeature: Sendable {
       isGood = state.fallback != nil
     case let .answer(response) where [401, 403].contains(response.status):
       state.tokenProblem = .refused
-    case .answer, .refused, .failed:
+    case .answer, .refused, .offline, .failed:
       break
     }
     state.fallbackFailures = isGood ? 0 : state.fallbackFailures + 1
@@ -662,7 +669,7 @@ struct AirAlertsFeature: Sendable {
       return after(Polling.regionsEvery, .refreshRegions, id: .regions)
     case .refused:
       return .none
-    case .answer, .failed:
+    case .answer, .offline, .failed:
       break
     }
     return after(Polling.regionsRetry, .refreshRegions, id: .regions)
@@ -676,7 +683,7 @@ struct AirAlertsFeature: Sendable {
     switch outcome {
     case .refused: return nil
     case let .answer(response) where response.status == 429: return max(response.retryAfter(now: now) ?? tooMany, backOff)
-    case .answer, .failed: return backOff
+    case .answer, .offline, .failed: return backOff
     }
   }
 
@@ -701,12 +708,15 @@ struct AirAlertsFeature: Sendable {
   }
 
   /// A notification when the data is gone because siren.pp.ua isn't answering, and alerts.in.ua doesn't stand in, with
-  /// the hint when a token would let it: once, not again until live data.
+  /// the hint when a token would let it; or because the Mac is offline, with none: once, not again until live data.
+  /// Never when the data is gone only as nothing shows the alerts, so nothing asks for them.
   private func noDataNews(_ state: inout State) -> Effect<Action> {
     if state.reading == .live { state.toldNoData = false }
-    guard state.reading == .noData, !state.toldNoData, state.primarySilence(at: now) != nil else { return .none }
+    guard state.reading == .noData, !state.toldNoData, state.isShown, state.primarySilence(at: now) != nil else { return .none }
     state.toldNoData = true
-    var body = String(localized: "siren.pp.ua isn't answering", bundle: .module)
+    var body = state.outage == .offline
+      ? String(localized: "No internet", bundle: .module)
+      : String(localized: "siren.pp.ua isn't answering", bundle: .module)
     if state.outage == .addToken {
       body += " · " + String(localized: "Add an alerts.in.ua token as a backup source", bundle: .module)
     }
@@ -776,6 +786,7 @@ struct AirAlertsFeature: Sendable {
   private func askedAgain(_ state: inout State) {
     state.primaryHeardAt = now
     state.primaryIsSilent = false
+    state.isOffline = false
   }
 
   /// Nothing shows the alerts: the request waits until something does, and no other moves meanwhile.
@@ -818,10 +829,8 @@ struct AirAlertsFeature: Sendable {
       let outcome: Outcome
       do {
         outcome = .answer(try await internet.get(Self.id, request))
-      } catch let refusal as InternetRefusal {
-        outcome = .refused(refusal)
       } catch {
-        outcome = .failed
+        outcome = Outcome(error)
       }
       await send(answer(outcome))
     }

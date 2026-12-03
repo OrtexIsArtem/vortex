@@ -139,8 +139,8 @@ private struct AlertRow: View {
   }
 }
 
-/// Under the tab: that siren.pp.ua isn't answering, once that lasts; the source and how fresh its data is; that this
-/// isn't an official warning system; and the map's credit.
+/// Under the tab: that siren.pp.ua isn't answering, or that the Mac is offline, once that lasts; the source and how
+/// fresh its data is; that this isn't an official warning system; and the map's credit.
 private struct AboutTheData: View {
   let store: StoreOf<AirAlertsFeature>
   @Environment(\.isWindowOpen) private var isWindowOpen
@@ -191,11 +191,13 @@ private struct AboutTheData: View {
     }
   }
 
-  /// "siren.pp.ua hasn't answered for 45 sec", and whether alerts.in.ua stands in, can't, or would with a token.
+  /// "siren.pp.ua hasn't answered for 45 sec", and whether alerts.in.ua stands in, can't, or would with a token; or "No
+  /// internet" alone, while the Mac is offline.
   private func outage(_ silence: Duration) -> Text {
     let silent = Text("siren.pp.ua hasn't answered for \(silence.ageText)", bundle: .module)
     let separator = Text(verbatim: " · ")
     switch store.outage {
+    case .offline: return Text("No internet", bundle: .module)
     case .fallbackServes: return silent + separator + Text("data from alerts.in.ua", bundle: .module)
     case .fallbackUnavailable: return silent + separator + Text("the backup source is unavailable", bundle: .module)
     case .addToken: return silent + separator + Text("Add an alerts.in.ua token as a backup source", bundle: .module)

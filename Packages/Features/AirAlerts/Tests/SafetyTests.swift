@@ -29,7 +29,7 @@ struct SafetyTests {
   @Test
   func losingTheNetworkDuringAnAlertNeverEndsIt() async {
     let harness = Harness()
-    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .offline)
     let store = harness.makeStore {
       $0.$settings.withLock {
         $0.showsInNotch = true

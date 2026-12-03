@@ -76,7 +76,8 @@
       /// When the data shown was taken, in seconds since the run started.
       var updatedAt: Double?
       /// Since when siren.pp.ua isn't answering, in seconds since the run started; nil while its last answer was good.
-      /// The tab says so 30 s on, adding `outage`: fallbackServes, fallbackUnavailable, addToken or alone.
+      /// The tab says so 30 s on, adding `outage`: fallbackServes, fallbackUnavailable, addToken or alone; or says
+      /// "No internet" instead, `offline`, when its last request found no connection.
       var silentSince: Double?
       var outage: String
       /// none, saved, unreadable or refused; never the token itself.

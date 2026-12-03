@@ -11,7 +11,8 @@ import VortexPlatform
 final class Harness {
   let clock = TestClock()
   nonisolated static let start = Fixture.date("2026-12-02T10:16:00Z")
-  /// What each path answers, in turn; the last answer stays once the others are used. A path with none is offline.
+  /// What each path answers, in turn; the last answer stays once the others are used. A path with none never answers,
+  /// as a server that's down: `.failed`, a timeout. `.offline` is the Mac without a connection.
   private let answers = LockIsolated<[String: [Outcome]]>([:])
   /// Every request, with the second it was sent at.
   let requests = LockIsolated<[(request: InternetRequest, at: Double)]>([])
@@ -58,7 +59,8 @@ final class Harness {
         switch outcome {
         case let .answer(response): return response
         case let .refused(refusal): throw refusal
-        case .failed: throw URLError(.notConnectedToInternet)
+        case .offline: throw URLError(.notConnectedToInternet)
+        case .failed: throw URLError(.timedOut)
         }
       }
       $0.keychainClient.read = { [token, tokenReads] _, _ in

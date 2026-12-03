@@ -34,11 +34,24 @@ enum Polling {
 }
 
 /// How a request ended: the server's answer, whatever its status; the client's refusal, which stops that loop; or no
-/// answer at all.
+/// answer at all, as the Mac has no connection, or for another reason.
 enum Outcome: Equatable, Sendable {
   case answer(InternetResponse)
   case refused(InternetRefusal)
+  /// macOS says the Mac isn't connected, or the connection dropped during the request: no source is to blame.
+  case offline
+  /// A timeout, a host that can't be reached, an answer cut short.
   case failed
+
+  /// How a request that threw ended.
+  init(_ error: any Error) {
+    switch error {
+    case let refusal as InternetRefusal: self = .refused(refusal)
+    case let error as URLError where error.code == .notConnectedToInternet || error.code == .networkConnectionLost:
+      self = .offline
+    default: self = .failed
+    }
+  }
 }
 
 /// A source's last full answer, and what makes the source answer 304 while it still holds: its ETag or Last-Modified.

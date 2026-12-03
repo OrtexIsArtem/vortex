@@ -406,6 +406,16 @@
         }
       }
     },
+    "No internet" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Немає інтернету"
+          }
+        }
+      }
+    },
     "Not chosen yet" : {
       "localizations" : {
         "uk" : {
