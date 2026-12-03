@@ -31,7 +31,8 @@
 - A raion is filled with the strongest air alert on it or its oblast; a hromada's or Kharkiv's or Zaporizhzhia's hatches it.
 - Raions the official tree lacks take their oblast's alerts; Sevastopol takes Crimea's, the Chornobyl zone Kyiv oblast's.
 - A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
-- City names, while their setting is on, on the tab's map and Full only: Kyiv, the other oblast centres, Simferopol and Sevastopol, each a dot and a name on the side the map file gives it, so none meet; a halo in the background's colour keeps them readable over the fills.
+- Every map outlines each oblast, the coast and the border in a thin light line over the fills; the oblast over the hromada in white: Crimea with Sevastopol, Kyiv alone, Kyiv oblast with the Chornobyl zone, Kharkiv and Zaporizhzhia in theirs. None before a hromada is chosen.
+- City names, while their setting is on, on the tab's map and Full only: Kyiv, the other oblast centres, Simferopol and Sevastopol, each a dot and a name on the side the map file gives it, so none meet; drawn over every line, with a halo in the background's colour that keeps them readable over the fills.
 - The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last.
 - An empty list says "No alerts" only in Live; else "Delayed" or "No data".
 - Always at the bottom: the source of the data shown (with none, the one asked) and how long ago it was taken, that this isn't an official warning system, the map's credit.
@@ -52,8 +53,7 @@
 
 ## QA (a run with `--qa-features airalerts`; copy Fixtures/*.json, and a calm.json holding `[]`, into its fixtures/)
 - `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json "headers=X-Snapshot-Age: 1"`: state `airalerts` reads live, calm.
-- Start: in fixtures/, `sed -E "s/2026-12-02T10:15:22[.0-9]*Z/$(date -u +%FT%TZ)/g" siren-alerts-1.json > start.json`, then the same
-  command with `file=start.json`: Poltava raion's yellow alert starts now; the notch alarms, `airalerts.start` is logged.
+- Start: in fixtures/, `sed -E "s/2026-12-02T10:15:22[.0-9]*Z/$(date -u +%FT%TZ)/g" siren-alerts-1.json > start.json`, then the same command with `file=start.json`: Poltava raion's yellow alert starts now; the notch alarms, `airalerts.start` is logged.
 - End: back to `file=calm.json`: one green flash, `airalerts.end` logged.
 - Delayed and No data: `sim internet clear`, no connection: Delayed after 30 s, No data after 3 min; the notch keeps an alert, else shows "?"; `silentSince` and the tab's line, "No internet" (`outage` offline), from 30 s on, `airalerts.nodata` at No data. With `status=503` for siren.pp.ua instead, the line and the notification name it.
 - Sleep: `sim sleep` stops the requests; `sim wake` asks 3 s later. `notch=off notify=off` stops them too, while `isShown` is false.

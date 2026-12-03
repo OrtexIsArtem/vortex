@@ -48,8 +48,10 @@ struct MapWidget: View {
           AlertMapView(
             map: map,
             areas: store.areas,
+            ownOblast: store.ownOblast,
             showsRaions: size == .full,
             showsCityNames: size == .full && store.settings.showsCityNames,
+            thinLines: true,
             background: VortexColor.dock
           )
         }

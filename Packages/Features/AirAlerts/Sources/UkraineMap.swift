@@ -28,11 +28,19 @@ struct UkraineMap: Equatable, Sendable {
     let side: Side
   }
 
+  /// A stretch of border, one arc of the map file, and the shapes it parts: two, or one at the country's border or coast.
+  struct Border: Equatable, Sendable {
+    let line: Path
+    let shapes: [String]
+  }
+
   let shapes: [Shape]
   /// Kyiv, the oblasts' centres, Simferopol and Sevastopol.
   let capitals: [Capital]
   /// Cities the official tree keeps apart from their raion, Kharkiv and Zaporizhzhia, by the shape they lie in.
   let cities: [RegionID: String]
+  /// Every arc a shape takes, in the file's order.
+  let borders: [Border]
   /// Between raions of one oblast.
   let raionBorders: Path
   /// Between oblasts.
@@ -103,6 +111,7 @@ struct UkraineMap: Equatable, Sendable {
       )
     }
 
+    var borders: [Border] = []
     var (raionBorders, oblastBorders, outline) = (Path(), Path(), Path())
     // In the arcs' order, so the same file always makes the same paths.
     for (arc, owners) in users.sorted(by: { $0.key < $1.key }) {
@@ -112,6 +121,7 @@ struct UkraineMap: Equatable, Sendable {
       var line = Path()
       line.move(to: first)
       for point in points.dropFirst() { line.addLine(to: point) }
+      borders.append(Border(line: line, shapes: owners))
       if owners.count == 1 {
         outline.addPath(line)
       } else if oblasts.count > 1 {
@@ -120,10 +130,27 @@ struct UkraineMap: Equatable, Sendable {
         raionBorders.addPath(line)
       }
     }
+    self.borders = borders
     self.raionBorders = raionBorders
     self.oblastBorders = oblastBorders
     self.outline = outline
     bounds = outline.boundingRect
+  }
+
+  /// The shapes of the oblast over `place`, by id: an oblast's raions, Kyiv alone, Crimea with Sevastopol, Kyiv oblast
+  /// with the Chornobyl zone, as the crosswalk says. Kharkiv and Zaporizhzhia, which the tree keeps at the top, take the
+  /// oblast they lie in. None for a place the tree doesn't know.
+  func oblast(of place: RegionID, in tree: RegionTree) -> Set<String> {
+    guard tree.regions[place] != nil, let top = tree.lineage(of: place).last else { return [] }
+    // Widened to their P-codes' oblasts, so a raion renumbered since the map was made still counts.
+    let oblasts = Set(shapes.filter { tree.lineage(of: $0.region).last == top || cities[top] == $0.id }.map { $0.id.prefix(4) })
+    return Set(shapes.filter { oblasts.contains($0.id.prefix(4)) }.map(\.id))
+  }
+
+  /// The outer border of `ids`: the stretches between one of them and a shape outside, and along the country's edge;
+  /// never one between two of them.
+  func borders(around ids: Set<String>) -> [Border] {
+    borders.filter { border in border.shapes.count(where: ids.contains) == 1 }
   }
 
   /// The map the feature ships.

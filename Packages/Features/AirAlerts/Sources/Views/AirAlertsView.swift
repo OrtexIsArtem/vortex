@@ -18,7 +18,12 @@ struct AirAlertsView: View {
       HStack(alignment: .top, spacing: 16) {
         Group {
           if let map = store.map {
-            AlertMapView(map: map, areas: store.areas, showsCityNames: store.settings.showsCityNames)
+            AlertMapView(
+              map: map,
+              areas: store.areas,
+              ownOblast: store.ownOblast,
+              showsCityNames: store.settings.showsCityNames
+            )
           } else {
             Color.clear
           }

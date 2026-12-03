@@ -2,14 +2,19 @@ import SwiftUI
 import VortexCore
 
 /// The map: each raion in its alert's colour, grey without one, hatched where an alert covers only part of it or nothing
-/// is known. The borders take the colour under the map, so they read as gaps. Over them, the capitals' dots and names.
+/// is known. Raion borders take the colour under the map, so they read as gaps; a thin light line outlines each oblast,
+/// the coast and the country's border, and a white one the person's oblast. Over them, the capitals' dots and names.
 struct AlertMapView: View {
   let map: UkraineMap
   let areas: [String: AreaState]
-  /// The tab's map has raion borders; a widget's, the oblasts' only.
+  /// The shapes of the person's oblast, outlined in white; none before a hromada is chosen.
+  var ownOblast: Set<String> = []
+  /// The tab's map and the Full widget's have raion borders; the smaller widgets', the oblasts' only.
   var showsRaions = true
   /// The capitals' dots and names: the tab's map and the Full widget's, while the settings have them.
   var showsCityNames = false
+  /// A widget's lines are a little thinner than the tab's.
+  var thinLines = false
   /// The colour under the map.
   var background = VortexColor.windowBackground
 
@@ -45,7 +50,15 @@ struct AlertMapView: View {
       if showsRaions {
         context.stroke(map.raionBorders.applying(fit), with: .color(background), lineWidth: 0.6)
       }
-      context.stroke(map.oblastBorders.applying(fit), with: .color(background), lineWidth: showsRaions ? 1.4 : 1)
+      // Each set of lines stroked as one path: where its stretches meet, nothing is drawn twice.
+      var oblasts = map.oblastBorders
+      oblasts.addPath(map.outline)
+      context.stroke(oblasts.applying(fit), with: .color(VortexColor.secondaryText), style: Self.line(thinLines ? 0.7 : 0.9))
+      if !ownOblast.isEmpty {
+        var own = Path()
+        for border in map.borders(around: ownOblast) { own.addPath(border.line) }
+        context.stroke(own.applying(fit), with: .color(VortexColor.primaryText), style: Self.line(thinLines ? 1.2 : 1.6))
+      }
       if showsCityNames {
         drawNames(in: context, fit: fit)
       }
@@ -77,6 +90,11 @@ struct AlertMapView: View {
       name.shading = .color(VortexColor.primaryText)
       context.draw(name, at: at, anchor: anchor)
     }
+  }
+
+  /// An outline's stroke: rounded, so its stretches join without a notch.
+  private static func line(_ width: CGFloat) -> StrokeStyle {
+    StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
   }
 
   /// A name's halo: the name drawn first a point out in eight directions.

@@ -204,6 +204,13 @@ struct AirAlertsFeature: Sendable {
       return map.areas(snapshot, tree: regions, reading: reading, at: now)
     }
 
+    /// The map's shapes in the oblast over the person's hromada, which every map outlines in white; none before one is
+    /// chosen.
+    var ownOblast: Set<String> {
+      guard let hromada, let map, let regions else { return [] }
+      return map.oblast(of: hromada.id, in: regions)
+    }
+
     /// The picker's results.
     var results: [Region] {
       regions?.localities(matching: query) ?? []

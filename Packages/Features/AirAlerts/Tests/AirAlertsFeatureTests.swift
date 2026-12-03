@@ -39,6 +39,16 @@ struct AirAlertsFeatureTests {
     #expect(store.state.areas.values.allSatisfy { $0 == .unknown })
   }
 
+  /// The maps outline the oblast over the person's hromada, and none before one is chosen.
+  @Test
+  func theOwnOblastFollowsTheHromada() async {
+    let harness = Harness()
+    let store = harness.makeStore { $0.$settings.withLock { $0.hromada = nil } }
+    #expect(store.state.ownOblast.isEmpty)
+    await store.send(.hromadaChosen("1060"))
+    #expect(store.state.ownOblast == ["UA5302", "UA5304", "UA5306", "UA5308"])
+  }
+
   @Test
   func settingsReadWhatTheyCanAndDefaultTheRest() throws {
     let settings = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": 1060, "showsInNotch": true}"#.utf8))
