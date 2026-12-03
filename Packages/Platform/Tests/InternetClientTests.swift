@@ -228,21 +228,21 @@ struct InternetClientTests {
   }
 
   /// A declared host gets the request once, with the headers the feature gives, and every status comes back as an
-  /// answer, a 304 too; the feature's recent requests keep the host, the path and the status, never the query.
+  /// answer, a 304 too; the gate keeps when the feature's last request ended, and nothing else of it.
   @Test
   func allowsOneDeclaredRequest() async throws {
     StubProtocol.reset { _ in StubProtocol.Answer(status: 304, headers: ["ETag": "\"7\""]) }
     await gate.allow("airalerts", ["siren.pp.ua"])
     let url = URL(string: "https://siren.pp.ua/api/v3/alerts?token=secret")!
+    let sent = Date()
     let response = try await client.get("airalerts", InternetRequest(url: url, headers: ["If-None-Match": "\"6\""]))
     #expect(response.status == 304)
     #expect(response.header("etag") == "\"7\"")
     let requests = StubProtocol.requests.value
     #expect(requests.count == 1)
     #expect(requests.first?.value(forHTTPHeaderField: "If-None-Match") == "\"6\"")
-    let recent = await gate.recent("airalerts")
-    #expect(recent.map(\.host) == ["siren.pp.ua"] && recent.map(\.path) == ["/api/v3/alerts"] && recent.map(\.status) == [304])
-    #expect(await gate.recent("outages").isEmpty)
+    #expect(try #require(await gate.lastRequest("airalerts")) >= sent)
+    #expect(await gate.lastRequest("outages") == nil)
   }
 
   /// Waits for something the stub does on its own thread: a request that arrives, or one that stops.

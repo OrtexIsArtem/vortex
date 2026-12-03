@@ -52,22 +52,6 @@ public enum InternetRefusal: Error, Equatable {
   case tooLarge
 }
 
-/// A request the client sent, as `recent` keeps it: its host and path, never its query or headers.
-public struct InternetEvent: Equatable, Sendable {
-  public var date: Date
-  public var host: String
-  public var path: String
-  /// The answer's status; nil when none came: a failure, a refusal on the way, or a cancel.
-  public var status: Int?
-
-  public init(date: Date, host: String, path: String, status: Int?) {
-    self.date = date
-    self.host = host
-    self.path = path
-    self.status = status
-  }
-}
-
 /// The only way Vortex reaches the internet, and it denies by default: a feature reaches only the hosts the shell allows
 /// it (`InternetGate`), those it declares (`FeatureModule.internetAccess`), from just before it starts to just after it
 /// stops. A request goes by https, on port 443, with no user info in its URL; a redirect only to an allowed host. The
@@ -85,8 +69,9 @@ public struct InternetGate: Sendable {
   /// The hosts a feature may reach while it runs. Nil takes them back and cancels the feature's requests in flight, which
   /// then throw `InternetRefusal.notAllowed`.
   public var allow: @Sendable (_ feature: FeatureID, _ hosts: Set<String>?) async -> Void
-  /// The feature's latest requests, oldest first: Settings › Features shows when it last went online.
-  public var recent: @Sendable (_ feature: FeatureID) async -> [InternetEvent] = { _ in [] }
+  /// When the feature's latest request ended, however it ended; nil before its first: Settings › Features shows when it
+  /// last went online.
+  public var lastRequest: @Sendable (_ feature: FeatureID) async -> Date? = { _ in nil }
 }
 
 extension InternetClient: DependencyKey {
@@ -187,16 +172,14 @@ extension InternetGate: DependencyKey {
 }
 
 /// What a client and its gate, live or QA's, share: the hosts each running feature may reach, its requests in flight,
-/// which a revoke cancels, and its recent requests.
+/// which a revoke cancels, and when its latest request ended.
 final class Gatekeeper: Sendable {
   private struct State {
     var allowed: [FeatureID: Set<String>] = [:]
     var inFlight: [FeatureID: [UUID: Task<InternetResponse, any Error>]] = [:]
-    var recent: [FeatureID: [InternetEvent]] = [:]
+    var lastRequests: [FeatureID: Date] = [:]
   }
 
-  /// How many requests `recent` keeps for each feature.
-  static let recentLimit = 20
   private let state = LockIsolated(State())
   /// Sends what the gatekeeper lets through, with the hosts the feature may reach, for redirects.
   private let send: @Sendable (FeatureID, InternetRequest, _ allowed: Set<String>) async throws -> InternetResponse
@@ -219,7 +202,7 @@ final class Gatekeeper: Sendable {
   var gate: InternetGate {
     InternetGate(
       allow: { feature, hosts in self.allow(feature, hosts) },
-      recent: { feature in self.state.value.recent[feature] ?? [] }
+      lastRequest: { feature in self.state.value.lastRequests[feature] }
     )
   }
 
@@ -244,10 +227,10 @@ final class Gatekeeper: Sendable {
     }
     do {
       let response = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
-      finish(feature, id, request.url, status: response.status)
+      finish(feature, id)
       return response
     } catch {
-      finish(feature, id, request.url, status: nil)
+      finish(feature, id)
       // Cancelled by a revoke, not by the feature: it may reach nothing now.
       if task.isCancelled, !Task.isCancelled, state.value.allowed[feature] == nil { throw InternetRefusal.notAllowed }
       throw error
@@ -263,11 +246,10 @@ final class Gatekeeper: Sendable {
     revoked.forEach { $0.cancel() }
   }
 
-  private func finish(_ feature: FeatureID, _ id: UUID, _ url: URL, status: Int?) {
-    let event = InternetEvent(date: Date(), host: url.host() ?? "", path: url.path(), status: status)
+  private func finish(_ feature: FeatureID, _ id: UUID) {
     state.withValue { state in
       state.inFlight[feature]?[id] = nil
-      state.recent[feature] = Array((state.recent[feature, default: []] + [event]).suffix(Self.recentLimit))
+      state.lastRequests[feature] = Date()
     }
   }
 }

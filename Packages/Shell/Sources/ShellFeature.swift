@@ -1066,7 +1066,7 @@ struct ShellFeature {
           return .none
 
         case let .featureSettingsShown(id):
-          return .run { send in await send(.lastRequestLoaded(id, internetGate.recent(id).last?.date)) }
+          return .run { send in await send(.lastRequestLoaded(id, internetGate.lastRequest(id))) }
 
         case let .lastRequestLoaded(id, date):
           state.lastRequests[id] = date

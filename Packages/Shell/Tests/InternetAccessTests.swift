@@ -146,9 +146,7 @@ struct InternetAccessTests {
   func itsSettingsPageShowsWhenItLastWentOnline() async {
     let store = makeStore { $0.addedFeatures = ["home", "airalerts"] }
     let date = Date(timeIntervalSince1970: 1_000)
-    store.dependencies.internetGate.recent = { id in
-      id == "airalerts" ? [InternetEvent(date: date, host: "siren.pp.ua", path: "/api/v3/alerts", status: 200)] : []
-    }
+    store.dependencies.internetGate.lastRequest = { id in id == "airalerts" ? date : nil }
     await store.send(.featureSettingsShown("airalerts"))
     await store.receive(\.lastRequestLoaded) { $0.lastRequests["airalerts"] = date }
   }
