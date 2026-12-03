@@ -87,6 +87,9 @@ struct AirAlertsFeature: Sendable {
     var waiting: [Action] = []
     /// The alerts shown: the last good answer of the source in use. Nil until the first, as snapshots are never saved.
     var snapshot: Snapshot?
+    /// The source whose answer that was, which the tab's footer names: right after a switch, the other one's data
+    /// still shows.
+    var shownSource = SourceSwitch.Source.primary
     var freshness = Freshness()
     /// How fresh the snapshot is now.
     var reading = Freshness.Reading.noData
@@ -680,6 +683,7 @@ struct AirAlertsFeature: Sendable {
   /// A good answer of the source in use goes on screen: its alerts, its freshness, and its news over the hromada.
   private func show(_ snapshot: Snapshot, at instant: Duration, snapshotAge: Duration, _ state: inout State) -> Effect<Action> {
     state.snapshot = snapshot
+    state.shownSource = state.source
     state.freshness.answered(at: instant, snapshotAge: snapshotAge)
     state.updatedAt = now.addingTimeInterval(-(snapshotAge / .seconds(1)))
     return .merge(reread(at: instant, &state), news(&state))

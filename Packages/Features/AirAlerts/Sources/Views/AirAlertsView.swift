@@ -203,16 +203,16 @@ private struct AboutTheData: View {
     }
   }
 
-  /// Where the alerts come from, and how long ago its data was taken; "no data" when that isn't known.
+  /// Where the alerts shown come from, and how long ago their data was taken; with none to show, the source asked and
+  /// "no data".
   private func source(at now: Date) -> Text {
-    let isFallback = store.source == .fallback
     guard store.reading != .noData, store.snapshot != nil, let updatedAt = store.updatedAt else {
-      return isFallback
+      return store.source == .fallback
         ? Text("Data: alerts.in.ua · no data", bundle: .module)
         : Text("Data: Ukraine Alarm via siren.pp.ua · no data", bundle: .module)
     }
     let age = Duration.since(updatedAt, now: now).ageText
-    return isFallback
+    return store.shownSource == .fallback
       ? Text("Data: alerts.in.ua · updated \(age) ago", bundle: .module)
       : Text("Data: Ukraine Alarm via siren.pp.ua · updated \(age) ago", bundle: .module)
   }

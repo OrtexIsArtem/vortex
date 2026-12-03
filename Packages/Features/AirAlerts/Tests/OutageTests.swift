@@ -33,6 +33,36 @@ struct OutageTests {
     await store.send(.stop)
   }
 
+  /// The footer names the source of the data shown, not the one asked: siren.pp.ua's after the switch to alerts.in.ua,
+  /// whose first answer fails; alerts.in.ua's once its answer shows, and still once its token is refused and siren.pp.ua
+  /// is asked again.
+  @Test
+  func theFooterNamesTheSourceOfTheDataShown() async throws {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let active = try Fixture.data("alerts-in-ua-active.json")
+    harness.answer(
+      Harness.fallback,
+      .answer(InternetResponse(status: 500)),
+      .answer(InternetResponse(status: 200, body: active)),
+      .answer(InternetResponse(status: 401))
+    )
+    let store = harness.makeStore()
+    await store.send(.start)
+    await harness.pass(31)
+    #expect(store.state.source == .fallback && store.state.reading == .delayed)
+    #expect(store.state.shownSource == .primary)
+
+    // alerts.in.ua answers 40 s after its failure, then refuses the token 20 s later.
+    await harness.pass(40)
+    #expect(store.state.shownSource == .fallback)
+    await harness.pass(21)
+    #expect(store.state.source == .primary && store.state.reading == .live)
+    #expect(store.state.shownSource == .fallback)
+    await store.send(.stop)
+  }
+
   /// What the tab adds: that alerts.in.ua stands in, can't with its token refused or unread, would with a token, or
   /// nothing while it isn't offered.
   @Test

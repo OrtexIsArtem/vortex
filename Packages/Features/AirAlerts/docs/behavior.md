@@ -33,7 +33,7 @@
 - A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
 - The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last.
 - An empty list says "No alerts" only in Live; else "Delayed" or "No data".
-- Always at the bottom: the source and how long ago its data was taken, that this isn't an official warning system, the map's credit.
+- Always at the bottom: the source of the data shown (with none, the one asked) and how long ago it was taken, that this isn't an official warning system, the map's credit.
 - After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long, and that alerts.in.ua stands in, can't (its token refused or unread), or would with a token, with "Add a token" for its field.
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
