@@ -35,6 +35,21 @@ public struct InternetResponse: Equatable, Sendable {
   public func header(_ name: String) -> String? {
     headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
   }
+
+  /// How long its Retry-After asks to wait: its whole seconds, or the time to its HTTP date; never below zero, and a
+  /// day at most, so that a wrong one never holds a feature back for good. Nil without one, or with one that doesn't
+  /// read.
+  public func retryAfter(now: Date) -> Duration? {
+    guard let value = header("Retry-After")?.trimmingCharacters(in: .whitespaces) else { return nil }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+    guard let wait = Int(value).map({ TimeInterval($0) }) ?? formatter.date(from: value)?.timeIntervalSince(now) else {
+      return nil
+    }
+    return .seconds(min(max(wait, 0), 24 * 60 * 60))
+  }
 }
 
 /// Why the client refused a request: before sending it, or, for a redirect or a body too long, before going on.

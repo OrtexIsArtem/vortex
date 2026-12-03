@@ -112,24 +112,10 @@ enum Fetch {
     let response = try await internet.get(OutagesFeature.id, InternetRequest(url: url, headers: headers))
     if response.status == 304, let old { return old }
     guard response.status == 200 else {
-      throw FetchError.status(response.status, retryAfter: response.retryAfter(now: now))
+      throw FetchError.status(response.status, retryAfter: response.retryAfter(now: now).map { now + $0 / .seconds(1) })
     }
     return SavedAnswers.Answer(
       url: url, body: response.body, etag: response.header("ETag"), lastModified: response.header("Last-Modified")
     )
-  }
-}
-
-extension InternetResponse {
-  /// When its Retry-After lets the source be asked again: its seconds from `now`, or its HTTP date. A day on at most,
-  /// so that a wrong one never holds a source back for good.
-  func retryAfter(now: Date) -> Date? {
-    guard let value = header("Retry-After") else { return nil }
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.timeZone = TimeZone(secondsFromGMT: 0)
-    formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
-    guard let date = TimeInterval(value).map({ now + $0 }) ?? formatter.date(from: value) else { return nil }
-    return min(date, now + 24 * 3600)
   }
 }

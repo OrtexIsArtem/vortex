@@ -258,6 +258,26 @@ struct InternetClientTests {
   }
 }
 
+struct InternetResponseTests {
+  /// A Retry-After in whole seconds or as an HTTP date, never below zero and a day at most; nil without one, or with
+  /// one that doesn't read.
+  @Test
+  func retryAfterIsSecondsOrADateADayAtMost() throws {
+    let now = try Date("2026-12-02T10:20:00Z", strategy: .iso8601)
+    func retryAfter(_ value: String) -> Duration? {
+      InternetResponse(status: 429, headers: ["retry-after": value]).retryAfter(now: now)
+    }
+    #expect(retryAfter("7200") == .seconds(7200))
+    #expect(retryAfter(" 120 ") == .seconds(120))
+    #expect(retryAfter("Wed, 02 Dec 2026 13:20:00 GMT") == .seconds(3 * 3600))
+    #expect(retryAfter("99999999") == .seconds(24 * 3600))
+    #expect(retryAfter("Wed, 02 Dec 2026 10:00:00 GMT") == .zero)
+    #expect(retryAfter("-5") == .zero)
+    #expect(retryAfter("soon") == nil)
+    #expect(InternetResponse(status: 429).retryAfter(now: now) == nil)
+  }
+}
+
 /// In QA's suite, which runs one test at a time with the simulation they share: the gate and the client are QA's.
 extension QAClientsTests {
   /// The internet of a QA run: the gate as live, the scripts' answers, the longest start first, and offline for the

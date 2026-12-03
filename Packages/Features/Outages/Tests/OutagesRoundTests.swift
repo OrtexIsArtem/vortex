@@ -224,19 +224,6 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
-  /// A Retry-After in seconds or as an HTTP date, a day on at most.
-  @Test
-  func retryAfterIsSecondsOrADateADayOnAtMost() {
-    func retryAfter(_ value: String) -> Date? {
-      InternetResponse(status: 429, headers: ["Retry-After": value]).retryAfter(now: recorded)
-    }
-    #expect(retryAfter("7200") == recorded + 7200)
-    // 15:20 in Kyiv.
-    #expect(retryAfter("Wed, 02 Dec 2026 13:20:00 GMT") == recorded + 3 * 3600)
-    #expect(retryAfter("99999999") == recorded + 24 * 3600)
-    #expect(retryAfter("soon") == nil)
-  }
-
   @Test
   func invalidFirstSourceFallsThroughToTheNext() async throws {
     let harness = Harness()

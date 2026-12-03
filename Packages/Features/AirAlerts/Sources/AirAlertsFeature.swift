@@ -394,7 +394,7 @@ struct AirAlertsFeature: Sendable {
           state.tokenProblem = .refused
           return .none
         case let .answer(response) where response.status == 429:
-          return after(max(SourceSwitch.standbyCheck, Polling.retryAfter(response) ?? .zero), .checkToken, id: .tokenCheck)
+          return after(max(SourceSwitch.standbyCheck, response.retryAfter(now: now) ?? .zero), .checkToken, id: .tokenCheck)
         case .answer, .failed:
           return after(SourceSwitch.standbyCheck, .checkToken, id: .tokenCheck)
         }
@@ -675,7 +675,7 @@ struct AirAlertsFeature: Sendable {
     let backOff = isGood ? every : Polling.wait(every: every, failures: failures)
     switch outcome {
     case .refused: return nil
-    case let .answer(response) where response.status == 429: return max(Polling.retryAfter(response) ?? tooMany, backOff)
+    case let .answer(response) where response.status == 429: return max(response.retryAfter(now: now) ?? tooMany, backOff)
     case .answer, .failed: return backOff
     }
   }

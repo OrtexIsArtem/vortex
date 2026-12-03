@@ -17,7 +17,7 @@
 ## Sources
 - Asked only while a view is on screen, or the notch or notifications are on with a hromada chosen; what fell due meanwhile goes then.
 - siren.pp.ua's whole list once the region tree is read, then every 10–12 s, with its ETag; a 304 says it holds. Never one region.
-- Errors double the wait to a minute at most; a 429 waits the longer of that and its Retry-After, else 1 min (alerts.in.ua: 10 min).
+- Errors double the wait to a minute at most; a 429 waits the longer of that and its Retry-After (seconds or a date, a day at most), else 1 min (alerts.in.ua: 10 min).
 - A refusal stops the polling. Asleep, nothing is asked; 3 s after a wake, siren.pp.ua is, and no other check moves.
 - The region list: weekly with its ETag, an hour after a failed try, and at once, at most hourly, for an alert on an unknown id.
 - An answer with a missing or malformed field, or of the wrong shape, is an error; an unknown type is "Other alert".

@@ -24,11 +24,6 @@ enum Polling {
     min(every * (1 << min(failures, 6)), longestWait)
   }
 
-  /// What a 429 asks: its Retry-After in seconds; nil when it gives none.
-  static func retryAfter(_ response: InternetResponse) -> Duration? {
-    response.header("Retry-After").flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }.map { .seconds(max($0, 0)) }
-  }
-
   /// How old siren.pp.ua says its snapshot was when it answered (`X-Snapshot-Age`, in seconds), as it does in every
   /// answer, 304s included; nil when it doesn't say, or when its cache served the answer stale, with the age it had
   /// then (`X-Cache-Status: STALE`). Such an answer is never good.
