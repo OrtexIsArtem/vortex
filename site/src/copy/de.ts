@@ -38,7 +38,7 @@ export const de: Copy = {
     lead: 'Ein Timer, ein Zwischenablage-Verlauf, eine Ablage für Dateien, Aufgaben und Text vom Bildschirm und Schlüssel, die Claude Code nutzen kann, ohne sie zu sehen. Füge nur hinzu, was du brauchst, und ordne „Home“ so an, wie du willst. Griffbereit in der Notch.',
     download: 'Download für Mac',
     star: 'Stern auf GitHub',
-    note: (version: string) => `Version ${version} · Kostenlos · MIT-Lizenz`,
+    note: (version: string) => `Version ${version} · Kostenlos · GPLv3-Lizenz`,
   },
   timer: {
     ...en.timer,
@@ -269,7 +269,7 @@ export const de: Copy = {
   openSource: {
     ...en.openSource,
     title: 'Kostenlos und Open Source.',
-    titleQuiet: 'MIT-Lizenz. Lies den Code, bau ihn, mach ihn zu deinem.',
+    titleQuiet: 'GPLv3. Lies den Code, bau ihn, ändere ihn. Was du teilst, bleibt offen.',
     body: 'Vortex ist eine native Mac-App in Swift\u00a06 und SwiftUI, gebaut auf The Composable Architecture. Jedes Feature ist ein Modul und bringt alles Eigene mit: seinen Tab oder seinen Button bei den Utilities in „Home“, Widgets, Einstellungen, Tabellen und Doku. Lösche den Ordner eines Features und die Zeilen, die es auflisten, und der Rest lässt sich weiterhin bauen.',
     note: (readme: string) => `Du brauchst Xcode. Wie du die Berechtigungen über neue Builds hinweg behältst, steht im [README](${readme}).`,
     code: 'Code auf GitHub lesen',
@@ -284,7 +284,7 @@ export const de: Copy = {
     title: 'Hol dir Vortex für Mac.',
     titleQuiet: 'Kostenlos. macOS\u00a014 oder neuer, auf Macs mit Apple\u00a0silicon.',
     button: (version: string) => `Vortex ${version} herunterladen`,
-    meta: (version: string) => `Version ${version} · ZIP von GitHub Releases · MIT-Lizenz`,
+    meta: (version: string) => `Version ${version} · ZIP von GitHub Releases · GPLv3-Lizenz`,
     firstTitle: 'Beim ersten Öffnen',
     steps: [
       'Entpacke das ZIP und öffne Vortex. macOS verweigert den Start: Vortex ist nicht von Apple beglaubigt, denn das setzt ein kostenpflichtiges Entwicklerkonto voraus. Klicke auf „Fertig“, unter macOS\u00a014 auf „Abbrechen“.',
@@ -313,7 +313,7 @@ export const de: Copy = {
     titleQuiet: 'Klare Antworten.',
     more: (issues: string) => `Noch etwas? [Frag auf GitHub](${issues}).`,
     items: (contributing: string, widgets: string) => [
-      { q: 'Ist Vortex kostenlos?', a: 'Ja. Vortex ist kostenlos und Open Source unter der MIT-Lizenz, ohne Abo und ohne Konto.' },
+      { q: 'Ist Vortex kostenlos?', a: 'Ja. Vortex ist kostenlos und Open Source unter der GPLv3-Lizenz, ohne Abo und ohne Konto.' },
       {
         q: 'Funktioniert Vortex auch auf einem Mac ohne Notch, etwa dem MacBook Neo?',
         a: 'Ja. Auf einem Mac ohne Notch oder auf einem externen Display öffnet sich Vortex unter seinem Symbol in der Menüleiste, und der Timer und andere Anzeigen erscheinen neben dem Symbol.',
@@ -344,7 +344,7 @@ export const de: Copy = {
       },
       {
         q: 'Was unterscheidet Vortex von NotchNook, Boring Notch und anderen Dynamic-Island-Apps?',
-        a: 'Vortex ist auf die Arbeit ausgelegt: eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, Schlüssel für Claude Code, ein Timer und ein Zwischenablage-Verlauf. Vortex ist Open Source unter MIT. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
+        a: 'Vortex ist auf die Arbeit ausgelegt: eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, Schlüssel für Claude Code, ein Timer und ein Zwischenablage-Verlauf. Vortex ist Open Source unter GPLv3. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
       },
       {
         q: 'Wie aktualisiere ich Vortex?',
@@ -362,7 +362,7 @@ export const de: Copy = {
     nav: 'Projekt',
     releases: 'Releases',
     contributing: 'Mitmachen',
-    license: 'MIT-Lizenz',
+    license: 'GPLv3-Lizenz',
     tracking: 'Auch diese Website trackt dich nicht. Keine Cookies, keine Analyse-Tools.',
     languages: 'Sprachen',
   },

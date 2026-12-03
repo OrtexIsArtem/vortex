@@ -4,7 +4,7 @@ description: "MacBook-Tastatur reinigen, ohne den Mac auszuschalten: So sperrst 
 heading: So sperrst du die MacBook-Tastatur zum Reinigen
 label: MacBook-Tastatur reinigen
 published: 2026-11-01
-updated: 2026-11-24
+updated: 2026-12-03
 chapter: keyboard
 faq:
   - q: Kann ich die MacBook-Tastatur reinigen, ohne den Mac auszuschalten?
@@ -28,7 +28,7 @@ faq:
       sofort.
   - q: Ist Vortex kostenlos?
     a: >-
-      Ja. Vortex ist kostenlos und Open Source unter der MIT-Lizenz, ohne Konto, für macOS 14 oder neuer auf Macs mit
+      Ja. Vortex ist kostenlos und Open Source unter der GPLv3-Lizenz, ohne Konto, für macOS 14 oder neuer auf Macs mit
       Apple silicon.
 ---
 
@@ -75,7 +75,7 @@ Also schaltest du entweder aus oder sperrst vorher die Tasten.
 
 ## Tastatur sperren mit Vortex
 
-[Vortex](../) ist eine kostenlose Mac-App für die Notch, [Open Source](https://github.com/OrtexIsArtem/vortex) unter MIT-Lizenz. Sein Tastatur-Button bei den Utilities in „Home“ sperrt die Tastatur zum Reinigen, ebenso ein Tastenkürzel deiner Wahl:
+[Vortex](../) ist eine kostenlose Mac-App für die Notch, [Open Source](https://github.com/OrtexIsArtem/vortex) unter der GPLv3-Lizenz. Sein Tastatur-Button bei den Utilities in „Home“ sperrt die Tastatur zum Reinigen, ebenso ein Tastenkürzel deiner Wahl:
 
 - **Jede Taste ruht:** Buchstaben, Sondertasten, Esc, die Funktionstasten und die Tasten für Helligkeit, Lautstärke und Medien.
 - **Maus und Trackpad funktionieren weiter,** also holt ein Klick auf „Turn the keyboard back on“ die Tastatur zurück.

@@ -4,7 +4,7 @@ description: A free, open-source NotchNook alternative for Mac. Vortex, NotchNoo
 heading: 'A free NotchNook alternative: Vortex, NotchNook and Boring Notch compared'
 label: NotchNook alternative
 published: 2026-11-01
-updated: 2026-11-24
+updated: 2026-12-03
 faq:
   - q: Is there a free NotchNook alternative?
     a: >-
@@ -40,7 +40,7 @@ This site is Vortex’s, so read its column with that in mind. Every line about 
 
 ## Who each app is for
 
-**Vortex** is for people who work on a Mac all day, developers especially. A focus timer, clipboard history and a shelf for files sit one hover away, a shortcut turns anything on screen into a task, Screen Text copies text you can’t select, and Claude Code can use your database URLs and API tokens without seeing them. You add only the features you need. It’s free and open source under MIT.
+**Vortex** is for people who work on a Mac all day, developers especially. A focus timer, clipboard history and a shelf for files sit one hover away, a shortcut turns anything on screen into a task, Screen Text copies text you can’t select, and Claude Code can use your database URLs and API tokens without seeing them. You add only the features you need. It’s free and open source under GPLv3.
 
 **NotchNook** is for people who want a notch full of extras and are happy to pay for it. Its site lists music controls, your next meeting with join buttons, a tray for files with AirDrop, clipboard history, notes, timers, a camera mirror and your Shortcuts. Its Pro edition also lists synced lyrics, Pomodoro and to-dos, a file converter, Live Activities and approving Claude Code and Codex from the notch. Pro and Classic each come as a monthly plan or a lifetime license.
 
@@ -53,7 +53,7 @@ As checked on 24 November 2026: NotchNook’s facts are from its official page a
 | Feature | Vortex | NotchNook | Boring Notch |
 | --- | --- | --- | --- |
 | Price | Free | Paid: a monthly plan or a lifetime license, for 2 Macs; 48-hour free trial | Free |
-| Source code | Open, MIT | Not listed | Open, GPLv3 |
+| Source code | Open, GPLv3 | Not listed | Open, GPLv3 |
 | Runs on | macOS 14+, Apple silicon | macOS 14.6+; Pro on Apple silicon, Classic also on Intel | macOS 14+, Apple silicon or Intel |
 | Notarized by Apple | No | Not listed | No |
 | Timer | Yes, one at a time | Yes: timers, and Pomodoro in Pro | Not listed |

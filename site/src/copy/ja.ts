@@ -38,7 +38,7 @@ export const ja: Copy = {
     lead: 'タイマー、クリップボード履歴、ファイルの一時置き場、画面から作るタスク、画面の文字のコピー、そしてClaude Codeが値を見ないまま使えるキー。必要な機能だけを追加して、Homeも好きな配置に。ポインタを合わせるだけで開きます。',
     download: 'Mac版をダウンロード',
     star: 'GitHubでスターを付ける',
-    note: (version: string) => `バージョン${version} · 無料 · MITライセンス`,
+    note: (version: string) => `バージョン${version} · 無料 · GPLv3ライセンス`,
   },
   timer: {
     ...en.timer,
@@ -273,7 +273,7 @@ export const ja: Copy = {
   openSource: {
     ...en.openSource,
     title: '無料で、オープンソース。',
-    titleQuiet: 'MITライセンス。読んで、ビルドして、自分のものに。',
+    titleQuiet: 'GPLv3。読んで、ビルドして、書き換えて。共有するものはオープンなまま。',
     body: 'VortexはSwift 6とSwiftUIで書かれたネイティブのMacアプリで、The Composable Architectureをベースにしています。各機能はモジュールになっていて、それぞれが自分のタブ（ユーティリティならHomeのユーティリティにあるボタン）、ウィジェット、設定、データベースのテーブル、ドキュメントを持っています。ある機能のフォルダと、それを登録している数行を削除しても、残りはそのままビルドできます。',
     note: (readme: string) => `Xcodeが必要です。ビルドし直しても許可を保つ方法は[README](${readme})で説明しています。`,
     code: 'GitHubでコードを読む',
@@ -288,7 +288,7 @@ export const ja: Copy = {
     title: 'VortexをMacに。',
     titleQuiet: '無料。Appleシリコン搭載のMac、macOS 14以降に対応。',
     button: (version: string) => `Vortex ${version}をダウンロード`,
-    meta: (version: string) => `バージョン${version} · GitHub Releasesのzip · MITライセンス`,
+    meta: (version: string) => `バージョン${version} · GitHub Releasesのzip · GPLv3ライセンス`,
     firstTitle: '初めて開くとき',
     steps: [
       'zipを展開してVortexを開くと、macOSに止められます。VortexはAppleの公証を受けておらず、公証には有料のデベロッパアカウントが必要なためです。「完了」をクリックします（macOS 14では「キャンセル」）。',
@@ -319,7 +319,7 @@ export const ja: Copy = {
     items: (contributing: string, widgets: string) => [
       {
         q: 'Vortexは無料ですか？',
-        a: 'はい。VortexはMITライセンスの無料のオープンソースソフトウェアです。サブスクリプションもアカウントも必要ありません。',
+        a: 'はい。VortexはGPLv3ライセンスの無料のオープンソースソフトウェアです。サブスクリプションもアカウントも必要ありません。',
       },
       {
         q: 'MacBook NeoなどノッチのないMacでも使えますか？',
@@ -351,7 +351,7 @@ export const ja: Copy = {
       },
       {
         q: 'NotchNookやBoring NotchなどのDynamic Island風アプリとは何が違いますか？',
-        a: 'Vortexは仕事のために作られています。ビルドやファイルの置き場、画面から作るタスク、画面の文字のコピー、Claude Code用のキー、タイマー、クリップボード履歴を備えています。MITライセンスのオープンソースです。音楽の操作やカレンダーの機能はありません。[3つのアプリの比較](../notchnook-alternative/)（英語）もご覧ください。',
+        a: 'Vortexは仕事のために作られています。ビルドやファイルの置き場、画面から作るタスク、画面の文字のコピー、Claude Code用のキー、タイマー、クリップボード履歴を備えています。GPLv3ライセンスのオープンソースです。音楽の操作やカレンダーの機能はありません。[3つのアプリの比較](../notchnook-alternative/)（英語）もご覧ください。',
       },
       {
         q: 'Vortexをアップデートするには？',
@@ -369,7 +369,7 @@ export const ja: Copy = {
     nav: 'プロジェクト',
     releases: 'リリース',
     contributing: '開発への参加',
-    license: 'MITライセンス',
+    license: 'GPLv3ライセンス',
     tracking: 'このサイトも、あなたを追跡しません。Cookieも解析も使っていません。',
     languages: '言語',
   },

@@ -37,7 +37,7 @@ export const ptBr: Copy = {
     lead: 'Um timer, um histórico da área de transferência, uma prateleira para arquivos, tarefas e texto a partir da tela e chaves que o Claude Code usa sem vê-las. Adicione só o que você precisa e organize a Home do seu jeito. Tudo ao alcance do ponteiro.',
     download: 'Baixar para Mac',
     star: 'Dar estrela no GitHub',
-    note: (version: string) => `Versão ${version} · Grátis · Licença MIT`,
+    note: (version: string) => `Versão ${version} · Grátis · Licença GPLv3`,
   },
   timer: {
     ...en.timer,
@@ -270,7 +270,7 @@ export const ptBr: Copy = {
   openSource: {
     ...en.openSource,
     title: 'Grátis e de código aberto.',
-    titleQuiet: 'Licença MIT. Leia, compile e deixe com a sua cara.',
+    titleQuiet: 'GPLv3. Leia, compile e modifique. O que você compartilhar continua aberto.',
     body: 'O Vortex é um app nativo para Mac em Swift 6 e SwiftUI, baseado em The Composable Architecture. Cada recurso é um módulo com tudo o que é seu: a sua aba ou o seu botão entre os utilitários da Home, widgets, ajustes, tabelas e documentação. Apague a pasta de um recurso e as linhas que o listam, e o resto continua compilando.',
     note: (readme: string) => `Você precisa do Xcode. [O README](${readme}) mostra como manter as permissões entre recompilações.`,
     code: 'Leia o código no GitHub',
@@ -285,7 +285,7 @@ export const ptBr: Copy = {
     title: 'Baixe o Vortex para Mac.',
     titleQuiet: 'Grátis. macOS\u00a014 ou posterior, com Apple\u00a0silicon.',
     button: (version: string) => `Baixar o Vortex ${version}`,
-    meta: (version: string) => `Versão ${version} · um zip do GitHub Releases · Licença MIT`,
+    meta: (version: string) => `Versão ${version} · um zip do GitHub Releases · Licença GPLv3`,
     firstTitle: 'Ao abrir pela primeira vez',
     steps: [
       'Descompacte o zip e abra o Vortex. O macOS vai recusar: o Vortex não é autenticado pela Apple, o que exige uma conta de desenvolvedor paga. Clique em OK, ou em Cancelar no macOS\u00a014.',
@@ -315,7 +315,7 @@ export const ptBr: Copy = {
     titleQuiet: 'Respostas diretas.',
     more: (issues: string) => `Outra dúvida? [Pergunte no GitHub](${issues}).`,
     items: (contributing: string, widgets: string) => [
-      { q: 'O Vortex é grátis?', a: 'Sim. O Vortex é grátis e de código aberto, sob a licença MIT, sem assinatura e sem conta.' },
+      { q: 'O Vortex é grátis?', a: 'Sim. O Vortex é grátis e de código aberto, sob a licença GPLv3, sem assinatura e sem conta.' },
       {
         q: 'Funciona em um Mac sem notch, como o MacBook Neo?',
         a: 'Sim. Em um Mac sem notch, ou em uma tela externa, o Vortex abre abaixo do ícone dele na barra de menus, e o timer e outros indicadores aparecem ao lado do ícone.',
@@ -346,7 +346,7 @@ export const ptBr: Copy = {
       },
       {
         q: 'Qual a diferença entre o Vortex e o NotchNook, o Boring Notch e outros apps estilo Dynamic Island?',
-        a: 'O Vortex é pensado para o trabalho: uma prateleira para builds e arquivos, tarefas e texto a partir da tela, chaves para o Claude Code, um timer e histórico da área de transferência. Ele é de código aberto, sob a licença MIT. Não tem controles de música nem calendário. [Compare os três lado a lado](../notchnook-alternative/) (em inglês).',
+        a: 'O Vortex é pensado para o trabalho: uma prateleira para builds e arquivos, tarefas e texto a partir da tela, chaves para o Claude Code, um timer e histórico da área de transferência. Ele é de código aberto, sob a licença GPLv3. Não tem controles de música nem calendário. [Compare os três lado a lado](../notchnook-alternative/) (em inglês).',
       },
       {
         q: 'Como atualizar o Vortex?',
@@ -364,7 +364,7 @@ export const ptBr: Copy = {
     nav: 'Projeto',
     releases: 'Versões',
     contributing: 'Contribuir',
-    license: 'Licença MIT',
+    license: 'Licença GPLv3',
     tracking: 'Este site também não rastreia você. Sem cookies, sem analytics.',
     languages: 'Idiomas',
   },

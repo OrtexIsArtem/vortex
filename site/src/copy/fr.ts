@@ -38,7 +38,7 @@ export const fr: Copy = {
     lead: 'Un minuteur, l’historique du presse-papiers, une étagère pour vos fichiers, des tâches et du texte tirés de l’écran, et des clés que Claude Code peut utiliser sans les voir. N’ajoutez que ce qui vous sert et disposez Home à votre façon. Un survol suffit.',
     download: 'Télécharger pour Mac',
     star: 'Mettre une étoile sur GitHub',
-    note: (version: string) => `Version ${version} · Gratuit · Licence MIT`,
+    note: (version: string) => `Version ${version} · Gratuit · Licence GPLv3`,
   },
   timer: {
     ...en.timer,
@@ -268,7 +268,7 @@ export const fr: Copy = {
   },
   openSource: {
     title: 'Gratuit et open source.',
-    titleQuiet: 'Licence MIT. Lisez le code, compilez-le, faites-le vôtre.',
+    titleQuiet: 'GPLv3. Lisez le code, compilez-le, modifiez-le. Ce que vous partagez reste ouvert.',
     body: 'Vortex est une app Mac native en Swift\u00a06 et SwiftUI, bâtie sur The Composable Architecture. Chaque fonctionnalité est un module qui apporte tout ce qui lui est propre\u00a0: son onglet ou son bouton parmi les utilitaires de Home, ses widgets, ses réglages, ses tables et sa documentation. Supprimez le dossier d’une fonctionnalité et les lignes qui la déclarent\u00a0: le reste compile toujours.',
     commands: en.openSource.commands,
     note: (readme: string) =>
@@ -284,7 +284,7 @@ export const fr: Copy = {
     title: 'Téléchargez Vortex pour Mac.',
     titleQuiet: 'Gratuit. macOS\u00a014 ou version ultérieure, sur Apple\u00a0silicon.',
     button: (version: string) => `Télécharger Vortex ${version}`,
-    meta: (version: string) => `Version ${version} · archive zip sur GitHub Releases · licence MIT`,
+    meta: (version: string) => `Version ${version} · archive zip sur GitHub Releases · licence GPLv3`,
     firstTitle: 'Première ouverture',
     steps: [
       'Décompressez l’archive et ouvrez Vortex. macOS refuse de l’ouvrir\u00a0: Vortex n’est pas notarisé par Apple, ce qui exige un compte développeur payant. Cliquez sur «\u00a0Terminé\u00a0», ou sur «\u00a0Annuler\u00a0» sous macOS\u00a014.',
@@ -315,7 +315,7 @@ export const fr: Copy = {
     titleQuiet: 'Des réponses directes.',
     more: (issues: string) => `Autre chose\u202f? [Demandez sur GitHub](${issues}).`,
     items: (contributing: string, widgets: string) => [
-      { q: 'Vortex est-il gratuit\u202f?', a: 'Oui. Vortex est gratuit et open source, sous licence MIT, sans abonnement ni compte.' },
+      { q: 'Vortex est-il gratuit\u202f?', a: 'Oui. Vortex est gratuit et open source, sous licence GPLv3, sans abonnement ni compte.' },
       {
         q: 'Vortex fonctionne-t-il sur un Mac sans encoche, comme le MacBook Neo\u202f?',
         a: 'Oui. Sur un Mac sans encoche, ou sur un écran externe, Vortex s’ouvre sous son icône de la barre des menus, et le minuteur et les autres indicateurs s’affichent à côté de l’icône.',
@@ -346,7 +346,7 @@ export const fr: Copy = {
       },
       {
         q: 'En quoi Vortex diffère-t-il de NotchNook, de Boring Notch et des autres apps façon Dynamic Island\u202f?',
-        a: 'Vortex est pensé pour le travail\u00a0: une étagère pour les builds et les fichiers, des tâches et du texte tirés de l’écran, des clés pour Claude Code, un minuteur et l’historique du presse-papiers. Il est open source sous licence MIT. Il n’a ni commandes de musique ni calendrier. [Comparez les trois côte à côte](../notchnook-alternative/) (en anglais).',
+        a: 'Vortex est pensé pour le travail\u00a0: une étagère pour les builds et les fichiers, des tâches et du texte tirés de l’écran, des clés pour Claude Code, un minuteur et l’historique du presse-papiers. Il est open source sous licence GPLv3. Il n’a ni commandes de musique ni calendrier. [Comparez les trois côte à côte](../notchnook-alternative/) (en anglais).',
       },
       {
         q: 'Comment mettre à jour Vortex\u202f?',
@@ -364,7 +364,7 @@ export const fr: Copy = {
     github: en.footer.github,
     releases: 'Versions',
     contributing: 'Contribuer',
-    license: 'Licence MIT',
+    license: 'Licence GPLv3',
     copyright: en.footer.copyright,
     tracking: 'Ce site ne vous piste pas non plus. Ni cookies, ni mesure d’audience.',
     languages: 'Langues',

@@ -38,7 +38,7 @@ export const zh: Copy = {
     lead: '计时器、剪贴板历史、文件暂存架、从屏幕截取的任务和文字，还有 Claude Code 能用却看不到的密钥。只添加你需要的功能，按你的方式布置 Home。悬停即开。',
     download: '下载 Mac 版',
     star: '在 GitHub 上加星标',
-    note: (version: string) => `版本 ${version} · 免费 · MIT 许可证`,
+    note: (version: string) => `版本 ${version} · 免费 · GPLv3 许可证`,
   },
   timer: {
     ...en.timer,
@@ -268,7 +268,7 @@ export const zh: Copy = {
   },
   openSource: {
     title: '免费开源。',
-    titleQuiet: 'MIT 许可证。随你阅读、构建和改造。',
+    titleQuiet: 'GPLv3。随你阅读、构建和修改。你分享的版本也保持开源。',
     body: 'Vortex 是用 Swift 6 和 SwiftUI 编写的原生 Mac App，基于 The Composable Architecture 构建。每个功能都是一个模块，自带标签页（实用工具则是 Home 实用工具里的按钮）、小组件、设置、数据表和文档。删掉某个功能的文件夹和登记它的那几行代码，其余部分照样能构建。',
     commands: en.openSource.commands,
     note: (readme: string) => `需要 Xcode。如何让权限在重新构建后保留下来，请参阅 [README](${readme})。`,
@@ -283,7 +283,7 @@ export const zh: Copy = {
     title: '下载 Mac 版 Vortex。',
     titleQuiet: '免费。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。',
     button: (version: string) => `下载 Vortex ${version}`,
-    meta: (version: string) => `版本 ${version} · 来自 GitHub Releases 的 zip 文件 · MIT 许可证`,
+    meta: (version: string) => `版本 ${version} · 来自 GitHub Releases 的 zip 文件 · GPLv3 许可证`,
     firstTitle: '首次打开',
     steps: [
       '解压后打开 Vortex。macOS 会拒绝打开：Vortex 未经 Apple 公证，而公证需要付费的开发者账户。点按“完成”；在 macOS 14 上则点按“取消”。',
@@ -313,7 +313,7 @@ export const zh: Copy = {
     titleQuiet: '直截了当的回答。',
     more: (issues: string) => `还有其他问题？[到 GitHub 上提问](${issues})。`,
     items: (contributing: string, widgets: string) => [
-      { q: 'Vortex 免费吗？', a: '是的。Vortex 免费开源，采用 MIT 许可证，无需订阅，也无需账户。' },
+      { q: 'Vortex 免费吗？', a: '是的。Vortex 免费开源，采用 GPLv3 许可证，无需订阅，也无需账户。' },
       {
         q: '没有刘海的 Mac（比如 MacBook Neo）能用 Vortex 吗？',
         a: '能。在没有刘海的 Mac 或外接显示器上，Vortex 会在菜单栏图标下方打开，计时器和其他状态指示显示在图标旁边。',
@@ -344,7 +344,7 @@ export const zh: Copy = {
       },
       {
         q: 'Vortex 和 NotchNook、Boring Notch 等 Mac 灵动岛应用有什么区别？',
-        a: 'Vortex 围绕工作而设计：存放安装包和文件的暂存架、从屏幕截取的任务和文字、给 Claude Code 用的密钥、计时器和剪贴板历史。它以 MIT 许可证开源，没有音乐控制，也没有日历。另见[三款应用的对比](../notchnook-alternative/)（英文）。',
+        a: 'Vortex 围绕工作而设计：存放安装包和文件的暂存架、从屏幕截取的任务和文字、给 Claude Code 用的密钥、计时器和剪贴板历史。它以 GPLv3 许可证开源，没有音乐控制，也没有日历。另见[三款应用的对比](../notchnook-alternative/)（英文）。',
       },
       {
         q: '如何更新 Vortex？',
@@ -362,7 +362,7 @@ export const zh: Copy = {
     github: en.footer.github,
     releases: '发行版',
     contributing: '参与贡献',
-    license: 'MIT 许可证',
+    license: 'GPLv3 许可证',
     copyright: en.footer.copyright,
     tracking: '本网站同样不追踪你：没有 Cookie，也没有统计分析。',
     languages: '语言',

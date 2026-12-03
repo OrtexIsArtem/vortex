@@ -4,7 +4,7 @@ description: "How to clean a MacBook keyboard without turning it off: lock every
 heading: How to lock a MacBook keyboard for cleaning
 label: MacBook keyboard cleaning
 published: 2026-11-01
-updated: 2026-11-24
+updated: 2026-12-03
 chapter: keyboard
 faq:
   - q: Can I clean my MacBook keyboard without turning it off?
@@ -27,7 +27,7 @@ faq:
       Turning off Vortex’s Accessibility permission ends a lock at once too.
   - q: Is Vortex free?
     a: >-
-      Yes. Vortex is free and open source under the MIT license, with no account, for macOS 14 or later on Apple
+      Yes. Vortex is free and open source under the GPLv3 license, with no account, for macOS 14 or later on Apple
       silicon.
 ---
 
