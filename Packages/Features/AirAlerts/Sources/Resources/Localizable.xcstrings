@@ -127,7 +127,7 @@
         }
       }
     },
-    "Artillery shelling" : {
+    "Artillery threat" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
@@ -513,7 +513,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вилучити"
+            "value" : "Видалити"
           }
         }
       }
@@ -571,7 +571,7 @@
         }
       }
     },
-    "Street fighting" : {
+    "Street fighting threat" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {

@@ -55,7 +55,7 @@ On first launch, Vortex walks you through the permissions it can use. Every one 
 
 | Permission | Used for |
 | --- | --- |
-| Notifications | the timer's end, and Claude's key requests while the window is closed |
+| Notifications | the timer's end, Claude's key requests while the window is closed, and, if you turn them on, alerts over your hromada (Air Alerts) and outages ahead (Power Outages) |
 | Accessibility, called Device Control and Data Access on macOS 27.0–27.2 | keyboard cleaning |
 | Screen Recording | tasks from the screen, and Screen Text |
 | Automation, per browser | a task's page address; macOS asks the first time |

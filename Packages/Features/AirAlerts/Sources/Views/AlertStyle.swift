@@ -33,8 +33,8 @@ extension Alert.Kind {
   var label: Text {
     switch self {
     case .air: Text("Air alert", bundle: .module)
-    case .artillery: Text("Artillery shelling", bundle: .module)
-    case .urbanFights: Text("Street fighting", bundle: .module)
+    case .artillery: Text("Artillery threat", bundle: .module)
+    case .urbanFights: Text("Street fighting threat", bundle: .module)
     case .chemical: Text("Chemical threat", bundle: .module)
     case .nuclear: Text("Radiation threat", bundle: .module)
     case .unknown: Text("Other alert", bundle: .module)

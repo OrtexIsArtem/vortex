@@ -255,7 +255,7 @@ export const fr: Copy = {
       { label: 'Vos secrets', text: 'votre trousseau de session' },
       { label: 'Texte reconnu', text: 'sur votre Mac' },
       { label: 'Le seul à l’écoute', text: 'un serveur MCP pour Claude Code, uniquement sur ce Mac, avec jeton' },
-      { label: 'La règle', text: 'la compilation échoue si du code réseau apparaît ailleurs que dans ce serveur et un seul client' },
+      { label: 'La règle', text: 'la compilation échoue si du code réseau apparaît ailleurs que dans ce serveur et dans un seul client' },
       { label: 'Ce site', text: 'aucun cookie, aucune mesure d’audience, aucune requête vers des tiers' },
     ],
     figure: {
