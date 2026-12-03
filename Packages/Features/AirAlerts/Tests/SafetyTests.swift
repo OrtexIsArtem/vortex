@@ -49,11 +49,13 @@ struct SafetyTests {
     #expect(indicators[AirAlertsFeature.id]?.trailing.isEmpty == false)
     #expect(indicators[AirAlertsFeature.id]?.trailing != [.text("?")])
 
-    // Five minutes offline, No data: the alert stays in the notch, with a question mark.
+    // Five minutes offline, No data: the alert stays in the notch, with a question mark. Nothing ends; a notification
+    // says only that the data is gone.
     await harness.pass(240)
     #expect(store.state.reading == .noData)
     #expect(store.state.hromadaStatus?.air == .unknown)
-    #expect(harness.posted.value.isEmpty)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.noDataNotification) == true)
     #expect(store.state.endFlashes == 0)
     #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
     #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
@@ -141,12 +143,36 @@ struct SafetyTests {
     await next.send(.stop)
   }
 
+  /// Live with Poltava raion's alert, from a snapshot 2 s old; then a calm answer from a snapshot 90 s old, taken before
+  /// the one shown. It never replaces it and counts as a failure: the alert stays, the data only ages, and siren.pp.ua is
+  /// asked again after a doubled wait. "Updated … ago" counts from when the data shown was taken: its receipt less its
+  /// snapshot's age.
+  @Test
+  func aSnapshotOlderThanTheOneShownNeverReplacesIt() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning, age: 2), Harness.siren(Harness.calm, etag: "\"b\"", age: 90))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.updatedAt == Harness.start.addingTimeInterval(-2))
+
+    await harness.pass(11)
+    #expect(store.state.snapshot == Fixture.siren)
+    #expect(store.state.reading == .live)
+    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    #expect(store.state.updatedAt == Harness.start.addingTimeInterval(-2))
+    await harness.pass(20)
+    #expect(harness.times(Harness.alerts) == [0, 11, 31])
+    await store.send(.stop)
+  }
+
+  /// siren.pp.ua lags: its snapshot with the alert is 55 s old, still live; the next, calm, is 61 s old, late.
   @Test
   func endIsPostedOnlyFromALiveSnapshot() async {
     let harness = Harness()
     harness.answer(
       Harness.alerts,
-      Harness.siren(Harness.morning),
+      Harness.siren(Harness.morning, age: 55),
       Harness.siren(Harness.calm, etag: "\"b\"", age: 61),
       Harness.siren(Harness.calm, etag: "\"c\"")
     )

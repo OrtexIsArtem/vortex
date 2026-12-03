@@ -25,6 +25,7 @@ struct AirAlertsFeature: Sendable {
   static let tokenAccount = "alerts.in.ua"
   static let startNotification = "airalerts.start"
   static let endNotification = "airalerts.end"
+  static let noDataNotification = "airalerts.nodata"
   /// The notch's flash when the last alert over the hromada ends.
   static let allClear = ColorValue(hex: 0x34C759)
 
@@ -96,8 +97,16 @@ struct AirAlertsFeature: Sendable {
     /// Failed requests in a row, which lengthen the wait.
     var primaryFailures = 0
     var fallbackFailures = 0
-    /// When the last good answer came, on the wall clock: "updated 4 s ago".
-    var answeredAt: Date?
+    /// When siren.pp.ua last gave a good answer, on the wall clock, or was asked again after a pause: the start, a wake,
+    /// the alerts showing again. How long it isn't answering counts from there.
+    var primaryHeardAt: Date?
+    /// siren.pp.ua's last answer since then wasn't good, or none came: it isn't answering.
+    var primaryIsSilent = false
+    /// The data is gone because siren.pp.ua isn't answering, and a notification said so: not again until live data.
+    var toldNoData = false
+    /// When the data shown was taken, on the wall clock: the last good answer's receipt less its snapshot's age. "Updated
+    /// 4 s ago".
+    var updatedAt: Date?
     /// The time alerts are measured against: how long each has run, and which ran for a day.
     var now = Date.distantPast
     /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
@@ -133,7 +142,35 @@ struct AirAlertsFeature: Sendable {
       case refused
     }
 
+    /// What the tab adds to "siren.pp.ua hasn't answered for 45 s".
+    enum Outage: Equatable, Sendable {
+      /// alerts.in.ua stands in.
+      case fallbackServes
+      /// alerts.in.ua can't: its token was refused, or couldn't be read.
+      case fallbackUnavailable
+      /// A token would let alerts.in.ua stand in: "Add a token".
+      case addToken
+      /// Nothing: alerts.in.ua isn't offered, or is about to stand in.
+      case alone
+    }
+
     init() {}
+
+    /// How long siren.pp.ua hasn't answered at `date`, once that's 30 s or more, as when alerts.in.ua takes over; nil
+    /// before, and while its last answer was good.
+    func primarySilence(at date: Date) -> Duration? {
+      guard primaryIsSilent, let primaryHeardAt else { return nil }
+      let silence = Duration.since(primaryHeardAt, now: date)
+      return silence >= SourceSwitch.staleAfter ? silence : nil
+    }
+
+    /// What stands in for siren.pp.ua while it isn't answering, or would.
+    var outage: Outage {
+      if source == .fallback { return .fallbackServes }
+      guard offersFallback else { return .alone }
+      if tokenProblem != nil { return .fallbackUnavailable }
+      return token == nil ? .addToken : .alone
+    }
 
     /// The person's hromada; nil until they choose one.
     var hromada: Region? {
@@ -161,10 +198,10 @@ struct AirAlertsFeature: Sendable {
       offersFallback && token != nil && tokenProblem != .refused
     }
 
-    /// Whether anything shows the alerts: one of the feature's views on screen, the notch or notifications. The sources
-    /// are asked only while something does.
+    /// Whether anything shows the alerts: one of the feature's views on screen, or the notch or notifications, which show
+    /// a hromada's. The sources are asked only while something does.
     var isShown: Bool {
-      viewsOnScreen > 0 || settings.showsInNotch || settings.notifies
+      viewsOnScreen > 0 || hromada != nil && (settings.showsInNotch || settings.notifies)
     }
 
     /// Where the alerts come from now.
@@ -180,10 +217,7 @@ struct AirAlertsFeature: Sendable {
       let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
       if let alert, reading != .noData {
-        let elapsed = alert.level == .longRunning
-          ? String(localized: "24h+", bundle: .module)
-          : Duration.since(alert.since, now: now).formatted(.alertDuration(.narrow).locale(.vortex))
-        items = ([.symbol("megaphone.fill")], [.text(elapsed)])
+        items = ([.symbol("megaphone.fill")], [.text(Duration.since(alert.since, now: now).alertText)])
       } else if reading != .live {
         items = ([.symbol(alert == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
       }
@@ -273,10 +307,11 @@ struct AirAlertsFeature: Sendable {
         state.isRunning = true
         state.sources = SourceSwitch(startedAt: elapsedTime())
         state.now = now
+        askedAgain(&state)
         return .merge(
+          // The tree and the map: siren.pp.ua is asked once they are read (`.loaded`).
           load(state),
           readToken(state),
-          .send(.pollPrimary),
           // A siren.pp.ua that never answers is stale 30 s after the start, as after its last good answer.
           after(SourceSwitch.staleAfter + .milliseconds(1), .reread, id: .reread),
           after(regionsDue(state), .refreshRegions, id: .regions),
@@ -301,7 +336,8 @@ struct AirAlertsFeature: Sendable {
       case let .loaded(regions, map):
         state.regions = regions
         state.map = map
-        return .none
+        // The first answer counts only with the tree, which tells what is over the hromada: asked now.
+        return .send(.pollPrimary)
 
       case let .tokenRead(token):
         let used = use(token: token, &state)
@@ -411,6 +447,7 @@ struct AirAlertsFeature: Sendable {
         guard state.isRunning else { return .none }
         state.freshness.woke()
         state.now = now
+        askedAgain(&state)
         return .merge(reread(at: elapsedTime(), &state), resume(after: Polling.afterWake, state))
 
       case .viewShown:
@@ -495,6 +532,7 @@ struct AirAlertsFeature: Sendable {
       Reduce { state, _ in
         // Something shows the alerts again: the requests that came due meanwhile go at once.
         guard isShown else { return .none }
+        askedAgain(&state)
         let waiting = state.waiting
         state.waiting = []
         return .merge(waiting.map { .send($0) })
@@ -504,9 +542,9 @@ struct AirAlertsFeature: Sendable {
 
   // MARK: - Answers
 
-  /// siren.pp.ua's answer: a full one or a 304 that tells its snapshot's age is good, the rest count as failures. The next
-  /// request comes 10–12 s later, after a doubled wait for each failure in a row, after a 429's Retry-After, or never
-  /// after a refusal.
+  /// siren.pp.ua's answer: a full one or a 304 that tells its snapshot's age is good, unless that snapshot was taken
+  /// before the one shown; the rest count as failures. The next request comes 10–12 s later, after a doubled wait for
+  /// each failure in a row, after a 429's Retry-After, or never after a refusal.
   private func primaryAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
     let instant = elapsedTime()
     state.now = now
@@ -514,6 +552,8 @@ struct AirAlertsFeature: Sendable {
     var age: Duration?
     var regions: Effect<Action> = .none
     switch outcome {
+    case let .answer(response) where isOlderThanShown(response, at: instant, state):
+      break
     case let .answer(response) where response.status == 200:
       if let snapshot = try? Snapshot(siren: response.body) {
         state.primary = Answer(validator: response.header("ETag"), snapshot: snapshot)
@@ -529,17 +569,21 @@ struct AirAlertsFeature: Sendable {
       state.primaryFailures = 0
       if age <= Freshness.oldestLiveSnapshot {
         state.sources.primaryAnswered(at: instant)
+        state.primaryHeardAt = now
+        state.primaryIsSilent = false
       } else {
         state.sources.primaryFailed()
+        state.primaryIsSilent = true
       }
     } else {
       state.primaryFailures += 1
       state.sources.primaryFailed()
+      state.primaryIsSilent = true
     }
     state.sources.update(at: instant, hasToken: state.hasUsableToken)
 
     // A failure changes nothing on screen: the data just ages, and the read at its next edge stays.
-    var effects = [sourceChanged(from: before, at: instant, &state), regions]
+    var effects = [sourceChanged(from: before, at: instant, &state), regions, noDataNews(&state)]
     if state.source == .primary, let age, let answer = state.primary {
       effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
     }
@@ -589,6 +633,13 @@ struct AirAlertsFeature: Sendable {
     return .merge(effects)
   }
 
+  /// Whether siren.pp.ua's answer, in use, tells a snapshot taken before the one shown: it never replaces it. alerts.in.ua
+  /// tells no age, so while it stands in nothing is compared.
+  private func isOlderThanShown(_ response: InternetResponse, at instant: Duration, _ state: State) -> Bool {
+    guard state.source == .primary, let age = Polling.snapshotAge(response) else { return false }
+    return state.freshness.isOlder(at: instant, snapshotAge: age)
+  }
+
   /// siren.pp.ua names a region the tree doesn't know, as after a renumbering: the list is asked for at once, at most
   /// once an hour.
   private func askForRegions(ifUnknownIn snapshot: Snapshot, at instant: Duration, _ state: State) -> Effect<Action> {
@@ -635,7 +686,7 @@ struct AirAlertsFeature: Sendable {
   private func show(_ snapshot: Snapshot, at instant: Duration, snapshotAge: Duration, _ state: inout State) -> Effect<Action> {
     state.snapshot = snapshot
     state.freshness.answered(at: instant, snapshotAge: snapshotAge)
-    state.answeredAt = now
+    state.updatedAt = now.addingTimeInterval(-(snapshotAge / .seconds(1)))
     return .merge(reread(at: instant, &state), news(&state))
   }
 
@@ -643,8 +694,22 @@ struct AirAlertsFeature: Sendable {
   /// stays: the start's, which tells when siren.pp.ua that never answered is stale.
   private func reread(at instant: Duration, _ state: inout State) -> Effect<Action> {
     state.reading = state.freshness.reading(at: instant)
-    guard let wait = state.freshness.untilChange(at: instant) else { return .none }
-    return after(wait, .reread, id: .reread)
+    let told = noDataNews(&state)
+    guard let wait = state.freshness.untilChange(at: instant) else { return told }
+    return .merge(told, after(wait, .reread, id: .reread))
+  }
+
+  /// A notification when the data is gone because siren.pp.ua isn't answering, and alerts.in.ua doesn't stand in, with
+  /// the hint when a token would let it: once, not again until live data.
+  private func noDataNews(_ state: inout State) -> Effect<Action> {
+    if state.reading == .live { state.toldNoData = false }
+    guard state.reading == .noData, !state.toldNoData, state.primarySilence(at: now) != nil else { return .none }
+    state.toldNoData = true
+    var body = String(localized: "siren.pp.ua isn't answering", bundle: .module)
+    if state.outage == .addToken {
+      body += " · " + String(localized: "Add an alerts.in.ua token as a backup source", bundle: .module)
+    }
+    return post(Self.noDataNotification, String(localized: "No alert data", bundle: .module), body, state)
   }
 
   /// The hromada's news, never by duration: an alarm in the notch and a notification, at the level its card shows,
@@ -705,6 +770,13 @@ struct AirAlertsFeature: Sendable {
     return sourceChanged(from: before, at: elapsedTime(), &state)
   }
 
+  /// siren.pp.ua is asked from now on, at the start or after a pause, a sleep or nothing showing the alerts: how long it
+  /// isn't answering counts from now, not from before the pause.
+  private func askedAgain(_ state: inout State) {
+    state.primaryHeardAt = now
+    state.primaryIsSilent = false
+  }
+
   /// Nothing shows the alerts: the request waits until something does, and no other moves meanwhile.
   private func whenShown(_ action: Action, _ state: inout State) -> Effect<Action> {
     if !state.waiting.contains(action) { state.waiting.append(action) }
@@ -763,9 +835,10 @@ struct AirAlertsFeature: Sendable {
     .cancellable(id: id, cancelInFlight: true)
   }
 
-  /// The region list the last weekly check saved, or else the bundled one, and the map.
+  /// The region list the last weekly check saved, or else the bundled one, and the map; a run that follows another keeps
+  /// those it read.
   private func load(_ state: State) -> Effect<Action> {
-    guard state.regions == nil || state.map == nil else { return .none }
+    if let regions = state.regions, let map = state.map { return .send(.loaded(regions, map)) }
     return .run { send in
       let saved = try? await files.read(Self.regionsFile)
       let tree = try saved.flatMap { try? RegionTree(json: $0) } ?? RegionTree.bundled()

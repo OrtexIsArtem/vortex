@@ -130,36 +130,31 @@ private struct AlertRow: View {
         }
       }
       Spacer(minLength: 6)
-      Group {
-        if alert.isLongRunning(at: now) {
-          Text("24h+", bundle: .module)
-        } else {
-          Text(Duration.since(alert.since, now: now), format: .alertDuration(.narrow))
-        }
-      }
-      .font(.system(size: 11).monospacedDigit())
-      .foregroundStyle(VortexColor.tertiaryText)
+      Text(verbatim: Duration.since(alert.since, now: now).alertText)
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(VortexColor.tertiaryText)
     }
     .font(.system(size: 12))
     .frame(minHeight: 26)
   }
 }
 
-/// Under the tab: the source and how fresh its data is, that this isn't an official warning system, and the map's
-/// credit.
+/// Under the tab: that siren.pp.ua isn't answering, once that lasts; the source and how fresh its data is; that this
+/// isn't an official warning system; and the map's credit.
 private struct AboutTheData: View {
   let store: StoreOf<AirAlertsFeature>
   @Environment(\.isWindowOpen) private var isWindowOpen
+  @State private var isAddingToken = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      // The age ticks only while the window shows it.
+      // The ages tick only while the window shows them.
       if isWindowOpen {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-          source(at: context.date)
+          freshness(at: context.date)
         }
       } else {
-        source(at: store.now)
+        freshness(at: store.now)
       }
       Text("This is not an official warning system. Follow the sirens and the official Air Alert app.", bundle: .module)
       Text("Map: COD-AB Ukraine by Kartographia and OCHA, CC BY 3.0 IGO", bundle: .module)
@@ -169,15 +164,54 @@ private struct AboutTheData: View {
     .lineLimit(1)
   }
 
-  /// Where the alerts come from, and how long ago it answered; "no data" when that isn't known.
+  /// siren.pp.ua's silence once it has lasted 30 s, with what stands in for it, or the token's field that would let
+  /// alerts.in.ua; then the source and how fresh its data is.
+  private func freshness(at now: Date) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      if let silence = store.state.primarySilence(at: now) {
+        HStack(spacing: 8) {
+          outage(silence)
+            .foregroundStyle(VortexColor.secondaryText)
+          if store.outage == .addToken {
+            Button {
+              isAddingToken = true
+            } label: {
+              Text("Add a token", bundle: .module)
+            }
+            .buttonStyle(.quietCapsule)
+            .popover(isPresented: $isAddingToken, arrowEdge: .top) {
+              TokenRow(store: store)
+                .padding(.horizontal, 16)
+                .frame(width: 460)
+            }
+          }
+        }
+      }
+      source(at: now)
+    }
+  }
+
+  /// "siren.pp.ua hasn't answered for 45 sec", and whether alerts.in.ua stands in, can't, or would with a token.
+  private func outage(_ silence: Duration) -> Text {
+    let silent = Text("siren.pp.ua hasn't answered for \(silence.ageText)", bundle: .module)
+    let separator = Text(verbatim: " · ")
+    switch store.outage {
+    case .fallbackServes: return silent + separator + Text("data from alerts.in.ua", bundle: .module)
+    case .fallbackUnavailable: return silent + separator + Text("the backup source is unavailable", bundle: .module)
+    case .addToken: return silent + separator + Text("Add an alerts.in.ua token as a backup source", bundle: .module)
+    case .alone: return silent
+    }
+  }
+
+  /// Where the alerts come from, and how long ago its data was taken; "no data" when that isn't known.
   private func source(at now: Date) -> Text {
     let isFallback = store.source == .fallback
-    guard store.reading != .noData, store.snapshot != nil, let answeredAt = store.answeredAt else {
+    guard store.reading != .noData, store.snapshot != nil, let updatedAt = store.updatedAt else {
       return isFallback
         ? Text("Data: alerts.in.ua · no data", bundle: .module)
         : Text("Data: Ukraine Alarm via siren.pp.ua · no data", bundle: .module)
     }
-    let age = Text(Duration.since(answeredAt, now: now), format: .units(width: .abbreviated, maximumUnitCount: 1))
+    let age = Duration.since(updatedAt, now: now).ageText
     return isFallback
       ? Text("Data: alerts.in.ua · updated \(age) ago", bundle: .module)
       : Text("Data: Ukraine Alarm via siren.pp.ua · updated \(age) ago", bundle: .module)

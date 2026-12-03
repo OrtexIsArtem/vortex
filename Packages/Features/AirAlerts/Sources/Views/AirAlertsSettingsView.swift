@@ -7,8 +7,6 @@ import VortexCore
 struct AirAlertsSettingsView: View {
   let store: StoreOf<AirAlertsFeature>
   @State private var isPicking = false
-  /// The token as it is typed, until Save hands it to the keychain.
-  @State private var token = ""
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -47,9 +45,7 @@ struct AirAlertsSettingsView: View {
       }
 
       if store.offersFallback {
-        SettingsRow(title: Text("alerts.in.ua token", bundle: .module), caption: tokenCaption) {
-          tokenControl
-        }
+        TokenRow(store: store)
         #if DEBUG
           SettingsRow(
             title: Text(verbatim: "Use alerts.in.ua"),
@@ -86,7 +82,31 @@ struct AirAlertsSettingsView: View {
     }
   }
 
-  private var tokenCaption: Text {
+  private func openButton(_ url: URL) -> some View {
+    Button {
+      store.send(.linkTapped(url))
+    } label: {
+      Text("Open", bundle: .module)
+    }
+    .buttonStyle(.quietCapsule)
+    .help(Text(verbatim: url.absoluteString))
+  }
+}
+
+/// The alerts.in.ua token's row: what it does, and Save, Remove, "Get a token" or "Try again". In the settings, and over
+/// the tab while siren.pp.ua isn't answering and a token would let alerts.in.ua stand in.
+struct TokenRow: View {
+  let store: StoreOf<AirAlertsFeature>
+  /// The token as it is typed, until Save hands it to the keychain.
+  @State private var token = ""
+
+  var body: some View {
+    SettingsRow(title: Text("alerts.in.ua token", bundle: .module), caption: caption) {
+      control
+    }
+  }
+
+  private var caption: Text {
     switch store.tokenProblem {
     case .unreadable?:
       Text("Vortex couldn't read the token from the keychain.", bundle: .module)
@@ -100,7 +120,7 @@ struct AirAlertsSettingsView: View {
   }
 
   @ViewBuilder
-  private var tokenControl: some View {
+  private var control: some View {
     if store.tokenProblem == .unreadable {
       Button {
         store.send(.tryTokenAgainTapped)
@@ -147,15 +167,5 @@ struct AirAlertsSettingsView: View {
   private func save() {
     store.send(.tokenSaveTapped(token))
     token = ""
-  }
-
-  private func openButton(_ url: URL) -> some View {
-    Button {
-      store.send(.linkTapped(url))
-    } label: {
-      Text("Open", bundle: .module)
-    }
-    .buttonStyle(.quietCapsule)
-    .help(Text(verbatim: url.absoluteString))
   }
 }

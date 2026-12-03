@@ -78,8 +78,12 @@
       var status: String?
       var since: Double?
       var alerts: Int?
-      /// Seconds since the run started.
-      var answeredAt: Double?
+      /// When the data shown was taken, in seconds since the run started.
+      var updatedAt: Double?
+      /// Since when siren.pp.ua isn't answering, in seconds since the run started; nil while its last answer was good.
+      /// The tab says so 30 s on, adding `outage`: fallbackServes, fallbackUnavailable, addToken or alone.
+      var silentSince: Double?
+      var outage: String
       var requests: Int
       /// none, saved, unreadable or refused; never the token itself.
       var token: String
@@ -98,7 +102,9 @@
         status = state.hromadaStatus.map { "\($0.air)" + ($0.others.isEmpty ? "" : " · \($0.others)") }
         since = state.hromadaStatus?.since.map(QA.time(of:))
         alerts = state.snapshot?.alerts.count
-        answeredAt = state.answeredAt.map(QA.time(of:))
+        updatedAt = state.updatedAt.map(QA.time(of:))
+        silentSince = state.primaryIsSilent ? state.primaryHeardAt.map(QA.time(of:)) : nil
+        outage = "\(state.outage)"
         requests = state.requests
         token = state.tokenProblem.map { "\($0)" } ?? (state.token == nil ? "none" : "saved")
         forcesFallback = state.forcesFallback

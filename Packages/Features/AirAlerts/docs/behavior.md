@@ -2,7 +2,7 @@
 
 ## Levels
 - An air alert is yellow (drones) or red (missiles, ballistics, massed attacks); both levels, none or an unknown one is red.
-- An air alert of 24 hours or more is long running: darker red, left out of the tab's count.
+- An alert runs since its level's `createdAt`, else its `lastUpdate`; from 24 h on it is long running: darker red, not counted.
 - A fresh air alert outranks a long-running one; red outranks yellow.
 - Other kinds (artillery, street fighting, chemical, radiation, other) are badges and list items: never a fill, never yellow.
 - A hromada is under the alerts on itself, its raion and its oblast; Kyiv, Kharkiv, Zaporizhzhia and Crimea under their own only.
@@ -12,17 +12,16 @@
 - Delayed, the data up to 3 min old: areas under an alert keep it, "as last known"; the others are unknown, grey and hatched.
 - No data, older or never loaded, as at every start (snapshots are never saved): every area is unknown, every surface says "No data".
 - Age alone sets it, counted on the Mac, sleep included: a failure never ends Live; after a wake, never Live until an answer.
-- siren.pp.ua tells `X-Snapshot-Age` in every answer, 304s too: one without it, or with `X-Cache-Status: STALE`, isn't good.
+- siren.pp.ua tells `X-Snapshot-Age` in every answer, 304s too; one without it, served `STALE`, or over 5 s older than the data shown fails.
 
 ## Sources
-- Asked only while a view on screen, the notch or notifications show the alerts; what fell due meanwhile goes once one does.
-- siren.pp.ua's whole list, every 10 s and up to 2 s more, with its ETag; a 304 says it holds. Never one region.
+- Asked only while a view is on screen, or the notch or notifications are on with a hromada chosen; what fell due meanwhile goes then.
+- siren.pp.ua's whole list once the region tree is read, then every 10–12 s, with its ETag; a 304 says it holds. Never one region.
 - Errors double the wait to a minute at most; a 429 waits the longer of that and its Retry-After, else 1 min (alerts.in.ua: 10 min).
 - A refusal stops the polling. Asleep, nothing is asked; 3 s after a wake, siren.pp.ua is, and no other check moves.
 - The region list: weekly with its ETag, an hour after a failed try, and at once, at most hourly, for an alert on an unknown id.
 - An answer with a missing or malformed field, or of the wrong shape, is an error; an unknown type is "Other alert".
-- alerts.in.ua, with the person's token only: once siren.pp.ua has had no good answer for 30 s, every 20 s with
-  If-Modified-Since, until siren.pp.ua gives 3 good answers in a row. Crimea's 29 and Sevastopol's 30 are Crimea, 9999.
+- alerts.in.ua, with the person's token only: once siren.pp.ua has had no good answer for 30 s, every 20 s with If-Modified-Since, until siren.pp.ua gives 3 good answers in a row. Crimea's 29 and Sevastopol's 30 are Crimea, 9999.
 - The token is read once per start; a refused read shows "Try again" and siren.pp.ua serves alone.
 - A 401 or a 403 refuses the token: neither checked nor used to stand in until another is saved, or the next start.
 - While siren.pp.ua serves, the token is checked every 15 minutes, and at once when saved.
@@ -34,7 +33,8 @@
 - A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
 - The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last.
 - An empty list says "No alerts" only in Live; else "Delayed" or "No data".
-- Always at the bottom: the source and how long ago it answered, that this isn't an official warning system, the map's credit.
+- Always at the bottom: the source and how long ago its data was taken, that this isn't an official warning system, the map's credit.
+- After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long, and that alerts.in.ua stands in, can't (its token refused or unread), or would with a token, with "Add a token" for its field.
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
 - `airalerts.status`: the hromada's icon, name and status, Small stacked. `airalerts.map`: Wide adds the status, Full raions.
@@ -46,15 +46,15 @@
 - An end when none is left. Both past the first answer, with an alert under a day old: a day passing or a new start time is no news.
 - A switch of source ends nothing: its first answer only adds to what is seen, and weighs presence alone.
 - A start, from live or late data, alarms the notch at the hromada's level; an end, from live data only, flashes it green.
-- Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, for the hromada only. Turning them on opens the
-  Notifications page while macOS hasn't allowed them; the need is optional, never a yellow mark.
+- Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, hromada only. Turning them on opens the Notifications
+  page while macOS hasn't allowed them. Optional: never a yellow dot in the sidebar; the settings row asks only while they're on.
+- `airalerts.nodata`, once the data turns to No data while siren.pp.ua isn't answering, with the token hint when a token would help; not again until live data.
 
 ## QA (a run with `--qa-features airalerts`; copy Fixtures/*.json, and a calm.json holding `[]`, into its fixtures/)
-- `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json
-  headers=X-Snapshot-Age: 1`: state `airalerts` reads live, calm.
-- Start: the same command with `file=siren-alerts-1.json`: Poltava under a yellow alert, the notch alarms, `airalerts.start`.
+- `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json headers=X-Snapshot-Age: 1`: state `airalerts` reads live, calm.
+- Start: in fixtures/, `sed -E "s/2026-12-02T10:15:22[.0-9]*Z/$(date -u +%FT%TZ)/g" siren-alerts-1.json > start.json`, then the same
+  command with `file=start.json`: Poltava raion's yellow alert starts now; the notch alarms, `airalerts.start` is logged.
 - End: back to `file=calm.json`: one green flash, `airalerts.end` logged.
-- Delayed and No data: `sim internet clear`: Delayed after 30 s, No data after 3 min; the notch keeps an alert, else shows "?".
+- Delayed and No data: `sim internet clear`: Delayed after 30 s, No data after 3 min; the notch keeps an alert, else shows "?"; `silentSince` and the tab's line from 30 s on, `airalerts.nodata` at No data.
 - Sleep: `sim sleep` stops the requests; `sim wake` asks 3 s later. `notch=off notify=off` stops them too, while `isShown` is false.
-- Fallback: `airalerts token=test`, `sim internet url=https://api.alerts.in.ua/ file=alerts-in-ua-active.json` with siren.pp.ua
-  unscripted: alerts.in.ua serves 30 s on; script siren.pp.ua again and it takes over after 3 answers.
+- Fallback: `airalerts token=test`, `sim internet url=https://api.alerts.in.ua/ file=alerts-in-ua-active.json` with siren.pp.ua unscripted: alerts.in.ua serves 30 s on; script siren.pp.ua again and it takes over after 3 answers.

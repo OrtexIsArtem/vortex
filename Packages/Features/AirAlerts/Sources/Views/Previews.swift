@@ -45,7 +45,7 @@
       state.now = try! Date("2026-12-02T10:27:00Z", strategy: .iso8601)
       state.reading = reading
       state.snapshot = reading == .noData ? nil : .preview
-      state.answeredAt = state.now.addingTimeInterval(reading == .live ? -4 : -75)
+      state.updatedAt = state.now.addingTimeInterval(reading == .live ? -4 : -75)
       state.$settings.withLock { $0.hromada = hromada }
       return state
     }

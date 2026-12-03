@@ -1,0 +1,135 @@
+import ComposableArchitecture
+import Foundation
+import Testing
+import VortexPlatform
+
+@testable import FeatureAirAlerts
+
+/// Decision 14: when siren.pp.ua stops answering, the person is told, on the tab once it has gone 30 s without a good
+/// answer, and by one notification once the data is gone because of it.
+@MainActor
+struct OutageTests {
+  /// siren.pp.ua answers at 0 s, then fails at 11 s and 31 s: the tab says so once it has gone 30 s without a good
+  /// answer, counted from that answer, and no more once it answers again, at 71 s.
+  @Test
+  func theTabSaysHowLongSirenHasntAnswered() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let store = harness.makeStore()
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(45)) == nil)
+
+    await harness.pass(11)
+    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(29)) == nil)
+    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(45)) == .seconds(45))
+    // A debug build offers alerts.in.ua, and no token is saved.
+    #expect(store.state.outage == .addToken)
+
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning, etag: "\"b\""))
+    await harness.pass(61)
+    #expect(harness.times(Harness.alerts) == [0, 11, 31, 71])
+    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(110)) == nil)
+    await store.send(.stop)
+  }
+
+  /// What the tab adds: that alerts.in.ua stands in, can't with its token refused or unread, would with a token, or
+  /// nothing while it isn't offered.
+  @Test
+  func theTabSaysWhatStandsIn() {
+    var state = AirAlertsFeature.State()
+    state.offersFallback = true
+    #expect(state.outage == .addToken)
+    state.token = "t0k3n"
+    #expect(state.outage == .alone)
+    state.forcesFallback = true
+    #expect(state.outage == .fallbackServes)
+    state.forcesFallback = false
+    state.tokenProblem = .refused
+    #expect(state.outage == .fallbackUnavailable)
+    state.token = nil
+    state.tokenProblem = .unreadable
+    #expect(state.outage == .fallbackUnavailable)
+    state.tokenProblem = nil
+    state.offersFallback = false
+    #expect(state.outage == .alone)
+  }
+
+  /// siren.pp.ua fails from 11 s on, and the data turns to No data at 179 s: one notification says why, with the token's
+  /// hint, and no more while it lasts. It answers again at 371 s, then fails again: a second outage, a second one.
+  @Test
+  func noDataBecauseOfSirenIsNotifiedOncePerOutage() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let store = harness.makeStore(notifying)
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+
+    await harness.pass(178)
+    #expect(store.state.reading == .delayed)
+    #expect(harness.posted.value.isEmpty)
+    await harness.pass(82)
+    #expect(store.state.reading == .noData)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.noDataNotification) == true)
+    // "id title · body · hint": the hint follows what siren.pp.ua isn't doing.
+    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 3)
+
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning, etag: "\"b\""), .failed)
+    await harness.pass(320)
+    #expect(harness.times(Harness.alerts).contains(371))
+    #expect(store.state.reading == .noData)
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.allSatisfy { $0.hasPrefix(AirAlertsFeature.noDataNotification) })
+    await store.send(.stop)
+  }
+
+  /// With the person's token, alerts.in.ua stands in from 30 s, and fails too: the notification has no hint.
+  @Test
+  func noDataWithATokenHasNoHint() async {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let store = harness.makeStore(notifying)
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(200)
+    #expect(store.state.source == .fallback)
+    #expect(store.state.outage == .fallbackServes)
+    #expect(harness.posted.value.count == 1)
+    // "id title · body", no hint.
+    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
+    await store.send(.stop)
+  }
+
+  /// The Mac sleeps ten minutes, the data gone by the wake; siren.pp.ua then fails. It isn't answering since the wake,
+  /// not since before the sleep: nothing is said until 30 s after the wake.
+  @Test
+  func aSleepIsNoSilence() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let store = harness.makeStore(notifying)
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    harness.power(.willSleep)
+    await store.receive(\.power)
+    await harness.pass(600)
+    harness.power(.didWake)
+    await store.receive(\.power)
+    #expect(store.state.reading == .noData)
+
+    await harness.pass(4)
+    #expect(harness.times(Harness.alerts) == [0, 603])
+    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(604)) == nil)
+    #expect(harness.posted.value.isEmpty)
+    // Asked again at 623 s and 663 s: 63 s since the wake, the notification.
+    await harness.pass(60)
+    #expect(harness.posted.value.count == 1)
+    await store.send(.stop)
+  }
+
+  /// Notifications on.
+  private func notifying(_ state: inout AirAlertsFeature.State) {
+    state.$settings.withLock { $0.notifies = true }
+  }
+}

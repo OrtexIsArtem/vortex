@@ -59,6 +59,20 @@ struct FreshnessTests {
     #expect(freshness.reading(at: .seconds(8 * 60 * 60 + 3)) == .live)
   }
 
+  /// An answer whose snapshot was taken before the data shown is older, beyond the few seconds two answers about one
+  /// snapshot may disagree by; before any answer, none is.
+  @Test
+  func anAnswerTakenBeforeTheDataShownIsOlder() {
+    var freshness = Freshness()
+    #expect(!freshness.isOlder(at: .seconds(0), snapshotAge: .seconds(500)))
+    // Taken at 98 s.
+    freshness.answered(at: .seconds(100), snapshotAge: .seconds(2))
+    // Taken at 21 s; at 95 s, as one about the same snapshot whose age read low before; at 110 s.
+    #expect(freshness.isOlder(at: .seconds(111), snapshotAge: .seconds(90)))
+    #expect(!freshness.isOlder(at: .seconds(111), snapshotAge: .seconds(16)))
+    #expect(!freshness.isOlder(at: .seconds(111), snapshotAge: .seconds(1)))
+  }
+
   @Test
   func delayedKeepsAlertedAreasAsLastKnownAndHatchesTheRest() {
     let map = Fixture.map

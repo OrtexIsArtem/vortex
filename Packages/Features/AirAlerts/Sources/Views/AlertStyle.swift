@@ -94,7 +94,7 @@ extension PlaceStatus {
     guard case let .alert(level) = air else { return nil }
     var detail = Text(verbatim: level.name)
     if let since, level != .longRunning {
-      detail = detail + Text(verbatim: " · ") + Text(Duration.since(since, now: now), format: .alertDuration())
+      detail = detail + Text(verbatim: " · ") + Text(verbatim: Duration.since(since, now: now).alertText)
     }
     if reading == .delayed {
       detail = detail + Text(verbatim: " · ") + Text("as last known", bundle: .module)
@@ -108,11 +108,23 @@ extension Duration {
   static func since(_ date: Date, now: Date) -> Duration {
     .seconds(max(0, now.timeIntervalSince(date)))
   }
-}
 
-extension FormatStyle where Self == Duration.UnitsFormatStyle {
-  /// How long an alert has run, in the app's language: "1 hr 12 min", «1 год 12 хв»; in a list, "1h 12m".
-  static func alertDuration(_ width: Duration.UnitsFormatStyle.UnitWidth = .condensedAbbreviated) -> Self {
-    .units(allowed: [.days, .hours, .minutes], width: width, maximumUnitCount: 2)
+  /// How long an alert has run, in the language Vortex speaks: "1 hr 12 min", «1 год 12 хв»; a day or more, "24 hr+".
+  /// The one way the card, the list and the notch write it, so an hour reads alike everywhere, whatever the Mac's
+  /// region ("hrs" in en_UA).
+  var alertText: String {
+    let style = Self.style([.hours, .minutes], count: 2)
+    let day = Duration.seconds(Alert.longRunningAfter)
+    return self < day ? formatted(style) : day.formatted(style) + "+"
+  }
+
+  /// How long ago, or for how long, in its largest unit and the same words: "45 sec", «45 с»; "2 min", «2 хв».
+  var ageText: String {
+    formatted(Self.style([.hours, .minutes, .seconds], count: 1))
+  }
+
+  /// The one style of every span the feature writes.
+  private static func style(_ units: Set<UnitsFormatStyle.Unit>, count: Int) -> UnitsFormatStyle {
+    UnitsFormatStyle(allowedUnits: units, width: .condensedAbbreviated, maximumUnitCount: count).locale(.vortex)
   }
 }

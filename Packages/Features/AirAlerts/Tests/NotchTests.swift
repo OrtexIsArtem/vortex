@@ -32,6 +32,24 @@ struct NotchTests {
     await store.send(.stop)
   }
 
+  /// Every duration is written one way, so an hour reads alike everywhere, "12 hr 46 min", «12 год 46 хв»: the notch
+  /// as the tab's card and list, and an alert of a day or more, "24 hr+", in the same words. The cases run one after
+  /// the other: they share the notch indicators.
+  @Test(.serialized, arguments: [("2026-12-01T21:30:00Z", false), ("2026-11-30T10:00:00Z", true)])
+  func theNotchWritesDurationsAsTheTabDoes(since: String, isLongRunning: Bool) async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Fixture.siren([("109", "AIR", ["Red"], since)])))
+    let store = harness.makeStore { $0.$settings.withLock { $0.showsInNotch = true } }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    // 12 h 46 min before 10:16; or two days, which read as a day and more.
+    let text = isLongRunning ? Duration.seconds(24 * 60 * 60).alertText : Duration.seconds(12 * 60 * 60 + 46 * 60).alertText
+    #expect(text.hasSuffix("+") == isLongRunning)
+    #expect(indicators[AirAlertsFeature.id]?.trailing == [.text(text)])
+    await store.send(.stop)
+  }
+
   @Test
   func notificationsAskThePermissionOnlyWhenTurnedOn() async {
     let harness = Harness()

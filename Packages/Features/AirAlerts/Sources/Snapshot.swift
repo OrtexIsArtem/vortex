@@ -31,7 +31,8 @@ struct Snapshot: Equatable, Sendable {
   var alerts: Set<Alert>
 
   /// `GET https://siren.pp.ua/api/v3/alerts`: an entry for each region with alerts of its own, listing them and, for a
-  /// hromada, its raion's and oblast's again.
+  /// hromada, its raion's and oblast's again. An alert starts when its level was declared, the level's `createdAt`: its
+  /// `lastUpdate` moves on while it runs, and stands in only without one.
   init(siren json: Data) throws {
     struct Entry: Decodable {
       let activeAlerts: [Item]
@@ -44,17 +45,20 @@ struct Snapshot: Equatable, Sendable {
     }
     struct LevelItem: Decodable {
       let alertLevel: String
+      let createdAt: Date?
     }
     let kinds: [String: Alert.Kind] = [
       "AIR": .air, "ARTILLERY": .artillery, "URBAN_FIGHTS": .urbanFights, "CHEMICAL": .chemical, "NUCLEAR": .nuclear,
     ]
     let entries = try Self.decoder.decode([Entry].self, from: json)
     alerts = try Set(entries.flatMap(\.activeAlerts).map { item in
-      Alert(
+      let levels = item.activeAlertLevels ?? []
+      let level = Self.level(levels.map(\.alertLevel))
+      return Alert(
         region: try Self.region(item.regionId),
         kind: kinds[item.type] ?? .unknown,
-        level: Self.level((item.activeAlertLevels ?? []).map(\.alertLevel)),
-        since: item.lastUpdate
+        level: level,
+        since: levels.filter { Self.level([$0.alertLevel]) == level }.compactMap(\.createdAt).min() ?? item.lastUpdate
       )
     })
   }

@@ -22,6 +22,9 @@ final class Harness {
   let posted = LockIsolated<[String]>([])
   let pages = LockIsolated<[Permission]>([])
   let written = LockIsolated<[URL]>([])
+  /// How long reading the saved region list takes, on the test clock: a relaunch reads the tree and the map again, and
+  /// siren.pp.ua could answer first.
+  var readTakes = Duration.zero
   private let powerEvents = LockIsolated<AsyncStream<PowerEvent>.Continuation?>(nil)
   /// The store `pass` brings up to date.
   private var store: TestStoreOf<AirAlertsFeature>?
@@ -72,7 +75,11 @@ final class Harness {
         powerEvents.setValue(continuation)
         return stream
       }
-      $0.fileClient.read = { _ in throw CocoaError(.fileNoSuchFile) }
+      $0.fileClient.read = { [clock, readTakes] _ in
+        // A test clock's sleep of no time waits for the clock to move.
+        if readTakes > .zero { try await clock.sleep(for: readTakes) }
+        throw CocoaError(.fileNoSuchFile)
+      }
       $0.fileClient.write = { [written] _, url in written.withValue { $0.append(url) } }
     }
     store.exhaustivity = .off
