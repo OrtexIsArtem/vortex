@@ -2,7 +2,7 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// Air Alerts in Settings › Features: the hromada, the notch and notifications, the city names on the map, the
+/// Air Alerts in Settings › Features: the person's area, the notch and notifications, the city names on the map, the
 /// alerts.in.ua token while the fallback is offered, and where the data comes from.
 struct AirAlertsSettingsView: View {
   let store: StoreOf<AirAlertsFeature>
@@ -10,7 +10,7 @@ struct AirAlertsSettingsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      SettingsRow(title: Text("Hromada", bundle: .module), caption: hromadaCaption) {
+      SettingsRow(title: Text("Area", bundle: .module), caption: hromadaCaption) {
         Button {
           isPicking = true
         } label: {
@@ -19,19 +19,19 @@ struct AirAlertsSettingsView: View {
         .buttonStyle(.quietCapsule)
         .disabled(store.regions == nil)
         .popover(isPresented: $isPicking, arrowEdge: .bottom) {
-          HromadaPicker(store: store) { isPicking = false }
+          PlacePicker(store: store) { isPicking = false }
         }
       }
 
       SettingsRow(
         title: Text("In the notch", bundle: .module),
-        caption: Text("Shows an alert over your hromada next to the notch, and how long it has run.", bundle: .module),
+        caption: Text("Shows an alert over your area next to the notch, and how long it has run.", bundle: .module),
         isOn: Binding(get: { store.settings.showsInNotch }, set: { store.send(.notchSwitched($0)) })
       )
 
       SettingsRow(
         title: Text("Notifications", bundle: .module),
-        caption: Text("When an alert over your hromada starts, and when it ends.", bundle: .module),
+        caption: Text("When an alert over your area starts, and when it ends.", bundle: .module),
         isOn: Binding(get: { store.settings.notifies }, set: { store.send(.notificationsSwitched($0)) })
       )
 
@@ -84,7 +84,7 @@ struct AirAlertsSettingsView: View {
     if let hromada = store.hromada {
       Text(verbatim: hromada.shownName)
     } else if store.hromadaIsGone {
-      Text("The list of regions no longer has your hromada. Choose it again.", bundle: .module)
+      Text("The list of regions no longer has your area. Choose it again.", bundle: .module)
     } else {
       Text("Not chosen yet", bundle: .module)
     }

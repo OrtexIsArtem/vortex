@@ -9,9 +9,9 @@ public enum AirAlertsModule: FeatureModule {
   public static let id: FeatureID = AirAlertsFeature.id
   public static let title = LocalizedStringResource("Air Alerts", bundle: .atURL(Bundle.module.bundleURL))
   public static let symbol = "megaphone"
-  public static let summary = LocalizedStringResource("Air-raid alerts across Ukraine and in your hromada", bundle: .atURL(Bundle.module.bundleURL))
+  public static let summary = LocalizedStringResource("Air-raid alerts across Ukraine and in your area", bundle: .atURL(Bundle.module.bundleURL))
   public static let details = LocalizedStringResource(
-    "A map of Ukraine by alert level, and the status of your hromada, from the official Ukraine Alarm data. It isn't an official warning system: follow the sirens and the official Air Alert app.",
+    "A map of Ukraine by alert level, and the status of your area, from the official Ukraine Alarm data. It isn't an official warning system: follow the sirens and the official Air Alert app.",
     bundle: .atURL(Bundle.module.bundleURL)
   )
   public static let author = "@OrtexIsArtem"
@@ -28,7 +28,7 @@ public enum AirAlertsModule: FeatureModule {
   public static let permissionNeeds = [
     PermissionNeed(
       .notifications,
-      reason: LocalizedStringResource("Tells you when an alert over your hromada starts and ends, if you turn that on.", bundle: .atURL(Bundle.module.bundleURL)),
+      reason: LocalizedStringResource("Tells you when an alert over your area starts and ends, if you turn that on.", bundle: .atURL(Bundle.module.bundleURL)),
       isOptional: true
     ),
   ]
@@ -64,13 +64,13 @@ public enum AirAlertsModule: FeatureModule {
     await keychain.delete(AirAlertsFeature.tokenService, AirAlertsFeature.tokenAccount)
   }
 
-  /// The hromada's status first, Small or Medium, then the map, Medium, Wide or Full.
+  /// The place's status first, Small or Medium, then the map, Medium, Wide or Full.
   static func homeWidgets(_ store: StoreOf<AirAlertsFeature>) -> [HomeWidget] {
     [
       HomeWidget(
         id: "airalerts.status",
         feature: id,
-        title: LocalizedStringResource("Your hromada", bundle: .atURL(Bundle.module.bundleURL)),
+        title: LocalizedStringResource("Your area", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.small, .medium]),
         view: HromadaWidget(store: store)
       ),

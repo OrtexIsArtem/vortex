@@ -32,7 +32,7 @@ struct AirAlertsView: View {
         VStack(alignment: .leading, spacing: 14) {
           hromada
             .popover(isPresented: $isPicking, arrowEdge: .bottom) {
-              HromadaPicker(store: store) { isPicking = false }
+              PlacePicker(store: store) { isPicking = false }
             }
           alerts
         }
@@ -68,12 +68,12 @@ struct AirAlertsView: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .help(Text("Choose another hromada", bundle: .module))
+      .help(Text("Choose another area", bundle: .module))
     } else {
       Button {
         isPicking = true
       } label: {
-        Text("Choose your hromada", bundle: .module)
+        Text("Choose your area", bundle: .module)
       }
       .buttonStyle(.primaryCapsule)
       .disabled(store.regions == nil)

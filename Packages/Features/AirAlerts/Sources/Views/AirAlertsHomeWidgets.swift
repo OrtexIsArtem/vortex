@@ -13,7 +13,7 @@ struct HromadaWidget: View {
       if let hromada = store.hromada, let status = store.hromadaStatus {
         HromadaStatusView(place: hromada, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
       } else {
-        Text("Choose your hromada in the Air Alerts tab.", bundle: .module)
+        Text("Choose your area in the Air Alerts tab.", bundle: .module)
           .font(.system(size: 12))
           .foregroundStyle(VortexColor.tertiaryText)
       }
@@ -146,12 +146,13 @@ struct HromadaStatusView: View {
           .font(.system(size: 13, weight: .semibold))
           .lineLimit(isPartial ? 2 : 1)
           .minimumScaleFactor(0.85)
-        status.detail(reading: reading, now: now)?
+        // Small's two lines, «Червоний рівень · за останніми даними» while Delayed, shrink a little rather than cut it.
+        status.detail(reading: reading, now: now, isShort: isStacked)?
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.secondaryText)
-          // On Small, under the partial title's two lines, two: Delayed's «за останніми даними» gives way.
-          .lineLimit(isStacked && isPartial ? 2 : nil)
-        // Small has no room for them under the level and its duration: three lines in uk while Delayed.
+          .lineLimit(isStacked ? 2 : nil)
+          .minimumScaleFactor(isStacked ? 0.85 : 1)
+        // Small has no room for them under the level and its duration.
         if !isStacked, let first = status.others.first {
           status.others.dropFirst().reduce(first.label) { $0 + Text(verbatim: " · ") + $1.label }
             .font(.system(size: 11))

@@ -4,7 +4,7 @@
 - `AirAlertsModule`, in Features/Registry after Keys: id `airalerts`, symbol `megaphone`, Beta, "For Ukraine", never recommended; `makeTab()`, `makeSettings()`, `makeHomeWidgets()`; `setEnabled` starts and stops the feature, which asks the sources only while its views, the notch or notifications show the alerts; `eraseData()` deletes the token.
 - `internetAccess`: `siren.pp.ua`, plus `api.alerts.in.ua` "only if you add your alerts.in.ua token: every 15 min to check it, every 20 s while siren.pp.ua is down" while the fallback is offered; `keeps` and `eraseNote` name the token only then.
 - `permissionNeeds`: Notifications, optional.
-- Home widget `airalerts.status` ("Your hromada") on the grid: Small first, then Medium.
+- Home widget `airalerts.status` ("Your area") on the grid: Small first, then Medium.
 - Home widget `airalerts.map` ("Map") on the grid: Medium first, then Wide and Full.
 - Its entry in `@Shared(.notchIndicators)`: priority 25, the megaphone tinted with the level, an alarm at the place's level when a region over it, or one inside it while no fresh alert covered all of it, newly carries an air alert, or a red one while that level isn't red, live or late data alike, a green flash at the end, from live data only.
 

@@ -35,7 +35,7 @@
           .padding(.vertical, 6)
       }
       QA.registerSnapshotWindow(id: "airalerts-picker") {
-        HromadaPicker(store: store) {}
+        PlacePicker(store: store) {}
       }
       QA.register(command: "airalerts") { arguments in
         let pressedRow = try QAPermissions.pressRow(

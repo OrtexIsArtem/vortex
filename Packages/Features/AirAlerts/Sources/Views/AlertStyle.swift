@@ -124,11 +124,11 @@ extension PlaceStatus {
   }
 
   /// The level and how long it has run, "Red level · 1 hr 12 min", over all of the place or a part, and "as last
-  /// known" when the data is delayed; nil without an alert.
-  func detail(reading: Freshness.Reading, now: Date) -> Text? {
+  /// known" when the data is delayed, after the duration or, `isShort` as on Small, in its place; nil without an alert.
+  func detail(reading: Freshness.Reading, now: Date, isShort: Bool = false) -> Text? {
     guard let level = air.level else { return nil }
     var detail = Text(verbatim: level.name)
-    if let since, level != .longRunning {
+    if let since, level != .longRunning, !(isShort && reading == .delayed) {
       detail = detail + Text(verbatim: " · ") + Text(verbatim: Duration.since(since, now: now).alertText)
     }
     if reading == .delayed {

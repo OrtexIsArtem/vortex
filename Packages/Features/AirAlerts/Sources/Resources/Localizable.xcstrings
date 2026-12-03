@@ -23,12 +23,12 @@
         }
       }
     },
-    "A map of Ukraine by alert level, and the status of your hromada, from the official Ukraine Alarm data. It isn't an official warning system: follow the sirens and the official Air Alert app." : {
+    "A map of Ukraine by alert level, and the status of your area, from the official Ukraine Alarm data. It isn't an official warning system: follow the sirens and the official Air Alert app." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Мапа України за рівнем тривоги і стан вашої громади, з офіційних даних Ukraine Alarm. Це не офіційна система оповіщення: орієнтуйтеся на сирени та застосунок «Повітряна тривога»."
+            "value" : "Мапа України за рівнем тривоги і стан вашого регіону, з офіційних даних Ukraine Alarm. Це не офіційна система оповіщення: орієнтуйтеся на сирени та застосунок «Повітряна тривога»."
           }
         }
       }
@@ -86,12 +86,12 @@
         }
       }
     },
-    "Air-raid alerts across Ukraine and in your hromada" : {
+    "Air-raid alerts across Ukraine and in your area" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Повітряні тривоги по всій Україні й у вашій громаді"
+            "value" : "Повітряні тривоги по всій Україні й у вашому регіоні"
           }
         }
       }
@@ -160,6 +160,17 @@
         }
       }
     },
+    "Area" : {
+      "comment" : "The settings row with the person's area: the oblast, raion or hromada they chose",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Регіон"
+          }
+        }
+      }
+    },
     "Artillery threat" : {
       "localizations" : {
         "uk" : {
@@ -211,32 +222,32 @@
         }
       }
     },
-    "Choose another hromada" : {
+    "Choose another area" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вибрати іншу громаду"
+            "value" : "Вибрати інший регіон"
           }
         }
       }
     },
-    "Choose your hromada" : {
+    "Choose your area" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Виберіть свою громаду"
+            "value" : "Виберіть свій регіон"
           }
         }
       }
     },
-    "Choose your hromada in the Air Alerts tab." : {
+    "Choose your area in the Air Alerts tab." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Виберіть свою громаду на вкладці «Повітряні тривоги»."
+            "value" : "Виберіть свій регіон на вкладці «Повітряні тривоги»."
           }
         }
       }
@@ -342,16 +353,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отримати токен"
-          }
-        }
-      }
-    },
-    "Hromada" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Громада"
           }
         }
       }
@@ -604,12 +605,12 @@
         }
       }
     },
-    "Shows an alert over your hromada next to the notch, and how long it has run." : {
+    "Shows an alert over your area next to the notch, and how long it has run." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показує біля вирізу тривогу над вашою громадою і скільки вона триває."
+            "value" : "Показує біля вирізу тривогу над вашим регіоном і скільки вона триває."
           }
         }
       }
@@ -646,12 +647,12 @@
         }
       }
     },
-    "Tells you when an alert over your hromada starts and ends, if you turn that on." : {
+    "Tells you when an alert over your area starts and ends, if you turn that on." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Повідомляє, коли над вашою громадою починається й закінчується тривога, якщо це ввімкнути."
+            "value" : "Повідомляє, коли над вашим регіоном починається й закінчується тривога, якщо це ввімкнути."
           }
         }
       }
@@ -667,12 +668,12 @@
         }
       }
     },
-    "The list of regions no longer has your hromada. Choose it again." : {
+    "The list of regions no longer has your area. Choose it again." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "У списку регіонів більше немає вашої громади. Виберіть її знову."
+            "value" : "У списку регіонів більше немає вашого регіону. Виберіть його знову."
           }
         }
       }
@@ -739,12 +740,12 @@
         }
       }
     },
-    "When an alert over your hromada starts, and when it ends." : {
+    "When an alert over your area starts, and when it ends." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Коли над вашою громадою починається тривога і коли вона закінчується."
+            "value" : "Коли над вашим регіоном починається тривога і коли вона закінчується."
           }
         }
       }
@@ -769,33 +770,33 @@
         }
       }
     },
-    "Your hromada" : {
-      "comment" : "The widget with the person's hromada",
+    "Your area" : {
+      "comment" : "The widget with the person's area: the oblast, raion or hromada they chose",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваша громада"
+            "value" : "Ваш регіон"
           }
         }
       }
     },
-    "Your hromada, the switches and the latest list of regions." : {
+    "Your area, the switches and the latest list of regions." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вашу громаду, перемикачі й останній список регіонів."
+            "value" : "Ваш регіон, перемикачі й останній список регіонів."
           }
         }
       }
     },
-    "Your hromada, the switches, the latest list of regions, and your alerts.in.ua token if you added one." : {
+    "Your area, the switches, the latest list of regions, and your alerts.in.ua token if you added one." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вашу громаду, перемикачі, останній список регіонів і ваш токен alerts.in.ua, якщо ви його додали."
+            "value" : "Ваш регіон, перемикачі, останній список регіонів і ваш токен alerts.in.ua, якщо ви його додали."
           }
         }
       }

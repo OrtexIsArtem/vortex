@@ -114,6 +114,6 @@
   }
 
   #Preview("Picker") {
-    HromadaPicker(store: .preview(.live)) {}
+    PlacePicker(store: .preview(.live)) {}
   }
 #endif

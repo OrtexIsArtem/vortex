@@ -4,7 +4,7 @@ import VortexCore
 
 /// The search for the person's place, an oblast, a raion or a hromada, by its Ukrainian or English name, each with the
 /// places above it under it.
-struct HromadaPicker: View {
+struct PlacePicker: View {
   let store: StoreOf<AirAlertsFeature>
   /// Once a place is chosen, so the popover closes.
   let chosen: () -> Void

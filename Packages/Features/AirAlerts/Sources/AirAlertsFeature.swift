@@ -61,8 +61,8 @@ struct AirAlertsFeature: Sendable {
   /// What Erase Data takes: the token too, while alerts.in.ua is offered.
   static func keeps(withFallback: Bool) -> LocalizedStringResource {
     withFallback
-      ? LocalizedStringResource("Your hromada, the switches, the latest list of regions, and your alerts.in.ua token if you added one.", bundle: .atURL(Bundle.module.bundleURL))
-      : LocalizedStringResource("Your hromada, the switches and the latest list of regions.", bundle: .atURL(Bundle.module.bundleURL))
+      ? LocalizedStringResource("Your area, the switches, the latest list of regions, and your alerts.in.ua token if you added one.", bundle: .atURL(Bundle.module.bundleURL))
+      : LocalizedStringResource("Your area, the switches and the latest list of regions.", bundle: .atURL(Bundle.module.bundleURL))
   }
 
   /// Said before Erase Data while alerts.in.ua is offered: the token leaves the keychain.
