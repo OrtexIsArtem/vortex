@@ -12,6 +12,8 @@
     /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches; `force=on|off` the debug switch "Use
     ///   alerts.in.ua";
     /// - `token=<value>` saves an alerts.in.ua token, as the settings' field does; `token=` with nothing removes it;
+    /// - `zoom=<1-6>` zooms the tab's map, as a pinch at the middle of the person's oblast would (the map's middle
+    ///   without one); `zoom=1` is the whole map;
     /// - `press=turnOn|restart` presses the Notifications row in the settings.
     /// The state section `airalerts` has the source in use, the freshness, the hromada's status, the token's state and
     /// whether anything shows the alerts; the requests are in the system events log. The windows `airalerts` (the tab)
@@ -40,13 +42,19 @@
           restart: { store.send(.restartTapped) }
         )
         if pressedRow { return }
-        let actions = ["hromada", "notch", "notify", "cities", "force", "token"]
+        let actions = ["hromada", "notch", "notify", "cities", "force", "token", "zoom"]
         guard arguments.keys.contains(where: actions.contains),
               arguments.keys.allSatisfy((actions + ["id"]).contains)
         else {
           throw QAError(
-            "airalerts takes hromada id=, notch=on|off, notify=on|off, cities=on|off, force=on|off, token=<value>, press=turnOn|restart"
+            "airalerts takes hromada id=, notch=on|off, notify=on|off, cities=on|off, force=on|off, token=<value>, zoom=<1-6>, press=turnOn|restart"
           )
+        }
+        let zoom = try arguments["zoom"].map { text in
+          guard let scale = Double(text), (1...Double(MapZoom.maxScale)).contains(scale) else {
+            throw QAError("zoom takes a scale from 1 to 6")
+          }
+          return CGFloat(scale)
         }
         // Every argument is checked before any applies, so a refused command changes nothing.
         let hromada: RegionID? = arguments["hromada"] == nil ? nil : arguments["id"] ?? ""
@@ -63,6 +71,7 @@
         if let token = arguments["token"] {
           store.send(token.isEmpty ? .tokenRemoveTapped : .tokenSaveTapped(token))
         }
+        if let zoom { QAMapZoom.shared.scale = zoom }
       }
     }
 
@@ -114,5 +123,13 @@
         isShown = state.isShown
       }
     }
+  }
+
+  /// QA's way to the tab map's zoom, which is the view's own: `airalerts zoom=` sets the scale, and every tab map on
+  /// screen or drawn for a snapshot takes it.
+  @MainActor @Observable
+  final class QAMapZoom {
+    static let shared = QAMapZoom()
+    var scale: CGFloat?
   }
 #endif

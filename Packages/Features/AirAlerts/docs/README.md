@@ -11,5 +11,5 @@ hromada. Stale or missing data never reads as "no alert". It goes online only wh
 | contracts.md | what the feature gives to others and takes from Core and Platform |
 
 The rules are plain values with their tests: `Snapshot`, `Status`, `Freshness`, `SourceSwitch`, `RegionTree`,
-`UkraineMap`; `Polling` holds the timing. `AirAlertsFeature` runs them; `MapTools/` makes the map; `Fixtures/` holds
-the sources' answers the tests read.
+`UkraineMap`, `MapZoom`; `Polling` holds the timing. `AirAlertsFeature` runs them; `MapTools/` makes the map;
+`Fixtures/` holds the sources' answers the tests read.

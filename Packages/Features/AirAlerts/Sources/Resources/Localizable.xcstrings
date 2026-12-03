@@ -538,6 +538,17 @@
         }
       }
     },
+    "Reset zoom" : {
+      "comment" : "The button in the corner of the zoomed Air Alerts map, and its tooltip: back to the whole map.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скинути масштаб"
+          }
+        }
+      }
+    },
     "Save" : {
       "comment" : "Saves the alerts.in.ua token typed",
       "localizations" : {

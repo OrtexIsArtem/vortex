@@ -18,7 +18,7 @@ struct AirAlertsView: View {
       HStack(alignment: .top, spacing: 16) {
         Group {
           if let map = store.map {
-            AlertMapView(
+            ZoomableAlertMap(
               map: map,
               areas: store.areas,
               ownOblast: store.ownOblast,

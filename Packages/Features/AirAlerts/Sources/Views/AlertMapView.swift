@@ -4,8 +4,8 @@ import VortexCore
 /// The map: each raion in its alert's colour, grey without one, hatched where an alert covers only part of it or nothing
 /// is known. Raion borders take the colour under the map, so they read as gaps; a thin faint grey line outlines each
 /// oblast, the coast and the country's border, and a white one the person's oblast. Over them, the capitals' small grey
-/// dots and names.
-struct AlertMapView: View {
+/// dots and names. Zoomed, only the shapes grow: every line, dot and name is drawn on screen at its own size.
+struct AlertMapView: View, Animatable {
   let map: UkraineMap
   let areas: [String: AreaState]
   /// The shapes of the person's oblast, outlined in white; none before a hromada is chosen.
@@ -15,12 +15,21 @@ struct AlertMapView: View {
   var showsRaions = true
   /// The capitals' dots and names: the tab's map and the Full widget's, while the settings have them.
   var showsCityNames = false
+  /// The tab's zoom; the widgets' maps are never zoomed.
+  var zoom = MapZoom()
   /// The colour under the map.
   var background = VortexColor.windowBackground
 
+  // The zoom, so a reset glides back to the whole map. SwiftUI interpolates it off the main actor's view updates; plain
+  // numbers are safe to hand over.
+  nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+    get { AnimatablePair(zoom.scale, AnimatablePair(zoom.offset.width, zoom.offset.height)) }
+    set { zoom = MapZoom(scale: newValue.first, offset: CGSize(width: newValue.second.first, height: newValue.second.second)) }
+  }
+
   var body: some View {
     Canvas { context, size in
-      let fit = Self.fit(map.bounds, in: size)
+      let fit = Self.fit(map.bounds, in: size).concatenating(zoom.transform)
       // One path for each state, filled once: neighbours of one colour show no seam.
       var groups: [AreaState: Path] = [:]
       for shape in map.shapes {
@@ -65,7 +74,7 @@ struct AlertMapView: View {
         context.stroke(own.applying(fit), with: .color(VortexColor.primaryText), style: Self.line(showsRaions ? 1.6 : 1.2))
       }
       if showsCityNames {
-        drawNames(in: context, fit: fit)
+        drawNames(in: context, fit: fit, size: size)
       }
     }
     .aspectRatio(map.bounds.width / map.bounds.height, contentMode: .fit)
@@ -74,10 +83,13 @@ struct AlertMapView: View {
   }
 
   /// Each capital's dot, 2 pt, and its name on the side the map gives it, 8.5 pt regular, both quiet in grey and ringed
-  /// in the colour under the map so they read over any fill.
-  private func drawNames(in context: GraphicsContext, fit: CGAffineTransform) {
+  /// in the colour under the map so they read over any fill. Zoomed, those too far out of the frame to show are skipped.
+  private func drawNames(in context: GraphicsContext, fit: CGAffineTransform, size: CGSize) {
+    // The longest name, «Івано-Франківськ», is about 76 pt wide, 3 pt from its dot.
+    let reach = CGRect(origin: .zero, size: size).insetBy(dx: -84, dy: -16)
     for capital in map.capitals {
       let point = capital.point.applying(fit)
+      guard reach.contains(point) else { continue }
       let dot = Path(ellipseIn: CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2))
       context.stroke(dot, with: .color(background), lineWidth: 1)
       context.fill(dot, with: .color(VortexColor.secondaryText))
@@ -108,7 +120,7 @@ struct AlertMapView: View {
   }
 
   /// Scales the map to fit `size` and centres it.
-  private static func fit(_ bounds: CGRect, in size: CGSize) -> CGAffineTransform {
+  static func fit(_ bounds: CGRect, in size: CGSize) -> CGAffineTransform {
     let scale = min(size.width / bounds.width, size.height / bounds.height)
     return CGAffineTransform(
       a: scale, b: 0, c: 0, d: scale,
