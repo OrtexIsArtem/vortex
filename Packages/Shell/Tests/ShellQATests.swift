@@ -20,6 +20,8 @@ struct ShellQATests {
     #expect(try Entry(["kind": "hotkey", "id": "openVortex"]) == .hotkey("openVortex"))
     #expect(try Entry(["kind": "pointer", "inside": "true"]) == .pointer(inside: true))
     #expect(try Entry(["kind": "pointer", "inside": "false"]) == .pointer(inside: false))
+    #expect(try Entry(["kind": "popover", "shown": "true"]) == .popover(shown: true))
+    #expect(try Entry(["kind": "popover", "shown": "false"]) == .popover(shown: false))
     #expect(try Entry(["kind": "outside"]) == .outsideClick)
     #expect(try Entry(["kind": "escape"]) == .escape)
     #expect(try Entry(["kind": "drag"]) == .drag)
@@ -44,6 +46,7 @@ struct ShellQATests {
     #expect(throws: (any Error).self) { try Entry(["kind": "hotkey"]) }
     #expect(throws: (any Error).self) { try Entry(["kind": "pointer"]) }
     #expect(throws: (any Error).self) { try Entry(["kind": "pointer", "inside": "yes"]) }
+    #expect(throws: (any Error).self) { try Entry(["kind": "popover"]) }
     #expect(throws: (any Error).self) { try Entry(["kind": "drop"]) }
   }
 

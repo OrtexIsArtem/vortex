@@ -197,6 +197,8 @@
       /// A shortcut, by its `Hotkey` name: openVortex, open-<feature id>, or a feature's own.
       case hotkey(String)
       case pointer(inside: Bool)
+      /// A popover of the open window shows, or the one shown goes.
+      case popover(shown: Bool)
       /// A click in another app.
       case outsideClick
       case escape
@@ -207,7 +209,7 @@
       /// A file opened with Vortex, as `vortex shelf add` does.
       case open(URL)
 
-      static let kinds = "hover, leave, ear, notch, menubar, menu, hotkey, pointer, outside, escape, drag, drop or open"
+      static let kinds = "hover, leave, ear, notch, menubar, menu, hotkey, pointer, popover, outside, escape, drag, drop or open"
 
       init(_ arguments: [String: String]) throws {
         func value(_ key: String) throws -> String {
@@ -234,6 +236,11 @@
             throw QAError("entry kind=pointer needs inside=true or inside=false")
           }
           self = .pointer(inside: inside)
+        case "popover":
+          guard let shown = arguments["shown"].flatMap(Bool.init) else {
+            throw QAError("entry kind=popover needs shown=true or shown=false")
+          }
+          self = .popover(shown: shown)
         case "outside": self = .outsideClick
         case "escape": self = .escape
         case "drag": self = .drag
@@ -300,6 +307,10 @@
         guard QA.pressHotkey(name) > 0 else { throw QAError("nobody listens for the shortcut \(name)") }
       case let .pointer(inside):
         window.qaMovePointer(intoWindow: inside)
+      case let .popover(shown):
+        // A control of the open window shows it.
+        guard !shown || store.isOpen else { throw QAError("the window is closed") }
+        try window.qaShowPopover(shown)
       case .outsideClick:
         window.qaMovePointer(intoWindow: false)
         window.qaEmit(.clickedOutside)
@@ -391,6 +402,8 @@
       var ears: [String: FeatureID]
       var hoveredEar: FeatureID?
       var pointerInWindow: Bool
+      /// Popovers and sheets attached to the window (`entry kind=popover`): while one shows, the pointer counts as inside.
+      var attachedWindows: Int
       var heldOpen: Bool
       var launchAtLogin: String
       var language: String
@@ -421,6 +434,7 @@
         self.ears = ["left": ears.leftFeature, "right": ears.rightFeature].compactMapValues(\.self)
         hoveredEar = state.hoveredEar
         pointerInWindow = window.qaIsPointerInWindow
+        attachedWindows = window.qaAttachedWindows
         heldOpen = state.isHeldOpen
         launchAtLogin = "\(state.launchAtLogin)"
         language = state.language.rawValue
@@ -430,8 +444,8 @@
 
       private enum CodingKeys: String, CodingKey {
         case isOpen, openReason, selectedTab, settingsSection, settingsFeature, sidebar, utilityActions, fileFeature, cover
-        case screens, notchWidth, windowSize, everyScreenHasNotch, menuBarIcon, ears, hoveredEar, pointerInWindow, heldOpen
-        case launchAtLogin, language, needsRestartForLanguage, settings
+        case screens, notchWidth, windowSize, everyScreenHasNotch, menuBarIcon, ears, hoveredEar, pointerInWindow
+        case attachedWindows, heldOpen, launchAtLogin, language, needsRestartForLanguage, settings
       }
 
       /// Every key, `null` for what is absent, so a reader never has to tell a missing key from a closed window.
@@ -454,6 +468,7 @@
         try container.encode(ears, forKey: .ears)
         try container.encode(hoveredEar, forKey: .hoveredEar)
         try container.encode(pointerInWindow, forKey: .pointerInWindow)
+        try container.encode(attachedWindows, forKey: .attachedWindows)
         try container.encode(heldOpen, forKey: .heldOpen)
         try container.encode(launchAtLogin, forKey: .launchAtLogin)
         try container.encode(language, forKey: .language)

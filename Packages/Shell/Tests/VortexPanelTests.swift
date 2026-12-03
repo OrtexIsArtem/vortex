@@ -14,6 +14,8 @@ struct VortexPanelTests {
     let old = VortexPanel(acceptsKey: true, root: root, content: Color.clear)
     var escapes = 0
     old.onEscape = { escapes += 1 }
+    var attachedChanges = 0
+    old.onAttachedWindowsChanged = { attachedChanges += 1 }
     // Not the default, so the test sees it copied (a visible QA run's window lets the pointer through).
     old.ignoresMouseEvents = true
     old.hasShadow = true
@@ -37,6 +39,37 @@ struct VortexPanelTests {
     #expect(new.canBecomeKey)
     new.cancelOperation(nil)
     #expect(escapes == 1)
+    NotificationCenter.default.post(name: NSWindow.willBeginSheetNotification, object: new)
+    #expect(attachedChanges == 1)
+  }
+
+  /// A popover's window, which AppKit attaches as a child window, and a sheet are attached to the panel while they show,
+  /// and the panel says so each time.
+  @Test func childWindowsAndSheetsAreAttached() {
+    let panel = VortexPanel(acceptsKey: true, root: NSView(), content: Color.clear)
+    var changes = 0
+    panel.onAttachedWindowsChanged = { changes += 1 }
+    // Never ordered in: a child of a panel that never showed doesn't show either.
+    let popover = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+
+    panel.addChildWindow(popover, ordered: .above)
+    #expect(panel.attachedWindows == 1)
+    #expect(changes == 1)
+    panel.removeChildWindow(popover)
+    #expect(panel.attachedWindows == 0)
+    #expect(changes == 2)
+
+    // However a sheet shows and goes, AppKit says so before it lists it.
+    NotificationCenter.default.post(name: NSWindow.willBeginSheetNotification, object: panel)
+    #expect(panel.attachedWindows == 1)
+    NotificationCenter.default.post(name: NSWindow.didEndSheetNotification, object: panel)
+    #expect(panel.attachedWindows == 0)
+    #expect(changes == 4)
+
+    // Another window's sheet is not this panel's.
+    NotificationCenter.default.post(name: NSWindow.willBeginSheetNotification, object: popover)
+    #expect(panel.attachedWindows == 0)
+    #expect(changes == 4)
   }
 
   @Test func replacementKeepsTheKeyboardFocus() {

@@ -32,6 +32,9 @@ enum WindowEvent: Equatable, Sendable {
   case menuBarIconClicked
   case filesDroppedOnMenuBarIcon([URL])
   case pointerInsideWindowChanged(isInside: Bool)
+  /// A popover or sheet came to the window, or the last one went (`VortexPanel.attachedWindows`). It may reach past the
+  /// window's frame, and the window's tracking area reads the pointer over it as gone.
+  case attachedWindowsChanged(isShown: Bool)
   /// Something of Vortex's is in use outside the window (a drag out of it, Quick Look, the folder picker), or no more.
   case outsideActivityChanged(isActive: Bool)
   case clickedOutside
@@ -96,6 +99,8 @@ final class WindowController: NSObject {
   /// Menus being tracked now, such as a sidebar icon's: the window stays open while one is, as for a drag.
   private var trackedMenus = 0
   private var menuTrackingObservers: [NSObjectProtocol] = []
+  /// Whether a popover or sheet is attached to the window, as the shell last heard.
+  private var isAttachedWindowShown = false
   private var menuBarItem: NSStatusItem?
   private var menuBarMenu: NSMenu?
   /// Off until the shell applies the user's setting, so a hidden icon never flashes at launch.
@@ -233,9 +238,7 @@ final class WindowController: NSObject {
     // A visible QA run never takes the keyboard either.
     if !reason.isPassing, !isQA { panel.makeKey() }
     panel.contentView?.updateTrackingAreas()
-    // NSMouseInRect counts the top edge in, where a pointer pushed against the notch sits.
-    let isInside = isQA ? isQAPointerInWindow : NSMouseInRect(NSEvent.mouseLocation, placement.frame, false)
-    emit(.pointerInsideWindowChanged(isInside: isInside))
+    reportPointer()
     installOutsideClickMonitor()
 
     // Expand on the next run loop turn, after the collapsed state has been drawn once.
@@ -389,6 +392,7 @@ final class WindowController: NSObject {
     }
     let panel = VortexPanel(acceptsKey: true, root: root, content: WindowChromeView(model: presentation, content: content))
     panel.onEscape = { [weak self] in self?.emit(.escapePressed) }
+    panel.onAttachedWindowsChanged = { [weak self] in self?.attachedWindowsChanged() }
     // A visible QA run shows the window, but the user's pointer passes through it.
     panel.ignoresMouseEvents = isQAVisible
     // Lay the content out once while hidden, so opening only has to animate it.
@@ -411,6 +415,8 @@ final class WindowController: NSObject {
     // Closed rather than ordered out, so the window server takes it off its Space as well.
     shown.close()
     mainPanel = panel
+    // Popovers and sheets stay with the old window.
+    attachedWindowsChanged()
     panel.orderFrontRegardless()
     if wasKey { panel.makeKey() }
     return panel
@@ -492,7 +498,7 @@ final class WindowController: NSObject {
     panel.hasShadow = false
     panel.setFrame(placement.frame, display: true)
     panel.orderFrontRegardless()
-    emit(.pointerInsideWindowChanged(isInside: isQAPointerInWindow))
+    reportPointer()
     withoutAnimation { presentation.isExpanded = true }
   }
 
@@ -515,10 +521,25 @@ final class WindowController: NSObject {
   /// Tracking areas say nothing while a drag runs; once the activity ends, the pointer may be anywhere.
   private func outsideActivityChanged(_ isActive: Bool) {
     emit(.outsideActivityChanged(isActive: isActive))
-    if !isActive, let panel = mainPanel, panel.isVisible {
-      let isInside = isQA ? isQAPointerInWindow : NSMouseInRect(NSEvent.mouseLocation, panel.frame, false)
-      emit(.pointerInsideWindowChanged(isInside: isInside))
-    }
+    if !isActive { reportPointer() }
+  }
+
+  /// A popover or sheet came to the window, or the last one went. Over one, the window's tracking area reads the pointer
+  /// as gone; once the last goes, the pointer may be anywhere.
+  private func attachedWindowsChanged() {
+    let isShown = (mainPanel?.attachedWindows ?? 0) > 0
+    guard isShown != isAttachedWindowShown else { return }
+    isAttachedWindowShown = isShown
+    emit(.attachedWindowsChanged(isShown: isShown))
+    if !isShown { reportPointer() }
+  }
+
+  /// Tells the shell whether the pointer is in the open window now, or QA's pretended one; nothing while it is closed.
+  private func reportPointer() {
+    guard let panel = mainPanel, panel.isVisible else { return }
+    // NSMouseInRect counts the top edge in, where a pointer pushed against the notch sits.
+    let isInside = isQA ? isQAPointerInWindow : NSMouseInRect(NSEvent.mouseLocation, panel.frame, false)
+    emit(.pointerInsideWindowChanged(isInside: isInside))
   }
 
   // MARK: - Outside clicks
@@ -776,6 +797,8 @@ final class WindowController: NSObject {
 
   /// The window `snapshot window=ears` draws the closed notch in, made at its first snapshot.
   @MainActor private var qaEarsSnapshot: NSWindow?
+  /// The popover `entry kind=popover shown=true` attached to the window, until `shown=false`.
+  @MainActor private var qaPopover: NSWindow?
 
   /// What the shell's QA commands drive: the events the user would make at the notch, the menu bar icon and the window.
   extension WindowController {
@@ -822,8 +845,31 @@ final class WindowController: NSObject {
     /// Where the pretended pointer is: inside the window, or not; the window hears of it when it is open.
     func qaMovePointer(intoWindow isInside: Bool) {
       isQAPointerInWindow = isInside
-      if mainPanel?.isVisible == true {
-        emit(.pointerInsideWindowChanged(isInside: isInside))
+      reportPointer()
+    }
+
+    /// The windows attached to the window now: popovers' and sheets.
+    var qaAttachedWindows: Int { mainPanel?.attachedWindows ?? 0 }
+
+    /// A popover of the open window shows, or the one shown goes: a window of its own, off the displays, attached to the
+    /// window as AppKit attaches a real popover's.
+    func qaShowPopover(_ isShown: Bool) throws {
+      if isShown {
+        guard qaPopover == nil else { throw QAError("a popover shows already") }
+        let popover = NSWindow(
+          contentRect: QA.offscreen(CGRect(x: 0, y: 0, width: 340, height: 380)),
+          styleMask: .borderless,
+          backing: .buffered,
+          defer: true
+        )
+        popover.isReleasedWhenClosed = false
+        qaPopover = popover
+        mainPanel?.addChildWindow(popover, ordered: .above)
+      } else {
+        guard let popover = qaPopover else { throw QAError("no popover shows") }
+        qaPopover = nil
+        popover.parent?.removeChildWindow(popover)
+        popover.orderOut(nil)
       }
     }
 

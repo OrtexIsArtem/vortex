@@ -20,7 +20,7 @@
 ## Closing
 - Esc closes a window that has keyboard focus; with the utilities dock out it puts the dock away first, and on a feature's page, in the catalog or in Settings › Features it goes back to the list first.
 - A click in another app closes the window when "Close on click outside" is on.
-- A window opened by hover or by dragging files closes after the leave delay (0.5 s by default) once the pointer leaves it, if "Close when the pointer leaves" is on; coming back cancels.
+- A window opened by hover or by dragging files closes after the leave delay (0.5 s by default) once the pointer leaves it, if "Close when the pointer leaves" is on; coming back cancels. A popover or sheet of Vortex's is part of the window, even past its edge: while one shows, the pointer counts as inside, and a click in another app still closes both.
 - Connecting or disconnecting a display closes the window.
 - While something is dragged out of the window, Quick Look shows its files, the folder picker is open or a menu of Vortex shows, the window stays open; afterwards the usual rules apply.
 - After the window closes under the pointer, hovering the notch counts again only once the pointer has left it.

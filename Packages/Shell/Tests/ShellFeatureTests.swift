@@ -602,6 +602,80 @@ struct ShellFeatureTests {
     await store.receive(\.pointerLeaveDelayElapsed) { $0.openReason = nil }
   }
 
+  // MARK: - Popovers and sheets
+
+  /// A popover or sheet is part of the window, and may reach past its edge: while one shows, the pointer counts as
+  /// inside wherever it is.
+  @Test
+  func thePointerCountsAsInsideInTheWindowAndWhileAPopoverShows() {
+    var state = ShellFeature.State()
+    #expect(!state.pointerCountsInside)
+    state.isPointerInsideWindow = true
+    #expect(state.pointerCountsInside)
+    state.isAttachedWindowShown = true
+    #expect(state.pointerCountsInside)
+    state.isPointerInsideWindow = false
+    #expect(state.pointerCountsInside)
+    state.isAttachedWindowShown = false
+    #expect(!state.pointerCountsInside)
+  }
+
+  /// The owner's bug: in a window opened by hover, the pointer moving onto a popover that reaches past the window's
+  /// bottom edge left the window, which closed with the popover.
+  @Test
+  func aPopoverKeepsAWindowOpenedByHoverOpenWhileThePointerIsOverIt() async {
+    let store = makeStore()
+    await openByHover(store)
+    await store.send(.window(.pointerInsideWindowChanged(isInside: true))) { $0.isPointerInsideWindow = true }
+    await store.send(.window(.attachedWindowsChanged(isShown: true))) { $0.isAttachedWindowShown = true }
+    await store.send(.window(.pointerInsideWindowChanged(isInside: false))) { $0.isPointerInsideWindow = false }
+    await clock.advance(by: .seconds(3))
+    #expect(dismissals.value == 0)
+
+    // One that comes while the pointer is on its way out stops the leave delay too.
+    await store.send(.window(.attachedWindowsChanged(isShown: false))) { $0.isAttachedWindowShown = false }
+    await store.send(.window(.pointerInsideWindowChanged(isInside: false)))
+    await clock.advance(by: .milliseconds(300))
+    await store.send(.window(.attachedWindowsChanged(isShown: true))) { $0.isAttachedWindowShown = true }
+    await clock.advance(by: .seconds(3))
+    #expect(dismissals.value == 0)
+  }
+
+  /// Once the last popover goes, the window says where the pointer is: back inside, the window stays; past its edge,
+  /// where the popover was, the leave delay starts.
+  @Test
+  func aWindowOpenedByHoverClosesOnceThePopoverGoesWithThePointerOutside() async {
+    let store = makeStore()
+    await openByHover(store)
+    await store.send(.window(.attachedWindowsChanged(isShown: true))) { $0.isAttachedWindowShown = true }
+    await store.send(.window(.pointerInsideWindowChanged(isInside: false)))
+    await store.send(.window(.attachedWindowsChanged(isShown: false))) { $0.isAttachedWindowShown = false }
+    await store.send(.window(.pointerInsideWindowChanged(isInside: true))) { $0.isPointerInsideWindow = true }
+    await clock.advance(by: .seconds(3))
+    #expect(dismissals.value == 0)
+
+    await store.send(.window(.attachedWindowsChanged(isShown: true))) { $0.isAttachedWindowShown = true }
+    await store.send(.window(.pointerInsideWindowChanged(isInside: false))) { $0.isPointerInsideWindow = false }
+    await store.send(.window(.attachedWindowsChanged(isShown: false))) { $0.isAttachedWindowShown = false }
+    await store.send(.window(.pointerInsideWindowChanged(isInside: false)))
+    await clock.advance(by: .milliseconds(499))
+    #expect(dismissals.value == 0)
+    await clock.advance(by: .milliseconds(1))
+    await store.receive(\.pointerLeaveDelayElapsed) { $0.openReason = nil }
+    #expect(dismissals.value == 1)
+  }
+
+  /// A popover holds nothing open, unlike a menu: a transient one lets a click through to another app, and that click
+  /// closes the window, the popover with it.
+  @Test
+  func aClickOutsideClosesTheWindowWithAPopoverShown() async {
+    let store = makeStore()
+    await openByHover(store)
+    await store.send(.window(.attachedWindowsChanged(isShown: true))) { $0.isAttachedWindowShown = true }
+    await store.send(.window(.clickedOutside)) { $0.openReason = nil }
+    #expect(dismissals.value == 1)
+  }
+
   // MARK: - Files dragged to the notch
 
   @Test

@@ -7,7 +7,15 @@ import VortexPlatform
 /// Borderless panel that floats above the menu bar on every Space without activating the app.
 final class VortexPanel: NSPanel {
   var onEscape: (() -> Void)?
+  /// Called whenever a window attaches to this one or goes (`attachedWindows`).
+  var onAttachedWindowsChanged: (() -> Void)?
   private let acceptsKey: Bool
+  /// Sheets begun on this panel and not ended yet: AppKit says a sheet begins before it lists it in `sheets`.
+  private var sheetCount = 0
+
+  /// Windows attached to this one, which show with it and may reach past its frame: child windows, as every popover's
+  /// is, and sheets.
+  var attachedWindows: Int { (childWindows?.count ?? 0) + sheetCount }
 
   /// A panel showing SwiftUI `content` inside the AppKit `root` view.
   convenience init(acceptsKey: Bool, root: NSView, content: some View) {
@@ -34,6 +42,10 @@ final class VortexPanel: NSPanel {
     isReleasedWhenClosed = false
     animationBehavior = .none
     contentView = root
+    // However a sheet shows and goes, even ordered out without `endSheet`, the panel says so.
+    for name in [NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification] {
+      NotificationCenter.default.addObserver(self, selector: #selector(sheetBeganOrEnded), name: name, object: self)
+    }
   }
 
   /// A new panel set up as this one, holding this one's content view, which this one gives up: the views inside, their
@@ -48,6 +60,7 @@ final class VortexPanel: NSPanel {
     contentView = NSView()
     let panel = VortexPanel(acceptsKey: acceptsKey, root: root)
     panel.onEscape = onEscape
+    panel.onAttachedWindowsChanged = onAttachedWindowsChanged
     panel.ignoresMouseEvents = ignoresMouseEvents
     panel.hasShadow = hasShadow
     panel.setFrame(frame, display: false)
@@ -67,6 +80,23 @@ final class VortexPanel: NSPanel {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+  // AppKit attaches a popover's window here before it shows and takes it off as it starts to close; a child window
+  // ordered out comes off too.
+  override func addChildWindow(_ child: NSWindow, ordered place: NSWindow.OrderingMode) {
+    super.addChildWindow(child, ordered: place)
+    onAttachedWindowsChanged?()
+  }
+
+  override func removeChildWindow(_ child: NSWindow) {
+    super.removeChildWindow(child)
+    onAttachedWindowsChanged?()
+  }
+
+  @objc private func sheetBeganOrEnded(_ notification: Notification) {
+    sheetCount = max(0, sheetCount + (notification.name == NSWindow.willBeginSheetNotification ? 1 : -1))
+    onAttachedWindowsChanged?()
+  }
 
   override var canBecomeKey: Bool {
     #if DEBUG

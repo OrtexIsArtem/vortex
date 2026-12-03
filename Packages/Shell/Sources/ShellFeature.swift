@@ -51,6 +51,9 @@ struct ShellFeature {
     /// Hovering opens the window on that feature's tab.
     var hoveredEar: FeatureID?
     var isPointerInsideWindow = false
+    /// A popover or sheet is attached to the window: it counts as part of the window (`pointerCountsInside`), but holds
+    /// nothing open, as a click in another app still closes both.
+    var isAttachedWindowShown = false
     /// Something of Vortex's is in use outside the window (a drag, Quick Look, the folder picker); it stays open meanwhile.
     var isHeldOpen = false
     /// The cover a utility shows over the window now (`WindowCover`), as keyboard cleaning's lock screen: the window
@@ -148,6 +151,10 @@ struct ShellFeature {
     }
 
     var isOpen: Bool { openReason != nil }
+
+    /// Whether the pointer counts as inside the window, which a window opened in passing closes without: while it is in
+    /// the window, and anywhere while a popover or sheet shows, which may reach past the window's edge.
+    var pointerCountsInside: Bool { isPointerInsideWindow || isAttachedWindowShown }
 
     /// All features in the user's order, enabled or not.
     var orderedFeatures: [FeatureDescriptor] {
@@ -835,7 +842,7 @@ struct ShellFeature {
           return open(.hover, onEarOf: state.hoveredEar, &state)
 
         case .pointerLeaveDelayElapsed:
-          guard state.isOpen, !state.isPointerInsideWindow, !state.isHeldOpen else { return .none }
+          guard state.isOpen, !state.pointerCountsInside, !state.isHeldOpen else { return .none }
           return close(&state)
 
         case let .tabSelected(tab):
@@ -1449,7 +1456,12 @@ struct ShellFeature {
 
     case let .pointerInsideWindowChanged(isInside):
       state.isPointerInsideWindow = isInside
-      return isInside ? .cancel(id: CancelID.pointerLeaveClose) : schedulePointerLeaveClose(state)
+      return state.pointerCountsInside ? .cancel(id: CancelID.pointerLeaveClose) : schedulePointerLeaveClose(state)
+
+    case let .attachedWindowsChanged(isShown):
+      state.isAttachedWindowShown = isShown
+      // Once the last one goes, the window says where the pointer is.
+      return isShown ? .cancel(id: CancelID.pointerLeaveClose) : .none
 
     case let .outsideActivityChanged(isActive):
       state.isHeldOpen = isActive
@@ -1627,7 +1639,7 @@ struct ShellFeature {
 
   /// A window opened on the way past closes once the pointer leaves it.
   private func schedulePointerLeaveClose(_ state: State) -> Effect<Action> {
-    guard state.openReason?.isPassing == true, state.settings.closeOnPointerLeave, !state.isPointerInsideWindow,
+    guard state.openReason?.isPassing == true, state.settings.closeOnPointerLeave, !state.pointerCountsInside,
           !state.isHeldOpen
     else { return .none }
     return .run { [delay = state.settings.pointerLeaveDelay] send in
