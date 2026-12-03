@@ -114,4 +114,4 @@ For daily use, prefer `make install` over a Run in Xcode: a debug session ends w
 Add **Keys** first: check it during setup, or add it later in **Features**. During setup, press **Connect** on the Claude Code page. Later, open **Keys**, press **Copy**, and run the command once in Terminal. Claude Code then lists your keys by name and can use them in commands.
 
 ## License
-[MIT](LICENSE). Release downloads include the licenses of the open-source packages Vortex uses.
+[GPLv3](LICENSE). Release downloads include the licenses of the open-source packages Vortex uses.
