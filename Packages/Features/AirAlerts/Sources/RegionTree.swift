@@ -5,7 +5,8 @@ typealias RegionID = String
 
 /// A place in the official region tree.
 struct Region: Equatable, Sendable, Identifiable {
-  enum Kind: Equatable, Sendable {
+  /// In the picker's order: oblasts first, then raions, then hromadas.
+  enum Kind: Equatable, Sendable, Comparable {
     /// An oblast, or a place the tree keeps apart at the top: Kyiv, Kharkiv, Zaporizhzhia and Crimea.
     case oblast
     case raion
@@ -25,12 +26,15 @@ struct Region: Equatable, Sendable, Identifiable {
 /// bundles a copy of `GET https://siren.pp.ua/api/v3/regions` (Resources/regions.json).
 struct RegionTree: Equatable, Sendable {
   let regions: [RegionID: Region]
-  /// The places a person can call theirs, in Ukrainian order: every hromada, and the places that have none (Kyiv,
-  /// Kharkiv, Zaporizhzhia and Crimea).
-  let localities: [Region]
+  /// The places a person can pick, every one, in the picker's order: the oblasts and the places the tree keeps beside
+  /// them (Kyiv, Kharkiv, Zaporizhzhia and Crimea), then the raions, then the hromadas, each kind in Ukrainian order.
+  let places: [Region]
+  /// Each oblast's raions and each raion's hromadas.
+  private let children: [RegionID: [RegionID]]
 
   init(json: Data) throws {
     var regions: [RegionID: Region] = [:]
+    var children: [RegionID: [RegionID]] = [:]
     func add(_ node: Node, parent: RegionID?) throws {
       guard let kind = Node.kinds[node.regionType], !node.regionId.isEmpty else {
         throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Region \(node.regionId) of type \(node.regionType)"))
@@ -41,6 +45,7 @@ struct RegionTree: Equatable, Sendable {
       }
       let english = node.regionEngName.flatMap { $0.isEmpty ? nil : $0 } ?? Transliteration.latin(node.regionName)
       regions[node.regionId] = Region(id: node.regionId, kind: kind, parent: parent, name: node.regionName, englishName: english)
+      if let parent { children[parent, default: []].append(node.regionId) }
       for child in node.regionChildIds ?? [] {
         try add(child, parent: node.regionId)
       }
@@ -51,17 +56,16 @@ struct RegionTree: Equatable, Sendable {
     guard !regions.isEmpty else {
       throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "No regions"))
     }
-    let parents = Set(regions.values.compactMap(\.parent))
     self.regions = regions
-    localities = regions.values
-      .filter { !parents.contains($0.id) && $0.kind != .raion }
-      .sorted { a, b in
-        // Hromadas of one name in different oblasts keep one order.
-        switch a.name.compare(b.name, options: .caseInsensitive, locale: Self.ukrainian) {
-        case .orderedSame: a.id < b.id
-        case let order: order == .orderedAscending
-        }
+    self.children = children
+    places = regions.values.sorted { a, b in
+      if a.kind != b.kind { return a.kind < b.kind }
+      // Hromadas of one name in different oblasts keep one order.
+      switch a.name.compare(b.name, options: .caseInsensitive, locale: Self.ukrainian) {
+      case .orderedSame: return a.id < b.id
+      case let order: return order == .orderedAscending
       }
+    }
   }
 
   /// The tree the feature ships.
@@ -81,13 +85,52 @@ struct RegionTree: Equatable, Sendable {
     return lineage
   }
 
-  /// Localities whose Ukrainian or English name holds `query`, in any case and with any apostrophe: «камʼянське» and
-  /// "kamianske" both find «Кам’янське».
-  func localities(matching query: String) -> [Region] {
-    let query = Self.searchable(query.trimmingCharacters(in: .whitespaces))
-    guard !query.isEmpty else { return localities }
-    return localities.filter { Self.searchable($0.name).contains(query) || Self.searchable($0.englishName).contains(query) }
+  /// The places inside an area, whose alerts are alerts on a part of it: an oblast's raions and their hromadas, a
+  /// raion's hromadas; and Kharkiv and Zaporizhzhia, which the tree keeps at the top, inside the raion they lie in and
+  /// its oblast, where the map hatches them. A hromada has none.
+  func parts(of area: RegionID) -> Set<RegionID> {
+    var parts: Set<RegionID> = []
+    var next = [area]
+    while let id = next.popLast() {
+      let inside = (children[id] ?? []) + Self.cities.filter { $0.value == id }.map(\.key)
+      parts.formUnion(inside)
+      next += inside
+    }
+    return parts
   }
+
+  /// Whether alerts on these regions cover all of an area: one on it or a region above it, or ones covering each of its
+  /// raions or hromadas, as the official tree often declares an oblast's alert raion by raion.
+  func isCovered(_ area: RegionID, by alerted: Set<RegionID>) -> Bool {
+    func covered(_ id: RegionID) -> Bool {
+      if alerted.contains(id) { return true }
+      guard let inside = children[id], !inside.isEmpty else { return false }
+      return inside.allSatisfy(covered)
+    }
+    return lineage(of: area).contains(where: alerted.contains) || covered(area)
+  }
+
+  /// The places whose Ukrainian or English name holds `query`, in any case and with any apostrophe («камʼянське» and
+  /// "kamianske" both find «Кам’янське»): first those where it starts a word, as «Київ» in «м. Київ», then those where
+  /// it is inside one, each in the picker's order.
+  func places(matching query: String) -> [Region] {
+    let query = Self.searchable(query.trimmingCharacters(in: .whitespaces))
+    guard !query.isEmpty else { return places }
+    var startingAWord: [Region] = [], inside: [Region] = []
+    for place in places {
+      let names = [Self.searchable(place.name), Self.searchable(place.englishName)]
+      if names.contains(where: { Self.word(in: $0, startsWith: query) }) {
+        startingAWord.append(place)
+      } else if names.contains(where: { $0.contains(query) }) {
+        inside.append(place)
+      }
+    }
+    return startingAWord + inside
+  }
+
+  /// Kharkiv and Zaporizhzhia, which the tree keeps at the top, by the raion each lies in: MapTools' CITIES, which the
+  /// map's crosswalk holds too, and a test checks the two agree.
+  static let cities: [RegionID: RegionID] = ["1293": "124", "564": "149"]
 
   /// "Тестовий регіон", which the source lists among the oblasts.
   private static let testRegion: RegionID = "0"
@@ -95,6 +138,17 @@ struct RegionTree: Equatable, Sendable {
 
   private static func searchable(_ text: String) -> String {
     String(text.lowercased().map { $0 == "\u{2019}" || $0 == "\u{02BC}" ? "'" : $0 })
+  }
+
+  /// Whether `query` starts a word of `name`, searchable both: a word starts after anything but a letter or an
+  /// apostrophe, so «янська» starts none in «кам'янська».
+  private static func word(in name: String, startsWith query: String) -> Bool {
+    var previous: Character?
+    for index in name.indices {
+      if previous.map({ !$0.isLetter && $0 != "'" }) ?? true, name[index...].hasPrefix(query) { return true }
+      previous = name[index]
+    }
+    return false
   }
 
   private struct Root: Decodable {

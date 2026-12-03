@@ -325,6 +325,145 @@ struct NewsTests {
     await store.send(.stop)
   }
 
+  /// Kyiv oblast, 14, chosen: we don't know which part of it the person is in, so a part counts. A start when a raion
+  /// goes on alert, when another does, and when the alert grows to all of it, each saying where; none for a raion more
+  /// while all of it is under alert, nor while parts clear; one all clear, once none is left.
+  @Test
+  func anOblastStartsWithAPartAndClearsOnlyOnceAllOfItIsCalm() async {
+    let harness = Harness()
+    let tree = Fixture.regions
+    let since = "2026-12-02T10:16:05Z"
+    func yellow(_ regions: [RegionID]) -> Outcome {
+      Harness.siren(Fixture.siren(regions.map { ($0, "AIR", ["Yellow"], since) }), etag: "\"\(regions.joined())\"")
+    }
+    harness.answer(
+      Harness.alerts, Harness.siren(Harness.calm),
+      yellow(["75"]), yellow(["75", "74"]), yellow(["75", "74", "14"]), yellow(["75", "74", "14", "73"]),
+      yellow(["75", "74"]), yellow(["74"]), Harness.siren(Harness.calm, etag: "\"c\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "14" }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    let name = { (id: RegionID) in tree.regions[id]?.shownName ?? id }
+    let partial = "\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert) · \(AirLevel.yellow.name)"
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.yellow))
+    #expect(harness.posted.value == ["\(partial) · \(name("75"))"])
+    await harness.pass(11)
+    #expect(harness.posted.value.last == "\(partial) · \(name("74"))")
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    #expect(harness.posted.value.count == 3)
+    #expect(harness.posted.value.last?.hasSuffix("\(AirLevel.yellow.name) · \(name("14"))") == true)
+    #expect(harness.posted.value.last?.contains(Region.Kind.oblast.partialAlert) == false)
+
+    await harness.pass(33)
+    #expect(store.state.hromadaStatus?.air == .partial(.yellow))
+    #expect(harness.posted.value.count == 3 && store.state.alarms == 3)
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .calm)
+    #expect(harness.posted.value.count == 4)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(harness.posted.value.last?.hasSuffix(" · \(name("14"))") == true)
+    #expect(store.state.endFlashes == 1)
+    await store.send(.stop)
+  }
+
+  /// Poltava oblast, 19: three of its four raions go on alert at once, the first named in the picker's order and the
+  /// others counted; the fourth makes it all of the oblast, which is a start of its own.
+  @Test
+  func partsStartingAtOnceNameTheFirstAndCountTheRest() async {
+    let harness = Harness()
+    let tree = Fixture.regions
+    let three: [RegionID] = ["106", "107", "108"]
+    let four = Fixture.siren((three + ["109"]).map { ($0, "AIR", ["Red"], "2026-12-02T10:16:30Z") })
+    harness.answer(
+      Harness.alerts, Harness.siren(Harness.calm),
+      Harness.siren(Fixture.siren(three.map { ($0, "AIR", ["Red"], "2026-12-02T10:16:05Z") }), etag: "\"3\""),
+      Harness.siren(four, etag: "\"4\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "19" }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+
+    await harness.pass(11)
+    let named = tree.shownNames(of: Set(three))
+    #expect(named?.hasPrefix(tree.regions["107"]?.shownName ?? "-") == true)
+    #expect(harness.posted.value == [
+      "\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert) · \(AirLevel.red.name) · \(named ?? "-")",
+    ])
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasSuffix("\(AirLevel.red.name) · \(tree.regions["19"]?.shownName ?? "-")") == true)
+    await store.send(.stop)
+  }
+
+  /// Poltava raion, 109: Poltava's hromada, inside it, is a part; the oblast's alert over it makes it all of the raion.
+  @Test
+  func aRaionStartsWithAHromadaInsideIt() async {
+    let harness = Harness()
+    let hromada = ("1060", "AIR", ["Red"] as [String]?, "2026-12-02T10:16:05Z")
+    let oblast = ("19", "AIR", ["Red"] as [String]?, "2026-12-02T10:16:30Z")
+    harness.answer(
+      Harness.alerts, Harness.siren(Harness.calm),
+      Harness.siren(Fixture.siren([hromada]), etag: "\"h\""), Harness.siren(Fixture.siren([hromada, oblast]), etag: "\"o\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "109" }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.red))
+    let poltava = Fixture.regions.regions["1060"]?.shownName ?? "-"
+    #expect(harness.posted.value == ["\(AirAlertsFeature.startNotification) \(Region.Kind.raion.partialAlert) · \(AirLevel.red.name) · \(poltava)"])
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(harness.posted.value.count == 2 && store.state.alarms == 2)
+    await store.send(.stop)
+  }
+
+  /// Alerts of a day or more never notify: one on a hromada of Dnipropetrovsk oblast, 9, newly seen, is no start. Under
+  /// Luhansk oblast's alert of a month, 16, a fresh one on Svatove raion, 85, is a start in a part of it.
+  @Test
+  func aDaysAlertInsideIsNoNewsAndAFreshOneUnderADaysIs() async {
+    let harness = Harness()
+    let month = ("16", "AIR", ["Red"] as [String]?, "2026-11-02T02:06:27Z")
+    let svatove = ("85", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:05Z")
+    harness.answer(
+      Harness.alerts, Harness.siren(Fixture.siren([month])),
+      Harness.siren(Fixture.siren([month, ("353", "AIR", ["Yellow"], "2026-09-17T12:19:54Z")]), etag: "\"d\""),
+      Harness.siren(Fixture.siren([month, svatove]), etag: "\"s\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "9" }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.longRunning))
+    #expect(harness.posted.value.isEmpty)
+
+    await store.send(.hromadaChosen("16"))
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.yellow))
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix("\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert)") == true)
+    await store.send(.stop)
+  }
+
   /// A relaunched app with the notch and notifications on: nothing read yet.
   private func relaunched(_ state: inout AirAlertsFeature.State) {
     watching(&state)

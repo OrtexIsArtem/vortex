@@ -6,7 +6,7 @@
 - `permissionNeeds`: Notifications, optional.
 - Home widget `airalerts.status` ("Your hromada") on the grid: Small first, then Medium.
 - Home widget `airalerts.map` ("Map") on the grid: Medium first, then Wide and Full.
-- Its entry in `@Shared(.notchIndicators)`: priority 25, the megaphone tinted with the level, an alarm at the hromada's level when a region over it newly carries an air alert, or a red one while that level isn't red, live or late data alike, a green flash at the end, from live data only.
+- Its entry in `@Shared(.notchIndicators)`: priority 25, the megaphone tinted with the level, an alarm at the place's level when a region over it, or one inside it while no fresh alert covered all of it, newly carries an air alert, or a red one while that level isn't red, live or late data alike, a green flash at the end, from live data only.
 
 ## Uses
 - VortexCore: `FeatureModule`, `InternetAccess`, `HomeWidget` and `HomeWidgetPreview`, `NotchIndicator` with `tint`, `PermissionNeed`, `PermissionPage`, the design system and its `isWindowOpen`, `DataFolder`.

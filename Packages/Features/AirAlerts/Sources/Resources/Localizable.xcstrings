@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ and %lld more" : {
+      "comment" : "Where alerts started in a part of the chosen oblast or raion: the first place's name, and how many more, as \"Buchanskyi raion and 2 more\"",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ і ще %2$lld"
+          }
+        }
+      }
+    },
     "A day or more" : {
       "comment" : "How long an alert of a day or more has run",
       "localizations" : {
@@ -81,6 +92,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Повітряні тривоги по всій Україні й у вашій громаді"
+          }
+        }
+      }
+    },
+    "Alert in part of the oblast" : {
+      "comment" : "An oblast's status, and its notification's title, while an air alert is over a part of it, a raion or a hromada, and not all of it",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тривога в частині області"
+          }
+        }
+      }
+    },
+    "Alert in part of the raion" : {
+      "comment" : "A raion's status, and its notification's title, while an air alert is over a hromada inside it and not all of it",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тривога в частині району"
           }
         }
       }
@@ -323,16 +356,6 @@
         }
       }
     },
-    "Hromada or city" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Громада або місто"
-          }
-        }
-      }
-    },
     "In the notch" : {
       "localizations" : {
         "uk" : {
@@ -462,6 +485,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сповіщення"
+          }
+        }
+      }
+    },
+    "Oblast, raion or hromada" : {
+      "comment" : "The placeholder of the search for the person's place",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Область, район або громада"
           }
         }
       }

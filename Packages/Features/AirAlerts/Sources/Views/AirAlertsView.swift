@@ -49,16 +49,23 @@ struct AirAlertsView: View {
     .showsAlerts(store)
   }
 
-  /// The person's hromada and its status; a click chooses another. Before they choose, the button to.
+  /// The person's place, the places above it and its status; a click chooses another. Before they choose, the button
+  /// to.
   @ViewBuilder
   private var hromada: some View {
     if let hromada = store.hromada, let status = store.hromadaStatus {
       Button {
         isPicking = true
       } label: {
-        HromadaStatusView(name: hromada.shownName, status: status, reading: store.reading, now: store.now)
-          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-          .contentShape(Rectangle())
+        HromadaStatusView(
+          place: hromada,
+          parents: store.regions?.shownParents(of: hromada.id),
+          status: status,
+          reading: store.reading,
+          now: store.now
+        )
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .help(Text("Choose another hromada", bundle: .module))

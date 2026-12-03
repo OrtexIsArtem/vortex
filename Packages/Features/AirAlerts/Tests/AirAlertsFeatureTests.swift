@@ -50,6 +50,25 @@ struct AirAlertsFeatureTests {
     #expect(store.state.ownOblast == ["UA5302", "UA5304", "UA5306", "UA5308"])
   }
 
+  /// A settings file from before oblasts and raions could be chosen keeps a hromada's id under `hromada`: it loads as it
+  /// did. An oblast chosen now, as «Київ» finds it, is kept under the same key and outlined itself.
+  @Test
+  func aSavedHromadaLoadsAsBeforeAndAnOblastIsKeptTheSameWay() async throws {
+    let old = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": "1060", "showsInNotch": true}"#.utf8))
+    #expect(old.hromada == "1060")
+    let store = Harness().makeStore { $0.$settings.withLock { $0 = old } }
+    #expect(store.state.hromada?.kind == .hromada && store.state.hromadaStatus == .unknown)
+    #expect(store.state.ownOblast == ["UA5302", "UA5304", "UA5306", "UA5308"])
+
+    await store.send(.queryChanged("Київ"))
+    #expect(store.state.results.map(\.id) == ["14", "31"])
+    await store.send(.hromadaChosen("14"))
+    #expect(store.state.hromada?.kind == .oblast)
+    #expect(store.state.ownOblast == Set(Fixture.map.shapes.map(\.id).filter { $0.hasPrefix("UA32") }))
+    let saved = try JSONDecoder().decode(AirAlertsSettings.self, from: JSONEncoder().encode(store.state.settings))
+    #expect(saved.hromada == "14" && saved.showsInNotch)
+  }
+
   @Test
   func settingsReadWhatTheyCanAndDefaultTheRest() throws {
     let settings = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": 1060, "showsInNotch": true}"#.utf8))

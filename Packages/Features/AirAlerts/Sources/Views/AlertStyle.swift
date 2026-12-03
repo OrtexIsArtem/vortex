@@ -51,6 +51,33 @@ extension Region {
   }
 }
 
+extension Region.Kind {
+  /// An oblast's or a raion's status, and its notification's title, while an air alert is over a part of it and not
+  /// all: "Alert in part of the oblast".
+  var partialAlert: String {
+    self == .raion
+      ? String(localized: "Alert in part of the raion", bundle: .module)
+      : String(localized: "Alert in part of the oblast", bundle: .module)
+  }
+}
+
+extension RegionTree {
+  /// The places above a place, as the picker writes them under its name and the tab under the person's: a hromada's
+  /// raion and oblast, "Chernihivskyi raion, Chernihivska oblast", a raion's oblast; nil for an oblast.
+  func shownParents(of place: RegionID) -> String? {
+    let parents = lineage(of: place).dropFirst().compactMap { regions[$0]?.shownName }
+    return parents.isEmpty ? nil : parents.joined(separator: ", ")
+  }
+
+  /// Where alerts on these places started, in a notification: the first in the picker's order, "Buchanskyi raion", and
+  /// how many more, "Buchanskyi raion and 2 more"; nil for none the tree knows.
+  func shownNames(of ids: Set<RegionID>) -> String? {
+    let named = places.filter { ids.contains($0.id) }
+    guard let first = named.first?.shownName else { return nil }
+    return named.count == 1 ? first : String(localized: "\(first) and \(named.count - 1) more", bundle: .module)
+  }
+}
+
 extension UkraineMap.Capital {
   /// In the language Vortex speaks, as a region's name.
   var shownName: String {
@@ -86,19 +113,20 @@ struct AlertIcon: View {
 }
 
 extension PlaceStatus {
-  /// "Air alert", "No alert" or "No data".
-  var title: Text {
+  /// "Air alert", over a part of an oblast or a raion "Alert in part of the oblast", "No alert" or "No data".
+  func title(of kind: Region.Kind) -> Text {
     switch air {
-    case .alert, .partial: Text("Air alert", bundle: .module)
+    case .alert: Text("Air alert", bundle: .module)
+    case .partial: Text(verbatim: kind.partialAlert)
     case .calm: Text("No alert", bundle: .module)
     case .unknown: Text("No data", bundle: .module)
     }
   }
 
-  /// The level and how long it has run, "Red level · 1 hr 12 min", and "as last known" when the data is delayed; nil
-  /// without an alert.
+  /// The level and how long it has run, "Red level · 1 hr 12 min", over all of the place or a part, and "as last
+  /// known" when the data is delayed; nil without an alert.
   func detail(reading: Freshness.Reading, now: Date) -> Text? {
-    guard case let .alert(level) = air else { return nil }
+    guard let level = air.level else { return nil }
     var detail = Text(verbatim: level.name)
     if let since, level != .longRunning {
       detail = detail + Text(verbatim: " · ") + Text(verbatim: Duration.since(since, now: now).alertText)

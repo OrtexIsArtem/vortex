@@ -24,6 +24,69 @@ struct StatusTests {
     #expect(status("1313").others == [.artillery, .urbanFights])
   }
 
+  /// Poltava oblast, 19, and its raion around Poltava, 109: under alert while an alert is over all of it, its own or
+  /// its oblast's, or on each of its raions; partly while only a place inside it is, a raion or a hromada; calm with
+  /// none.
+  @Test
+  func anOblastOrARaionIsUnderAlertOverAllOfItOrAPart() {
+    let since = Fixture.date("2026-12-02T10:00:00Z")
+    func yellow(_ regions: [RegionID]) -> Snapshot {
+      Snapshot(alerts: Set(regions.map { Alert(region: $0, kind: .air, level: .yellow, since: since) }))
+    }
+    let cases: [(alerts: [RegionID], oblast: AreaState, raion: AreaState)] = [
+      (["19"], .alert(.yellow), .alert(.yellow)),
+      (["109"], .partial(.yellow), .alert(.yellow)),
+      (["1060"], .partial(.yellow), .partial(.yellow)),
+      (["106", "107", "108"], .partial(.yellow), .calm),
+      (["106", "107", "108", "109"], .alert(.yellow), .alert(.yellow)),
+      ([], .calm, .calm),
+    ]
+    for (regions, oblast, raion) in cases {
+      #expect(status("19", yellow(regions)).air == oblast, "\(regions)")
+      #expect(status("109", yellow(regions)).air == raion, "\(regions)")
+    }
+    // A part's alert keeps through late data, as a whole one; no data knows nothing.
+    #expect(yellow(["109"]).status(of: "19", in: Fixture.regions, reading: .delayed, at: Fixture.now).air == .partial(.yellow))
+    #expect(yellow(["109"]).status(of: "19", in: Fixture.regions, reading: .noData, at: Fixture.now) == .unknown)
+  }
+
+  /// An area reads the strongest level over it or inside it, since the earliest at that level: a person may be in any
+  /// part. A fresh alert on a part outranks a day's over all of it, which alone reads over all; a hromada under both
+  /// reads as today. Kharkiv, which the tree keeps at the top, is a part of Kharkiv raion and oblast.
+  @Test
+  func anAreaReadsTheStrongestLevelOverItOrInside() {
+    let (early, late) = (Fixture.date("2026-12-02T10:00:00Z"), Fixture.date("2026-12-02T10:10:00Z"))
+    let oblastYellow = Alert(region: "19", kind: .air, level: .yellow, since: early)
+    let raionRed = Alert(region: "109", kind: .air, level: .red, since: late)
+    let both = status("19", Snapshot(alerts: [oblastYellow, raionRed]))
+    #expect(both.air == .alert(.red) && both.since == late)
+
+    // Luhansk oblast, 16, under its alert of a month; then Svatove raion, 85, under a fresh one too.
+    let month = Alert(region: "16", kind: .air, level: .red, since: Fixture.date("2026-11-02T02:06:27Z"))
+    let svatove = Alert(region: "85", kind: .air, level: .yellow, since: early)
+    #expect(status("16", Snapshot(alerts: [month])).air == .alert(.longRunning))
+    #expect(status("16", Snapshot(alerts: [month, svatove])).air == .partial(.yellow))
+    #expect(status("813", Snapshot(alerts: [month, svatove])).air == .alert(.yellow))
+
+    let kharkiv = Snapshot(alerts: [Alert(region: "1293", kind: .air, level: .red, since: early)])
+    #expect(status("124", kharkiv).air == .partial(.red) && status("22", kharkiv).air == .partial(.red))
+    #expect(status("1293", kharkiv).air == .alert(.red) && status("125", kharkiv).air == .calm)
+  }
+
+  /// The capture of 2 December declares oblasts raion by raion: Kharkiv's 7 and Donetsk's 8 read under alert all over;
+  /// Poltava's one raion of 4 and Kyiv oblast's one of 7 in part; Luhansk under its alert of a month; Lviv calm. The
+  /// other kinds are badges only over all of it: Vovchansk's artillery isn't Kharkiv oblast's.
+  @Test
+  func theCaptureReadsOblastsRaionByRaion() {
+    #expect(status("22").air == .alert(.red) && status("28").air == .alert(.red))
+    let poltava = status("19")
+    #expect(poltava.air == .partial(.yellow))
+    #expect(poltava.since.map { abs($0.timeIntervalSince(Fixture.date("2026-12-02T10:15:22Z"))) < 1 } == true)
+    #expect(status("14").air == .partial(.yellow))
+    #expect(status("16").air == .alert(.longRunning) && status("27").air == .calm)
+    #expect(status("22").others.isEmpty && status("122").others.isEmpty && status("1313").others == [.artillery, .urbanFights])
+  }
+
   @Test
   func bothLevelsOrAnUnknownLevelIsRed() throws {
     let since = "2026-12-02T10:15:00Z"

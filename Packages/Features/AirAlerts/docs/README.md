@@ -1,7 +1,7 @@
 # Air Alerts
 
-Air-raid alerts across Ukraine, from the official Ukraine Alarm data through siren.pp.ua: a map by raion and the person's
-hromada. Stale or missing data never reads as "no alert". It goes online only while added and something shows its alerts.
+Air-raid alerts across Ukraine, from the official Ukraine Alarm data through siren.pp.ua: a map by raion and the person's oblast,
+raion or hromada. Stale or missing data never reads as "no alert". It goes online only while added and something shows its alerts.
 
 | File | What it covers |
 | --- | --- |

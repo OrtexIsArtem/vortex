@@ -2,17 +2,18 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The search for the person's hromada, by its Ukrainian or English name, each with its raion and oblast under it.
+/// The search for the person's place, an oblast, a raion or a hromada, by its Ukrainian or English name, each with the
+/// places above it under it.
 struct HromadaPicker: View {
   let store: StoreOf<AirAlertsFeature>
-  /// Once a hromada is chosen, so the popover closes.
+  /// Once a place is chosen, so the popover closes.
   let chosen: () -> Void
   @FocusState private var isFocused: Bool
 
   var body: some View {
     VStack(spacing: 0) {
       TextField(text: Binding(get: { store.query }, set: { store.send(.queryChanged($0)) })) {
-        Text("Hromada or city", bundle: .module)
+        Text("Oblast, raion or hromada", bundle: .module)
       }
       .textFieldStyle(.plain)
       .font(.system(size: 13))
@@ -53,10 +54,12 @@ struct HromadaPicker: View {
         Text(verbatim: region.shownName)
           .font(.system(size: 12.5))
           .lineLimit(2)
-        Text(verbatim: area(of: region))
-          .font(.system(size: 11))
-          .foregroundStyle(VortexColor.tertiaryText)
-          .lineLimit(1)
+        if let parents = store.regions?.shownParents(of: region.id) {
+          Text(verbatim: parents)
+            .font(.system(size: 11))
+            .foregroundStyle(VortexColor.tertiaryText)
+            .lineLimit(1)
+        }
       }
       Spacer(minLength: 0)
       if region.id == store.settings.hromada {
@@ -68,11 +71,5 @@ struct HromadaPicker: View {
     .padding(.vertical, 6)
     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     .contentShape(Rectangle())
-  }
-
-  /// Its raion and oblast: "Poltavskyi raion, Poltavska oblast".
-  private func area(of region: Region) -> String {
-    guard let regions = store.regions else { return "" }
-    return regions.lineage(of: region.id).dropFirst().compactMap { regions.regions[$0]?.shownName }.joined(separator: ", ")
   }
 }

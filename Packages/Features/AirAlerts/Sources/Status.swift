@@ -25,13 +25,13 @@ extension Alert {
   }
 }
 
-/// What an area of the map, or a person's hromada, shows.
+/// What an area of the map, or a person's place, shows.
 enum AreaState: Hashable, Sendable {
   /// No alert. Only live data says so.
   case calm
   /// An air alert over all of it.
   case alert(AirLevel)
-  /// An air alert over a part of it, a hromada or a city in the raion: hatched.
+  /// An air alert over a part of it, a hromada or a city in the raion, a raion in the oblast: hatched on the map.
   case partial(AirLevel)
   /// Not known: neutral and hatched.
   case unknown
@@ -54,35 +54,43 @@ enum AreaState: Hashable, Sendable {
   }
 }
 
-/// What a person's hromada is under: the alerts on it, on its raion and on its oblast.
+/// What the person's place is under, a hromada, a raion or an oblast: the alerts on it and the regions above it, which
+/// cover all of it, and those on the places inside it, which cover a part.
 struct PlaceStatus: Equatable, Sendable {
-  /// Calm, an alert or unknown: a hromada is never partly under one.
+  /// Calm, an alert over all of it or over a part, or unknown. A hromada is never partly under one.
   var air: AreaState
   /// When the air alerts at its level began: the earliest of them.
   var since: Date?
-  /// The other kinds of alert over it, its badges.
+  /// The other kinds of alert over all of it, its badges.
   var others: [Alert.Kind]
 
   static let unknown = PlaceStatus(air: .unknown, since: nil, others: [])
 }
 
 extension Snapshot {
+  /// The air alerts over the place and inside it, at the strongest level among them, so a fresh one outranks one of a
+  /// day, since the earliest at that level: over all of it while they cover it, by its own, an enclosing region's or
+  /// one on each of its raions, else over a part. While any are fresh, the fresh ones alone tell which.
   func status(of place: RegionID, in tree: RegionTree, reading: Freshness.Reading, at now: Date) -> PlaceStatus {
     guard reading != .noData else { return .unknown }
+    let air = airAlerts(over: place, in: tree)
+    let level = air.compactMap { $0.airLevel(at: now) }.max()
+    let fresh = air.filter { !$0.isLongRunning(at: now) }
+    let coversAll = tree.isCovered(place, by: Set((fresh.isEmpty ? air : fresh).map(\.region)))
     let lineage = Set(tree.lineage(of: place))
-    let covering = alerts.filter { lineage.contains($0.region) }
-    let level = covering.compactMap { $0.airLevel(at: now) }.max()
     return PlaceStatus(
-      air: (level.map(AreaState.alert) ?? .calm).read(reading),
-      since: covering.filter { level != nil && $0.airLevel(at: now) == level }.map(\.since).min(),
-      others: Alert.Kind.allCases.filter { kind in kind != .air && covering.contains { $0.kind == kind } }
+      air: (level.map { coversAll ? AreaState.alert($0) : .partial($0) } ?? .calm).read(reading),
+      since: air.filter { level != nil && $0.airLevel(at: now) == level }.map(\.since).min(),
+      others: Alert.Kind.allCases.filter { kind in
+        kind != .air && alerts.contains { $0.kind == kind && lineage.contains($0.region) }
+      }
     )
   }
 
-  /// The air alerts over a place, of any age: while one covers it, it is under alert.
+  /// The air alerts over a place or a part of it, of any age: while one is, it is under alert, in all or in part.
   func airAlerts(over place: RegionID, in tree: RegionTree) -> Set<Alert> {
-    let lineage = Set(tree.lineage(of: place))
-    return alerts.filter { $0.kind == .air && lineage.contains($0.region) }
+    let regions = Set(tree.lineage(of: place)).union(tree.parts(of: place))
+    return alerts.filter { $0.kind == .air && regions.contains($0.region) }
   }
 
   /// The tab's list: the newest alerts first, long-running ones last.

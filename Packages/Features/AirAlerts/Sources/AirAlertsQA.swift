@@ -8,7 +8,8 @@
     private static var isRegistered = false
 
     /// QA mode's `airalerts` command, which stands for the person in the tab and the settings:
-    /// - `hromada id=<region id>` chooses the hromada (`1060` is Poltava's);
+    /// - `hromada id=<region id>` chooses the place: a hromada (`1060` is Poltava's), a raion (`109`) or an oblast (`19`);
+    /// - `query=<text>` types into the picker's search, which the window `airalerts-picker` draws as its popover does;
     /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches; `force=on|off` the debug switch "Use
     ///   alerts.in.ua";
     /// - `token=<value>` saves an alerts.in.ua token, as the settings' field does; `token=` with nothing removes it;
@@ -33,6 +34,9 @@
           .frame(width: VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth - 10 - 18)
           .padding(.vertical, 6)
       }
+      QA.registerSnapshotWindow(id: "airalerts-picker") {
+        HromadaPicker(store: store) {}
+      }
       QA.register(command: "airalerts") { arguments in
         let pressedRow = try QAPermissions.pressRow(
           arguments,
@@ -42,12 +46,12 @@
           restart: { store.send(.restartTapped) }
         )
         if pressedRow { return }
-        let actions = ["hromada", "notch", "notify", "cities", "force", "token", "zoom"]
+        let actions = ["hromada", "query", "notch", "notify", "cities", "force", "token", "zoom"]
         guard arguments.keys.contains(where: actions.contains),
               arguments.keys.allSatisfy((actions + ["id"]).contains)
         else {
           throw QAError(
-            "airalerts takes hromada id=, notch=on|off, notify=on|off, cities=on|off, force=on|off, token=<value>, zoom=<1-6>, press=turnOn|restart"
+            "airalerts takes hromada id=, query=<text>, notch=on|off, notify=on|off, cities=on|off, force=on|off, token=<value>, zoom=<1-6>, press=turnOn|restart"
           )
         }
         let zoom = try arguments["zoom"].map { text in
@@ -64,6 +68,7 @@
         let cities = try QA.onOff("cities", in: arguments)
         let force = try QA.onOff("force", in: arguments)
         if let hromada { store.send(.hromadaChosen(hromada)) }
+        if let query = arguments["query"] { store.send(.queryChanged(query)) }
         if let notch { store.send(.notchSwitched(notch)) }
         if let notify { store.send(.notificationsSwitched(notify)) }
         if let cities { store.send(.cityNamesSwitched(cities)) }

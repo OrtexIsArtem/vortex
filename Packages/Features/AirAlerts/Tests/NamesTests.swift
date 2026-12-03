@@ -2,7 +2,7 @@ import Testing
 
 @testable import FeatureAirAlerts
 
-/// Names in English and the locality search.
+/// Names in English and the picker's search.
 struct NamesTests {
   @Test
   func transliterationFollowsTheOfficial2010Table() {
@@ -26,16 +26,63 @@ struct NamesTests {
   func searchMatchesBothLanguagesIgnoringCaseAndApostrophes() {
     let kamianske = "300"
     for query in ["камʼянське", "КАМ'ЯНСЬКЕ", "Кам’янське", "kamianske", " KamiAnske "] {
-      #expect(Fixture.regions.localities(matching: query).map(\.id) == [kamianske], "\(query)")
+      #expect(Fixture.regions.places(matching: query).map(\.id) == [kamianske], "\(query)")
     }
-    // Hromadas and the places without any, never a raion or an oblast.
-    let all = Fixture.regions.localities(matching: "")
-    #expect(all.count == 1_455 + 4)
-    #expect(all.allSatisfy { $0.kind == .hromada || ["31", "564", "1293", "9999"].contains($0.id) })
+    #expect(Fixture.regions.places(matching: "полтав").map(\.id) == ["19", "109", "1060"])
+  }
+
+  /// The picker offers every place of the tree: the 24 oblasts with Kyiv, Kharkiv, Zaporizhzhia and Crimea, which the
+  /// tree keeps beside them, every raion and every hromada; never the test region. Oblasts first, then raions, then
+  /// hromadas, each in Ukrainian order.
+  @Test
+  func thePickerOffersEveryOblastRaionAndHromada() {
+    let all = Fixture.regions.places(matching: "")
+    #expect(all.count == 1_605)
+    #expect(Set(all.map(\.id)) == Set(Fixture.regions.regions.keys))
+    #expect(all.filter { $0.kind == .oblast }.count == 28)
+    #expect(all.filter { $0.kind == .raion }.count == 122)
+    #expect(!all.contains { $0.id == "0" || $0.name == "Тестовий регіон" })
+    #expect(all.map(\.kind) == all.map(\.kind).sorted())
     // In Ukrainian order, «Є» between «Е» and «Ж», «І» between «З» and «К», where code points put both before «А».
-    let firsts = all.map(\.name.first)
+    let firsts = all.filter { $0.kind == .hromada }.map(\.name.first)
     let positions = ["А", "Е", "Є", "Ж", "З", "І", "К"].map { letter in firsts.firstIndex(of: Character(letter)) ?? -1 }
     #expect(!positions.contains(-1) && positions == positions.sorted(), "\(positions)")
-    #expect(Fixture.regions.localities(matching: "полтав").map(\.id).contains("1060"))
+  }
+
+  /// Places where the query starts a word come first, then those where it is inside a word; within each, oblasts, then
+  /// raions, then hromadas. «Київ» finds Kyiv oblast and Kyiv; «карп» a hromada it starts before the oblast it is
+  /// inside; English names by the same rules.
+  @Test
+  func searchPutsWordStartsFirstThenOblastsRaionsAndHromadas() {
+    let tree = Fixture.regions
+    #expect(tree.regions["14"]?.name == "Київська область" && tree.regions["31"]?.name == "м. Київ")
+    #expect(tree.places(matching: "Київ").map(\.id) == ["14", "31"])
+    // "kyi" starts Kyivska oblast's, m. Kyiv's and Kyinska's words, and is inside every "…skyi raion" after them.
+    let kyi = tree.places(matching: "kyi")
+    #expect(kyi.prefix(3).map(\.id) == ["14", "31", "1578"])
+    #expect(kyi.dropFirst(3).contains { $0.englishName == "Poltavskyi raion" })
+    #expect(tree.places(matching: "карп").map { tree.regions[$0.id]?.name } == ["Карпівська територіальна громада", "Закарпатська область"])
+    // A query of two words, and one after a hyphen.
+    #expect(tree.places(matching: "м. київ").map(\.id) == ["31"])
+    #expect(tree.places(matching: "франківськ").first?.name == "Івано-Франківська область")
+  }
+
+  /// The places above a place, as its row in the picker and the tab write them: a hromada's raion and oblast, a raion's
+  /// oblast, nothing for an oblast. Where alerts started, as a notification says it: the first in the picker's order,
+  /// and how many more.
+  @Test
+  func thePlacesAboveAndThoseWhereAlertsStartedAreNamed() {
+    let tree = Fixture.regions
+    let name = { (id: RegionID) in tree.regions[id]?.shownName ?? id }
+    #expect(tree.shownParents(of: "1578") == "\(name("140")), \(name("25"))")
+    #expect(tree.shownParents(of: "140") == name("25"))
+    #expect(tree.shownParents(of: "25") == nil && tree.shownParents(of: "31") == nil)
+
+    #expect(tree.shownNames(of: ["75"]) == name("75"))
+    // «Кременчуцький район» comes first in Ukrainian order.
+    let three = tree.shownNames(of: ["106", "107", "108"])
+    #expect(three?.hasPrefix(name("107")) == true && three != name("107"))
+    #expect(three?.contains(name("106")) == false && three?.contains(name("108")) == false)
+    #expect(tree.shownNames(of: ["nowhere"]) == nil)
   }
 }

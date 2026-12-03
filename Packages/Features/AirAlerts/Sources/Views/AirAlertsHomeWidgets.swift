@@ -11,7 +11,7 @@ struct HromadaWidget: View {
     VStack(alignment: .leading, spacing: 10) {
       WidgetHeader(store: store, saysAgeOnly: true)
       if let hromada = store.hromada, let status = store.hromadaStatus {
-        HromadaStatusView(name: hromada.shownName, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
+        HromadaStatusView(place: hromada, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
       } else {
         Text("Choose your hromada in the Air Alerts tab.", bundle: .module)
           .font(.system(size: 12))
@@ -44,7 +44,7 @@ struct MapWidget: View {
           )
         }
         if size == .wide, let hromada = store.hromada, let status = store.hromadaStatus {
-          HromadaStatusView(name: hromada.shownName, status: status, reading: store.reading, now: store.now)
+          HromadaStatusView(place: hromada, status: status, reading: store.reading, now: store.now)
             .frame(maxWidth: 280, alignment: .leading)
           Spacer(minLength: 0)
         }
@@ -111,9 +111,11 @@ private struct WidgetHeader: View {
   }
 }
 
-/// The hromada's icon, name and status, with its other alerts under them: the tab's card and the widgets'.
+/// The place's icon, name and status, with its other alerts under them: the tab's card and the widgets'.
 struct HromadaStatusView: View {
-  let name: String
+  let place: Region
+  /// The places above it, under its name: the tab's card, as the picker's row.
+  var parents: String?
   let status: PlaceStatus
   let reading: Freshness.Reading
   let now: Date
@@ -123,20 +125,32 @@ struct HromadaStatusView: View {
 
   var body: some View {
     let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+    let isPartial = if case .partial = status.air { true } else { false }
     layout {
       AlertIcon(state: status.air, size: isStacked ? 30 : 32)
       VStack(alignment: .leading, spacing: 3) {
-        Text(verbatim: name)
+        Text(verbatim: place.shownName)
           .font(.system(size: 12.5, weight: .medium))
           .lineLimit(isStacked ? 2 : 3)
+          // An oblast's or a raion's long word, «Дніпропетровська», shrinks a little on Small rather than break.
+          .minimumScaleFactor(place.kind == .hromada ? 1 : 0.85)
+        if let parents {
+          Text(verbatim: parents)
+            .font(.system(size: 11))
+            .foregroundStyle(VortexColor.tertiaryText)
+            .lineLimit(2)
+        }
         // «Повітряна тривога» is a little wider than Small: one line, so the level and its duration fit under it.
-        status.title
+        // «Тривога в частині області» takes two.
+        status.title(of: place.kind)
           .font(.system(size: 13, weight: .semibold))
-          .lineLimit(1)
+          .lineLimit(isPartial ? 2 : 1)
           .minimumScaleFactor(0.85)
         status.detail(reading: reading, now: now)?
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.secondaryText)
+          // On Small, under the partial title's two lines, two: Delayed's «за останніми даними» gives way.
+          .lineLimit(isStacked && isPartial ? 2 : nil)
         // Small has no room for them under the level and its duration: three lines in uk while Delayed.
         if !isStacked, let first = status.others.first {
           status.others.dropFirst().reduce(first.label) { $0 + Text(verbatim: " · ") + $1.label }

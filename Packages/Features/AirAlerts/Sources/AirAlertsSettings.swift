@@ -4,7 +4,8 @@ import VortexCore
 
 /// What the person sets for Air Alerts. Stored as JSON; a key that can't be read falls back to its default.
 struct AirAlertsSettings: Codable, Equatable, Sendable {
-  /// The person's hromada, or Kyiv, Kharkiv, Zaporizhzhia or Crimea; nil until they choose.
+  /// The person's place, by its region id: an oblast, a raion or a hromada; nil until they choose. Named for the
+  /// hromada it held at first, so a saved one reads as it did.
   var hromada: RegionID?
   /// The alert over the hromada shows in the notch.
   var showsInNotch = false

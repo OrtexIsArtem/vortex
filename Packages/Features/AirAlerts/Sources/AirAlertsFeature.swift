@@ -118,9 +118,9 @@ struct AirAlertsFeature: Sendable {
     /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
     var token: String?
     var tokenProblem: TokenProblem?
-    /// The air alerts over the hromada, of any age, as the data last saw them: it is under alert while one covers it.
-    /// Live data tells them all; late data only adds to them, so only live data ends an alert. Nil before the first
-    /// answer.
+    /// The air alerts over the person's place or a part of it, of any age, as the data last saw them: it is under alert
+    /// while one is. Live data tells them all; late data only adds to them, so only live data ends an alert. Nil before
+    /// the first answer.
     var seen: Set<Alert>?
     /// The source changed since the last answer shown: the next one only adds to what is seen, and weighs presence
     /// alone.
@@ -180,12 +180,12 @@ struct AirAlertsFeature: Sendable {
       return token == nil ? .addToken : .alone
     }
 
-    /// The person's hromada; nil until they choose one.
+    /// The person's place, a hromada, a raion or an oblast; nil until they choose one.
     var hromada: Region? {
       settings.hromada.flatMap { regions?.regions[$0] }
     }
 
-    /// The saved hromada isn't in the region tree, as after a renumbering: nothing over it can be told, and the person
+    /// The saved place isn't in the region tree, as after a renumbering: nothing over it can be told, and the person
     /// chooses it again.
     var hromadaIsGone: Bool {
       guard let id = settings.hromada, let regions else { return false }
@@ -204,8 +204,8 @@ struct AirAlertsFeature: Sendable {
       return map.areas(snapshot, tree: regions, reading: reading, at: now)
     }
 
-    /// The map's shapes in the oblast over the person's hromada, which every map outlines in white; none before one is
-    /// chosen.
+    /// The map's shapes in the oblast of the person's place, itself for an oblast, which every map outlines in white;
+    /// none before one is chosen.
     var ownOblast: Set<String> {
       guard let hromada, let map, let regions else { return [] }
       return map.oblast(of: hromada.id, in: regions)
@@ -213,7 +213,7 @@ struct AirAlertsFeature: Sendable {
 
     /// The picker's results.
     var results: [Region] {
-      regions?.localities(matching: query) ?? []
+      regions?.places(matching: query) ?? []
     }
 
     var hasUsableToken: Bool {
@@ -749,12 +749,13 @@ struct AirAlertsFeature: Sendable {
     return post(Self.noDataNotification, String(localized: "No alert data", bundle: .module), body, state)
   }
 
-  /// The hromada's news, never by duration: an alarm in the notch and a notification, at the level its card shows,
-  /// when a region over it newly carries an air alert, or a red one while the card isn't red; a green flash and a
-  /// notification when none covers it any more. Each only when an alert under a day old is involved, so a day passing
-  /// and a source's other start time are no news. A start may come from late data, an end only from live data. The
-  /// first answer only tells what is seen; late data, and the first answer after a switch of source, only add to it,
-  /// and that one weighs presence alone: a switch ends nothing.
+  /// The place's news, never by duration: an alarm in the notch and a notification, at the level its card shows, when
+  /// a region over it newly carries an air alert, or one inside it while no fresh alert covered all of it, as we don't
+  /// know which part of an oblast the person is in, or a red one while the card isn't red; a green flash and a
+  /// notification once none is over it or inside it. Each only when an alert under a day old is involved, so a day
+  /// passing and a source's other start time are no news. A start may come from late data, an end only from live data.
+  /// The first answer only tells what is seen; late data, and the first answer after a switch of source, only add to
+  /// it, and that one weighs presence alone: a switch ends nothing. A hromada has nothing inside it.
   private func news(_ state: inout State) -> Effect<Action> {
     guard state.reading != .noData, let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot
     else { return .none }
@@ -771,18 +772,28 @@ struct AirAlertsFeature: Sendable {
     func hasFresh(_ alerts: Set<Alert>) -> Bool {
       alerts.contains { !$0.isLongRunning(at: now) }
     }
-    // What is new: an alert on a region that carried none; or a red one on a region that carried no red while the card
-    // wasn't red, except on a switch's first answer.
+    // What is new: an alert on a region that carried none, over the place, or inside it while no fresh alert covered
+    // all of it; or a red one on a region that carried no red while the card wasn't red, except on a switch's first
+    // answer.
     let carried = Set(seen.map(\.region))
     let carriedRed = Set(seen.filter { $0.level == .red }.map(\.region))
     let wasRed = seen.contains { $0.airLevel(at: now) == .red }
+    let over = Set(regions.lineage(of: hromada.id))
+    let wasCovered = regions.isCovered(hromada.id, by: Set(seen.filter { !$0.isLongRunning(at: now) }.map(\.region)))
     let new = current.filter {
-      !carried.contains($0.region) || (!wasRed && !switched && $0.level == .red && !carriedRed.contains($0.region))
+      !carried.contains($0.region) && (over.contains($0.region) || !wasCovered)
+        || (!wasRed && !switched && $0.level == .red && !carriedRed.contains($0.region))
     }
-    if hasFresh(new), let level = state.hromadaStatus?.air.level {
+    if hasFresh(new), let air = state.hromadaStatus?.air, let level = air.level {
       state.alarms += 1
       state.alarmLevel = level
-      return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
+      guard case .partial = air else {
+        return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
+      }
+      // Over a part: where it started, the first of the parts in the picker's order and how many more.
+      let started = Set(new.filter { !$0.isLongRunning(at: now) }.map(\.region))
+      let place = regions.shownNames(of: started) ?? hromada.shownName
+      return post(Self.startNotification, hromada.kind.partialAlert, "\(level.name) · \(place)", state)
     }
     if state.seen?.isEmpty == true, hasFresh(seen) {
       state.alarmLevel = nil
