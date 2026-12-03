@@ -27,6 +27,8 @@ extension AirLevel {
 extension Locale {
   /// The language Vortex speaks, for text made outside a view, as the notch's.
   static let vortex = Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en")
+  /// Vortex speaks Ukrainian: places show the names their sources write.
+  static let speaksUkrainian = Bundle.module.preferredLocalizations.first == "uk"
 }
 
 extension Alert.Kind {
@@ -45,10 +47,15 @@ extension Alert.Kind {
 extension Region {
   /// In the language Vortex speaks: the Ukrainian name in Ukrainian, the English one otherwise.
   var shownName: String {
-    Self.speaksUkrainian ? name : englishName
+    Locale.speaksUkrainian ? name : englishName
   }
+}
 
-  private static let speaksUkrainian = Bundle.module.preferredLocalizations.first == "uk"
+extension UkraineMap.Capital {
+  /// In the language Vortex speaks, as a region's name.
+  var shownName: String {
+    Locale.speaksUkrainian ? name : englishName
+  }
 }
 
 /// The megaphone in a circle of the alert's colour, as the official app draws it; grey without an alert, and a question

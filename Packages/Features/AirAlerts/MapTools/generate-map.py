@@ -1,28 +1,50 @@
 #!/usr/bin/env python3
-"""Draws Air Alerts' map of Ukraine from OCHA's boundaries and links its shapes to the official alert regions.
+"""Draws Air Alerts' map of Ukraine from OCHA's boundaries, links its shapes to the official alert regions, and places
+the cities the map names.
 
-Usage: MapTools/generate-map.py <ukr_admin2.geojson> <regions.json>
+Usage: MapTools/generate-map.py <folder> <regions.json>
 
-  ukr_admin2.geojson  the raion layer of COD-AB Ukraine v05, inside ukr_admin_boundaries.geojson.zip
-                      from https://data.humdata.org/dataset/cod-ab-ukr
-  regions.json        the official region tree the feature bundles: Sources/Resources/regions.json
+  folder        ukr_admin2.geojson, the raions, and ukr_admincapitals.geojson, the capitals, of COD-AB Ukraine v05,
+                unzipped from ukr_admin_boundaries.geojson.zip at https://data.humdata.org/dataset/cod-ab-ukr
+  regions.json  the official region tree the feature bundles: Sources/Resources/regions.json
 
 Writes into Sources/Resources/Map/:
-  ukraine.topojson  the 139 raion-level shapes, projected and simplified by mapshaper, which Node's npx runs
+  ukraine.topojson  the 139 raion-level shapes, projected and simplified by mapshaper, which Node's npx runs, and the
+                    26 capitals on the same grid, each with its Ukrainian name and the side of its dot its name goes on
   crosswalk.json    the official region each shape stands for, matched by Ukrainian name within the oblast
   ATTRIBUTION.txt   the credit the dataset's licence asks for
 """
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 MAPSHAPER = "mapshaper@0.7.101"
 # Lambert conformal conic fitted to Ukraine: its scale stays within 0.15% from 44.4°N to 52.4°N.
 PROJECTION = "+proj=lcc +lat_1=45.7 +lat_2=51 +lat_0=48.4 +lon_0=31.2 +datum=WGS84 +units=m +no_defs"
-# Detail for a map up to 800 px wide, on a grid of 4000 steps a side: about 85 KB.
+# Detail for a map up to 800 px wide, on a grid of 4000 steps a side: about 87 KB.
 RESOLUTION = "800x520"
 QUANTIZATION = "4000"
+
+# The capitals the map names, COD-AB's levels 0 and 1: Kyiv, the oblasts' centres, Simferopol and Sevastopol.
+CAPITAL_LEVELS = (0, 1)
+# A name goes right of its dot, but for these, whose names would meet another name or dot there on the tab's map or
+# the 4×2 widget's, in Ukrainian or in English. Check both after a change.
+LABEL_SIDES = {
+    "Ужгород": "aboveRight",
+    "Івано-Франківськ": "belowRight",
+    "Луцьк": "aboveRight",
+    "Тернопіль": "below",
+    "Хмельницький": "aboveRight",
+    "Житомир": "left",
+    "Кропивницький": "belowRight",
+    "Херсон": "belowRight",
+    "Сімферополь": "aboveRight",
+    "Дніпро": "aboveRight",
+    "Запоріжжя": "belowRight",
+    "Луганськ": "left",
+}
 
 # Raions the official tree still calls by their names from before 2024; COD-AB has the new ones.
 RENAMED = {
@@ -97,32 +119,67 @@ def crosswalk(features, states):
     return {"shapes": shapes, "cities": cities}
 
 
+def capitals(places):
+    """The capitals as points, each with its Ukrainian name and the side of its dot its name goes on."""
+    chosen = [place for place in places if place["properties"]["adm_p_lvl"] in CAPITAL_LEVELS]
+    names = [place["properties"]["name_1"] for place in chosen]
+    if unknown := sorted(set(LABEL_SIDES) - set(names)):
+        fail(f"LABEL_SIDES names no capital: {', '.join(unknown)}")
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": place["geometry"],
+                "properties": {"name": name, "side": LABEL_SIDES.get(name, "right")},
+            }
+            for place, name in zip(chosen, names)
+        ],
+    }
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__.strip())
-    admin2, regions = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    folder, regions = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    admin2 = folder / "ukr_admin2.geojson"
     out = Path(__file__).resolve().parent.parent / "Sources/Resources/Map"
     out.mkdir(parents=True, exist_ok=True)
 
     with open(admin2, encoding="utf-8") as file:
         features = json.load(file)["features"]
+    with open(folder / "ukr_admincapitals.geojson", encoding="utf-8") as file:
+        places = json.load(file)["features"]
     with open(regions, encoding="utf-8") as file:
         states = json.load(file)["states"]
     with open(out / "crosswalk.json", "w", encoding="utf-8") as file:
         json.dump(crosswalk(features, states), file, ensure_ascii=False, indent=1, sort_keys=True)
         file.write("\n")
 
-    subprocess.run(
-        [
-            "npx", "--yes", MAPSHAPER,
-            "-i", str(admin2), "snap",
-            "-proj", PROJECTION,
-            "-simplify", f"resolution={RESOLUTION}", "keep-shapes",
-            "-rename-layers", "raions",
-            "-o", "format=topojson", "id-field=adm2_pcode", "drop-table", f"quantization={QUANTIZATION}",
-            "fix-geometry", str(out / "ukraine.topojson"),
-        ],
-        check=True,
+    with tempfile.TemporaryDirectory() as temp:
+        points, output = Path(temp) / "capitals.geojson", Path(temp) / "ukraine.topojson"
+        points.write_text(json.dumps(capitals(places), ensure_ascii=False), encoding="utf-8")
+        subprocess.run(
+            [
+                "npx", "--yes", MAPSHAPER,
+                # One dataset: the capitals take the raions' projection and grid, and the raions' arcs stay as they are
+                # without them.
+                "-i", str(admin2), str(points), "combine-files", "snap",
+                "-rename-layers", "raions,capitals",
+                "-proj", PROJECTION, "target=*",
+                "-simplify", f"resolution={RESOLUTION}", "keep-shapes", "target=raions",
+                "-filter-fields", "adm2_pcode", "target=raions",
+                "-o", "format=topojson", "target=*", "id-field=adm2_pcode", f"quantization={QUANTIZATION}",
+                "fix-geometry", str(output),
+            ],
+            check=True,
+        )
+        topology = json.loads(output.read_text(encoding="utf-8"))
+    # A raion's P-code is its id: the copy mapshaper keeps in its fields goes, as the capitals keep theirs.
+    for raion in topology["objects"]["raions"]["geometries"]:
+        del raion["properties"]
+    (out / "ukraine.topojson").write_text(
+        json.dumps(topology, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
     (out / "ATTRIBUTION.txt").write_text(ATTRIBUTION, encoding="utf-8")
 

@@ -1,8 +1,9 @@
 import Foundation
 import SwiftUI
 
-/// Ukraine by raion: each shape with the official region it stands for, and the borders between shapes, each kind
-/// stroked once. In the map's own units, projected and y down. MapTools makes the files it reads, Resources/Map/.
+/// Ukraine by raion: each shape with the official region it stands for, the borders between shapes, each kind stroked
+/// once, and the cities the map names. In the map's own units, projected and y down. MapTools makes the files it reads,
+/// Resources/Map/.
 struct UkraineMap: Equatable, Sendable {
   struct Shape: Equatable, Sendable {
     /// Its COD-AB P-code, "UA5308"; the first four characters are its oblast's.
@@ -12,7 +13,24 @@ struct UkraineMap: Equatable, Sendable {
     let path: Path
   }
 
+  /// A city the map names: Kyiv, an oblast's centre, Simferopol or Sevastopol.
+  struct Capital: Equatable, Sendable {
+    /// Where its name goes from its dot, so that no two names meet: MapTools gives it.
+    enum Side: String, Decodable, Sendable {
+      case right, aboveRight, above, aboveLeft, left, belowLeft, below, belowRight
+    }
+
+    /// In Ukrainian, as COD-AB writes it: «Полтава».
+    let name: String
+    /// The official transliteration of `name`: "Poltava".
+    let englishName: String
+    let point: CGPoint
+    let side: Side
+  }
+
   let shapes: [Shape]
+  /// Kyiv, the oblasts' centres, Simferopol and Sevastopol.
+  let capitals: [Capital]
   /// Cities the official tree keeps apart from their raion, Kharkiv and Zaporizhzhia, by the shape they lie in.
   let cities: [RegionID: String]
   /// Between raions of one oblast.
@@ -23,23 +41,27 @@ struct UkraineMap: Equatable, Sendable {
   let outline: Path
   let bounds: CGRect
 
-  /// `topoJSON` holds the shapes, `crosswalk` the region of each.
+  /// `topoJSON` holds the shapes and the capitals, `crosswalk` the region of each shape.
   init(topoJSON: Data, crosswalk: Data) throws {
     let topology = try JSONDecoder().decode(Topology.self, from: topoJSON)
     let regions = try JSONDecoder().decode(Crosswalk.self, from: crosswalk)
-    guard let geometries = topology.objects["raions"]?.geometries, topology.transform.scale.count == 2,
-          topology.transform.translate.count == 2
-    else { throw Self.unexpected("topology") }
+    guard topology.transform.scale.count == 2, topology.transform.translate.count == 2 else {
+      throw Self.unexpected("topology")
+    }
+    let geometries = topology.objects.raions.geometries
 
-    // Arcs are quantized and delta-encoded: each point is the sum of the steps so far, then scaled and moved. A few
-    // steps aren't whole: the points mapshaper adds where it mends a crossing.
+    // Points are quantized on one grid: scaled and moved. Arcs are delta-encoded too: each point is the sum of the steps
+    // so far. A few steps aren't whole: the points mapshaper adds where it mends a crossing.
     let (scale, translate) = (topology.transform.scale, topology.transform.translate)
+    func place(_ x: Double, _ y: Double) -> CGPoint {
+      CGPoint(x: x * scale[0] + translate[0], y: -(y * scale[1] + translate[1]))
+    }
     let arcs = try topology.arcs.map { steps in
       var (x, y) = (0.0, 0.0)
       return try steps.map { step in
         guard step.count >= 2 else { throw Self.unexpected("arc") }
         (x, y) = (x + step[0], y + step[1])
-        return CGPoint(x: x * scale[0] + translate[0], y: -(y * scale[1] + translate[1]))
+        return place(x, y)
       }
     }
     func points(_ index: Int) throws -> [CGPoint] {
@@ -70,6 +92,16 @@ struct UkraineMap: Equatable, Sendable {
     }
     guard Set(shapes.map(\.id)).count == shapes.count else { throw Self.unexpected("shape listed twice") }
     cities = regions.cities
+    capitals = try topology.objects.capitals.geometries.map { point in
+      guard point.coordinates.count == 2 else { throw Self.unexpected("capital \(point.properties.name)") }
+      let name = point.properties.name
+      return Capital(
+        name: name,
+        englishName: Transliteration.latin(name),
+        point: place(point.coordinates[0], point.coordinates[1]),
+        side: point.properties.side
+      )
+    }
 
     var (raionBorders, oblastBorders, outline) = (Path(), Path(), Path())
     // In the arcs' order, so the same file always makes the same paths.
@@ -137,8 +169,24 @@ struct UkraineMap: Equatable, Sendable {
       let translate: [Double]
     }
 
-    struct Collection: Decodable {
-      let geometries: [Geometry]
+    struct Objects: Decodable {
+      let raions: Collection<Geometry>
+      let capitals: Collection<Point>
+    }
+
+    struct Collection<Item: Decodable>: Decodable {
+      let geometries: [Item]
+    }
+
+    /// A capital: where it is on the grid, its name and its name's side.
+    struct Point: Decodable {
+      struct Properties: Decodable {
+        let name: String
+        let side: Capital.Side
+      }
+
+      let coordinates: [Double]
+      let properties: Properties
     }
 
     /// A polygon's or a multipolygon's arcs, as polygons of rings of arc indices; a negative index is the arc ~i reversed.
@@ -163,7 +211,7 @@ struct UkraineMap: Equatable, Sendable {
 
     let transform: Transform
     let arcs: [[[Double]]]
-    let objects: [String: Collection]
+    let objects: Objects
   }
 
   private struct Crosswalk: Decodable {

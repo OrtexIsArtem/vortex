@@ -208,6 +208,16 @@
         }
       }
     },
+    "City names on the map" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назви міст на мапі"
+          }
+        }
+      }
+    },
     "COD-AB Ukraine by Kartographia and OCHA, CC BY 3.0 IGO." : {
       "localizations" : {
         "uk" : {
@@ -329,6 +339,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "У вирізі"
+          }
+        }
+      }
+    },
+    "Kyiv and the oblast centres, on the map in the tab and in the Map widget at 4×2." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Київ та обласні центри на мапі вкладки й віджета «Мапа» розміром 4×2."
           }
         }
       }

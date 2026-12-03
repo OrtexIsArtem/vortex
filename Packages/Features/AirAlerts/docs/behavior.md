@@ -31,6 +31,7 @@
 - A raion is filled with the strongest air alert on it or its oblast; a hromada's or Kharkiv's or Zaporizhzhia's hatches it.
 - Raions the official tree lacks take their oblast's alerts; Sevastopol takes Crimea's, the Chornobyl zone Kyiv oblast's.
 - A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
+- City names, while their setting is on, on the tab's map and Full only: Kyiv, the other oblast centres, Simferopol and Sevastopol, each a dot and a name on the side the map file gives it, so none meet; a halo in the background's colour keeps them readable over the fills.
 - The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last.
 - An empty list says "No alerts" only in Live; else "Delayed" or "No data".
 - Always at the bottom: the source of the data shown (with none, the one asked) and how long ago it was taken, that this isn't an official warning system, the map's credit.
@@ -46,8 +47,7 @@
 - An end when none is left. Both past the first answer, with an alert under a day old: a day passing or a new start time is no news.
 - A switch of source ends nothing: its first answer only adds to what is seen, and weighs presence alone.
 - A start, from live or late data, alarms the notch at the hromada's level; an end, from live data only, flashes it green.
-- Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, hromada only. Turning them on opens the Notifications
-  page while macOS hasn't allowed them. Optional: never a yellow dot in the sidebar; the settings row asks only while they're on.
+- Notifications: `airalerts.start` with the hromada's level, `airalerts.end`, hromada only. Turning them on opens the Notifications page while macOS hasn't allowed them. Optional: never a yellow dot in the sidebar; the settings row asks only while they're on.
 - `airalerts.nodata`, once the data turns to No data while siren.pp.ua isn't answering and something shows the alerts: "No internet" with no connection, else with the token hint when a token would help; not again until live data.
 
 ## QA (a run with `--qa-features airalerts`; copy Fixtures/*.json, and a calm.json holding `[]`, into its fixtures/)

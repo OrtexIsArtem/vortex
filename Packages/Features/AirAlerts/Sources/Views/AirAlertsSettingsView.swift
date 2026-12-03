@@ -2,8 +2,8 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// Air Alerts in Settings › Features: the hromada, the notch and notifications, the alerts.in.ua token while the fallback
-/// is offered, and where the data comes from.
+/// Air Alerts in Settings › Features: the hromada, the notch and notifications, the city names on the map, the
+/// alerts.in.ua token while the fallback is offered, and where the data comes from.
 struct AirAlertsSettingsView: View {
   let store: StoreOf<AirAlertsFeature>
   @State private var isPicking = false
@@ -43,6 +43,12 @@ struct AirAlertsSettingsView: View {
           restart: { store.send(.restartTapped) }
         )
       }
+
+      SettingsRow(
+        title: Text("City names on the map", bundle: .module),
+        caption: Text("Kyiv and the oblast centres, on the map in the tab and in the Map widget at 4×2.", bundle: .module),
+        isOn: Binding(get: { store.settings.showsCityNames }, set: { store.send(.cityNamesSwitched($0)) })
+      )
 
       if store.offersFallback {
         TokenRow(store: store)

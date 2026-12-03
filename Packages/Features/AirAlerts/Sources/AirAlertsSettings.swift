@@ -10,9 +10,11 @@ struct AirAlertsSettings: Codable, Equatable, Sendable {
   var showsInNotch = false
   /// A notification when an alert over the hromada starts and when it ends.
   var notifies = false
+  /// The capitals' names on the tab's map and the Full widget's.
+  var showsCityNames = true
 
   private enum CodingKeys: String, CodingKey {
-    case hromada, showsInNotch, notifies
+    case hromada, showsInNotch, notifies, showsCityNames
   }
 
   init() {}
@@ -22,6 +24,7 @@ struct AirAlertsSettings: Codable, Equatable, Sendable {
     hromada = try? container.decodeIfPresent(RegionID.self, forKey: .hromada)
     showsInNotch = (try? container.decodeIfPresent(Bool.self, forKey: .showsInNotch)) ?? false
     notifies = (try? container.decodeIfPresent(Bool.self, forKey: .notifies)) ?? false
+    showsCityNames = (try? container.decodeIfPresent(Bool.self, forKey: .showsCityNames)) ?? true
   }
 }
 

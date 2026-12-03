@@ -38,6 +38,30 @@ struct MapTests {
     #expect(map.cities.values.allSatisfy { city in map.shapes.contains { $0.id == city } })
   }
 
+  /// The cities the map names: Kyiv, the 23 other oblast centres, Simferopol and Sevastopol, each on land, with the
+  /// English name of the official transliteration.
+  @Test
+  func theMapNamesTheCapitals() {
+    let capitals = Fixture.map.capitals
+    #expect(capitals.count == 26)
+    let names = Dictionary(capitals.map { ($0.name, $0.englishName) }) { first, _ in first }
+    #expect(names == [
+      "Київ": "Kyiv", "Вінниця": "Vinnytsia", "Луцьк": "Lutsk", "Дніпро": "Dnipro", "Донецьк": "Donetsk",
+      "Житомир": "Zhytomyr", "Ужгород": "Uzhhorod", "Запоріжжя": "Zaporizhzhia", "Івано-Франківськ": "Ivano-Frankivsk",
+      "Кропивницький": "Kropyvnytskyi", "Луганськ": "Luhansk", "Львів": "Lviv", "Миколаїв": "Mykolaiv", "Одеса": "Odesa",
+      "Полтава": "Poltava", "Рівне": "Rivne", "Суми": "Sumy", "Тернопіль": "Ternopil", "Харків": "Kharkiv",
+      "Херсон": "Kherson", "Хмельницький": "Khmelnytskyi", "Черкаси": "Cherkasy", "Чернівці": "Chernivtsi",
+      "Чернігів": "Chernihiv", "Сімферополь": "Simferopol", "Севастополь": "Sevastopol",
+    ])
+    for capital in capitals {
+      #expect(Fixture.map.bounds.contains(capital.point), "\(capital.name)")
+      // Inside a shape: the simplified coast left Sevastopol and Odesa on land.
+      #expect(Fixture.map.shapes.contains { $0.path.contains(capital.point) }, "\(capital.name)")
+    }
+    // The easternmost name goes left of its dot, staying on the map.
+    #expect(capitals.first { $0.name == "Луганськ" }?.side == .left)
+  }
+
   @Test
   func hromadaAlertHatchesItsRaion() {
     let since = Fixture.date("2026-12-02T10:00:00Z")

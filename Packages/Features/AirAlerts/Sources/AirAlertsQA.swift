@@ -9,7 +9,8 @@
 
     /// QA mode's `airalerts` command, which stands for the person in the tab and the settings:
     /// - `hromada id=<region id>` chooses the hromada (`1060` is Poltava's);
-    /// - `notch=on|off` and `notify=on|off` flip the switches; `force=on|off` the debug switch "Use alerts.in.ua";
+    /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches; `force=on|off` the debug switch "Use
+    ///   alerts.in.ua";
     /// - `token=<value>` saves an alerts.in.ua token, as the settings' field does; `token=` with nothing removes it;
     /// - `press=turnOn|restart` presses the Notifications row in the settings.
     /// The state section `airalerts` has the source in use, the freshness, the hromada's status, the token's state and
@@ -39,21 +40,25 @@
           restart: { store.send(.restartTapped) }
         )
         if pressedRow { return }
-        let actions = ["hromada", "notch", "notify", "force", "token"]
+        let actions = ["hromada", "notch", "notify", "cities", "force", "token"]
         guard arguments.keys.contains(where: actions.contains),
               arguments.keys.allSatisfy((actions + ["id"]).contains)
         else {
-          throw QAError("airalerts takes hromada id=, notch=on|off, notify=on|off, force=on|off, token=<value>, press=turnOn|restart")
+          throw QAError(
+            "airalerts takes hromada id=, notch=on|off, notify=on|off, cities=on|off, force=on|off, token=<value>, press=turnOn|restart"
+          )
         }
         // Every argument is checked before any applies, so a refused command changes nothing.
         let hromada: RegionID? = arguments["hromada"] == nil ? nil : arguments["id"] ?? ""
         if let hromada, store.regions?.regions[hromada] == nil { throw QAError("hromada takes id=<a region id>") }
         let notch = try QA.onOff("notch", in: arguments)
         let notify = try QA.onOff("notify", in: arguments)
+        let cities = try QA.onOff("cities", in: arguments)
         let force = try QA.onOff("force", in: arguments)
         if let hromada { store.send(.hromadaChosen(hromada)) }
         if let notch { store.send(.notchSwitched(notch)) }
         if let notify { store.send(.notificationsSwitched(notify)) }
+        if let cities { store.send(.cityNamesSwitched(cities)) }
         if let force { store.send(.forceFallbackSwitched(force)) }
         if let token = arguments["token"] {
           store.send(token.isEmpty ? .tokenRemoveTapped : .tokenSaveTapped(token))
@@ -85,6 +90,7 @@
       var forcesFallback: Bool
       var showsInNotch: Bool
       var notifies: Bool
+      var showsCityNames: Bool
       /// A view on screen, the notch or notifications show the alerts: the sources are asked only then.
       var isShown: Bool
 
@@ -104,6 +110,7 @@
         forcesFallback = state.forcesFallback
         showsInNotch = state.settings.showsInNotch
         notifies = state.settings.notifies
+        showsCityNames = state.settings.showsCityNames
         isShown = state.isShown
       }
     }

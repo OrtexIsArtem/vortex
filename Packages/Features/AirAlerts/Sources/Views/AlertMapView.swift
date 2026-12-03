@@ -2,12 +2,14 @@ import SwiftUI
 import VortexCore
 
 /// The map: each raion in its alert's colour, grey without one, hatched where an alert covers only part of it or nothing
-/// is known. The borders take the colour under the map, so they read as gaps.
+/// is known. The borders take the colour under the map, so they read as gaps. Over them, the capitals' dots and names.
 struct AlertMapView: View {
   let map: UkraineMap
   let areas: [String: AreaState]
   /// The tab's map has raion borders; a widget's, the oblasts' only.
   var showsRaions = true
+  /// The capitals' dots and names: the tab's map and the Full widget's, while the settings have them.
+  var showsCityNames = false
   /// The colour under the map.
   var background = VortexColor.windowBackground
 
@@ -44,10 +46,42 @@ struct AlertMapView: View {
         context.stroke(map.raionBorders.applying(fit), with: .color(background), lineWidth: 0.6)
       }
       context.stroke(map.oblastBorders.applying(fit), with: .color(background), lineWidth: showsRaions ? 1.4 : 1)
+      if showsCityNames {
+        drawNames(in: context, fit: fit)
+      }
     }
     .aspectRatio(map.bounds.width / map.bounds.height, contentMode: .fit)
     .accessibilityElement()
     .accessibilityLabel(Text("Map of air alerts in Ukraine", bundle: .module))
+  }
+
+  /// Each capital's dot, and its name on the side the map gives it, both ringed in the colour under the map so they read
+  /// over any fill.
+  private func drawNames(in context: GraphicsContext, fit: CGAffineTransform) {
+    for capital in map.capitals {
+      let point = capital.point.applying(fit)
+      let dot = Path(ellipseIn: CGRect(x: point.x - 1.5, y: point.y - 1.5, width: 3, height: 3))
+      context.stroke(dot, with: .color(background), lineWidth: 1.5)
+      context.fill(dot, with: .color(VortexColor.primaryText))
+
+      var name = context.resolve(Text(verbatim: capital.shownName).font(.system(size: 9.5, weight: .medium)))
+      let anchor = capital.side.anchor
+      // 3.5 pt from the dot's centre, straight out or along the diagonal.
+      let away = CGVector(dx: 0.5 - anchor.x, dy: 0.5 - anchor.y)
+      let length = hypot(away.dx, away.dy)
+      let at = CGPoint(x: point.x + away.dx / length * 3.5, y: point.y + away.dy / length * 3.5)
+      name.shading = .color(background)
+      for offset in Self.halo {
+        context.draw(name, at: CGPoint(x: at.x + offset.dx, y: at.y + offset.dy), anchor: anchor)
+      }
+      name.shading = .color(VortexColor.primaryText)
+      context.draw(name, at: at, anchor: anchor)
+    }
+  }
+
+  /// A name's halo: the name drawn first a point out in eight directions.
+  private static let halo = (0..<8).map { step in
+    CGVector(dx: cos(Double(step) * .pi / 4), dy: sin(Double(step) * .pi / 4))
   }
 
   /// Scales the map to fit `size` and centres it.
@@ -70,5 +104,21 @@ struct AlertMapView: View {
       x += 4
     }
     return path
+  }
+}
+
+extension UkraineMap.Capital.Side {
+  /// The point of the name that sits by the dot: its leading edge's middle for a name on the right.
+  var anchor: UnitPoint {
+    switch self {
+    case .right: .leading
+    case .aboveRight: .bottomLeading
+    case .above: .bottom
+    case .aboveLeft: .bottomTrailing
+    case .left: .trailing
+    case .belowLeft: .topTrailing
+    case .below: .top
+    case .belowRight: .topLeading
+    }
   }
 }

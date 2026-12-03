@@ -25,7 +25,7 @@ struct HromadaWidget: View {
   }
 }
 
-/// The map on Home, oblast borders only; Wide has the hromada's status beside it, Full the raions too.
+/// The map on Home, oblast borders only; Wide has the hromada's status beside it, Full the raions and the city names too.
 struct MapWidget: View {
   let store: StoreOf<AirAlertsFeature>
   @Environment(\.homeWidgetSize) private var size
@@ -45,7 +45,13 @@ struct MapWidget: View {
       .foregroundStyle(VortexColor.secondaryText)
       HStack(alignment: .top, spacing: 16) {
         if let map = store.map {
-          AlertMapView(map: map, areas: store.areas, showsRaions: size == .full, background: VortexColor.dock)
+          AlertMapView(
+            map: map,
+            areas: store.areas,
+            showsRaions: size == .full,
+            showsCityNames: size == .full && store.settings.showsCityNames,
+            background: VortexColor.dock
+          )
         }
         if size == .wide, let hromada = store.hromada, let status = store.hromadaStatus {
           HromadaStatusView(name: hromada.shownName, status: status, reading: store.reading, now: store.now)

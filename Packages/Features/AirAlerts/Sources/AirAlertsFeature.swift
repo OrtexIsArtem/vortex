@@ -291,6 +291,7 @@ struct AirAlertsFeature: Sendable {
     case hromadaChosen(RegionID)
     case notchSwitched(Bool)
     case notificationsSwitched(Bool)
+    case cityNamesSwitched(Bool)
     case tokenSaveTapped(String)
     case tokenSaved(String)
     case tokenRemoveTapped
@@ -497,6 +498,10 @@ struct AirAlertsFeature: Sendable {
         state.$settings.withLock { $0.notifies = isOn }
         guard isOn, state.permissionStatuses[.notifications]?.isOn != true else { return .none }
         return .run { _ in await permissionPage.open(.notifications) }
+
+      case let .cityNamesSwitched(isOn):
+        state.$settings.withLock { $0.showsCityNames = isOn }
+        return .none
 
       case let .tokenSaveTapped(text):
         let token = text.trimmingCharacters(in: .whitespacesAndNewlines)

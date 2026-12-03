@@ -47,6 +47,18 @@ struct AirAlertsFeatureTests {
     #expect(!settings.notifies)
   }
 
+  /// City names show on a fresh install and with a settings file from before their switch; turned off, they stay off.
+  @Test
+  func cityNamesShowUntilTurnedOff() throws {
+    #expect(AirAlertsSettings().showsCityNames)
+    let older = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": "1060", "notifies": true}"#.utf8))
+    #expect(older.showsCityNames)
+    #expect(older.hromada == "1060" && older.notifies)
+    var hidden = AirAlertsSettings()
+    hidden.showsCityNames = false
+    #expect(try JSONDecoder().decode(AirAlertsSettings.self, from: JSONEncoder().encode(hidden)) == hidden)
+  }
+
   @Test
   func linksOpenInTheBrowser() async {
     let opened = LockIsolated<[URL]>([])
