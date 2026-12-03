@@ -9,12 +9,11 @@ struct AlertMapView: View {
   let areas: [String: AreaState]
   /// The shapes of the person's oblast, outlined in white; none before a hromada is chosen.
   var ownOblast: Set<String> = []
-  /// The tab's map and the Full widget's have raion borders; the smaller widgets', the oblasts' only.
+  /// The tab's map and the Full widget's, both large, have raion borders; the smaller widgets' only the oblasts', in a
+  /// little thinner lines.
   var showsRaions = true
   /// The capitals' dots and names: the tab's map and the Full widget's, while the settings have them.
   var showsCityNames = false
-  /// The smaller widgets' lines are a little thinner than the tab's; Full's map is as big as the tab's, and so are its.
-  var thinLines = false
   /// The colour under the map.
   var background = VortexColor.windowBackground
 
@@ -53,11 +52,11 @@ struct AlertMapView: View {
       // Each set of lines stroked as one path: where its stretches meet, nothing is drawn twice.
       var oblasts = map.oblastBorders
       oblasts.addPath(map.outline)
-      context.stroke(oblasts.applying(fit), with: .color(VortexColor.secondaryText), style: Self.line(thinLines ? 0.7 : 0.9))
+      context.stroke(oblasts.applying(fit), with: .color(VortexColor.secondaryText), style: Self.line(showsRaions ? 0.9 : 0.7))
       if !ownOblast.isEmpty {
         var own = Path()
         for border in map.borders(around: ownOblast) { own.addPath(border.line) }
-        context.stroke(own.applying(fit), with: .color(VortexColor.primaryText), style: Self.line(thinLines ? 1.2 : 1.6))
+        context.stroke(own.applying(fit), with: .color(VortexColor.primaryText), style: Self.line(showsRaions ? 1.6 : 1.2))
       }
       if showsCityNames {
         drawNames(in: context, fit: fit)

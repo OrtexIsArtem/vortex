@@ -10,7 +10,7 @@
 ## Freshness
 - Live: the last good answer is at most 30 s old, its snapshot at most 60 s old, with no wake since. Only Live says "No alert".
 - Delayed, the data up to 3 min old: areas under an alert keep it, "as last known"; the others are unknown, grey and hatched.
-- No data, older or never loaded, as at every start (snapshots are never saved): every area is unknown, every surface says "No data".
+- No data, older or never loaded, as at every start (snapshots are never saved): every area is unknown, every surface says "No data"; only once data has loaded, the Home widgets' header says "Updated 5 min ago" from 2 min on, while the map and the status still show no data.
 - Age alone sets it, counted on the Mac, sleep included: a failure never ends Live; after a wake, never Live until an answer.
 - siren.pp.ua tells `X-Snapshot-Age` in every answer, 304s too; one without it, served `STALE`, or over 5 s older than the data shown fails.
 
@@ -39,7 +39,7 @@
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
 - `airalerts.status`: the hromada's icon, name and status; Small stacked, without badges. `airalerts.map`: Wide adds the status, Full raions.
-- Both widgets head "Air Alerts". While the data isn't live, the map's says on the right "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; the hromada's only that age, from 2 min, as its status says the rest, and at Small in the title's place. Both tick each second while the window is open, as the tab's bottom line does.
+- Both widgets head "Air Alerts". While the data isn't live, over the map alone it says on the right "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; over the hromada's status (Your hromada, the map at Wide with a hromada) only that age, from 2 min, as the status says the rest, at Small in the title's place. Both tick each second while the window is open, as the tab's bottom line does.
 
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run; No data adds "?".

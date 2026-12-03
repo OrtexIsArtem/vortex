@@ -84,8 +84,8 @@ struct MapTests {
   }
 
   /// The oblast over a hromada, over Kyiv and over Crimea, each with an outline: Kyiv alone, Crimea with Sevastopol and
-  /// no border between them, Kyiv oblast with the Chornobyl zone and around Kyiv. Kharkiv, which the tree keeps at the
-  /// top, is in its oblast; a place the tree doesn't know has none.
+  /// no border between them, Kyiv oblast with the Chornobyl zone and around Kyiv. The hromadas of Kharkiv and
+  /// Zaporizhzhia, which the tree keeps at the top, are in their oblasts; a place the tree doesn't know has none.
   @Test
   func theOblastIsFoundForAHromadaKyivAndCrimea() throws {
     let (map, tree) = (Fixture.map, Fixture.regions)
@@ -99,12 +99,13 @@ struct MapTests {
       ("9999", oblast("UA01").union(["UA8500"])),
       (kyivOblast.id, oblast("UA32")),
       ("1293", oblast("UA63")),
+      ("564", oblast("UA23")),
     ]
     for (place, shapes) in cases {
       #expect(map.oblast(of: place, in: tree) == shapes, "\(place)")
       #expect(!map.borders(around: shapes).isEmpty, "\(place)")
     }
-    #expect(oblast("UA01").count == 10 && oblast("UA32").contains("UA3200"))
+    #expect(oblast("UA01").count == 10 && oblast("UA32").contains("UA3200") && oblast("UA23").count == 5)
     let crimea = map.borders(around: oblast("UA01").union(["UA8500"]))
     #expect(!crimea.contains { $0.shapes.count == 2 && $0.shapes.contains("UA8500") })
     #expect(map.borders(around: oblast("UA32")).contains { $0.shapes.contains("UA8000") })

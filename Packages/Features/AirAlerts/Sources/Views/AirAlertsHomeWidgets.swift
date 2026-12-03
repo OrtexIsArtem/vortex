@@ -30,7 +30,8 @@ struct MapWidget: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      WidgetHeader(store: store)
+      // Wide's hromada status, beside the map, says Delayed or No data itself.
+      WidgetHeader(store: store, saysAgeOnly: size == .wide && store.hromada != nil)
       HStack(alignment: .top, spacing: 16) {
         if let map = store.map {
           AlertMapView(
@@ -39,7 +40,6 @@ struct MapWidget: View {
             ownOblast: store.ownOblast,
             showsRaions: size == .full,
             showsCityNames: size == .full && store.settings.showsCityNames,
-            thinLines: size != .full,
             background: VortexColor.dock
           )
         }
@@ -57,13 +57,13 @@ struct MapWidget: View {
   }
 }
 
-/// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live. The map's
-/// says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago"; the hromada's only that age, as its
-/// status says the rest. Small's title fills its line, and a line more would push its status out: there the age takes
-/// the title's place. It ticks every second while the window is open.
+/// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live. Over the map
+/// alone it says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago"; over the hromada's status,
+/// which says the rest, only that age. Small's title fills its line, and a line more would push its status out: there
+/// the age takes the title's place. It ticks every second while the window is open.
 private struct WidgetHeader: View {
   let store: StoreOf<AirAlertsFeature>
-  /// Only the age, from 2 min: the hromada's, whose status already says Delayed or No data.
+  /// Only the age, from 2 min: over the hromada's status, which already says Delayed or No data.
   var saysAgeOnly = false
   @Environment(\.homeWidgetSize) private var size
   @Environment(\.isWindowOpen) private var isWindowOpen

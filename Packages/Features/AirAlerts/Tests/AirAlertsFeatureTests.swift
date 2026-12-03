@@ -4,6 +4,7 @@ import Testing
 import VortexCore
 
 @testable import FeatureAirAlerts
+@_spi(Internals) import Sharing
 
 @MainActor
 struct AirAlertsFeatureTests {
@@ -67,6 +68,29 @@ struct AirAlertsFeatureTests {
     var hidden = AirAlertsSettings()
     hidden.showsCityNames = false
     #expect(try JSONDecoder().decode(AirAlertsSettings.self, from: JSONEncoder().encode(hidden)) == hidden)
+  }
+
+  /// The city names' switch turns them off and on again, and the settings file keeps each.
+  @Test
+  func theCityNamesSwitchFlipsTheSettingAndSavesIt() async {
+    let files = LockIsolated<[URL: Data]>([:])
+    /// What the settings file holds.
+    func saved() -> AirAlertsSettings? {
+      files.value.first { $0.key.lastPathComponent == "airalerts.json" }
+        .flatMap { try? JSONDecoder().decode(AirAlertsSettings.self, from: $0.value) }
+    }
+    await withDependencies {
+      $0.defaultFileStorage = .inMemory(fileSystem: files)
+    } operation: {
+      let store = Harness().makeStore()
+      #expect(store.state.settings.showsCityNames)
+      await store.send(.cityNamesSwitched(false))
+      #expect(!store.state.settings.showsCityNames)
+      #expect(saved()?.showsCityNames == false)
+      await store.send(.cityNamesSwitched(true))
+      #expect(store.state.settings.showsCityNames)
+      #expect(saved()?.showsCityNames == true)
+    }
   }
 
   @Test
