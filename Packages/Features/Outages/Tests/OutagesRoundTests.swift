@@ -67,10 +67,10 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
-  /// A wake's round may still beat the network: when it fails, the next round comes as if it hadn't, 15 minutes on and
-  /// not the back-off's 30.
+  /// A wake's round may still beat the network: when it fails, one more round comes a minute later, and neither failure
+  /// adds to the back-off. Here that one fails too, and the next round comes 15 minutes on, not the back-off's 30.
   @Test
-  func aFailedRoundAfterAWakeDoesntAddToTheBackOff() async throws {
+  func aFailedRoundAfterAWakeIsTriedOnceMoreAMinuteLater() async throws {
     let harness = Harness()
     try harness.answerPOE()
     await harness.start()
@@ -85,12 +85,19 @@ struct OutagesRoundTests {
     #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
     #expect(harness.store.state.failures == 0)
 
-    try harness.answerPOE()
-    await harness.pass(minutes: 14)
+    await harness.pass(seconds: 59)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
-    await harness.pass(minutes: 1)
+    await harness.pass(seconds: 1)
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 3)
+    #expect(harness.store.state.failures == 0)
+
+    try harness.answerPOE()
+    await harness.pass(minutes: 14)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 3)
+    await harness.pass(minutes: 1)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 4)
     #expect(harness.store.state.schedule?.fetched == harness.now.value)
     await harness.store.send(.stop)
   }

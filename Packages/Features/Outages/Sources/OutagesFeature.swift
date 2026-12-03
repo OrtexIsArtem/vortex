@@ -16,6 +16,8 @@ struct OutagesFeature: Sendable {
   static let longestWait: TimeInterval = 2 * 3600
   /// The network comes back a few seconds after the Mac wakes: the round after a wake waits this long.
   static let wakeDelay: TimeInterval = 3
+  /// When that round fails, one more comes this long after it.
+  static let wakeRetry: TimeInterval = 60
   /// A schedule no round has confirmed for an hour is stale: it stays as it was, and the tab says it couldn't update.
   static let staleAge: TimeInterval = 3600
   /// The notch flashes, and the notification comes, this long before an outage.
@@ -125,6 +127,13 @@ struct OutagesFeature: Sendable {
     case tomorrow
   }
 
+  /// A round after a wake, which may beat the network: the first, 3 s after the wake, and when it fails, one retry a
+  /// minute later. Neither failure adds to the back-off.
+  enum WakeRound: Equatable, Sendable {
+    case first
+    case retry
+  }
+
   /// How a round ended, as the tab and the widget tell it.
   enum LastRound: Equatable, Sendable {
     case updated
@@ -169,7 +178,7 @@ struct OutagesFeature: Sendable {
     /// A round now: the poll's time, or QA's `outages refresh`.
     case refresh
     case lastGoodLoaded(OutageSchedule?)
-    case roundEnded(queue: String, RoundResult, afterWake: Bool)
+    case roundEnded(queue: String, RoundResult, wake: WakeRound?)
     /// The clock moved on: at each minute.
     case tick
     case powerChanged(PowerEvent)
@@ -278,7 +287,7 @@ struct OutagesFeature: Sendable {
         }
         return .merge(clockMoved(&state), refresh(&state))
 
-      case let .roundEnded(queue, result, afterWake):
+      case let .roundEnded(queue, result, wake):
         guard state.isEnabled, queue == state.queue else { return .none }
         switch result {
         case let .updated(schedule):
@@ -295,8 +304,10 @@ struct OutagesFeature: Sendable {
           // A source that answered without the queue takes the schedule shown away: it may be of a queue that's gone.
           if lacksQueue { state.schedule = nil }
           state.lastRound = .failed
-          // A wake's round may still beat the network: its failure doesn't add to the back-off.
-          if !afterWake { state.failures += 1 }
+          // A wake's round may still beat the network: it is tried once more a minute later, and neither failure adds
+          // to the back-off.
+          if wake == .first { return refresh(&state, wake: .retry) }
+          if wake == nil { state.failures += 1 }
           return poll(after: min(Self.pollInterval * pow(2, Double(state.failures)), Self.longestWait), &state)
         }
 
@@ -308,7 +319,7 @@ struct OutagesFeature: Sendable {
         return .merge(.cancel(id: CancelID.poll), .cancel(id: CancelID.round))
 
       case .powerChanged(.didWake):
-        return .merge(clockMoved(&state), ticks(), refresh(&state, afterWake: true))
+        return .merge(clockMoved(&state), ticks(), refresh(&state, wake: .first))
       }
     }
     .onChange(of: \.indicator) { _, indicator in
@@ -336,17 +347,17 @@ struct OutagesFeature: Sendable {
     .cancellable(id: CancelID.load, cancelInFlight: true)
   }
 
-  /// A round over the operator's sources now, or after a wake once the network is back. The next poll is set as it
-  /// ends; till then, the tab asks for no other.
-  private func refresh(_ state: inout State, afterWake: Bool = false) -> Effect<Action> {
+  /// A round over the operator's sources now, or after a wake once the network is back, or its retry a minute after.
+  /// The next poll is set as it ends; till then, the tab asks for no other.
+  private func refresh(_ state: inout State, wake: WakeRound? = nil) -> Effect<Action> {
     guard state.isEnabled, let sources = state.chosenOperator?.sources, let queue = state.queue else { return .none }
     state.nextRound = .distantFuture
     return .merge(
       .cancel(id: CancelID.poll),
       .run { send in
-        if afterWake { try await clock.sleep(for: .seconds(Self.wakeDelay)) }
+        if let wake { try await clock.sleep(for: .seconds(wake == .first ? Self.wakeDelay : Self.wakeRetry)) }
         let result = await Fetch.round(sources, queue: queue, now: now, internet: internet, files: files)
-        await send(.roundEnded(queue: queue, result, afterWake: afterWake))
+        await send(.roundEnded(queue: queue, result, wake: wake))
       }
       .cancellable(id: CancelID.round, cancelInFlight: true)
     )
