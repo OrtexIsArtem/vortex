@@ -32,6 +32,38 @@ struct NotchTests {
     await store.send(.stop)
   }
 
+  /// A saved hromada the region tree no longer has, as after a renumbering, can't be told about: while the notch or
+  /// notifications are on, the notch shows the grey question mark, never nothing, which would read as "no alert"; the
+  /// settings ask to choose it again.
+  @Test
+  func aHromadaTheTreeNoLongerHasAsksInTheNotch() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.calm))
+    let store = harness.makeStore { $0.$settings.withLock { $0.hromada = "99999" } }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.hromadaIsGone)
+    #expect(indicators[AirAlertsFeature.id] == nil)
+
+    for (notch, notify) in [(true, false), (false, true)] {
+      await store.send(.notchSwitched(notch))
+      await store.send(.notificationsSwitched(notify))
+      #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone")])
+      #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
+      #expect(indicators[AirAlertsFeature.id]?.tint == nil)
+    }
+    await store.send(.notificationsSwitched(false))
+    #expect(indicators[AirAlertsFeature.id] == nil)
+
+    // Chosen again, with the notch on: the hromada's own indicator, calm in live data, with no ears.
+    await store.send(.notchSwitched(true))
+    await store.send(.hromadaChosen("1060"))
+    #expect(!store.state.hromadaIsGone)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [])
+    await store.send(.stop)
+  }
+
   /// Every duration is written one way, so an hour reads alike everywhere, "12 hr 46 min", «12 год 46 хв»: the notch
   /// as the tab's card and list, and an alert of a day or more, "24 hr+", in the same words. The cases run one after
   /// the other: they share the notch indicators.

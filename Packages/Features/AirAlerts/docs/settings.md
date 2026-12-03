@@ -4,7 +4,7 @@ Stored in `DataFolder/airalerts.json`; a key that can't be read falls back to it
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Hromada (`hromada`) | none | An official region id: a hromada, or Kyiv, Kharkiv, Zaporizhzhia or Crimea. Chosen in the tab or here. |
+| Hromada (`hromada`) | none | An official region id: a hromada, or Kyiv, Kharkiv, Zaporizhzhia or Crimea. Chosen in the tab or here. One a new region list no longer has: the row asks to choose it again. |
 | In the notch (`showsInNotch`) | off | The megaphone and the alert's time next to the notch; priority 25. |
 | Notifications (`notifies`) | off | When an alert over the hromada starts and ends, and once when the data is gone because siren.pp.ua isn't answering, or the Mac is offline. Turning it on asks for Notifications if macOS hasn't allowed them; their row shows while it is on. |
 | alerts.in.ua token | none | In the keychain, not in the file. Shown while the fallback is offered: debug builds, and releases once `fallbackIsReleased`. Save, Remove, "Get a token" (alerts.in.ua/api-request), "Try again" after a refused read. The same row opens from the tab's "Add a token" while siren.pp.ua isn't answering. |

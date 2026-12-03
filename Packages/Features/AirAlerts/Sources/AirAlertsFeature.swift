@@ -185,6 +185,13 @@ struct AirAlertsFeature: Sendable {
       settings.hromada.flatMap { regions?.regions[$0] }
     }
 
+    /// The saved hromada isn't in the region tree, as after a renumbering: nothing over it can be told, and the person
+    /// chooses it again.
+    var hromadaIsGone: Bool {
+      guard let id = settings.hromada, let regions else { return false }
+      return regions.regions[id] == nil
+    }
+
     var hromadaStatus: PlaceStatus? {
       guard let hromada, let regions else { return nil }
       guard let snapshot else { return .unknown }
@@ -219,9 +226,16 @@ struct AirAlertsFeature: Sendable {
 
     /// The megaphone in the level's colour and how long the alert over the hromada has run, while the switch is on. The
     /// alert as last known, from live or late data, holds through Delayed and No data, which never clear it, and No
-    /// data adds a question mark; late data without one shows a grey question mark, never "no alert".
+    /// data adds a question mark; late data without one shows a grey question mark, never "no alert". So does a saved
+    /// hromada the tree no longer has, while the notch or notifications would tell about it.
     var indicator: NotchIndicator? {
-      guard isRunning, settings.showsInNotch, hromada != nil else { return nil }
+      guard isRunning else { return nil }
+      if hromadaIsGone {
+        guard settings.showsInNotch || settings.notifies else { return nil }
+        // The flash keeps its number, so the notch doesn't flash when the hromada's indicator comes back.
+        return NotchIndicator(leading: [.symbol("megaphone")], trailing: [.text("?")], priority: 25, flash: endFlashes)
+      }
+      guard settings.showsInNotch, hromada != nil else { return nil }
       let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
       if let alert, reading != .noData {

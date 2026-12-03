@@ -77,6 +77,8 @@ struct AirAlertsSettingsView: View {
   private var hromadaCaption: Text {
     if let hromada = store.hromada {
       Text(verbatim: hromada.shownName)
+    } else if store.hromadaIsGone {
+      Text("The list of regions no longer has your hromada. Choose it again.", bundle: .module)
     } else {
       Text("Not chosen yet", bundle: .module)
     }

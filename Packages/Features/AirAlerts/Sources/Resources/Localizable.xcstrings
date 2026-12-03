@@ -602,6 +602,16 @@
         }
       }
     },
+    "The list of regions no longer has your hromada. Choose it again." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У списку регіонів більше немає вашої громади. Виберіть її знову."
+          }
+        }
+      }
+    },
     "The official Ukraine Alarm data, through siren.pp.ua." : {
       "localizations" : {
         "uk" : {
