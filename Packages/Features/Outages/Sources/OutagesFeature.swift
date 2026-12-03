@@ -34,10 +34,8 @@ struct OutagesFeature: Sendable {
     var isEnabled = false
     /// The chosen queue's last good schedule.
     var schedule: OutageSchedule?
-    /// The latest round gave no schedule, as a source failed.
-    var updateFailed = false
-    /// The latest round found the queue in no source that answered: the operator renumbered its queues.
-    var sourcesLackQueue = false
+    /// How the latest round for the queue ended; nil before it ends.
+    var lastRound: LastRound?
     /// Rounds failed in a row.
     var failures = 0
     /// When the next round is due: 15 minutes after the last, its back-off after a failed one, and never while one is
@@ -72,7 +70,7 @@ struct OutagesFeature: Sendable {
     /// another.
     var goneQueue: String? {
       guard let queue = settings.queue, let chosenOperator else { return nil }
-      return sourcesLackQueue || !chosenOperator.queues.queues.contains(queue) ? queue : nil
+      return lastRound == .queueGone || !chosenOperator.queues.queues.contains(queue) ? queue : nil
     }
 
     /// No round has confirmed the schedule for an hour.
@@ -80,20 +78,15 @@ struct OutagesFeature: Sendable {
       schedule.map { now.timeIntervalSince($0.fetched) > OutagesFeature.staleAge } ?? false
     }
 
-    /// The tab says it couldn't update: the latest round failed, and no schedule came in the last hour.
-    var couldNotUpdate: Bool {
-      updateFailed && (schedule == nil || isStale)
-    }
-
     /// A stale schedule stays as it was while rounds fail, and the tab's footer and the widget say by it that it
     /// couldn't update.
     var keepsStaleSchedule: Bool {
-      updateFailed && isStale
+      lastRound == .failed && isStale
     }
 
     /// What the tab's headline and the widget say of `day`: its schedule, or why there's none to draw.
     func headline(_ day: KyivDay) -> Headline {
-      guard let schedule else { return couldNotUpdate ? .couldNotUpdate : .updating }
+      guard let schedule else { return lastRound == .failed ? .couldNotUpdate : .updating }
       return switch schedule.day(day)?.status {
       case .published, .noOutages: .schedule
       case .emergency: .emergency
@@ -130,6 +123,15 @@ struct OutagesFeature: Sendable {
   enum ShownDay: CaseIterable, Sendable {
     case today
     case tomorrow
+  }
+
+  /// How a round ended, as the tab and the widget tell it.
+  enum LastRound: Equatable, Sendable {
+    case updated
+    /// No schedule came, as a source failed.
+    case failed
+    /// The queue is in no source that answered: the operator renumbered its queues.
+    case queueGone
   }
 
   /// What the tab's headline and the widget say of a day.
@@ -206,8 +208,7 @@ struct OutagesFeature: Sendable {
       case .stop:
         state.isEnabled = false
         state.schedule = nil
-        state.updateFailed = false
-        state.sourcesLackQueue = false
+        state.lastRound = nil
         state.failures = 0
         return .merge(
           [CancelID.load, .round, .poll, .ticks, .minuteTicks, .power].map { Effect<Action>.cancel(id: $0) }
@@ -287,21 +288,18 @@ struct OutagesFeature: Sendable {
         switch result {
         case let .updated(schedule):
           state.schedule = schedule
-          state.updateFailed = false
-          state.sourcesLackQueue = false
+          state.lastRound = .updated
           state.failures = 0
           return .merge(clockMoved(&state), poll(after: jitteredInterval(), &state))
         case .queueGone:
           state.schedule = nil
-          state.updateFailed = false
-          state.sourcesLackQueue = true
+          state.lastRound = .queueGone
           state.failures = 0
           return poll(after: jitteredInterval(), &state)
         case let .failed(lacksQueue):
           // A source that answered without the queue takes the schedule shown away: it may be of a queue that's gone.
           if lacksQueue { state.schedule = nil }
-          state.updateFailed = true
-          state.sourcesLackQueue = false
+          state.lastRound = .failed
           // A wake's round may still beat the network: its failure doesn't add to the back-off.
           if !afterWake { state.failures += 1 }
           return poll(after: min(Self.pollInterval * pow(2, Double(state.failures)), Self.longestWait), &state)
@@ -329,8 +327,7 @@ struct OutagesFeature: Sendable {
   /// A new region, operator or queue: what was shown belonged to the old one.
   private func queueChanged(_ state: inout State) -> Effect<Action> {
     state.schedule = nil
-    state.updateFailed = false
-    state.sourcesLackQueue = false
+    state.lastRound = nil
     state.failures = 0
     return .merge(.cancel(id: CancelID.round), .cancel(id: CancelID.poll), loadThenRefresh(state))
   }

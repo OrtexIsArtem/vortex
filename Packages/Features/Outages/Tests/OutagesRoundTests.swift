@@ -157,7 +157,7 @@ struct OutagesRoundTests {
     for _ in 0..<20 { await harness.pass(seconds: 1) }
     await harness.store.receive(\.roundEnded)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
-    #expect(harness.store.state.updateFailed)
+    #expect(harness.store.state.lastRound == .failed)
     #expect(harness.store.state.failures == 0)
     await harness.store.send(.stop)
   }
@@ -250,13 +250,13 @@ struct OutagesRoundTests {
     await harness.start()
     // The fixture is 1.1's week: no such queue as 5.1 in it.
     #expect(harness.store.state.schedule == nil)
-    #expect(harness.store.state.updateFailed)
+    #expect(harness.store.state.lastRound == .failed)
 
     harness.answer(svitlobot + "poltava/5.1.json", body: try fixture("svitlobot-poltava-1.1.json").replacingGroup())
     await harness.store.send(.refresh)
     await harness.store.receive(\.roundEnded)
     #expect(harness.store.state.schedule?.source == .svitlobot(region: "poltava"))
-    #expect(!harness.store.state.updateFailed)
+    #expect(harness.store.state.lastRound == .updated)
     await harness.store.send(.stop)
   }
 
@@ -294,14 +294,12 @@ struct OutagesRoundTests {
     // At 13:19 the feature's clock last ticked at 13:10: 50 minutes after the last good round.
     await harness.pass(minutes: 14)
     await harness.settle()
-    #expect(harness.store.state.updateFailed)
-    #expect(!harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.lastRound == .failed)
     #expect(!harness.store.state.keepsStaleSchedule)
 
     // The 13:30 tick: 70 minutes. The tab and the widget keep the schedule, its periods, and say so by it.
     await harness.pass(minutes: 11)
     await harness.settle()
-    #expect(harness.store.state.couldNotUpdate)
     #expect(harness.store.state.keepsStaleSchedule)
     #expect(harness.store.state.headline(KyivDay(recorded)) == .schedule)
     #expect(harness.store.state.schedule == schedule)
@@ -310,7 +308,7 @@ struct OutagesRoundTests {
     // have, it says nothing: unknown, never on.
     await harness.pass(minutes: 150)
     await harness.settle()
-    #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.keepsStaleSchedule)
     #expect(harness.store.state.schedule?.state(at: harness.store.state.now) == .on)
     #expect(harness.store.state.schedule?.state(at: harness.store.state.now + 24 * 3600) == .unknown)
     await harness.store.send(.stop)
@@ -319,7 +317,7 @@ struct OutagesRoundTests {
     let fresh = Harness()
     await fresh.start()
     #expect(fresh.store.state.schedule == nil)
-    #expect(fresh.store.state.couldNotUpdate)
+    #expect(fresh.store.state.headline(KyivDay(recorded)) == .couldNotUpdate)
     #expect(!fresh.store.state.keepsStaleSchedule)
     await fresh.store.send(.stop)
   }
@@ -341,13 +339,13 @@ struct OutagesRoundTests {
     harness.answer(mirror, 503)
     await harness.start()
     #expect(harness.store.state.goneQueue == nil)
-    #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.lastRound == .failed)
 
     harness.answer(mirror, body: Data(dnipro.utf8))
     await harness.store.send(.refresh)
     await harness.store.receive(\.roundEnded)
     #expect(harness.store.state.goneQueue == "5.1")
-    #expect(!harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.lastRound == .queueGone)
     #expect(harness.store.state.schedule == nil)
     // Rounds go on: should the queue come back, it shows again.
     #expect(harness.store.state.queue == "5.1")
@@ -373,7 +371,7 @@ struct OutagesRoundTests {
     await harness.store.send(.refresh)
     await harness.store.receive(\.roundEnded)
     #expect(harness.store.state.schedule == nil)
-    #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.lastRound == .failed)
     #expect(harness.store.state.goneQueue == nil)
     await harness.store.send(.stop)
 
@@ -382,7 +380,7 @@ struct OutagesRoundTests {
     relaunched.files.setValue(harness.files.value)
     await relaunched.start()
     #expect(relaunched.store.state.schedule == nil)
-    #expect(relaunched.store.state.couldNotUpdate)
+    #expect(relaunched.store.state.lastRound == .failed)
     await relaunched.store.send(.stop)
   }
 
@@ -455,7 +453,7 @@ struct OutagesRoundTests {
     await harness.start()
     #expect(harness.store.state.schedule?.fetched == recorded)
     #expect(harness.store.state.isStale)
-    #expect(harness.store.state.couldNotUpdate)
+    #expect(harness.store.state.keepsStaleSchedule)
     await harness.store.send(.stop)
   }
 }

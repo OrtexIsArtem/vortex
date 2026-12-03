@@ -87,8 +87,8 @@
     var now: Date
     var readsKyivTime: Bool
     var isStale: Bool
-    var updateFailed: Bool
-    var couldNotUpdate: Bool
+    /// How the latest round ended: updated, failed or queueGone; nil before it ends.
+    var lastRound: String?
     /// "on at 2026-12-02T14:00:00Z".
     var nextChange: String?
     var indicator: [String]?
@@ -114,8 +114,7 @@
       now = state.now
       readsKyivTime = state.readsKyivTime
       isStale = state.isStale
-      updateFailed = state.updateFailed
-      couldNotUpdate = state.couldNotUpdate
+      lastRound = state.lastRound.map { "\($0)" }
       nextChange = state.schedule?.nextChange(after: state.now).map { "\($0.state) at \($0.start.ISO8601Format())" }
       indicator = state.indicator.map { indicator in
         (indicator.leading + indicator.trailing).map { item in
