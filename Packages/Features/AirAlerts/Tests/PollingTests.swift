@@ -311,6 +311,30 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// A start reads the saved or bundled tree off the main thread, here for 2 s; a weekly list that comes in first is
+  /// newer, and the read never replaces it.
+  @Test
+  func aTreeReadAtTheStartNeverReplacesANewerList() async {
+    let harness = Harness()
+    harness.readTakes = .seconds(2)
+    let list = Data(#"{"states": [{"regionId": "19", "regionName": "Полтавська область", "regionType": "State"}]}"#.utf8)
+    harness.answer(Harness.alerts, .refused(.notAllowed))
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 200, headers: ["ETag": "\"r\""], body: list)))
+    let store = harness.makeStore {
+      $0.regions = nil
+      $0.map = nil
+      $0.$regionsCheck.withLock { $0 = nil }
+    }
+    await store.send(.start)
+    await harness.clock.advance()
+    await store.receive(\.regionsRead, timeout: .seconds(30))
+    #expect(store.state.regions?.regions.keys.sorted() == ["19"])
+    await harness.pass(2)
+    #expect(store.state.map != nil)
+    #expect(store.state.regions?.regions.keys.sorted() == ["19"])
+    await store.send(.stop)
+  }
+
   /// siren.pp.ua names a region the tree doesn't know, as after a renumbering: the list is asked for at once, and again at
   /// most once an hour.
   @Test

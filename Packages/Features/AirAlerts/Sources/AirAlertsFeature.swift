@@ -335,7 +335,8 @@ struct AirAlertsFeature: Sendable {
         return .merge(CancelID.allCases.map { .cancel(id: $0) })
 
       case let .loaded(regions, map):
-        state.regions = regions
+        // A weekly list that came in while the saved one was read is newer: it stays.
+        state.regions = state.regions ?? regions
         state.map = map
         // The first answer counts only with the tree, which tells what is over the hromada: asked now.
         return .send(.pollPrimary)

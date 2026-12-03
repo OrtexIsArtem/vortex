@@ -11,7 +11,7 @@ The feature keeps no tables.
 | Snapshots | memory only | Never saved: a start shows No data until the first answer |
 
 Bundled, and read once off the main thread at the start:
-- `Resources/regions.json`: the official region tree, `GET https://siren.pp.ua/api/v3/regions` as served on 2026-12-02; 1,605 places once the test region 0 is dropped. The saved list replaces it once a check brings one.
+- `Resources/regions.json`: the official region tree, `GET https://siren.pp.ua/api/v3/regions` as served on 2026-12-02; 1,605 places once the test region 0 is dropped. The saved list replaces it once a check brings one; a list a check brings while the start still reads them stays.
 - A list that names an id twice is turned down, as its lineages could loop: the tree in use stays.
 - Known limit: a raion siren.pp.ua renumbers after the map was made reaches the hromada once the list is refreshed, but its shape reads unknown until `MapTools/` makes the map again.
 - `Resources/Map/ukraine.topojson`: 139 raion-level shapes of OCHA's COD-AB Ukraine v05 (CC BY 3.0 IGO), projected and simplified by `MapTools/generate-map.py`; a test keeps it at or under 100 KB.
