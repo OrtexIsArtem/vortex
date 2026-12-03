@@ -65,7 +65,8 @@ struct HromadaStatusView: View {
   let status: PlaceStatus
   let reading: Freshness.Reading
   let now: Date
-  /// The icon over the texts and the name in two lines, for a Small widget; beside them and in three elsewhere.
+  /// The icon over the texts and the name in two lines, without the other alerts, for a Small widget; beside them, in
+  /// three lines and with them elsewhere.
   var isStacked = false
 
   var body: some View {
@@ -84,12 +85,11 @@ struct HromadaStatusView: View {
         status.detail(reading: reading, now: now)?
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.secondaryText)
-        // Small has room for one line of them under the level and its duration.
-        if let first = status.others.first {
+        // Small has no room for them under the level and its duration: three lines in uk while Delayed.
+        if !isStacked, let first = status.others.first {
           status.others.dropFirst().reduce(first.label) { $0 + Text(verbatim: " · ") + $1.label }
             .font(.system(size: 11))
             .foregroundStyle(VortexColor.tertiaryText)
-            .lineLimit(isStacked ? 1 : nil)
         }
       }
       .fixedSize(horizontal: false, vertical: true)

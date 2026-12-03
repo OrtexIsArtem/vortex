@@ -37,7 +37,7 @@
 - After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long, and that alerts.in.ua stands in, can't (its token refused or unread), or would with a token, with "Add a token" for its field.
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
-- `airalerts.status`: the hromada's icon, name and status, Small stacked, its badges on one line. `airalerts.map`: Wide adds the status, Full raions.
+- `airalerts.status`: the hromada's icon, name and status; Small stacked, without badges. `airalerts.map`: Wide adds the status, Full raions.
 
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run; No data adds "?".
