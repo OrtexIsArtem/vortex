@@ -2,8 +2,9 @@ import SwiftUI
 import VortexCore
 
 /// The map: each raion in its alert's colour, grey without one, hatched where an alert covers only part of it or nothing
-/// is known. Raion borders take the colour under the map, so they read as gaps; a thin light line outlines each oblast,
-/// the coast and the country's border, and a white one the person's oblast. Over them, the capitals' dots and names.
+/// is known. Raion borders take the colour under the map, so they read as gaps; a thin faint grey line outlines each
+/// oblast, the coast and the country's border, and a white one the person's oblast. Over them, the capitals' small grey
+/// dots and names.
 struct AlertMapView: View {
   let map: UkraineMap
   let areas: [String: AreaState]
@@ -49,10 +50,15 @@ struct AlertMapView: View {
       if showsRaions {
         context.stroke(map.raionBorders.applying(fit), with: .color(background), lineWidth: 0.6)
       }
-      // Each set of lines stroked as one path: where its stretches meet, nothing is drawn twice.
+      // Each set of lines stroked as one path: where its stretches meet, nothing is drawn twice. The oblasts' stay faint,
+      // so the fills and the white outline lead.
       var oblasts = map.oblastBorders
       oblasts.addPath(map.outline)
-      context.stroke(oblasts.applying(fit), with: .color(VortexColor.secondaryText), style: Self.line(showsRaions ? 0.9 : 0.7))
+      context.stroke(
+        oblasts.applying(fit),
+        with: .color(VortexColor.secondaryText.opacity(0.55)),
+        style: Self.line(showsRaions ? 0.5 : 0.4)
+      )
       if !ownOblast.isEmpty {
         var own = Path()
         for border in map.borders(around: ownOblast) { own.addPath(border.line) }
@@ -67,26 +73,26 @@ struct AlertMapView: View {
     .accessibilityLabel(Text("Map of air alerts in Ukraine", bundle: .module))
   }
 
-  /// Each capital's dot, and its name on the side the map gives it, both ringed in the colour under the map so they read
-  /// over any fill.
+  /// Each capital's dot, 2 pt, and its name on the side the map gives it, 8.5 pt regular, both quiet in grey and ringed
+  /// in the colour under the map so they read over any fill.
   private func drawNames(in context: GraphicsContext, fit: CGAffineTransform) {
     for capital in map.capitals {
       let point = capital.point.applying(fit)
-      let dot = Path(ellipseIn: CGRect(x: point.x - 1.5, y: point.y - 1.5, width: 3, height: 3))
-      context.stroke(dot, with: .color(background), lineWidth: 1.5)
-      context.fill(dot, with: .color(VortexColor.primaryText))
+      let dot = Path(ellipseIn: CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2))
+      context.stroke(dot, with: .color(background), lineWidth: 1)
+      context.fill(dot, with: .color(VortexColor.secondaryText))
 
-      var name = context.resolve(Text(verbatim: capital.shownName).font(.system(size: 9.5, weight: .medium)))
+      var name = context.resolve(Text(verbatim: capital.shownName).font(.system(size: 8.5, weight: .regular)))
       let anchor = capital.side.anchor
-      // 3.5 pt from the dot's centre, straight out or along the diagonal.
+      // 3 pt from the dot's centre, straight out or along the diagonal.
       let away = CGVector(dx: 0.5 - anchor.x, dy: 0.5 - anchor.y)
       let length = hypot(away.dx, away.dy)
-      let at = CGPoint(x: point.x + away.dx / length * 3.5, y: point.y + away.dy / length * 3.5)
+      let at = CGPoint(x: point.x + away.dx / length * 3, y: point.y + away.dy / length * 3)
       name.shading = .color(background)
       for offset in Self.halo {
         context.draw(name, at: CGPoint(x: at.x + offset.dx, y: at.y + offset.dy), anchor: anchor)
       }
-      name.shading = .color(VortexColor.primaryText)
+      name.shading = .color(VortexColor.secondaryText)
       context.draw(name, at: at, anchor: anchor)
     }
   }
@@ -96,9 +102,9 @@ struct AlertMapView: View {
     StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
   }
 
-  /// A name's halo: the name drawn first a point out in eight directions.
+  /// A name's halo: the name drawn first three quarters of a point out in eight directions.
   private static let halo = (0..<8).map { step in
-    CGVector(dx: cos(Double(step) * .pi / 4), dy: sin(Double(step) * .pi / 4))
+    CGVector(dx: 0.75 * cos(Double(step) * .pi / 4), dy: 0.75 * sin(Double(step) * .pi / 4))
   }
 
   /// Scales the map to fit `size` and centres it.
