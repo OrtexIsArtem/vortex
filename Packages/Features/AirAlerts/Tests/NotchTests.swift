@@ -50,6 +50,17 @@ struct NotchTests {
     await store.send(.stop)
   }
 
+  /// A line never ends between a number and its unit, as «1 / год 12 хв» did on a Small widget: a non-breaking space
+  /// joins them in whatever language, and a plain one still parts the units.
+  @Test
+  func aNumberKeepsToItsUnit() {
+    let durations = [Duration.seconds(45), .seconds(72 * 60), .seconds(25 * 60 * 60)]
+    for text in durations.flatMap({ [$0.alertText, $0.ageText] }) {
+      #expect(text.contains("\u{A0}") && text.firstMatch(of: /\d[ ]/) == nil, "\(text)")
+    }
+    #expect(Duration.seconds(72 * 60).alertText.split(separator: " ").count == 2)
+  }
+
   @Test
   func notificationsAskThePermissionOnlyWhenTurnedOn() async {
     let harness = Harness()

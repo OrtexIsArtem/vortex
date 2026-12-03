@@ -115,16 +115,22 @@ extension Duration {
   var alertText: String {
     let style = Self.style([.hours, .minutes], count: 2)
     let day = Duration.seconds(Alert.longRunningAfter)
-    return self < day ? formatted(style) : day.formatted(style) + "+"
+    return self < day ? written(style) : day.written(style) + "+"
   }
 
   /// How long ago, or for how long, in its largest unit and the same words: "45 sec", «45 с»; "2 min", «2 хв».
   var ageText: String {
-    formatted(Self.style([.hours, .minutes, .seconds], count: 1))
+    written(Self.style([.hours, .minutes, .seconds], count: 1))
   }
 
   /// The one style of every span the feature writes.
   private static func style(_ units: Set<UnitsFormatStyle.Unit>, count: Int) -> UnitsFormatStyle {
     UnitsFormatStyle(allowedUnits: units, width: .condensedAbbreviated, maximumUnitCount: count).locale(.vortex)
+  }
+
+  /// The span in that style, each number held to its unit by a non-breaking space, so a line never ends between them:
+  /// «1 / год 12 хв» on a Small widget.
+  private func written(_ style: UnitsFormatStyle) -> String {
+    formatted(style).replacing(/(\d) (?=\p{L})/) { "\($0.1)\u{A0}" }
   }
 }
