@@ -21,7 +21,7 @@
 - A refusal stops the polling. Asleep, nothing is asked; 3 s after a wake, siren.pp.ua is, and no other check moves.
 - The region list: weekly with its ETag, an hour after a failed try, and at once, at most hourly, for an alert on an unknown id.
 - An answer with a missing or malformed field, or of the wrong shape, is an error; an unknown type is "Other alert".
-- alerts.in.ua, with the person's token only: once siren.pp.ua has had no good answer for 30 s, every 20 s with If-Modified-Since, until siren.pp.ua gives 3 good answers in a row. Crimea's 29 and Sevastopol's 30 are Crimea, 9999.
+- alerts.in.ua, with the person's token only: once siren.pp.ua has had no good answer for 30 s, every 20 s with If-Modified-Since, until siren.pp.ua gives 3 good answers in a row. Crimea's 29 and Sevastopol's 30 are Crimea, 9999; its own cities, 5000 + a hromada's id, which the tree doesn't know, are left out.
 - The token is read once per start; a refused read shows "Try again" and siren.pp.ua serves alone.
 - A 401 or a 403 refuses the token: neither checked nor used to stand in until another is saved, or the next start.
 - While siren.pp.ua serves, the token is checked every 15 minutes, and at once when saved.

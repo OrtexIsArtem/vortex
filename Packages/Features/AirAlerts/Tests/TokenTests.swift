@@ -210,6 +210,25 @@ struct TokenTests {
     await store.send(.stop)
   }
 
+  /// alerts.in.ua lists cities of its own beside their hromadas' alerts, ids the official tree doesn't know (5000 + the
+  /// hromada's): in the live pair 5564 and 5351, air alerts, and 5349, artillery. They are left out: never shown, never
+  /// counted.
+  @Test
+  func alertsInUAsOwnCitiesAreLeftOut() async throws {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    let live = try Fixture.data("alertsinua-20261202T231427Z.json")
+    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: live)))
+    let store = harness.makeStore()
+    await store.send(.start)
+    await harness.pass(31)
+    #expect(store.state.source == .fallback)
+    let shown = try #require(store.state.snapshot)
+    #expect(shown.alerts.count == 30)
+    #expect(shown.alerts.allSatisfy { Fixture.regions.regions[$0.region] != nil })
+    await store.send(.stop)
+  }
+
   /// A build that doesn't offer alerts.in.ua, as a release until it is released, hides it everywhere: no host and no word
   /// of a token in the catalog, no token read or saved, and no request there however stale siren.pp.ua is.
   @Test

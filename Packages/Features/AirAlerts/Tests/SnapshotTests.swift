@@ -102,7 +102,7 @@ struct SnapshotTests {
   /// 2026, put the same areas under an air alert, at the same levels. Crimea is 29 at alerts.in.ua, which the decoder
   /// maps to the official 9999. alerts.in.ua also lists cities of its own, with ids the official tree doesn't know, each
   /// beside its hromada's alert: 5564, the city of Zaporizhzhia (564), the known difference; and 5351, the city of
-  /// Nikopol (351), which the known differences don't name, pinned here until it is ruled on.
+  /// Nikopol (351). Read against the tree, they are left out (`known(in:)`).
   @Test
   func bothSourcesInOneSecondPutTheSameAreasUnderAnAirAlert() throws {
     let siren = try Snapshot(siren: Fixture.data("siren-20261202T231427Z.json"))
@@ -117,6 +117,7 @@ struct SnapshotTests {
       #expect(Fixture.regions.regions[city] == nil)
       #expect(air(alertsInUA)[city] == air(siren)[hromada])
     }
+    #expect(air(alertsInUA.known(in: Fixture.regions)) == air(siren))
   }
 
   @Test

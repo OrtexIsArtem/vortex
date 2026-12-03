@@ -97,6 +97,12 @@ struct Snapshot: Equatable, Sendable {
     self.alerts = alerts
   }
 
+  /// The alerts on regions the tree knows: alerts.in.ua lists cities of its own, 5000 + the hromada's id, beside their
+  /// hromadas' alerts.
+  func known(in tree: RegionTree) -> Snapshot {
+    Snapshot(alerts: alerts.filter { tree.regions[$0.region] != nil })
+  }
+
   /// Yellow only when every level named is yellow.
   private static func level(_ names: [String]) -> Alert.Level {
     !names.isEmpty && names.allSatisfy { $0.lowercased() == "yellow" } ? .yellow : .red

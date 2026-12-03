@@ -592,7 +592,8 @@ struct AirAlertsFeature: Sendable {
   }
 
   /// alerts.in.ua's answer, while it stands in: as siren.pp.ua's, every 20 s, and 10 minutes after a 429 without
-  /// Retry-After; a 401 or a 403 refuses the token, and siren.pp.ua is back on its own.
+  /// Retry-After; a 401 or a 403 refuses the token, and siren.pp.ua is back on its own. A full answer is read against
+  /// the tree, without its own cities, which only the tree tells: it counts only once the tree is read.
   private func fallbackAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
     let instant = elapsedTime()
     state.now = now
@@ -600,8 +601,8 @@ struct AirAlertsFeature: Sendable {
     var isGood = false
     switch outcome {
     case let .answer(response) where response.status == 200:
-      if let snapshot = try? Snapshot(alertsInUA: response.body) {
-        state.fallback = Answer(validator: response.header("Last-Modified"), snapshot: snapshot)
+      if let tree = state.regions, let snapshot = try? Snapshot(alertsInUA: response.body) {
+        state.fallback = Answer(validator: response.header("Last-Modified"), snapshot: snapshot.known(in: tree))
         isGood = true
       }
     case let .answer(response) where response.status == 304:
