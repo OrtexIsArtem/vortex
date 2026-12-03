@@ -344,7 +344,7 @@ export const de: Copy = {
       },
       {
         q: 'Was unterscheidet Vortex von NotchNook, Boring Notch und anderen Dynamic-Island-Apps?',
-        a: 'Vortex ist auf die Arbeit ausgelegt: eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, Schlüssel für Claude Code, ein Timer und ein Zwischenablage-Verlauf. Vortex ist Open Source unter GPLv3. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
+        a: 'Vortex ist auf die Arbeit ausgelegt: eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, Schlüssel für Claude Code, ein Timer und ein Zwischenablage-Verlauf. Vortex ist Open Source unter der GPLv3. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
       },
       {
         q: 'Wie aktualisiere ich Vortex?',

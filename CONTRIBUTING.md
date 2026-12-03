@@ -220,7 +220,7 @@ Add a line about the widget to two of the feature's docs:
 - By opening a pull request, you agree that:
   - your contribution is licensed under GPL-3.0-only, like the rest of Vortex;
   - you also give Artem Pronenko a permanent, irrevocable right to use it and to license it on other terms, commercial ones included;
-  - you wrote it yourself, or you have the right to contribute it.
+  - you wrote it yourself, or you have the right to grant both of the above.
 
 ## Releasing
 1. Bump `MARKETING_VERSION` in `project.yml`, run `make project`, commit, and push `main`, so the commit goes through CI.
