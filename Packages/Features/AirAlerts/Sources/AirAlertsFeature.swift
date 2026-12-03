@@ -145,13 +145,13 @@ struct AirAlertsFeature: Sendable {
 
     /// What the tab adds to "siren.pp.ua hasn't answered for 45 s".
     enum Outage: Equatable, Sendable {
-      /// alerts.in.ua stands in.
+      /// alerts.in.ua stands in, and its data shows.
       case fallbackServes
       /// alerts.in.ua can't: its token was refused, or couldn't be read.
       case fallbackUnavailable
       /// A token would let alerts.in.ua stand in: "Add a token".
       case addToken
-      /// Nothing: alerts.in.ua isn't offered, or is about to stand in.
+      /// Nothing: alerts.in.ua isn't offered, or none of its data shows, as before its first answer.
       case alone
     }
 
@@ -165,9 +165,10 @@ struct AirAlertsFeature: Sendable {
       return silence >= SourceSwitch.staleAfter ? silence : nil
     }
 
-    /// What stands in for siren.pp.ua while it isn't answering, or would.
+    /// What stands in for siren.pp.ua while it isn't answering, or would. That alerts.in.ua does is said only while its
+    /// data shows, as the footer names it: right after the switch, siren.pp.ua's still shows.
     var outage: Outage {
-      if source == .fallback { return .fallbackServes }
+      if source == .fallback, shownSource == .fallback, reading != .noData { return .fallbackServes }
       guard offersFallback else { return .alone }
       if tokenProblem != nil { return .fallbackUnavailable }
       return token == nil ? .addToken : .alone

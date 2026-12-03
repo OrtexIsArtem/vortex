@@ -63,8 +63,38 @@ struct OutageTests {
     await store.send(.stop)
   }
 
-  /// What the tab adds: that alerts.in.ua stands in, can't with its token refused or unread, would with a token, or
-  /// nothing while it isn't offered.
+  /// The line says alerts.in.ua stands in only while its data shows, as the footer names it: not after the switch,
+  /// whose first answer fails, while siren.pp.ua's data still shows; then once alerts.in.ua's does; and once its token
+  /// is refused, that it can't, though its data still shows.
+  @Test
+  func theLineSaysAlertsInUAStandsInOnlyWhileItsDataShows() async throws {
+    let harness = Harness()
+    harness.token.setValue(.success("t0k3n"))
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
+    let active = try Fixture.data("alerts-in-ua-active.json")
+    harness.answer(
+      Harness.fallback,
+      .answer(InternetResponse(status: 500)),
+      .answer(InternetResponse(status: 200, body: active)),
+      .answer(InternetResponse(status: 401))
+    )
+    let store = harness.makeStore()
+    await store.send(.start)
+    await harness.pass(31)
+    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(31)) != nil)
+    #expect(store.state.source == .fallback && store.state.shownSource == .primary)
+    #expect(store.state.outage == .alone)
+
+    await harness.pass(40)
+    #expect(store.state.outage == .fallbackServes)
+    await harness.pass(21)
+    #expect(store.state.shownSource == .fallback)
+    #expect(store.state.outage == .fallbackUnavailable)
+    await store.send(.stop)
+  }
+
+  /// What the tab adds: that alerts.in.ua stands in while its data shows, can't with its token refused or unread, would
+  /// with a token, or nothing while it isn't offered or none of its data shows.
   @Test
   func theTabSaysWhatStandsIn() {
     var state = AirAlertsFeature.State()
@@ -73,7 +103,12 @@ struct OutageTests {
     state.token = "t0k3n"
     #expect(state.outage == .alone)
     state.forcesFallback = true
+    state.reading = .live
+    #expect(state.outage == .alone)
+    state.shownSource = .fallback
     #expect(state.outage == .fallbackServes)
+    state.reading = .noData
+    #expect(state.outage == .alone)
     state.forcesFallback = false
     state.tokenProblem = .refused
     #expect(state.outage == .fallbackUnavailable)
@@ -114,7 +149,8 @@ struct OutageTests {
     await store.send(.stop)
   }
 
-  /// With the person's token, alerts.in.ua stands in from 30 s, and fails too: the notification has no hint.
+  /// With the person's token, alerts.in.ua stands in from 30 s, and fails too: the notification has no hint, and the
+  /// tab's line no "data from alerts.in.ua", as none of its data shows.
   @Test
   func noDataWithATokenHasNoHint() async {
     let harness = Harness()
@@ -125,7 +161,7 @@ struct OutageTests {
     await store.receive(\.primaryAnswered)
     await harness.pass(200)
     #expect(store.state.source == .fallback)
-    #expect(store.state.outage == .fallbackServes)
+    #expect(store.state.outage == .alone)
     #expect(harness.posted.value.count == 1)
     // "id title · body", no hint.
     #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
