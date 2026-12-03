@@ -184,6 +184,48 @@ struct OutagesFeatureTests {
     #expect(gone.headerChange == nil)
   }
 
+  /// The snail's middle counts down as the header does; with no change known ahead it says whether the power is on, and
+  /// otherwise why there's nothing to count on.
+  @Test
+  func spiralsCentreSaysWhatItCan() throws {
+    let today = KyivDay(recorded)
+    let published = [ScheduleDay(today, .published, slots: [SlotState](pattern: "............XXXXX~......XXXXXXX~....XXXXXX~....."))]
+    let counting = try state(days: published)
+    #expect(counting.spiralCentre == .countdown(try #require(counting.headerChange)))
+    // On, or off, to the schedule's end.
+    #expect(try state(days: [ScheduleDay(today, .noOutages)]).spiralCentre == .state(.on))
+    let offToTheEnd = [SlotState](pattern: String(repeating: ".", count: 24) + String(repeating: "X", count: 24))
+    #expect(try state(days: [ScheduleDay(today, .published, slots: offToTheEnd)]).spiralCentre == .state(.off))
+    // None for today: not out yet, or emergency outages instead.
+    #expect(try state(days: [ScheduleDay(today, .waiting)]).spiralCentre == .noSchedule)
+    #expect(try state(days: [ScheduleDay(today, .emergency)]).spiralCentre == .noSchedule)
+    // Updating, a round that failed with no schedule, and a schedule kept stale.
+    var noSchedule = try state(days: nil)
+    #expect(noSchedule.spiralCentre == .updating)
+    noSchedule.lastRound = .failed
+    #expect(noSchedule.spiralCentre == .couldNotUpdate)
+    var stale = try state(days: published)
+    stale.lastRound = .failed
+    stale.now = recorded + OutagesFeature.staleAge + 60
+    #expect(stale.spiralCentre == .couldNotUpdate)
+  }
+
+  /// Beside the snail, today's hours on, off and possibly off: the yellow counts as on while possible outages are
+  /// hidden, unknown half-hours aren't counted, and without today's schedule there are none.
+  @Test
+  func todaysHoursByState() throws {
+    let today = KyivDay(recorded)
+    // POE's 5.1 on 3 December, its last half-hour unknown.
+    let slots = [SlotState](pattern: "XX~...........XXXXX~......XXXXXXX~....XXXXXX~..?")
+    let poltava = try state(days: [ScheduleDay(today, .published, slots: slots)])
+    #expect(poltava.todayHours == [.on: 11.5, .off: 10, .maybe: 2])
+    poltava.$settings.withLock { $0.showsPossibleOutages = false }
+    #expect(poltava.todayHours == [.on: 13.5, .off: 10])
+    #expect(try state(days: [ScheduleDay(today, .noOutages)]).todayHours == [.on: 24])
+    #expect(try state(days: [ScheduleDay(today, .waiting)]).todayHours == nil)
+    #expect(try state(days: nil).todayHours == nil)
+  }
+
   /// Poltava's `queue`, at 12:20 on 2 December, with a schedule of `days`, on settings of its own.
   func state(queue: String? = "5.1", days: [ScheduleDay]?) throws -> OutagesFeature.State {
     var settings = OutagesSettings()
@@ -197,12 +239,12 @@ struct OutagesFeatureTests {
     return state
   }
 
-  /// The widget follows Home's rules: at most two widgets, each with one to three sizes, ids that start with the
-  /// feature's id.
+  /// The widgets, "Now" and "Spiral", follow Home's rules: at most two widgets, each with one to three sizes, ids that
+  /// start with the feature's id.
   @Test
   func widgetFollowsHomesRules() {
     let widgets = OutagesModule.makeHomeWidgets()
-    #expect(widgets.map(\.id) == ["outages.now"])
+    #expect(widgets.map(\.id) == ["outages.now", "outages.spiral"])
     #expect(HomeWidget.problems(widgets, feature: OutagesModule.id).isEmpty)
   }
 }

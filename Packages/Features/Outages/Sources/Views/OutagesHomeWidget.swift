@@ -2,9 +2,9 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The schedule on Home: the time to the next change in the header, then the current period and the next, with their
-/// times, which change only at the half-hours. Small stacks them; Medium sets them side by side; Wide adds the next 12
-/// hours. Without them, it says why, as the tab.
+/// "Now" on Home: the time to the next change in the header, then the current period and the next, with their times,
+/// which change only at the half-hours. Small stacks them; Medium sets them side by side; Wide adds the next 12 hours.
+/// Without them, it says why, as the tab.
 struct OutagesHomeWidget: View {
   let store: StoreOf<OutagesFeature>
   @Environment(\.homeWidgetSize) private var size
@@ -221,7 +221,7 @@ private struct HourStrip: View {
           HStack(spacing: 1.5) {
             UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: radius)
               .fill(state(start).color)
-              .opacity(index == 0 && now >= start + Kyiv.halfHour ? 0.45 : 1)
+              .opacity(index == 0 && now >= start + Kyiv.halfHour ? SlotState.passedOpacity : 1)
             UnevenRoundedRectangle(bottomTrailingRadius: radius, topTrailingRadius: radius)
               .fill(state(start + Kyiv.halfHour).color)
           }

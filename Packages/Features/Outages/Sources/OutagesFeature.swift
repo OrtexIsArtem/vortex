@@ -115,6 +115,29 @@ struct OutagesFeature: Sendable {
       return change
     }
 
+    /// What the snail's middle says under the queue: the time to the change the widget's header counts down to; with no
+    /// change known ahead, whether the power is on; or why there's no schedule to count on.
+    var spiralCentre: SpiralCentre {
+      switch headline(KyivDay(now)) {
+      case .updating: return .updating
+      case .couldNotUpdate: return .couldNotUpdate
+      case .noSchedule, .emergency: return .noSchedule
+      case .schedule:
+        if keepsStaleSchedule { return .couldNotUpdate }
+        if let headerChange { return .countdown(headerChange) }
+        guard let state = schedule?.periods(from: now).first?.state, state != .unknown else { return .noSchedule }
+        return .state(state)
+      }
+    }
+
+    /// Today's hours by state, as the snail totals them: the yellow as on while possible outages are hidden, unknown
+    /// half-hours left out. Nil without today's schedule.
+    var todayHours: [SlotState: Double]? {
+      let today = KyivDay(now)
+      guard headline(today) == .schedule, let slots = schedule?.day(today)?.slots else { return nil }
+      return slots.map(shown).filter { $0 != .unknown }.reduce(into: [:]) { hours, slot in hours[slot, default: 0] += 0.5 }
+    }
+
     /// A half-hour as the grid draws it: the yellow as on while possible outages are hidden.
     func shown(_ slot: SlotState) -> SlotState {
       slot == .maybe && !settings.showsPossibleOutages ? .on : slot
@@ -171,6 +194,20 @@ struct OutagesFeature: Sendable {
     /// No schedule yet: the first round is under way.
     case updating
     /// No schedule, and the latest round failed.
+    case couldNotUpdate
+  }
+
+  /// What the snail's middle says under the queue.
+  enum SpiralCentre: Equatable, Sendable {
+    /// "power back in" or "outage in", then the time to the change.
+    case countdown(Change)
+    /// No change known ahead: the power is on, or off.
+    case state(SlotState)
+    /// None for today: none published, or emergency outages instead.
+    case noSchedule
+    /// No schedule yet: the first round is under way.
+    case updating
+    /// No schedule and the latest round failed, or one that rounds have failed to confirm for an hour.
     case couldNotUpdate
   }
 

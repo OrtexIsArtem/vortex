@@ -70,6 +70,13 @@ public enum OutagesModule: FeatureModule {
         place: .grid([.small, .medium, .wide]),
         view: OutagesHomeWidget(store: store)
       ),
+      HomeWidget(
+        id: "outages.spiral",
+        feature: id,
+        title: LocalizedStringResource("Spiral", bundle: .atURL(Bundle.module.bundleURL)),
+        place: .grid([.medium]),
+        view: OutagesSpiralWidget(store: store)
+      ),
     ]
   }
 

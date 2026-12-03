@@ -14,6 +14,9 @@ extension SlotState {
     }
   }
 
+  /// A half-hour that has passed, on Home, in its colour at this opacity.
+  static let passedOpacity = 0.45
+
   var label: Text {
     switch self {
     case .on: Text("Power on", bundle: .module)
@@ -60,6 +63,19 @@ extension Period {
   }
 }
 
+extension KyivDay {
+  /// "Wednesday, 2 December" in `locale`, starting a line: `formatted` reads it on Kyiv's calendar.
+  func name(in locale: Locale) -> String {
+    formatted(Self.nameStyle.locale(locale))
+  }
+
+  private static let nameStyle: Date.FormatStyle = {
+    var style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+    style.capitalizationContext = .beginningOfSentence
+    return style
+  }()
+}
+
 extension Date {
   /// The end of a period on Kyiv's clock, seen at `now`: "17:00", or "04:00 tomorrow" on the next day, the latest a
   /// schedule of today and tomorrow reaches. Midnight ends the day before it: "24:00".
@@ -82,6 +98,16 @@ extension QueueScheme {
       LocalizedStringResource("Group \(queue)", bundle: .atURL(Bundle.module.bundleURL))
     } else {
       LocalizedStringResource("Queue \(queue)", bundle: .atURL(Bundle.module.bundleURL))
+    }
+  }
+
+  /// The name with the number first where Ukrainian says it so in a small space, «5.1 черга»; "Queue 5.1" in English.
+  /// Its keys differ from `name`'s, and English reads their default values.
+  func shortName(_ queue: String) -> LocalizedStringResource {
+    if case .groups = self {
+      LocalizedStringResource("Group %@, number first", defaultValue: "Group \(queue)", bundle: .atURL(Bundle.module.bundleURL))
+    } else {
+      LocalizedStringResource("Queue %@, number first", defaultValue: "Queue \(queue)", bundle: .atURL(Bundle.module.bundleURL))
     }
   }
 

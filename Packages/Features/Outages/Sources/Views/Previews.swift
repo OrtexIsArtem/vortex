@@ -119,6 +119,18 @@
     HomeWidgetPreview(widget(OutagesFeature.State()), size: .medium)
   }
 
+  #Preview("Spiral") {
+    HomeWidgetPreview(spiral(.previewPublished), size: .medium)
+  }
+
+  #Preview("Spiral, emergency notice") {
+    HomeWidgetPreview(spiral(.previewEmergencyNotice), size: .medium)
+  }
+
+  #Preview("Spiral, no schedule") {
+    HomeWidgetPreview(spiral(.preview(days: nil)), size: .medium)
+  }
+
   #Preview("Settings") {
     OutagesSettingsView(store: store(.previewPublished))
       .frame(width: 480)
@@ -130,6 +142,14 @@
     HomeWidget(
       id: "outages.now", feature: OutagesModule.id, title: OutagesModule.title, place: .grid([.small, .medium, .wide]),
       view: OutagesHomeWidget(store: store(state))
+    )
+  }
+
+  @MainActor
+  private func spiral(_ state: OutagesFeature.State) -> HomeWidget {
+    HomeWidget(
+      id: "outages.spiral", feature: OutagesModule.id, title: OutagesModule.title, place: .grid([.medium]),
+      view: OutagesSpiralWidget(store: store(state))
     )
   }
 #endif

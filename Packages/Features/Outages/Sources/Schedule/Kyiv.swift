@@ -86,6 +86,12 @@ extension Date {
     return String(format: "%02ld:%02ld", asEnd && hour == 0 && minute == 0 ? 24 : hour, minute)
   }
 
+  /// The hours since midnight on Kyiv's wall clock: 15.5 at 15:30.
+  var kyivHours: Double {
+    let time = Kyiv.calendar.dateComponents([.hour, .minute, .second], from: self)
+    return Double(time.hour ?? 0) + Double(time.minute ?? 0) / 60 + Double(time.second ?? 0) / 3600
+  }
+
   /// Whether a Mac in `zone` reads the same time as Kyiv's clocks at this moment, as Bucharest's does.
   func readsKyivTime(in zone: TimeZone) -> Bool {
     zone.secondsFromGMT(for: self) == Kyiv.timeZone.secondsFromGMT(for: self)

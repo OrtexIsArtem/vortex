@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ h" : {
+      "comment" : "Beside the snail: today's hours in one state, 12.5 h",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ год"
+          }
+        }
+      }
+    },
     "%@ tomorrow" : {
       "comment" : "The end of a period on the next day, as in \"until 04:00 tomorrow\": the time, then the day.",
       "localizations" : {
@@ -341,6 +352,17 @@
         }
       }
     },
+    "Group %@, number first" : {
+      "comment" : "The snail's middle, where room is short: Chernivtsi's group, number first, «7 група». English reads its default value, Group 7",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ група"
+          }
+        }
+      }
+    },
     "Its menu opens the operator's page, where you can find your queue." : {
       "localizations" : {
         "uk" : {
@@ -491,6 +513,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Світла немає"
+          }
+        }
+      }
+    },
+    "no power" : {
+      "comment" : "The snail's middle when no change is known ahead: the power is off",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "світла немає"
           }
         }
       }
@@ -693,6 +726,17 @@
         }
       }
     },
+    "outage in" : {
+      "comment" : "The snail's middle, over the time left until the next outage: outage in 3:50",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вимкнуть через"
+          }
+        }
+      }
+    },
     "outage in %@" : {
       "comment" : "Home widget's header, after the queue: hours and minutes until the next outage, 3:50",
       "localizations" : {
@@ -779,6 +823,17 @@
         }
       }
     },
+    "power back in" : {
+      "comment" : "The snail's middle, over the time left until the power comes back: power back in 0:59",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "світло через"
+          }
+        }
+      }
+    },
     "power back in %@" : {
       "comment" : "Home widget's header, after the queue: hours and minutes until the power comes back, 0:59",
       "localizations" : {
@@ -830,6 +885,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Світло є"
+          }
+        }
+      }
+    },
+    "power on" : {
+      "comment" : "The snail's middle when no change is known ahead: the power is on",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "світло є"
           }
         }
       }
@@ -903,6 +969,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Черги %@ більше немає, виберіть іншу."
+          }
+        }
+      }
+    },
+    "Queue %@, number first" : {
+      "comment" : "The snail's middle, where room is short: the queue's number first, «5.1 черга». English reads its default value, Queue 5.1",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ черга"
           }
         }
       }
@@ -997,6 +1074,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Джерело:"
+          }
+        }
+      }
+    },
+    "Spiral" : {
+      "comment" : "A Home widget's name in the editor: today as a snail of two turns",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Равлик"
           }
         }
       }
