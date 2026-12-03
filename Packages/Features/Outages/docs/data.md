@@ -4,7 +4,7 @@ No tables.
 
 | What | Where | How long |
 | --- | --- | --- |
-| The region, operator and queue, the two warnings, and the start of the last outage warned of, so that a relaunch doesn't warn again | DataFolder/outages.json | Until changed, or Erase Data |
+| The region, operator and queue, the two warnings, whether possible outages show, and the start of the last outage warned of, so that a relaunch doesn't warn again | DataFolder/outages.json | Until changed, or Erase Data |
 | Each source's last good answers, with their validators and when they came, and its Retry-After's time | DataFolder/Outages/<source>.json | Until the source's next good answer or one without the queue, or Erase Data |
 
 The saved answers are the sources' own, read again after a relaunch: one file per source, the last queue asked for.
