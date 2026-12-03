@@ -51,7 +51,7 @@
 - `airalerts.nodata`, once the data turns to No data while siren.pp.ua isn't answering, with the token hint when a token would help; not again until live data.
 
 ## QA (a run with `--qa-features airalerts`; copy Fixtures/*.json, and a calm.json holding `[]`, into its fixtures/)
-- `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json headers=X-Snapshot-Age: 1`: state `airalerts` reads live, calm.
+- `airalerts hromada id=1060 notch=on notify=on`, then `sim internet url=https://siren.pp.ua/api/v3/alerts file=calm.json "headers=X-Snapshot-Age: 1"`: state `airalerts` reads live, calm.
 - Start: in fixtures/, `sed -E "s/2026-12-02T10:15:22[.0-9]*Z/$(date -u +%FT%TZ)/g" siren-alerts-1.json > start.json`, then the same
   command with `file=start.json`: Poltava raion's yellow alert starts now; the notch alarms, `airalerts.start` is logged.
 - End: back to `file=calm.json`: one green flash, `airalerts.end` logged.
