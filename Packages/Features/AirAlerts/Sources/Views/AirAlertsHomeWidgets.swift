@@ -84,10 +84,12 @@ struct HromadaStatusView: View {
         status.detail(reading: reading, now: now)?
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.secondaryText)
+        // Small has room for one line of them under the level and its duration.
         if let first = status.others.first {
           status.others.dropFirst().reduce(first.label) { $0 + Text(verbatim: " · ") + $1.label }
             .font(.system(size: 11))
             .foregroundStyle(VortexColor.tertiaryText)
+            .lineLimit(isStacked ? 1 : nil)
         }
       }
       .fixedSize(horizontal: false, vertical: true)
