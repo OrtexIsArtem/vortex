@@ -44,7 +44,7 @@
   the disclaimer with the operator's schedule page.
 - Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow". On a Mac that reads
   another time, the date line, the widget and the notch say so.
-- The clock ticks at each ten minutes, and each minute while the tab shows.
+- The clock ticks on each minute from the start, the tab shown or not.
 - Home's widget: Small, the current period and the next; Medium, Now and Next side by side; Wide, also today's half-hours.
   Without them it says why, in the tab's words: "Updating…", «Не вдалося оновити», emergency outages, the queue gone.
 

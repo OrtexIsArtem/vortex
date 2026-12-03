@@ -66,8 +66,7 @@ struct OutagesWarningTests {
     #expect(harness.posted.value.count == 1)
     #expect(harness.posted.value.first?.hasPrefix(OutagesFeature.warningID + ": ") == true)
     #expect(harness.posted.value.first?.contains("18:00") == true && harness.posted.value.first?.contains("21:00") == true)
-    // The minute ticks while the tab shows warn of the same outage no more.
-    await harness.store.send(.tabShown)
+    // The ticks of the next minutes warn of the same outage no more.
     await harness.pass(minutes: 9)
     #expect(harness.posted.value.count == 1)
     await harness.store.send(.stop)

@@ -69,9 +69,8 @@ struct OutagesView: View {
       return .handled
     })
     .task(id: isWindowOpen) {
-      store.send(isWindowOpen ? .tabShown : .tabHidden)
+      if isWindowOpen { store.send(.tabShown) }
     }
-    .onDisappear { store.send(.tabHidden) }
   }
 
   /// What the person has yet to choose; nil once there is a queue to show.

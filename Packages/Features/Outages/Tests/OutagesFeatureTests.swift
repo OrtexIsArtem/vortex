@@ -90,6 +90,22 @@ struct OutagesFeatureTests {
     #expect(opened.value == [lookup])
   }
 
+  /// The clock ticks on each minute from the start, the tab shown or not: the countdown, the half-hours and the warnings
+  /// move on time.
+  @Test
+  func theClockTicksOnEachMinute() async throws {
+    let harness = Harness()
+    try harness.answerPOE()
+    await harness.start()
+    await harness.pass(seconds: 59)
+    await harness.settle()
+    #expect(harness.store.state.now == recorded)
+    await harness.pass(seconds: 1)
+    await harness.settle()
+    #expect(harness.store.state.now == recorded + 60)
+    await harness.store.send(.stop)
+  }
+
   /// The warnings are off at first; turning notifications on asks for them on the shell's page, as long as macOS hasn't
   /// granted them.
   @Test

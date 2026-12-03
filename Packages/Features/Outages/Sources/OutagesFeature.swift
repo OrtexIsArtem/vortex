@@ -158,9 +158,8 @@ struct OutagesFeature: Sendable {
     /// A link of the tab or the settings: the operator's pages, a source's.
     case linkTapped(URL)
     /// The tab shows in the open window: a round if the schedule is over 15 minutes old and no round or wait is under
-    /// way, and a tick each minute.
+    /// way.
     case tabShown
-    case tabHidden
     case notchToggled(Bool)
     case notificationsToggled(Bool)
     case settingsShown
@@ -171,7 +170,7 @@ struct OutagesFeature: Sendable {
     case refresh
     case lastGoodLoaded(OutageSchedule?)
     case roundEnded(queue: String, RoundResult, afterWake: Bool)
-    /// The clock moved on: at each ten minutes, and each minute while the tab shows.
+    /// The clock moved on: at each minute.
     case tick
     case powerChanged(PowerEvent)
   }
@@ -192,7 +191,6 @@ struct OutagesFeature: Sendable {
     case round
     case poll
     case ticks
-    case minuteTicks
     case power
   }
 
@@ -211,7 +209,7 @@ struct OutagesFeature: Sendable {
         state.lastRound = nil
         state.failures = 0
         return .merge(
-          [CancelID.load, .round, .poll, .ticks, .minuteTicks, .power].map { Effect<Action>.cancel(id: $0) }
+          [CancelID.load, .round, .poll, .ticks, .power].map { Effect<Action>.cancel(id: $0) }
         )
 
       case let .regionChosen(id):
@@ -249,10 +247,7 @@ struct OutagesFeature: Sendable {
       case .tabShown:
         let isOld = state.schedule.map { now.timeIntervalSince($0.fetched) > Self.pollInterval } ?? true
         let isDue = isOld && now >= state.nextRound
-        return .merge(clockMoved(&state), minuteTicks(), isDue ? refresh(&state) : .none)
-
-      case .tabHidden:
-        return .cancel(id: CancelID.minuteTicks)
+        return .merge(clockMoved(&state), isDue ? refresh(&state) : .none)
 
       case let .notchToggled(isOn):
         state.$settings.withLock { $0.showsInNotch = isOn }
@@ -372,27 +367,18 @@ struct OutagesFeature: Sendable {
     Self.pollInterval + withRandomNumberGenerator { Double.random(in: -Self.pollJitter...Self.pollJitter, using: &$0) }
   }
 
-  /// A tick at each ten minutes of the clock: the half-hours, when the schedule moves on, and ten minutes before each,
-  /// when an outage is warned of. Kyiv's clocks are whole hours off UTC, so their tens are UTC's.
+  /// A tick at each minute of the clock, from the start: the countdown, the half-hours, when the schedule moves on, and
+  /// ten minutes before each, when an outage is warned of. Kyiv's clocks are whole hours off UTC, so their minutes are
+  /// UTC's.
   private func ticks() -> Effect<Action> {
     .run { send in
       while true {
-        let past = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
-        try await clock.sleep(for: .seconds(600 - past))
+        let past = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60)
+        try await clock.sleep(for: .seconds(60 - past))
         await send(.tick)
       }
     }
     .cancellable(id: CancelID.ticks, cancelInFlight: true)
-  }
-
-  /// A tick each minute while the tab shows: its countdown.
-  private func minuteTicks() -> Effect<Action> {
-    .run { send in
-      for await _ in clock.timer(interval: .seconds(60)) {
-        await send(.tick)
-      }
-    }
-    .cancellable(id: CancelID.minuteTicks, cancelInFlight: true)
   }
 
   private func powerEvents() -> Effect<Action> {

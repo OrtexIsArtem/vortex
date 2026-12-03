@@ -34,7 +34,6 @@ struct OutagesRoundTests {
   /// Everything that asks for a round: the tab showing, a refresh, a new queue and a wake.
   private func askForRounds(_ harness: Harness, queue: String) async {
     await harness.store.send(.tabShown)
-    await harness.store.send(.tabHidden)
     await harness.store.send(.refresh)
     await harness.store.send(.queueChosen(queue))
     await harness.store.send(.powerChanged(.didWake))
@@ -105,7 +104,6 @@ struct OutagesRoundTests {
     await harness.start()
     await harness.pass(minutes: 10)
     await harness.store.send(.tabShown)
-    await harness.store.send(.tabHidden)
     #expect(harness.requests(to: poe + "dynamicgpv").count == 1)
 
     // The 12:35 round fails, and the next waits 30 minutes: the tab showing at 12:37 and at 12:50 asks nothing.
@@ -116,7 +114,6 @@ struct OutagesRoundTests {
     for minutes in [2, 13] {
       await harness.pass(minutes: minutes)
       await harness.store.send(.tabShown)
-      await harness.store.send(.tabHidden)
     }
     #expect(harness.requests(to: poe + "dynamicgpv").count == 2)
 
@@ -151,7 +148,6 @@ struct OutagesRoundTests {
     for seconds in [1, 3] {
       await harness.pass(seconds: seconds)
       await harness.store.send(.tabShown)
-      await harness.store.send(.tabHidden)
     }
     // POE's request, then Svitlobot's, time out.
     for _ in 0..<20 { await harness.pass(seconds: 1) }
@@ -291,13 +287,13 @@ struct OutagesRoundTests {
     await harness.store.receive(\.roundEnded)
     await harness.pass(minutes: 30)
     await harness.store.receive(\.roundEnded)
-    // At 13:19 the feature's clock last ticked at 13:10: 50 minutes after the last good round.
+    // 13:19, 59 minutes after the last good round.
     await harness.pass(minutes: 14)
     await harness.settle()
     #expect(harness.store.state.lastRound == .failed)
     #expect(!harness.store.state.keepsStaleSchedule)
 
-    // The 13:30 tick: 70 minutes. The tab and the widget keep the schedule, its periods, and say so by it.
+    // 13:30, 70 minutes: the tab and the widget keep the schedule, its periods, and say so by it.
     await harness.pass(minutes: 11)
     await harness.settle()
     #expect(harness.store.state.keepsStaleSchedule)
