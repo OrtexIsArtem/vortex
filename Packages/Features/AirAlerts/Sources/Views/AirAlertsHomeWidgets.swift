@@ -50,9 +50,11 @@ struct MapWidget: View {
         if size == .wide, let hromada = store.hromada, let status = store.hromadaStatus {
           HromadaStatusView(name: hromada.shownName, status: status, reading: store.reading, now: store.now)
             .frame(maxWidth: 280, alignment: .leading)
+          Spacer(minLength: 0)
         }
-        Spacer(minLength: 0)
       }
+      // Alone, the map is centred; the spacer after the status keeps the two at the left.
+      .frame(maxWidth: .infinity)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .showsAlerts(store)
