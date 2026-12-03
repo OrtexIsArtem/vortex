@@ -67,9 +67,12 @@ struct NotchTests {
     await harness.pass(1)
     #expect(harness.pages.value == [.notifications])
 
-    // Allowed already: turning it on asks nothing.
-    $statuses.withLock { $0[.notifications] = .granted }
-    await store.send(.notificationsSwitched(true))
+    // Allowed already, now or from the next launch, as the row's switch shows: turning it on asks nothing.
+    for status in [PermissionStatus.granted, .grantedAfterRestart] {
+      $statuses.withLock { $0[.notifications] = status }
+      await store.send(.notificationsSwitched(false))
+      await store.send(.notificationsSwitched(true))
+    }
     await harness.pass(1)
     #expect(harness.pages.value == [.notifications])
     #expect(AirAlertsModule.permissionNeeds.map(\.isOptional) == [true])

@@ -470,7 +470,7 @@ struct AirAlertsFeature: Sendable {
 
       case let .notificationsSwitched(isOn):
         state.$settings.withLock { $0.notifies = isOn }
-        guard isOn, state.permissionStatuses[.notifications] != .granted else { return .none }
+        guard isOn, state.permissionStatuses[.notifications]?.isOn != true else { return .none }
         return .run { _ in await permissionPage.open(.notifications) }
 
       case let .tokenSaveTapped(text):

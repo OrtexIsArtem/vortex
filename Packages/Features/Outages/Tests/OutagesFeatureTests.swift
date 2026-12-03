@@ -107,7 +107,7 @@ struct OutagesFeatureTests {
   }
 
   /// The warnings are off at first; turning notifications on asks for them on the shell's page, as long as macOS hasn't
-  /// granted them.
+  /// granted them, now or from the next launch, as the row's switch shows.
   @Test
   func turningNotificationsOnAsksForThemOnlyWhenNotGranted() async {
     let harness = Harness()
@@ -115,10 +115,12 @@ struct OutagesFeatureTests {
     await harness.store.send(.notificationsToggled(true))
     #expect(harness.store.state.settings.notifies)
     #expect(harness.permissionPages.value == [.notifications])
-    await harness.store.send(.notificationsToggled(false))
     @Shared(.permissionStatuses) var statuses
-    $statuses.withLock { $0[.notifications] = .granted }
-    await harness.store.send(.notificationsToggled(true))
+    for status in [PermissionStatus.granted, .grantedAfterRestart] {
+      $statuses.withLock { $0[.notifications] = status }
+      await harness.store.send(.notificationsToggled(false))
+      await harness.store.send(.notificationsToggled(true))
+    }
     #expect(harness.permissionPages.value == [.notifications])
   }
 
