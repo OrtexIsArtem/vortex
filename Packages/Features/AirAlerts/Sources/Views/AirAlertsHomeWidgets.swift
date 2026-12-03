@@ -9,9 +9,7 @@ struct HromadaWidget: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text("Air Alerts", bundle: .module)
-        .font(.system(size: 12))
-        .foregroundStyle(VortexColor.secondaryText)
+      WidgetHeader(store: store)
       if let hromada = store.hromada, let status = store.hromadaStatus {
         HromadaStatusView(name: hromada.shownName, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
       } else {
@@ -32,17 +30,7 @@ struct MapWidget: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 6) {
-        Text("Air Alerts", bundle: .module)
-        Spacer(minLength: 0)
-        switch store.snapshot == nil ? .noData : store.reading {
-        case .live: EmptyView()
-        case .delayed: Text("Delayed", bundle: .module)
-        case .noData: Text("No data", bundle: .module)
-        }
-      }
-      .font(.system(size: 12))
-      .foregroundStyle(VortexColor.secondaryText)
+      WidgetHeader(store: store)
       HStack(alignment: .top, spacing: 16) {
         if let map = store.map {
           AlertMapView(
@@ -66,6 +54,58 @@ struct MapWidget: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .showsAlerts(store)
+  }
+}
+
+/// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live: "No data"
+/// before any, "Delayed" under 2 min old, then "Updated 5 min ago". Small's title fills its line, and a line more would
+/// push its status out: from 2 min on the age takes the title's place, and the status tells the rest. It ticks every
+/// second while the window is open.
+private struct WidgetHeader: View {
+  let store: StoreOf<AirAlertsFeature>
+  @Environment(\.homeWidgetSize) private var size
+  @Environment(\.isWindowOpen) private var isWindowOpen
+
+  var body: some View {
+    Group {
+      if isWindowOpen {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+          line(at: context.date)
+        }
+      } else {
+        line(at: store.now)
+      }
+    }
+    .font(.system(size: 12))
+    .foregroundStyle(VortexColor.secondaryText)
+  }
+
+  @ViewBuilder
+  private func line(at now: Date) -> some View {
+    let label = Freshness.label(store.reading, updatedAt: store.updatedAt, now: now)
+    if size == .small {
+      Group {
+        if case let .updated(age) = label {
+          Text("Updated \(age.ageText) ago", bundle: .module)
+        } else {
+          Text("Air Alerts", bundle: .module)
+        }
+      }
+      // «Оновлено 23 год тому» is a little wider than Small.
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+    } else {
+      HStack(spacing: 6) {
+        Text("Air Alerts", bundle: .module)
+        Spacer(minLength: 0)
+        switch label {
+        case nil: EmptyView()
+        case .delayed: Text("Delayed", bundle: .module)
+        case .noData: Text("No data", bundle: .module)
+        case let .updated(age): Text("Updated \(age.ageText) ago", bundle: .module)
+        }
+      }
+    }
   }
 }
 

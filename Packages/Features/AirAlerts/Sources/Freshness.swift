@@ -1,3 +1,5 @@
+import Foundation
+
 /// How fresh the alerts on screen are, measured on the Mac from the last good answer, never from the source's clock: by
 /// age only, so a failure never ends Live by itself, it just doesn't refresh the age. Times are on a monotonic timeline
 /// that keeps counting while the Mac sleeps (`elapsedTime`).
@@ -59,5 +61,29 @@ struct Freshness: Equatable, Sendable {
     case .delayed: return Self.delayedFor - (now - answeredAt + snapshotAge) + past
     case .noData: return nil
     }
+  }
+}
+
+extension Freshness {
+  /// What a Home widget says beside its title while the data isn't live.
+  enum Label: Equatable, Sendable {
+    /// Late, and under 2 min old.
+    case delayed
+    /// Never loaded.
+    case noData
+    /// 2 min old or older, whether Delayed or No data: "Updated 2 min ago".
+    case updated(ago: Duration)
+  }
+
+  /// From this age on, a widget says how old the data is rather than "Delayed" or "No data".
+  static let agedAfter = Duration.seconds(120)
+
+  /// The label at `now` for data taken at `updatedAt` (nil before any data): none while the data is live.
+  static func label(_ reading: Reading, updatedAt: Date?, now: Date) -> Label? {
+    guard let updatedAt else { return .noData }
+    if reading == .live { return nil }
+    let age = Duration.since(updatedAt, now: now)
+    if age >= agedAfter { return .updated(ago: age) }
+    return reading == .delayed ? .delayed : .noData
   }
 }

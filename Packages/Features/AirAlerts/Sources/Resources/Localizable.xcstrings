@@ -673,6 +673,17 @@
         }
       }
     },
+    "Updated %@ ago" : {
+      "comment" : "A Home widget's header once the alerts' data is 2 min old or older; %@ is how long ago, \"2 min\".",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновлено %@ тому"
+          }
+        }
+      }
+    },
     "Vortex couldn't read the token from the keychain." : {
       "localizations" : {
         "uk" : {

@@ -33,13 +33,13 @@
 - A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
 - Every map outlines each oblast, the coast and the border in a thin light line over the fills; the oblast over the hromada in white: Crimea with Sevastopol, Kyiv alone, Kyiv oblast with the Chornobyl zone, Kharkiv and Zaporizhzhia in theirs. None before a hromada is chosen.
 - City names, while their setting is on, on the tab's map and Full only: Kyiv, the other oblast centres, Simferopol and Sevastopol, each a dot and a name on the side the map file gives it, so none meet; drawn over every line, with a halo in the background's colour that keeps them readable over the fills.
-- The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last.
-- An empty list says "No alerts" only in Live; else "Delayed" or "No data".
+- The tab: the map; the hromada's status, level, duration and badges; the active alerts, newest first, those of a day last; an empty list says "No alerts" only in Live, else "Delayed" or "No data".
 - Always at the bottom: the source of the data shown (with none, the one asked) and how long ago it was taken, that this isn't an official warning system, the map's credit.
 - After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long, and that alerts.in.ua stands in while its data shows, can't (its token refused or unread), or would with a token, with "Add a token" for its field; or only "No internet", when its last request found no connection.
 - Before a hromada is chosen, "Choose your hromada"; the picker finds uk and en names, any case, any of ʼ ' ’, in uk order.
 - English names: the source's, or the official 2010 transliteration.
 - `airalerts.status`: the hromada's icon, name and status; Small stacked, without badges. `airalerts.map`: Wide adds the status, Full raions.
+- Both widgets head "Air Alerts", and right of it, while the data isn't live: "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; it ticks each second while the window is open, as the tab's bottom line does. Small has no room for both: from 2 min the age takes the title's place.
 
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run; No data adds "?".

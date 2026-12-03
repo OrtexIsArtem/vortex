@@ -5,6 +5,29 @@ import Testing
 
 /// Spec B's freshness, the safety rule: stale, failed or missing data never reads as "no alert".
 struct FreshnessTests {
+  /// A widget's header: nothing while the data is live, "Delayed" under 2 min old, then how long ago it was updated,
+  /// Delayed or No data alike; "No data" before any.
+  @Test
+  func widgetsSayHowOldTheDataIsFrom2Min() {
+    var freshness = Freshness()
+    freshness.answered(at: .seconds(1000))
+    let taken = Date(timeIntervalSince1970: 1_800_000_000)
+    func label(after seconds: Int) -> Freshness.Label? {
+      Freshness.label(
+        freshness.reading(at: .seconds(1000 + seconds)),
+        updatedAt: taken,
+        now: taken.addingTimeInterval(Double(seconds))
+      )
+    }
+    #expect(label(after: 0) == nil)
+    #expect(label(after: 60) == .delayed)
+    #expect(label(after: 119) == .delayed)
+    #expect(label(after: 120) == .updated(ago: .seconds(120)))
+    #expect(freshness.reading(at: .seconds(1600)) == .noData)
+    #expect(label(after: 600) == .updated(ago: .seconds(600)))
+    #expect(Freshness.label(Freshness().reading(at: .seconds(5)), updatedAt: nil, now: taken) == .noData)
+  }
+
   @Test
   func liveOnlyWithin30sAndSnapshotAgeWithin60s() {
     var freshness = Freshness()
