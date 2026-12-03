@@ -16,5 +16,6 @@ Bundled, and read once off the main thread at the start:
 - Known limit: a raion siren.pp.ua renumbers after the map was made reaches the hromada once the list is refreshed, but its shape reads unknown until `MapTools/` makes the map again.
 - `Resources/Map/ukraine.topojson`: 139 raion-level shapes of OCHA's COD-AB Ukraine v05 (CC BY 3.0 IGO), projected and simplified by `MapTools/generate-map.py`, and the 26 cities the map names, as points on the same grid, each with its Ukrainian name and the side its name goes; a test keeps it at or under 100 KB.
 - `Resources/Map/crosswalk.json`: the official region each shape stands for; tests check every official raion has one shape, and every shape a region.
+- Tests check every hromada and oblast is outlined in its own oblast, by that oblast's KATOTTH code, and each city the map names lies in its place's outline.
 - `Resources/Map/ATTRIBUTION.txt`: the map's credit, for the third-party notices.
 - `Resources/Catalog/`: placeholder media, a black second and a black still, until the real ones are recorded.

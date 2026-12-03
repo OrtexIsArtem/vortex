@@ -112,6 +112,92 @@ struct MapTests {
     #expect(map.oblast(of: "nowhere", in: tree).isEmpty)
   }
 
+  /// The official KATOTTH codes of the oblasts, by the names the official tree gives them: the first four characters of
+  /// their shapes' P-codes. Sevastopol, UA85, has no region in the tree: Crimea's outline takes it.
+  static let katotth: [String: String] = [
+    "Автономна Республіка Крим": "UA01", "Вінницька область": "UA05", "Волинська область": "UA07",
+    "Дніпропетровська область": "UA12", "Донецька область": "UA14", "Житомирська область": "UA18",
+    "Закарпатська область": "UA21", "Запорізька область": "UA23", "Івано-Франківська область": "UA26",
+    "Київська область": "UA32", "Кіровоградська область": "UA35", "Луганська область": "UA44",
+    "Львівська область": "UA46", "Миколаївська область": "UA48", "Одеська область": "UA51",
+    "Полтавська область": "UA53", "Рівненська область": "UA56", "Сумська область": "UA59",
+    "Тернопільська область": "UA61", "Харківська область": "UA63", "Херсонська область": "UA65",
+    "Хмельницька область": "UA68", "Черкаська область": "UA71", "Чернівецька область": "UA73",
+    "Чернігівська область": "UA74", "м. Київ": "UA80",
+  ]
+
+  /// Every hromada and every oblast of the official tree, the places the picker offers among them, is outlined in its
+  /// own oblast, the one the tree puts it in: all that oblast's shapes and no other, found by its name's KATOTTH code
+  /// rather than the crosswalk's region ids. Kharkiv and Zaporizhzhia, which the tree keeps at the top, are in the
+  /// oblasts their names give.
+  @Test
+  func everyHromadaAndOblastIsOutlinedInItsOwnOblast() throws {
+    let (map, tree) = (Fixture.map, Fixture.regions)
+    let cities: [RegionID: String] = ["1293": "Харківська область", "564": "Запорізька область"]
+    let places = tree.regions.values.filter { $0.kind != .raion }
+    #expect(places.count == 1_455 + 28)
+    #expect(Set(tree.localities.map(\.id)).isSubset(of: places.map(\.id)))
+    for place in places {
+      let top = try #require(tree.lineage(of: place.id).last)
+      let oblast = try #require(cities[top] ?? tree.regions[top]?.name)
+      let code = try #require(Self.katotth[oblast], "\(oblast)")
+      let codes = code == "UA01" ? ["UA01", "UA85"] : [code]
+      let shapes = Set(map.shapes.map(\.id).filter { codes.contains(String($0.prefix(4))) })
+      #expect(!shapes.isEmpty && map.oblast(of: place.id, in: tree) == shapes, "\(place.id) \(place.name)")
+    }
+  }
+
+  /// Each city the map names lies in one shape, in the outline of the place it is the centre of: COD-AB's dots against
+  /// the official tree's names, so the shapes are where their P-codes say. Kyiv lies in its own shape, Kharkiv and
+  /// Zaporizhzhia in those their entries name, Sevastopol in its own, which Crimea's alerts cover; the cities without a
+  /// place of their name, in their oblasts.
+  @Test
+  func everyCityLiesInTheOutlineOfItsPlace() throws {
+    let (map, tree) = (Fixture.map, Fixture.regions)
+    var shapeOf: [String: String] = [:]
+    for capital in map.capitals {
+      let holders = map.shapes.filter { $0.path.contains(capital.point) }.map(\.id)
+      try #require(holders.count == 1, "\(capital.name): \(holders)")
+      shapeOf[capital.name] = holders[0]
+    }
+    #expect(shapeOf["Київ"] == "UA8000" && shapeOf["Севастополь"] == "UA8500")
+    #expect(map.cities["1293"] == shapeOf["Харків"] && map.cities["564"] == shapeOf["Запоріжжя"])
+    #expect(map.shapes.first { $0.id == "UA8500" }?.region == "9999")
+
+    var places: [(city: String, place: RegionID)] = [
+      ("Сімферополь", "9999"), ("Севастополь", "9999"), ("Донецьк", "28"), ("Луганськ", "16"),
+    ]
+    for capital in map.capitals {
+      let name = "м. \(capital.name)"
+      for place in tree.localities where place.name == name || place.name.hasPrefix("\(name) та ") {
+        places.append((capital.name, place.id))
+      }
+    }
+    #expect(places.count == 26)
+    #expect(Set(places.map(\.city)) == Set(map.capitals.map(\.name)))
+    for (city, place) in places {
+      let shape = try #require(shapeOf[city])
+      #expect(map.oblast(of: place, in: tree).contains(shape), "\(city) in \(place)")
+    }
+  }
+
+  /// The owner chose «Київська територіальна громада» and saw Chernihiv oblast outlined. The tree has no place of that
+  /// name, and the picker finds none for «Київська». Kyiv is «м. Київ», outlined alone. «Киїнська територіальна
+  /// громада», a letter away and the first the picker lists for «Киї», is in Chernihiv raion: Chernihiv oblast is its
+  /// outline, as the white line showed.
+  @Test
+  func kyivIsOutlinedAloneAndKyinkaInChernihivOblast() {
+    let (map, tree) = (Fixture.map, Fixture.regions)
+    #expect(tree.localities(matching: "Київська").isEmpty)
+    #expect(tree.localities(matching: "Киї").map(\.id) == ["1578", "31"])
+    #expect(tree.regions["31"]?.name == "м. Київ")
+    #expect(map.oblast(of: "31", in: tree) == ["UA8000"])
+
+    let kyinka = tree.lineage(of: "1578").compactMap { tree.regions[$0]?.name }
+    #expect(kyinka == ["Киїнська територіальна громада", "Чернігівський район", "Чернігівська область"])
+    #expect(map.oblast(of: "1578", in: tree) == Set(map.shapes.map(\.id).filter { $0.hasPrefix("UA74") }))
+  }
+
   @Test
   func hromadaAlertHatchesItsRaion() {
     let since = Fixture.date("2026-12-02T10:00:00Z")
