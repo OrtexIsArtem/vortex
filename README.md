@@ -111,6 +111,10 @@ For daily use, prefer `make install` over a Run in Xcode: a debug session ends w
 Add **Keys** first: check it during setup, or add it later in **Features**. During setup, press **Connect** on the Claude Code page. Later, open **Keys**, press **Copy**, and run the command once in Terminal. Claude Code then lists your keys by name and can use them in commands.
 
 ## License
-[GPLv3](LICENSE). Release downloads include the licenses of the open-source packages Vortex uses, and the credits of the data a feature bundles.
+Copyright © 2026 Artem Pronenko.
+
+Vortex is free software under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). You may use, study, change and share it. If you share it, changed or not, share its source code too, under the same license. It comes with no warranty. Vortex 0.2.1 and earlier were released under the MIT license.
+
+Release downloads include the licenses of the open-source packages Vortex uses, and the credits of the data a feature bundles.
 
 Air Alerts' map is based on "Ukraine – Subnational Administrative Boundaries" (COD-AB) by the State Scientific Production Enterprise "Kartographia" and OCHA Ukraine, published by OCHA on the [Humanitarian Data Exchange](https://data.humdata.org/dataset/cod-ab-ukr) under [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). It is simplified and reprojected for Vortex; no endorsement by OCHA or the United Nations is implied.

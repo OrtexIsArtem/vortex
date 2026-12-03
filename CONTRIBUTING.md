@@ -217,6 +217,10 @@ Add a line about the widget to two of the feature's docs:
 - Keep commits small, with clear English messages.
 - Before you open a pull request, run `make check` and `make test`. CI runs both on pushes to `main` and on every pull request, and also builds the release configuration.
 - If your change touches a screen, add a QA snapshot or a screenshot.
+- By opening a pull request, you agree that:
+  - your contribution is licensed under GPL-3.0-only, like the rest of Vortex;
+  - you also give Artem Pronenko a permanent, irrevocable right to use it and to license it on other terms, commercial ones included;
+  - you wrote it yourself, or you have the right to contribute it.
 
 ## Releasing
 1. Bump `MARKETING_VERSION` in `project.yml`, run `make project`, commit, and push `main`, so the commit goes through CI.
