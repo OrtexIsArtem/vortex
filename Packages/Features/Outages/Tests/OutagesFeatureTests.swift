@@ -210,22 +210,6 @@ struct OutagesFeatureTests {
     #expect(stale.spiralCentre == .couldNotUpdate)
   }
 
-  /// Beside the snail, today's hours on, off and possibly off: the yellow counts as on while possible outages are
-  /// hidden, unknown half-hours aren't counted, and without today's schedule there are none.
-  @Test
-  func todaysHoursByState() throws {
-    let today = KyivDay(recorded)
-    // POE's 5.1 on 3 December, its last half-hour unknown.
-    let slots = [SlotState](pattern: "XX~...........XXXXX~......XXXXXXX~....XXXXXX~..?")
-    let poltava = try state(days: [ScheduleDay(today, .published, slots: slots)])
-    #expect(poltava.todayHours == [.on: 11.5, .off: 10, .maybe: 2])
-    poltava.$settings.withLock { $0.showsPossibleOutages = false }
-    #expect(poltava.todayHours == [.on: 13.5, .off: 10])
-    #expect(try state(days: [ScheduleDay(today, .noOutages)]).todayHours == [.on: 24])
-    #expect(try state(days: [ScheduleDay(today, .waiting)]).todayHours == nil)
-    #expect(try state(days: nil).todayHours == nil)
-  }
-
   /// Poltava's `queue`, at 12:20 on 2 December, with a schedule of `days`, on settings of its own.
   func state(queue: String? = "5.1", days: [ScheduleDay]?) throws -> OutagesFeature.State {
     var settings = OutagesSettings()

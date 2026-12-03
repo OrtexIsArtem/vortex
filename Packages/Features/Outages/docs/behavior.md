@@ -29,7 +29,7 @@
   rejects the answer. Svitlobot per hour: 0 on, 1 off, 2 off then on, 3 on then off.
 - The notice, on its own day only, is the source's words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today with
   its note; when POE's regimes fail, its table shows without one. It means emergency outages if POE's, or if a clause
-  of `attention` names екстрені/аварійні відключення or ГАВ, not called off. Tab and widgets say so; Small drops Next for it.
+  of `attention` names екстрені/аварійні відключення or ГАВ, not called off. Tab says so, widgets in red; Small drops Next.
 - Yellow counts as on in every "when"; yellow by a change adds a possible time at its far end: on 16:30, possibly 17:00.
 
 ## The tab and Home
@@ -46,7 +46,7 @@
 - An on period notes its yellow: "possibly from 17:00", "possibly until 12:30", both, or "possible outage 14:00–14:30".
 - Home's "Spiral", 2×1: today only, 00:00 at the top inside, clockwise and outwards to 24:00; passed halves dimmed.
   A hand crosses the turn that holds now, blinking each second while the window is open, steady with Reduce Motion.
-  Inside, the queue and the header's countdown, else the state or why not; beside, today's hours by state; no queue, "Now".
+  Inside, the queue and the header's countdown, else the state or why not; beside, Now over Next as in "Now"; no queue, "Now".
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.

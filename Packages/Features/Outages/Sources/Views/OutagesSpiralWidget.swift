@@ -5,7 +5,7 @@ import VortexPlatform
 
 /// "Spiral" on Home, 2×1: today, never tomorrow, as a snail from 00:00 at the top inside, clockwise and outwards to
 /// 24:00 at the top outside, with a hand on the turn that holds now and the time to the next change in its middle;
-/// beside it the day's hours on, off and possibly off. Without a queue, what "Now" says.
+/// beside it the current period and the next, as "Now" shows them. Without a queue, what "Now" says.
 struct OutagesSpiralWidget: View {
   let store: StoreOf<OutagesFeature>
 
@@ -13,11 +13,17 @@ struct OutagesSpiralWidget: View {
     if store.queue == nil || store.goneQueue != nil {
       OutagesHomeWidget(store: store)
     } else {
-      HStack(spacing: 14) {
+      HStack(spacing: 12) {
         Snail(store: store)
-        Totals(store: store)
-          .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 8) {
+          CurrentAndNext(store: store, isCompact: true)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
+      // The snail stays put: a column taller than it, with every line it can have, spills evenly into the card's
+      // margins.
+      .frame(height: Spiral.standard.side)
       .accessibilityElement(children: .combine)
     }
   }
@@ -120,52 +126,5 @@ extension View {
   fileprivate func baseline(_ y: CGFloat) -> some View {
     alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] }
       .offset(y: y)
-  }
-}
-
-/// Beside the snail: the day, today's hours on, off and possibly off, and under them whether emergency outages are on.
-private struct Totals: View {
-  let store: StoreOf<OutagesFeature>
-  @Environment(\.locale) private var locale
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      Text(verbatim: KyivDay(store.now).name(in: locale))
-        .font(.system(size: 11.5))
-        .foregroundStyle(VortexColor.secondaryText)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 2)
-      if let hours = store.state.todayHours {
-        // While possible outages are hidden, the yellow counts as on: two rows.
-        ForEach(store.settings.showsPossibleOutages ? [SlotState.on, .off, .maybe] : [.on, .off], id: \.self) { state in
-          let number = (hours[state] ?? 0).formatted(.number.precision(.fractionLength(0...1)).locale(locale))
-          let total = Text("\(number) h", bundle: .module)
-          HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Circle()
-              .fill(state.color)
-              .frame(width: 8, height: 8)
-              .offset(y: -1)
-            total
-          }
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(state.label + Text(verbatim: ", ") + total)
-        }
-      }
-      if emergencyOutages {
-        Text("Emergency outages are on", bundle: .module)
-          .font(.system(size: 11))
-          .foregroundStyle(VortexColor.secondaryText)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, 4)
-      }
-    }
-    .font(.system(size: 12).monospacedDigit())
-    .foregroundStyle(VortexColor.primaryText)
-  }
-
-  /// Emergency outages are on today, by the source's notice or instead of the schedule.
-  private var emergencyOutages: Bool {
-    let today = KyivDay(store.now)
-    return store.schedule?.notice(on: today)?.isEmergency == true || store.state.headline(today) == .emergency
   }
 }

@@ -130,14 +130,6 @@ struct OutagesFeature: Sendable {
       }
     }
 
-    /// Today's hours by state, as the snail totals them: the yellow as on while possible outages are hidden, unknown
-    /// half-hours left out. Nil without today's schedule.
-    var todayHours: [SlotState: Double]? {
-      let today = KyivDay(now)
-      guard headline(today) == .schedule, let slots = schedule?.day(today)?.slots else { return nil }
-      return slots.map(shown).filter { $0 != .unknown }.reduce(into: [:]) { hours, slot in hours[slot, default: 0] += 0.5 }
-    }
-
     /// A half-hour as the grid draws it: the yellow as on while possible outages are hidden.
     func shown(_ slot: SlotState) -> SlotState {
       slot == .maybe && !settings.showsPossibleOutages ? .on : slot

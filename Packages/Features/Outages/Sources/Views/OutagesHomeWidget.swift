@@ -23,16 +23,7 @@ struct OutagesHomeWidget: View {
       } else if store.queue == nil {
         prompt(Text("Choose your queue in Power Outages.", bundle: .module))
       } else {
-        switch store.state.headline(KyivDay(store.now)) {
-        case .schedule, .noSchedule:
-          currentAndNext
-        case .emergency:
-          status(Text("Emergency outages instead of the schedule", bundle: .module), VortexColor.primaryText)
-        case .updating:
-          status(Text("Updating…", bundle: .module), VortexColor.secondaryText)
-        case .couldNotUpdate:
-          status(Text("Couldn't update", bundle: .module), VortexColor.secondaryText)
-        }
+        CurrentAndNext(store: store)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -71,67 +62,6 @@ struct OutagesHomeWidget: View {
     }
   }
 
-  /// The source says emergency outages are on today, so the schedule may not hold: a line says so, on Small in Next's
-  /// place, as there's no room for both, on Medium and Wide under the periods.
-  private var emergencyOutages: Bool {
-    store.schedule?.notice(on: KyivDay(store.now))?.isEmergency == true
-  }
-
-  /// The current period and the next, each with the yellow in it while possible outages show, and on Wide the next 12
-  /// hours.
-  @ViewBuilder
-  private var currentAndNext: some View {
-    let periods = store.schedule?.periods(from: store.now) ?? []
-    let (current, next) = (periods.first, periods.dropFirst().first)
-    // Outside Kyiv time, the times say they're Kyiv's on a line above them: Small's header has room only for the
-    // countdown, and the queue and the countdown fill Medium's.
-    let kyivTime = store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module)
-    if size == .small {
-      PeriodView(title: kyivTime, period: current, note: note(current), now: store.now, large: true)
-      // At the bottom, with no spacing over the room between.
-      Group {
-        if emergencyOutages {
-          EmergencyLine()
-        } else {
-          PeriodView(title: Text("Next", bundle: .module), period: next, note: note(next), now: store.now, large: false)
-        }
-      }
-      .frame(maxHeight: .infinity, alignment: .bottomLeading)
-    } else {
-      if let kyivTime {
-        kyivTime
-          .font(.system(size: 11))
-          .foregroundStyle(VortexColor.tertiaryText)
-      }
-      HStack(alignment: .top, spacing: 16) {
-        PeriodView(title: Text("Now", bundle: .module), period: current, note: note(current), now: store.now, large: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        PeriodView(title: Text("Next", bundle: .module), period: next, note: note(next), now: store.now, large: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      if emergencyOutages {
-        EmergencyLine()
-      }
-      if size == .wide, let schedule = store.schedule {
-        HourStrip(now: store.now) { store.state.shown(schedule.state(at: $0)) }
-          .frame(maxHeight: .infinity, alignment: .bottom)
-      }
-    }
-  }
-
-  /// The yellow in `period`, while possible outages show.
-  private func note(_ period: Period?) -> Text? {
-    store.settings.showsPossibleOutages ? period?.possibleOutageNote(seenAt: store.now) : nil
-  }
-
-  /// Why there are no periods to show, in the tab's words, as large as the current period.
-  private func status(_ text: Text, _ color: Color) -> some View {
-    text
-      .font(.system(size: 15, weight: .medium))
-      .foregroundStyle(color)
-      .fixedSize(horizontal: false, vertical: true)
-  }
-
   /// What the person has to choose first.
   private func prompt(_ text: Text) -> some View {
     text
@@ -140,45 +70,160 @@ struct OutagesHomeWidget: View {
   }
 }
 
+/// The current period and the next, each with the yellow in it while possible outages show, or why there are none, in
+/// the tab's words: under "Now"'s header, on Small one over the other, on Medium and Wide side by side, Wide with the
+/// next 12 hours under them; beside the snail, one over the other in smaller type.
+struct CurrentAndNext: View {
+  let store: StoreOf<OutagesFeature>
+  /// Beside the snail: Now over Next, in smaller type.
+  var isCompact = false
+  @Environment(\.homeWidgetSize) private var widgetSize
+
+  var body: some View {
+    switch store.state.headline(KyivDay(store.now)) {
+    case .schedule, .noSchedule:
+      periods
+    case .emergency:
+      status(Text("Emergency outages instead of the schedule", bundle: .module), VortexColor.primaryText)
+    case .updating:
+      status(Text("Updating…", bundle: .module), VortexColor.secondaryText)
+    case .couldNotUpdate:
+      status(Text("Couldn't update", bundle: .module), VortexColor.secondaryText)
+    }
+  }
+
+  @ViewBuilder
+  private var periods: some View {
+    let ahead = store.schedule?.periods(from: store.now) ?? []
+    let (current, next) = (ahead.first, ahead.dropFirst().first)
+    // Outside Kyiv time, the times say they're Kyiv's: on Small in the current period's title, as its header has room
+    // only for the countdown; elsewhere on a line above them, as the queue and the countdown fill Medium's.
+    let kyivTime = store.readsKyivTime ? nil : Text("Kyiv time", bundle: .module)
+    if widgetSize == .small {
+      periodView(kyivTime, current, .large)
+      // At the bottom, with no spacing over the room between; the emergency line in its place, as there's no room for
+      // both.
+      Group {
+        if emergencyOutages {
+          emergencyLine
+        } else {
+          periodView(Text("Next", bundle: .module), next, .small)
+        }
+      }
+      .frame(maxHeight: .infinity, alignment: .bottomLeading)
+    } else {
+      if let kyivTime {
+        kyivTime
+          .font(.system(size: isCompact ? 10 : 11))
+          .foregroundStyle(VortexColor.tertiaryText)
+      }
+      let layout = isCompact
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+      layout {
+        periodView(Text("Now", bundle: .module), current, isCompact ? .compact : .large)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        periodView(Text("Next", bundle: .module), next, isCompact ? .compact : .large)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if emergencyOutages {
+        emergencyLine
+      }
+      if widgetSize == .wide, let schedule = store.schedule {
+        HourStrip(now: store.now) { store.state.shown(schedule.state(at: $0)) }
+          .frame(maxHeight: .infinity, alignment: .bottom)
+      }
+    }
+  }
+
+  /// `period` under `title`, with the yellow in it while possible outages show.
+  private func periodView(_ title: Text?, _ period: Period?, _ size: PeriodView.Size) -> PeriodView {
+    let note = store.settings.showsPossibleOutages ? period?.possibleOutageNote(seenAt: store.now) : nil
+    return PeriodView(title: title, period: period, note: note, now: store.now, size: size)
+  }
+
+  /// The source says emergency outages are on today, so the schedule may not hold.
+  private var emergencyOutages: Bool {
+    store.schedule?.notice(on: KyivDay(store.now))?.isEmergency == true
+  }
+
+  /// "Emergency outages are on", as the source says, in red to catch the eye. Two lines on Small and beside the snail.
+  private var emergencyLine: some View {
+    Text("Emergency outages are on", bundle: .module)
+      .font(isCompact ? .system(size: 10) : .system(size: 12, weight: .medium))
+      .foregroundStyle(Color(nsColor: .systemRed))
+      .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// Why there are no periods to show, in the tab's words, as large as a period's state.
+  private func status(_ text: Text, _ color: Color) -> some View {
+    text
+      .font(.system(size: isCompact ? 13 : 15, weight: .medium))
+      .foregroundStyle(color)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
 /// A period: its state by colour and name, its times, an end on the next day named, and the note on the yellow in it.
 /// Without one, the schedule doesn't say.
 private struct PeriodView: View {
+  /// How large it's drawn where it shows: Medium's and Wide's columns and Small's current period; Small's Next, under
+  /// it; the snail's column, so narrow that the note wraps rather than shrinks.
+  struct Size {
+    var title: CGFloat = 11
+    var dot: CGFloat
+    var state: Font
+    var times: CGFloat
+    var note: CGFloat = 11
+    var noteDot: CGFloat = 6
+    /// One line, shrunk to fit, or as many as it takes.
+    var noteLines: Int? = 1
+    var spacing: CGFloat = 3
+
+    static let large = Size(dot: 9, state: .system(size: 15, weight: .medium), times: 12)
+    static let small = Size(dot: 7, state: .system(size: 12), times: 11)
+    static let compact = Size(
+      title: 10, dot: 7, state: .system(size: 13, weight: .medium), times: 11, note: 10, noteDot: 5, noteLines: nil,
+      spacing: 1.5
+    )
+  }
+
   let title: Text?
   let period: Period?
   let note: Text?
   let now: Date
-  let large: Bool
+  let size: Size
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 3) {
+    VStack(alignment: .leading, spacing: size.spacing) {
       if let title {
         title
-          .font(.system(size: 11))
+          .font(.system(size: size.title))
           .foregroundStyle(VortexColor.tertiaryText)
       }
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         Circle()
           .fill((period?.state ?? .unknown).color)
-          .frame(width: large ? 9 : 7, height: large ? 9 : 7)
+          .frame(width: size.dot, height: size.dot)
         (period?.state ?? .unknown).label
-          .font(.system(size: large ? 15 : 12, weight: large ? .medium : .regular))
+          .font(size.state)
           .lineLimit(1)
           .minimumScaleFactor(0.8)
       }
       if let period, period.state != .unknown {
         Text(verbatim: "\(period.start.kyivClock())–\(period.end.kyivEnd(seenAt: now))")
-          .font(.system(size: large ? 12 : 11).monospacedDigit())
+          .font(.system(size: size.times).monospacedDigit())
           .foregroundStyle(VortexColor.secondaryText)
       }
       if let note {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
           Circle()
             .fill(SlotState.maybe.color)
-            .frame(width: 6, height: 6)
+            .frame(width: size.noteDot, height: size.noteDot)
           note
-            .font(.system(size: 11).monospacedDigit())
+            .font(.system(size: size.note).monospacedDigit())
             .foregroundStyle(VortexColor.secondaryText)
-            .lineLimit(1)
+            .lineLimit(size.noteLines)
             .minimumScaleFactor(0.8)
         }
         .padding(.top, 2)
@@ -186,20 +231,6 @@ private struct PeriodView: View {
     }
     // Its full height, never scaled down to share it with Wide's hours or the room over Small's Next.
     .fixedSize(horizontal: false, vertical: true)
-  }
-}
-
-/// "Emergency outages are on", as the source says: the queue's schedule may not hold. Two lines on Small.
-private struct EmergencyLine: View {
-  var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 5) {
-      Image(systemName: "exclamationmark.triangle")
-        .font(.system(size: 10.5, weight: .semibold))
-      Text("Emergency outages are on", bundle: .module)
-        .font(.system(size: 12, weight: .medium))
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    .foregroundStyle(VortexColor.primaryText)
   }
 }
 
