@@ -242,11 +242,3 @@ private struct ShowsAlerts: ViewModifier {
     }
   }
 }
-
-extension [Text] {
-  /// The texts one after another, `separator` between them.
-  func joined(separator: Text) -> Text {
-    guard let first else { return Text(verbatim: "") }
-    return dropFirst().reduce(first) { $0 + separator + $1 }
-  }
-}

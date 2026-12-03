@@ -1,6 +1,4 @@
-import ComposableArchitecture
 import Foundation
-import VortexCore
 import VortexPlatform
 
 /// When the sources are asked, as the letters to their authors promised, and what their answers say about time.
@@ -47,35 +45,4 @@ enum Outcome: Equatable, Sendable {
 struct Answer: Equatable, Sendable {
   var validator: String?
   var snapshot: Snapshot
-}
-
-/// When the region list was last checked, and its ETag, so the source can say a week later that it still holds.
-struct RegionsCheck: Codable, Equatable, Sendable {
-  var etag: String?
-  var checkedAt: Date
-}
-
-extension SharedKey where Self == FileStorageKey<RegionsCheck?>.Default {
-  /// DataFolder/AirAlerts/regions-check.json, next to the region list it speaks for.
-  static var airAlertsRegionsCheck: Self {
-    Self[.fileStorage(DataFolder.url.appending(path: "AirAlerts/regions-check.json")), default: nil]
-  }
-}
-
-extension DependencyValues {
-  /// Time on a clock that keeps counting while the Mac sleeps, from a start of its own: what `Freshness` and
-  /// `SourceSwitch` measure. Live, the continuous clock; a test gives its test clock's.
-  var elapsedTime: @Sendable () -> Duration {
-    get { self[ElapsedTimeKey.self] }
-    set { self[ElapsedTimeKey.self] = newValue }
-  }
-}
-
-private enum ElapsedTimeKey: DependencyKey {
-  static let liveValue: @Sendable () -> Duration = {
-    let start = ContinuousClock.now
-    return { start.duration(to: .now) }
-  }()
-
-  static let testValue: @Sendable () -> Duration = unimplemented("elapsedTime", placeholder: .zero)
 }

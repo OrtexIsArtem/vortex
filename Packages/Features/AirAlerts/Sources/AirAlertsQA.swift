@@ -12,10 +12,10 @@
     /// - `notch=on|off` and `notify=on|off` flip the switches; `force=on|off` the debug switch "Use alerts.in.ua";
     /// - `token=<value>` saves an alerts.in.ua token, as the settings' field does; `token=` with nothing removes it;
     /// - `press=turnOn|restart` presses the Notifications row in the settings.
-    /// The state section `airalerts` has the source in use, the freshness, the hromada's status, the request count, the
-    /// token's state and whether anything shows the alerts. The windows `airalerts` (the tab) and `airalerts-settings`
-    /// draw them, off every display, as a closed window does: kept for the next snapshot, they never count as on
-    /// screen.
+    /// The state section `airalerts` has the source in use, the freshness, the hromada's status, the token's state and
+    /// whether anything shows the alerts; the requests are in the system events log. The windows `airalerts` (the tab)
+    /// and `airalerts-settings` draw them, off every display, as a closed window does: kept for the next snapshot, they
+    /// never count as on screen.
     static func registerQACommands() {
       guard QA.isActive, !isRegistered else { return }
       isRegistered = true
@@ -73,7 +73,6 @@
       /// The tab says so 30 s on, adding `outage`: fallbackServes, fallbackUnavailable, addToken or alone.
       var silentSince: Double?
       var outage: String
-      var requests: Int
       /// none, saved, unreadable or refused; never the token itself.
       var token: String
       var forcesFallback: Bool
@@ -94,7 +93,6 @@
         updatedAt = state.updatedAt.map(QA.time(of:))
         silentSince = state.primaryIsSilent ? state.primaryHeardAt.map(QA.time(of:)) : nil
         outage = "\(state.outage)"
-        requests = state.requests
         token = state.tokenProblem.map { "\($0)" } ?? (state.token == nil ? "none" : "saved")
         forcesFallback = state.forcesFallback
         showsInNotch = state.settings.showsInNotch

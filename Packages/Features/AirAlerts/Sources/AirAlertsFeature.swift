@@ -119,8 +119,6 @@ struct AirAlertsFeature: Sendable {
     /// The source changed since the last answer shown: the next one only adds to what is seen, and weighs presence
     /// alone.
     var switchedSource = false
-    /// Requests sent since the start, for QA.
-    var requests = 0
     /// When the region list was last asked for, on `elapsedTime`: an alert on an unknown region asks at most hourly.
     var regionsAskedAt: Duration?
     /// The notch: an alarm for each start over the hromada, in its level's colour, a green flash for each end. The
@@ -352,7 +350,6 @@ struct AirAlertsFeature: Sendable {
       case .pollPrimary:
         guard state.isRunning else { return .none }
         guard state.isShown else { return whenShown(.pollPrimary, &state) }
-        state.requests += 1
         let headers = state.primary?.validator.map { ["If-None-Match": $0] } ?? [:]
         return fetch(InternetRequest(url: Self.alertsURL, headers: headers, maxBytes: 1_000_000), id: .primary) {
           .primaryAnswered($0)
@@ -365,7 +362,6 @@ struct AirAlertsFeature: Sendable {
       case .pollFallback:
         guard state.isRunning, state.source == .fallback, let token = state.token else { return .none }
         guard state.isShown else { return whenShown(.pollFallback, &state) }
-        state.requests += 1
         var headers = ["Authorization": "Bearer \(token)"]
         headers["If-Modified-Since"] = state.fallback?.validator
         return fetch(InternetRequest(url: Self.fallbackURL, headers: headers, maxBytes: 1_000_000), id: .fallback) {
@@ -380,7 +376,6 @@ struct AirAlertsFeature: Sendable {
         guard state.isRunning, state.source == .primary, state.hasUsableToken, let token = state.token
         else { return .none }
         guard state.isShown else { return whenShown(.checkToken, &state) }
-        state.requests += 1
         let request = InternetRequest(url: Self.tokenCheckURL, headers: ["Authorization": "Bearer \(token)"], maxBytes: 10_000)
         return fetch(request, id: .tokenCheck) { .tokenChecked($0) }
 
@@ -402,7 +397,6 @@ struct AirAlertsFeature: Sendable {
       case .refreshRegions:
         guard state.isRunning else { return .none }
         guard state.isShown else { return whenShown(.refreshRegions, &state) }
-        state.requests += 1
         state.regionsAskedAt = elapsedTime()
         let headers = state.regionsCheck?.etag.map { ["If-None-Match": $0] } ?? [:]
         return fetch(InternetRequest(url: Self.regionsURL, headers: headers, maxBytes: 2_000_000), id: .regions) {
@@ -887,6 +881,24 @@ struct AirAlertsFeature: Sendable {
     }
     .cancellable(id: CancelID.minute, cancelInFlight: true)
   }
+}
+
+extension DependencyValues {
+  /// Time on a clock that keeps counting while the Mac sleeps, from a start of its own: what `Freshness` and
+  /// `SourceSwitch` measure. Live, the continuous clock; a test gives its test clock's.
+  var elapsedTime: @Sendable () -> Duration {
+    get { self[ElapsedTimeKey.self] }
+    set { self[ElapsedTimeKey.self] = newValue }
+  }
+}
+
+private enum ElapsedTimeKey: DependencyKey {
+  static let liveValue: @Sendable () -> Duration = {
+    let start = ContinuousClock.now
+    return { start.duration(to: .now) }
+  }()
+
+  static let testValue: @Sendable () -> Duration = unimplemented("elapsedTime", placeholder: .zero)
 }
 
 private let logger = Logger(subsystem: "io.github.ortexisartem.vortex", category: "airalerts")

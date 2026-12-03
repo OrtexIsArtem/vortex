@@ -84,8 +84,8 @@ struct HromadaStatusView: View {
         status.detail(reading: reading, now: now)?
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.secondaryText)
-        if !status.others.isEmpty {
-          status.others.map(\.label).joined(separator: Text(verbatim: " · "))
+        if let first = status.others.first {
+          status.others.dropFirst().reduce(first.label) { $0 + Text(verbatim: " · ") + $1.label }
             .font(.system(size: 11))
             .foregroundStyle(VortexColor.tertiaryText)
         }

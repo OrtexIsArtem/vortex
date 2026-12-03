@@ -31,3 +31,16 @@ extension SharedKey where Self == FileStorageKey<AirAlertsSettings>.Default {
     Self[.fileStorage(DataFolder.url.appending(path: "airalerts.json")), default: AirAlertsSettings()]
   }
 }
+
+/// When the region list was last checked, and its ETag, so the source can say a week later that it still holds.
+struct RegionsCheck: Codable, Equatable, Sendable {
+  var etag: String?
+  var checkedAt: Date
+}
+
+extension SharedKey where Self == FileStorageKey<RegionsCheck?>.Default {
+  /// DataFolder/AirAlerts/regions-check.json, next to the region list it speaks for.
+  static var airAlertsRegionsCheck: Self {
+    Self[.fileStorage(DataFolder.url.appending(path: "AirAlerts/regions-check.json")), default: nil]
+  }
+}
