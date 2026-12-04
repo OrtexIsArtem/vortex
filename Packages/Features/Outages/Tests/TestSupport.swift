@@ -69,6 +69,7 @@ final class Harness {
         return data
       }
       $0.fileClient.write = { data, url in files.withValue { $0[url] = data } }
+      $0.fileClient.remove = { url in files.withValue { $0[url] = nil } }
       $0.fileClient.open = { url in opened.withValue { $0.append(url) } }
       $0.notificationClient.post = { id, title, body, _ in posted.withValue { $0.append("\(id): \(title), \(body)") } }
       $0.permissionPage.open = { permission in permissionPages.withValue { $0.append(permission) } }

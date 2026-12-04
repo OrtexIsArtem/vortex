@@ -287,7 +287,7 @@ struct OutagesFeature: Sendable {
           $0.operatorID = region.operators.first?.id
           $0.queue = nil
         }
-        return queueChanged(&state)
+        return operatorChanged(&state)
 
       case let .operatorChosen(id):
         guard id != state.settings.operatorID, state.region?.operators.contains(where: { $0.id == id }) == true else {
@@ -297,7 +297,7 @@ struct OutagesFeature: Sendable {
           $0.operatorID = id
           $0.queue = nil
         }
-        return queueChanged(&state)
+        return operatorChanged(&state)
 
       case let .queueChosen(queue):
         guard queue != state.settings.queue, state.chosenOperator?.queues.queues.contains(queue) == true else { return .none }
@@ -390,6 +390,18 @@ struct OutagesFeature: Sendable {
         return .none
       }
     }
+  }
+
+  /// A new region or operator: the saved answers of every source it doesn't ask go, as no round would read or replace
+  /// them again; then as for a new queue.
+  private func operatorChanged(_ state: inout State) -> Effect<Action> {
+    let unasked = Set(Region.all.flatMap(\.operators).flatMap(\.sources)).subtracting(state.chosenOperator?.sources ?? [])
+    return .merge(
+      .run { _ in
+        for source in unasked { await files.remove(source.savedFile) }
+      },
+      queueChanged(&state)
+    )
   }
 
   /// A new region, operator or queue: what was shown belonged to the old one.

@@ -5,7 +5,7 @@ next change; a round every 15 minutes reads it from the region's sources, and th
 
 | File | What it covers |
 | --- | --- |
-| behavior.md | rounds, the tab, the widgets, the warnings, when an answer is shown, and QA's recipes |
+| behavior.md | rounds, the tab, the widgets, the warnings, and when an answer is shown |
 | settings.md | the region, operator and queue, and the two warnings |
 | data.md | what is stored |
 | contracts.md | what the feature gives and takes, and its 18 regions' sources |

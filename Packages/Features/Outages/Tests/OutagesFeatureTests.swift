@@ -12,6 +12,8 @@ struct OutagesFeatureTests {
   func choosingARegionTakesItsFirstOperatorAndAsksForTheQueue() async {
     let store = TestStore(initialState: OutagesFeature.State()) {
       OutagesFeature()
+    } withDependencies: {
+      $0.fileClient.remove = { _ in }
     }
 
     await store.send(.regionChosen("dnipropetrovsk")) {
@@ -40,6 +42,8 @@ struct OutagesFeatureTests {
   func onlyTheOperatorsOwnQueuesAndTheRegionsOperatorsAreTaken() async {
     let store = TestStore(initialState: OutagesFeature.State()) {
       OutagesFeature()
+    } withDependencies: {
+      $0.fileClient.remove = { _ in }
     }
     await store.send(.regionChosen("kyiv")) {
       $0.$settings.withLock {
@@ -51,6 +55,29 @@ struct OutagesFeatureTests {
     await store.send(.queueChosen("5.2"))
     await store.send(.operatorChosen("cek"))
     await store.send(.regionChosen("volyn"))
+  }
+
+  /// A new region or operator removes the saved answers of every source it doesn't ask, which no round would read or
+  /// replace again; its own sources' answers stay.
+  @Test
+  func aNewRegionOrOperatorRemovesTheSavedAnswersOfTheSourcesItDoesNotAsk() async {
+    let harness = Harness()
+    // An answer of every source, as rounds in every region would have saved.
+    let every = savedFiles(Region.all.flatMap(\.operators).flatMap(\.sources))
+
+    harness.files.setValue(Dictionary(uniqueKeysWithValues: every.map { ($0, Data()) }))
+    // From Poltava to Dnipropetrovsk Oblast, which takes DTEK Dnipro, its first operator.
+    await harness.store.send(.regionChosen("dnipropetrovsk")).finish()
+    #expect(Set(harness.files.value.keys) == savedFiles([.yasno(region: 3, dso: 301), .outageDataUA(file: "dnipro")]))
+
+    harness.files.setValue(Dictionary(uniqueKeysWithValues: every.map { ($0, Data()) }))
+    await harness.store.send(.operatorChosen("cek")).finish()
+    #expect(Set(harness.files.value.keys) == savedFiles([.yasno(region: 3, dso: 303), .svitlobot(region: "dnipro_cek")]))
+  }
+
+  /// Where the sources' answers are saved.
+  private func savedFiles(_ sources: [Source]) -> Set<URL> {
+    Set(sources.map(\.savedFile))
   }
 
   /// DTEK Dnipro renumbered into 18 queues of one half: a saved 5.2 is gone, and the person picks another.
@@ -77,6 +104,7 @@ struct OutagesFeatureTests {
       OutagesFeature()
     } withDependencies: {
       $0.fileClient.open = { url in opened.withValue { $0.append(url) } }
+      $0.fileClient.remove = { _ in }
     }
     await store.send(.regionChosen("chernivtsi")) {
       $0.$settings.withLock {
