@@ -166,13 +166,16 @@ struct SafetyTests {
     await store.send(.stop)
   }
 
-  /// siren.pp.ua lags: its snapshot with the alert is 55 s old, still live; the next, calm, is 61 s old, late.
-  @Test
-  func endIsPostedOnlyFromALiveSnapshot() async {
+  /// siren.pp.ua lags: its snapshot with the alert is 55 s old, still live; the next, calm, is 61 s old, late. The alert
+  /// is Poltava raion's, or Crimea's since 2022, whose end is the all clear too, as the status shows it. The cases run
+  /// one after the other: they share the notch indicators.
+  @Test(.serialized, arguments: [false, true])
+  func endIsPostedOnlyFromALiveSnapshot(crimea: Bool) async {
     let harness = Harness()
+    let alert = crimea ? Fixture.siren([("9999", "AIR", ["Red"], "2022-12-10T22:22:00Z")]) : Harness.morning
     harness.answer(
       Harness.alerts,
-      Harness.siren(Harness.morning, age: 55),
+      Harness.siren(alert, age: 55),
       Harness.siren(Harness.calm, etag: "\"b\"", age: 61),
       Harness.siren(Harness.calm, etag: "\"c\"")
     )
@@ -180,6 +183,7 @@ struct SafetyTests {
       $0.$settings.withLock {
         $0.showsInNotch = true
         $0.notifies = true
+        if crimea { $0.hromada = "9999" }
       }
     }
     @Shared(.notchIndicators) var indicators
@@ -191,7 +195,7 @@ struct SafetyTests {
     #expect(store.state.reading == .delayed)
     #expect(harness.posted.value.isEmpty)
     #expect(store.state.endFlashes == 0)
-    #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.yellow.colorValue)
+    #expect(indicators[AirAlertsFeature.id]?.tint == (crimea ? AirLevel.longRunning : .yellow).colorValue)
 
     // A live calm answer does: the notification, and one green flash.
     await harness.pass(11)

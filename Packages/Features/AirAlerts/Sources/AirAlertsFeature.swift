@@ -123,8 +123,8 @@ struct AirAlertsFeature: Sendable {
     /// alert. Nil before the first answer.
     var seen: Set<Alert>?
     /// The alerts whose end the all clear posted, until their region carries one at their level or higher again: one
-    /// back with the same start, as after a gap in the data, is a start again, so no all clear stands while its alert
-    /// is on.
+    /// back with the same start, as after a gap in the data, is a start again while the card shows it, so no all clear
+    /// stands while its alert is on.
     var cleared: Set<Alert> = []
     /// The source changed since the last answer shown: the next one only adds to what is seen, and weighs presence
     /// alone.
@@ -763,11 +763,12 @@ struct AirAlertsFeature: Sendable {
   /// a region over it newly carries a fresh air alert, or one inside it while no fresh alert covered all of it, as we
   /// don't know which part of an oblast the person is in, or a red one while the card isn't red; a part's notification
   /// names the level that started there, and a part at that level first. One whose end was posted, back with the same
-  /// start, is a start again whatever its age, notified without the alarm, which only a fresh alert raises. A green
-  /// flash and a notification once no fresh alert is left over it or inside it, and a fresh one has ended, or one of a
-  /// day that its card showed, leaving it calm; one of a day on a part alone is background. So a day passing and a
-  /// source's other start time are no news, though the alarm ends once no fresh alert is left, whether it ended or
-  /// turned a day old. A start may come from late data, an end only from live data.
+  /// start, is a start again whatever its age, but for one of a day on a part alone, and is notified without the alarm,
+  /// which only a fresh alert raises. A green flash and a notification once no fresh alert is left over it or inside
+  /// it, and a fresh one has ended, or one of a day that its card showed, leaving it calm; one of a day on a part alone
+  /// is background. So a day passing and a source's other start time are no news, though the alarm ends as soon as no
+  /// fresh alert is left, whether it ended or turned a day old. A start may come from late data, an end only from live
+  /// data.
   /// The first answer only tells what is seen; late data, and the first answer after a switch of source, only add to
   /// it, and that one weighs presence alone: a switch ends nothing. A hromada has nothing inside it.
   private func news(_ state: inout State) -> Effect<Action> {
@@ -779,7 +780,8 @@ struct AirAlertsFeature: Sendable {
       return .none
     }
     let switched = state.switchedSource
-    state.seen = state.reading == .live && !switched ? current : seen.union(current)
+    let left = state.reading == .live && !switched ? current : seen.union(current)
+    state.seen = left
     state.switchedSource = false
     let now = state.now
     /// Whether an alert under a day old is among them.
@@ -790,6 +792,11 @@ struct AirAlertsFeature: Sendable {
     /// to a yellow ends, and a new start time ends nothing.
     func hasEnded(_ alert: Alert, by alerts: Set<Alert>) -> Bool {
       !alerts.contains { $0.region == alert.region && $0.level >= alert.level }
+    }
+    /// Whether the card shows the alerts of a day among these: while they cover the place, on it, around it or on all
+    /// its parts; one on a part alone is background.
+    func showsDaysAlerts(_ alerts: Set<Alert>) -> Bool {
+      regions.isCovered(hromada.id, by: Set(alerts.filter { $0.isLongRunning(at: now) }.map(\.region)))
     }
     // Back after its all clear: the same region and start.
     let back = current.filter { alert in state.cleared.contains { $0.region == alert.region && $0.since == alert.since } }
@@ -806,7 +813,11 @@ struct AirAlertsFeature: Sendable {
       !carried.contains($0.region) && (over.contains($0.region) || !wasCovered)
         || (!wasRed && !switched && $0.level == .red && !carriedRed.contains($0.region))
     }
-    let started = new.filter { !$0.isLongRunning(at: now) || back.contains($0) }
+    // A fresh one starts; one of a day only back after its all clear, while the card shows it.
+    let started = new.filter { !$0.isLongRunning(at: now) || back.contains($0) && showsDaysAlerts(current) }
+    // No fresh alert is left over the place or inside it: its alarm ends, whether the last one ended or turned a day
+    // old, even as one of a day comes back, which raises none.
+    if !hasFresh(left) { state.alarmLevel = nil }
     if !started.isEmpty, let air = state.hromadaStatus?.air, let level = air.level {
       if hasFresh(started) {
         state.alarms += 1
@@ -819,16 +830,9 @@ struct AirAlertsFeature: Sendable {
       }
       return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
     }
-    // No fresh alert is left over the place or inside it: its alarm ends, whether the last one ended or turned a day
-    // old. The all clear needs a fresh one to have ended, or one of a day that the card showed, leaving the place calm:
-    // a day passing is no news, nor a new start time for an alert that goes on.
-    guard let left = state.seen, !hasFresh(left) else { return .none }
-    state.alarmLevel = nil
-    /// Whether the card shows the alerts of a day among these: while they cover the place, on it, around it or on all
-    /// its parts; one on a part alone is background.
-    func showsDaysAlerts(_ alerts: Set<Alert>) -> Bool {
-      regions.isCovered(hromada.id, by: Set(alerts.filter { $0.isLongRunning(at: now) }.map(\.region)))
-    }
+    // The all clear needs no fresh alert left, and a fresh one to have ended, or one of a day that the card showed,
+    // leaving the place calm: a day passing is no news, nor a new start time for an alert that goes on.
+    guard !hasFresh(left) else { return .none }
     let ended = seen.filter { hasEnded($0, by: left) }
     let showed = showsDaysAlerts(seen)
     guard hasFresh(ended) || showed && !showsDaysAlerts(left) else { return .none }

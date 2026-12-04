@@ -266,15 +266,16 @@ struct NewsTests {
     await store.send(.stop)
   }
 
-  /// The sources date one alert differently: siren.pp.ua 20 h ago, alerts.in.ua 25 h ago. alerts.in.ua stands in, and
-  /// answers twice: the alert never stopped, so nothing is posted.
-  @Test
-  func aSwitchOfStartTimesIsNoNews() async {
+  /// The sources date one alert differently: siren.pp.ua 20 h ago, alerts.in.ua 25 h ago, at its level or at red, a
+  /// level higher. alerts.in.ua stands in, and answers twice: the alert never stopped, so nothing is posted, as an alert
+  /// at its level or higher on its region holds it on. The cases run one after the other: they share settings.
+  @Test(.serialized, arguments: ["yellow", "red"])
+  func aSwitchOfStartTimesIsNoNews(level: String) async {
     let harness = Harness()
     harness.token.setValue(.success("t0k3n"))
     let siren = Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-01T14:16:00Z")])
     harness.answer(Harness.alerts, Harness.siren(siren), .failed)
-    let active = Data(#"{"alerts": [{"location_uid": "109", "alert_type": "air_raid", "alert_level": "yellow", "started_at": "2026-12-01T09:16:00.000Z"}]}"#.utf8)
+    let active = Data(#"{"alerts": [{"location_uid": "109", "alert_type": "air_raid", "alert_level": "\#(level)", "started_at": "2026-12-01T09:16:00.000Z"}]}"#.utf8)
     harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: active)))
     let store = harness.makeStore(watching)
     await store.send(.start)
@@ -634,16 +635,18 @@ struct NewsTests {
   /// An alert of a day that the place's status shows ends as a fresh one does, with the all clear and a green flash,
   /// though it never alarmed: over Pokrovska's hromada, 353, its own since September; over Crimea, 9999, its own since
   /// 2022; over Luhansk oblast, 16, its own since November, beside one on Svatove's hromada, 813, which alone leaves the
-  /// oblast calm, so its end later is no news. The cases run one after the other: they share the notch indicators.
+  /// oblast calm, so its end later is no news; over Verkhovyna raion, 67, those on its three hromadas, which cover it
+  /// together. The cases run one after the other: they share the notch indicators.
   @Test(.serialized, arguments: [
-    ("353", "2026-09-17T10:06:09Z", nil), ("9999", "2022-12-10T22:22:00Z", nil), ("16", "2026-11-01T22:11:31Z", "813"),
-  ] as [(RegionID, String, RegionID?)])
-  func aDaysAlertTheStatusShowsEndsWithTheAllClear(place: RegionID, since: String, part: RegionID?) async {
+    ("353", ["353"], "2026-09-17T10:06:09Z", nil), ("9999", ["9999"], "2022-12-10T22:22:00Z", nil),
+    ("16", ["16"], "2026-11-01T22:11:31Z", "813"), ("67", ["620", "621", "622"], "2026-10-01T08:00:00Z", nil),
+  ] as [(RegionID, [RegionID], String, RegionID?)])
+  func aDaysAlertTheStatusShowsEndsWithTheAllClear(place: RegionID, on regions: [RegionID], since: String, part: RegionID?) async {
     let harness = Harness()
-    let own = (place, "AIR", ["Red"] as [String]?, since)
+    let own = regions.map { ($0, "AIR", ["Red"] as [String]?, since) }
     let background = part.map { [($0, "AIR", ["Yellow"] as [String]?, "2026-09-20T08:00:00Z")] } ?? []
     harness.answer(
-      Harness.alerts, Harness.siren(Fixture.siren([own] + background)),
+      Harness.alerts, Harness.siren(Fixture.siren(own + background)),
       Harness.siren(Fixture.siren(background), etag: "\"b\""), Harness.siren(Harness.calm, etag: "\"c\"")
     )
     let store = harness.makeStore {
@@ -707,6 +710,107 @@ struct NewsTests {
     #expect(harness.posted.value.count == 3)
     #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
     #expect(store.state.endFlashes == 2)
+    await store.send(.stop)
+  }
+
+  /// Crimea's alert since 2022 ends: the all clear. A fresh yellow one on Crimea starts and alarms the notch; the next
+  /// answer drops it and brings the alert of 2022 back. Its start is posted, and the alarm ends at once, as no fresh
+  /// alert is left, rather than at a next answer that may never come.
+  @Test
+  func anAlarmEndsAsADaysAlertComesBackInAFreshOnesPlace() async {
+    let harness = Harness()
+    let crimea = ("9999", "AIR", ["Red"] as [String]?, "2022-12-10T22:22:00Z")
+    let fresh = ("9999", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:05Z")
+    harness.answer(
+      Harness.alerts, Harness.siren(Fixture.siren([crimea])), Harness.siren(Harness.calm, etag: "\"c\""),
+      Harness.siren(Fixture.siren([fresh]), etag: "\"f\""), Harness.siren(Fixture.siren([crimea]), etag: "\"b\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "9999" }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(22)
+    #expect(harness.posted.value.count == 2)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == 1)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    #expect(harness.posted.value.count == 3)
+    #expect(harness.posted.value.last?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(harness.posted.value.last?.contains(AirLevel.longRunning.name) == true)
+    #expect(store.state.alarms == 1 && store.state.alarmLevel == nil)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
+    await store.send(.stop)
+  }
+
+  /// An alert back is a start only once its own end was posted, and once per end. Pokrovska's hromada, 353, is under its
+  /// own alert since September: the all clear posts its end, or that of a red level declared on it, another alert with
+  /// another start. Nikopol raion, 47, declares a fresh one, Pokrovska's back with it if it went: one start. Pokrovska's
+  /// then drops out while the raion's is on, which holds its end back, and comes back: no news. The cases run one after
+  /// the other: they share settings.
+  @Test(.serialized, arguments: [false, true])
+  func anAlertBackIsAStartOnlyAfterItsOwnEndWasPosted(redLevel: Bool) async {
+    let harness = Harness()
+    let pokrovska = ("353", "AIR", ["Yellow"] as [String]?, "2026-09-17T10:06:09Z")
+    let red = ("353", "AIR", ["Red"] as [String]?, "2026-12-02T10:15:30Z")
+    let raion = ("47", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:20Z")
+    harness.answer(
+      Harness.alerts, Harness.siren(Fixture.siren(redLevel ? [pokrovska, red] : [pokrovska])),
+      Harness.siren(Fixture.siren(redLevel ? [pokrovska] : []), etag: "\"e\""),
+      Harness.siren(Fixture.siren([pokrovska, raion]), etag: "\"r\""), Harness.siren(Fixture.siren([raion]), etag: "\"g\""),
+      Harness.siren(Fixture.siren([pokrovska, raion]), etag: "\"b\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "353" }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(11)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+
+    await harness.pass(11)
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix(AirAlertsFeature.startNotification) == true)
+
+    await harness.pass(22)
+    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    #expect(harness.posted.value.count == 2)
+    #expect(store.state.alarms == 1 && store.state.endFlashes == 1)
+    await store.send(.stop)
+  }
+
+  /// Luhansk oblast, 16, is under its own alert since November, and Svatove's hromada, 813, inside it, under one of a
+  /// day: both end, the all clear. Svatove's comes back as Svatove raion, 85, declares a fresh one: alone on a part, it
+  /// is background, so the start names the raion alone.
+  @Test
+  func aPartsDaysAlertBackBesideAFreshOneIsBackground() async {
+    let harness = Harness()
+    let oblast = ("16", "AIR", ["Red"] as [String]?, "2026-11-01T22:11:31Z")
+    let svatove = ("813", "AIR", ["Yellow"] as [String]?, "2026-09-20T08:00:00Z")
+    let raion = ("85", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:20Z")
+    harness.answer(
+      Harness.alerts, Harness.siren(Fixture.siren([oblast, svatove])), Harness.siren(Harness.calm, etag: "\"c\""),
+      Harness.siren(Fixture.siren([svatove, raion]), etag: "\"r\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "16" }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(11)
+    #expect(harness.posted.value.count == 1 && store.state.endFlashes == 1)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.yellow))
+    let raionName = Fixture.regions.regions["85"]?.shownName ?? "-"
+    let partial = "\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert)"
+    #expect(harness.posted.value.last == "\(partial) · \(AirLevel.yellow.name) · \(raionName)")
     await store.send(.stop)
   }
 
