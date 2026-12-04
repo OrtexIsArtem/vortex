@@ -29,6 +29,8 @@ struct RegionTree: Equatable, Sendable {
   /// The places a person can pick, every one, in the picker's order: the oblasts and the places the tree keeps beside
   /// them (Kyiv, Kharkiv, Zaporizhzhia and Crimea), then the raions, then the hromadas, each kind in Ukrainian order.
   let places: [Region]
+  /// Each place's Ukrainian and English names as the search reads them, in `places`' order: read once, with the tree.
+  private let names: [[String]]
   /// Each oblast's raions and each raion's hromadas.
   private let children: [RegionID: [RegionID]]
 
@@ -66,6 +68,7 @@ struct RegionTree: Equatable, Sendable {
       case let order: return order == .orderedAscending
       }
     }
+    names = places.map { [Self.searchable($0.name), Self.searchable($0.englishName)] }
   }
 
   /// The tree the feature ships.
@@ -117,11 +120,11 @@ struct RegionTree: Equatable, Sendable {
     let query = Self.searchable(query.trimmingCharacters(in: .whitespaces))
     guard !query.isEmpty else { return places }
     var startingAWord: [Region] = [], inside: [Region] = []
-    for place in places {
-      let names = [Self.searchable(place.name), Self.searchable(place.englishName)]
+    // Only the places whose names hold the query are read for a word it starts.
+    for (place, names) in zip(places, names) where names.contains(where: { $0.contains(query) }) {
       if names.contains(where: { Self.word(in: $0, startsWith: query) }) {
         startingAWord.append(place)
-      } else if names.contains(where: { $0.contains(query) }) {
+      } else {
         inside.append(place)
       }
     }

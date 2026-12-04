@@ -207,9 +207,10 @@ struct NewsTests {
   }
 
   /// A yellow alert over Poltava raion starts 23 h 59 min 50 s after it was declared, so the notch alarms; it turns a
-  /// day old, then ends. The end of an alert of a day is no news, yet the place is calm: the alarm ends, unflashed.
+  /// day old, then ends. No fresh alert is left once it turns a day old: the alarm ends then, unflashed, as a day
+  /// passing is no news, and so is the end of an alert of a day.
   @Test
-  func anAlarmEndsWithTheLastAlertWhateverItsAge() async {
+  func anAlarmEndsOnceNoFreshAlertIsLeft() async {
     let harness = Harness()
     let day = Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-01T10:16:21Z")])
     harness.answer(
@@ -227,6 +228,8 @@ struct NewsTests {
     #expect(indicators[AirAlertsFeature.id]?.flashColor == AirLevel.yellow.colorValue)
     await harness.pass(11)
     #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
+    #expect(harness.posted.value.count == 1 && store.state.endFlashes == 0)
 
     await harness.pass(11)
     #expect(store.state.hromadaStatus?.air == .calm)
@@ -502,8 +505,9 @@ struct NewsTests {
     await store.send(.stop)
   }
 
-  /// Alerts of a day or more never notify: one on a hromada of Dnipropetrovsk oblast, 9, newly seen, is no start. Under
-  /// Luhansk oblast's alert of a month, 16, a fresh one on Svatove raion, 85, is a start in a part of it.
+  /// Alerts of a day or more never notify: one on a hromada of Dnipropetrovsk oblast, 9, newly seen, is no start, and
+  /// leaves the oblast calm. Under Luhansk oblast's alert of a month, 16, a fresh one on Svatove raion, 85, is a start in
+  /// a part of it, and its end the all clear: the alert of a month is background, though the oblast reads under it.
   @Test
   func aDaysAlertInsideIsNoNewsAndAFreshOneUnderADaysIs() async {
     let harness = Harness()
@@ -512,16 +516,17 @@ struct NewsTests {
     harness.answer(
       Harness.alerts, Harness.siren(Fixture.siren([month])),
       Harness.siren(Fixture.siren([month, ("353", "AIR", ["Yellow"], "2026-09-17T12:19:54Z")]), etag: "\"d\""),
-      Harness.siren(Fixture.siren([month, svatove]), etag: "\"s\"")
+      Harness.siren(Fixture.siren([month, svatove]), etag: "\"s\""), Harness.siren(Fixture.siren([month]), etag: "\"m\"")
     )
     let store = harness.makeStore {
       watching(&$0)
       $0.$settings.withLock { $0.hromada = "9" }
     }
+    @Shared(.notchIndicators) var indicators
     await store.send(.start)
     await store.receive(\.primaryAnswered)
     await harness.pass(11)
-    #expect(store.state.hromadaStatus?.air == .partial(.longRunning))
+    #expect(store.state.hromadaStatus?.air == .calm)
     #expect(harness.posted.value.isEmpty)
 
     await store.send(.hromadaChosen("16"))
@@ -530,6 +535,97 @@ struct NewsTests {
     #expect(store.state.hromadaStatus?.air == .partial(.yellow))
     #expect(harness.posted.value.count == 1)
     #expect(harness.posted.value.first?.hasPrefix("\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert)") == true)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == store.state.alarms)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(store.state.endFlashes == 1)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
+    await store.send(.stop)
+  }
+
+  /// Pokrovska (353) and Chervonohryhorivka (356), two hromadas of Nikopol raion, 47, in Dnipropetrovsk oblast, 9, have
+  /// stood under air alerts of their own since September, as in every capture: background. Each area reads calm; a fresh
+  /// alert on a part of it, Kryvyi Rih raion, 46, or Nikopol's hromada, 351, is a start; its end is the all clear, and
+  /// the alarm ends. The cases run one after the other: they share the notch indicators.
+  @Test(.serialized, arguments: [("9", "46"), ("47", "351")])
+  func aDaysAlertOnAPartIsBackground(place: RegionID, part: RegionID) async {
+    let harness = Harness()
+    let days: [(RegionID, String, [String]?, String)] = [
+      ("353", "AIR", ["Yellow"], "2026-09-17T10:06:09Z"), ("356", "AIR", ["Yellow"], "2026-09-17T10:06:55Z"),
+    ]
+    let fresh = days + [(part, "AIR", ["Yellow"], "2026-12-02T10:16:05Z")]
+    harness.answer(
+      Harness.alerts, Harness.siren(Fixture.siren(days)),
+      Harness.siren(Fixture.siren(fresh), etag: "\"f\""), Harness.siren(Fixture.siren(days), etag: "\"d\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = place }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    let name = { (id: RegionID) in Fixture.regions.regions[id]?.shownName ?? id }
+    #expect(store.state.hromadaStatus?.air == .calm)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [])
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.yellow))
+    let partial = Fixture.regions.regions[place]?.kind.partialAlert ?? "-"
+    #expect(harness.posted.value == ["\(AirAlertsFeature.startNotification) \(partial) · \(AirLevel.yellow.name) · \(name(part))"])
+    #expect(indicators[AirAlertsFeature.id]?.alarm == 1)
+    #expect(indicators[AirAlertsFeature.id]?.flashColor == AirLevel.yellow.colorValue)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .calm)
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(harness.posted.value.last?.hasSuffix(" · \(name(place))") == true)
+    #expect(store.state.endFlashes == 1)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [])
+    await store.send(.stop)
+  }
+
+  /// Pokrovska's hromada, 353, under its own alert since September, reads as today: under an alert of a day, in the
+  /// notch too. Nikopol raion's fresh alert over it is a start; its end is the all clear, as the alert of a day is
+  /// background, and the hromada reads under that alert again.
+  @Test
+  func aHromadaUnderItsOwnDaysAlertReadsAsToday() async {
+    let harness = Harness()
+    let own = ("353", "AIR", ["Yellow"] as [String]?, "2026-09-17T10:06:09Z")
+    let raion = ("47", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:05Z")
+    harness.answer(
+      Harness.alerts, Harness.siren(Fixture.siren([own])),
+      Harness.siren(Fixture.siren([own, raion]), etag: "\"r\""), Harness.siren(Fixture.siren([own]), etag: "\"o\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "353" }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+    #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.longRunning.colorValue)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == 1)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(store.state.endFlashes == 1)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
+    #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.longRunning.colorValue)
     await store.send(.stop)
   }
 

@@ -67,6 +67,38 @@ struct NamesTests {
     #expect(tree.places(matching: "франківськ").first?.name == "Івано-Франківська область")
   }
 
+  /// The tree reads each name for the search once, not at every letter typed: what the search finds stays what its rule
+  /// says, read here the slow way, every name anew, letter by letter through names in both languages.
+  @Test
+  func theSearchFindsWhatItsRuleSaysAtEveryLetter() {
+    let tree = Fixture.regions
+    func searchable(_ text: String) -> String {
+      String(text.lowercased().map { $0 == "’" || $0 == "ʼ" ? "'" : $0 })
+    }
+    func startsAWord(_ query: String, in name: String) -> Bool {
+      name.indices.contains { index in
+        let previous = index == name.startIndex ? nil : name[name.index(before: index)]
+        return (previous.map { !$0.isLetter && $0 != "'" } ?? true) && name[index...].hasPrefix(query)
+      }
+    }
+    for word in ["Полтава", "м. Київ", "Кам’янське", "KYIV", "zaporizh"] {
+      for end in word.indices {
+        let typed = String(word[...end])
+        let query = searchable(typed.trimmingCharacters(in: .whitespaces))
+        var starting: [Region] = [], inside: [Region] = []
+        for place in tree.places {
+          let names = [place.name, place.englishName].map(searchable)
+          if names.contains(where: { startsAWord(query, in: $0) }) {
+            starting.append(place)
+          } else if names.contains(where: { $0.contains(query) }) {
+            inside.append(place)
+          }
+        }
+        #expect(!starting.isEmpty && tree.places(matching: typed) == starting + inside, "\(typed)")
+      }
+    }
+  }
+
   /// The places above a place, as its row in the picker and the tab write them: a hromada's raion and oblast, a raion's
   /// oblast, nothing for an oblast or Kyiv. Kharkiv and Zaporizhzhia, which the tree keeps at the top, get the raion
   /// and oblast they lie in, as Poltava's city does.

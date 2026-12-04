@@ -73,6 +73,27 @@ struct StatusTests {
     #expect(status("1293", kharkiv).air == .alert(.red) && status("125", kharkiv).air == .calm)
   }
 
+  /// An alert of a day on a part is background, as on Pokrovska (353) and Chervonohryhorivka (356) since September:
+  /// Nikopol raion, 47, and Dnipropetrovsk oblast, 9, read calm, and a fresh alert on a part tells the part alone. The
+  /// map and the list still show them. One of a day over all of the place reads as today: on the hromada itself, or on
+  /// each of the raion's hromadas. Provisional, until the owner confirms it.
+  @Test
+  func aDaysAlertOnAPartLeavesTheAreaCalm() {
+    let september = Fixture.date("2026-09-17T10:06:09Z")
+    let days = Snapshot(alerts: Set(["353", "356"].map { Alert(region: $0, kind: .air, level: .yellow, since: september) }))
+    #expect(status("47", days) == PlaceStatus(air: .calm, since: nil, others: []))
+    #expect(status("9", days).air == .calm && status("353", days).air == .alert(.longRunning))
+    let nikopol = Fixture.map.areas(days, tree: Fixture.regions, reading: .live, at: Fixture.now)["UA1208"]
+    #expect(nikopol == .partial(.longRunning) && days.list(at: Fixture.now).count == 2)
+
+    let kryvyiRih = Alert(region: "46", kind: .air, level: .red, since: Fixture.date("2026-12-02T10:10:00Z"))
+    let fresh = status("9", Snapshot(alerts: days.alerts.union([kryvyiRih])))
+    #expect(fresh.air == .partial(.red) && fresh.since == kryvyiRih.since)
+
+    let everyHromada = Snapshot(alerts: Set(Fixture.regions.parts(of: "47").map { Alert(region: $0, kind: .air, level: .yellow, since: september) }))
+    #expect(status("47", everyHromada).air == .alert(.longRunning) && status("9", everyHromada).air == .calm)
+  }
+
   /// The capture of 2 December declares oblasts raion by raion: Kharkiv's 7 and Donetsk's 8 read under alert all over;
   /// Poltava's one raion of 4 and Kyiv oblast's one of 7 in part; Luhansk under its alert of a month; Lviv calm. The
   /// other kinds are badges only over all of it: Vovchansk's artillery isn't Kharkiv oblast's.

@@ -70,12 +70,15 @@ struct PlaceStatus: Equatable, Sendable {
 extension Snapshot {
   /// The air alerts over the place and inside it, at the strongest level among them, so a fresh one outranks one of a
   /// day, since the earliest at that level: over all of it while they cover it, by its own, an enclosing region's or
-  /// one on each of its raions, else over a part. While any are fresh, the fresh ones alone tell which.
+  /// one on each of its raions, else over a part. While any are fresh, the fresh ones alone tell which. Those of a day
+  /// count only while they cover it: one on a part is background, shown on the map and in the list alone.
   func status(of place: RegionID, in tree: RegionTree, reading: Freshness.Reading, at now: Date) -> PlaceStatus {
     guard reading != .noData else { return .unknown }
-    let air = airAlerts(over: place, in: tree)
+    let all = airAlerts(over: place, in: tree)
+    let fresh = all.filter { !$0.isLongRunning(at: now) }
+    // Provisional, until the owner confirms it; `let air = all` counts a part's alert of a day again, as before.
+    let air = tree.isCovered(place, by: Set(all.subtracting(fresh).map(\.region))) ? all : fresh
     let level = air.compactMap { $0.airLevel(at: now) }.max()
-    let fresh = air.filter { !$0.isLongRunning(at: now) }
     let coversAll = tree.isCovered(place, by: Set((fresh.isEmpty ? air : fresh).map(\.region)))
     let lineage = Set(tree.lineage(of: place))
     return PlaceStatus(
@@ -87,7 +90,7 @@ extension Snapshot {
     )
   }
 
-  /// The air alerts over a place or a part of it, of any age: while one is, it is under alert, in all or in part.
+  /// The air alerts over a place or a part of it, of any age: what its status reads, and what its news weighs.
   func airAlerts(over place: RegionID, in tree: RegionTree) -> Set<Alert> {
     let regions = Set(tree.lineage(of: place)).union(tree.parts(of: place))
     return alerts.filter { $0.kind == .air && regions.contains($0.region) }

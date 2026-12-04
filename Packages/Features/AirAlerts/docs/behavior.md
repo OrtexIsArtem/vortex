@@ -5,7 +5,7 @@
 - An alert runs since its level's `createdAt`, else its `lastUpdate`; from 24 h on it is long running: darker red, not counted, outranked by a fresh one. Red outranks yellow.
 - Other kinds (artillery, street fighting, chemical, radiation, other) are badges and list items: never a fill, never yellow; a place's badges are those over all of it.
 - The person's place, an oblast, a raion or a hromada, is under alert while an air alert is on it, on a region above it, or on each of its raions or hromadas; Kyiv, Kharkiv, Zaporizhzhia and Crimea are under their own only.
-- An oblast or a raion is partly under alert while only places inside it are, Kharkiv and Zaporizhzhia in their raions; at the strongest level on it or inside it, since the earliest at that level. While it has fresh alerts, they alone tell all of it from a part.
+- An oblast or a raion is partly under alert while only places inside it are, Kharkiv and Zaporizhzhia in their raions; at the strongest level on it or inside it, since the earliest at that level. While it has fresh alerts, they alone tell all of it from a part. Alerts of a day inside it count only while they cover all of it (provisional, for the owner to confirm): one on a part is background, on the map and in the list only.
 
 ## Freshness
 - Live: the last good answer is at most 30 s old, its snapshot at most 60 s old, with no wake since. Only Live says "No alert".
@@ -42,12 +42,12 @@
 - Both widgets head "Air Alerts". While the data isn't live, over the map alone it says on the right "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; over the place's status (Your area, the map at Wide with a place) only that age, from 2 min, as the status says the rest, at Small in the title's place. Both tick each second while the window is open, as the tab's bottom line does.
 
 ## Notch and notifications (both off at first)
-- In the notch, priority 25: the megaphone in the level's colour and how long the alert has run; No data adds "?".
+- In the notch, priority 25: the megaphone in the level's colour and how long the alert has run, as the place's status reads them; No data adds "?".
 - Late data never says "no alert" nor clears one: without a known alert, Delayed and No data show a grey megaphone and "?". So does a saved place the region list no longer has, while the notch or notifications are on; the settings ask to choose it again.
 - A start when a region over the place newly carries an air alert, or one inside it while no fresh alert covered all of it (a part counts: which part of an oblast the person is in is unknown), or a red one while the place's level isn't red.
-- An end once none is left over the place or inside it, never while a part stays under alert. Both past the first answer, with an alert under a day old: a day passing or a new start time is no news.
+- An end once a fresh alert has ended and no fresh one is left over the place or inside it: one of a day, on it or on a part, is background. Both past the first answer, with an alert under a day old: a day passing or a new start time is no news.
 - A switch of source ends nothing: its first answer only adds to what is seen, and weighs presence alone.
-- A start, from live or late data, alarms the notch at the place's level; an end, from live data only, flashes it green. The alarm ends once the place is calm, whatever the alert's age.
+- A start, from live or late data, alarms the notch at the place's level; an end, from live data only, flashes it green. The alarm ends once no fresh alert is left over the place or inside it, whether one ended or turned a day old.
 - Notifications, for the place only: `airalerts.start`, "Air alert" with the level and the place, or "Alert in part of the oblast" (or raion) with the strongest level that started and where, a part at that level first, then in the picker's order, "and 2 more"; `airalerts.end` with the place. Turning them on opens the Notifications page while macOS hasn't allowed them. Optional: never a yellow dot in the sidebar; the settings row asks only while they're on.
 - `airalerts.nodata`, once the data turns to No data while siren.pp.ua isn't answering and something shows the alerts: "No internet" with no connection, else with the token hint when a token would help; not again until live data.
 

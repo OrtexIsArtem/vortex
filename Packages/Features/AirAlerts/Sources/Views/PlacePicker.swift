@@ -11,6 +11,8 @@ struct PlacePicker: View {
   @FocusState private var isFocused: Bool
 
   var body: some View {
+    // One search per drawing: `results` searches anew at each read.
+    let results = store.results
     VStack(spacing: 0) {
       TextField(text: Binding(get: { store.query }, set: { store.send(.queryChanged($0)) })) {
         Text("Oblast, raion or hromada", bundle: .module)
@@ -25,7 +27,7 @@ struct PlacePicker: View {
       Hairline()
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 0) {
-          ForEach(store.results) { region in
+          ForEach(results) { region in
             Button {
               store.send(.hromadaChosen(region.id))
               chosen()
@@ -34,7 +36,7 @@ struct PlacePicker: View {
             }
             .buttonStyle(.plain)
           }
-          if store.results.isEmpty {
+          if results.isEmpty {
             Text("Nothing found", bundle: .module)
               .font(.system(size: 12.5))
               .foregroundStyle(VortexColor.tertiaryText)

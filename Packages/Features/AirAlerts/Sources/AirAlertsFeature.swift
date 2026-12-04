@@ -26,7 +26,7 @@ struct AirAlertsFeature: Sendable {
   static let startNotification = "airalerts.start"
   static let endNotification = "airalerts.end"
   static let noDataNotification = "airalerts.nodata"
-  /// The notch's flash when the last alert over the hromada ends.
+  /// The notch's flash when the last fresh alert over the place, or inside it, ends.
   static let allClear = ColorValue(hex: 0x34C759)
 
   /// Whether alerts.in.ua is offered: always in a debug build, so it can be checked; in a release once it is released.
@@ -118,9 +118,9 @@ struct AirAlertsFeature: Sendable {
     /// The person's alerts.in.ua token, read from the keychain once per start; nil without one.
     var token: String?
     var tokenProblem: TokenProblem?
-    /// The air alerts over the person's place or a part of it, of any age, as the data last saw them: it is under alert
-    /// while one is. Live data tells them all; late data only adds to them, so only live data ends an alert. Nil before
-    /// the first answer.
+    /// The air alerts over the person's place or a part of it, of any age, as the data last saw them: what its news
+    /// weighs and the notch shows. Live data tells them all; late data only adds to them, so only live data ends an
+    /// alert. Nil before the first answer.
     var seen: Set<Alert>?
     /// The source changed since the last answer shown: the next one only adds to what is seen, and weighs presence
     /// alone.
@@ -261,12 +261,12 @@ struct AirAlertsFeature: Sendable {
       )
     }
 
-    /// The alert over the hromada the notch shows: the strongest one seen and not ended by live data, since the earliest
-    /// at that level.
+    /// The alert over the place the notch shows: what was seen and not ended by live data, as the place's status reads
+    /// it, at its level since the earliest at that level; a part's alert of a day is background there too.
     private var notchAlert: (level: AirLevel, since: Date)? {
-      guard let seen, let level = seen.compactMap({ $0.airLevel(at: now) }).max(),
-            let since = seen.filter({ $0.airLevel(at: now) == level }).map(\.since).min()
-      else { return nil }
+      guard let seen, let hromada, let regions else { return nil }
+      let status = Snapshot(alerts: seen).status(of: hromada.id, in: regions, reading: .live, at: now)
+      guard let level = status.air.level, let since = status.since else { return nil }
       return (level, since)
     }
   }
@@ -757,10 +757,11 @@ struct AirAlertsFeature: Sendable {
   /// The place's news, never by duration: an alarm in the notch and a notification, at the level its card shows, when
   /// a region over it newly carries an air alert, or one inside it while no fresh alert covered all of it, as we don't
   /// know which part of an oblast the person is in, or a red one while the card isn't red; a part's notification names
-  /// the level that started there, and a part at that level first; a green flash and a
-  /// notification once none is over it or inside it. Each only when an alert under a day old is involved, so a day
-  /// passing and a source's other start time are no news, though the alarm ends once the place is calm whatever the
-  /// alert's age. A start may come from late data, an end only from live data.
+  /// the level that started there, and a part at that level first; a green flash and a notification once a fresh
+  /// alert has ended and no fresh one is over it or inside it, as one of a day is background. Each only when an alert
+  /// under a day old is involved, so a day passing and a source's other start time are no news, though the alarm ends
+  /// once no fresh alert is left, whether it ended or turned a day old. A start may come from late data, an end only
+  /// from live data.
   /// The first answer only tells what is seen; late data, and the first answer after a switch of source, only add to
   /// it, and that one weighs presence alone: a switch ends nothing. A hromada has nothing inside it.
   private func news(_ state: inout State) -> Effect<Action> {
@@ -801,14 +802,15 @@ struct AirAlertsFeature: Sendable {
       }
       return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
     }
-    if state.seen?.isEmpty == true {
-      // The place is calm: its alarm ends, whatever the age of the alert that ended; only a fresh one's end is news.
-      state.alarmLevel = nil
-      guard hasFresh(seen) else { return .none }
-      state.endFlashes += 1
-      return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)
-    }
-    return .none
+    // No fresh alert is left over the place or inside it: its alarm ends, whether the last one ended or turned a day
+    // old, as one of a day is background. The all clear needs a fresh one to have ended: a day passing is no news, nor
+    // a new start time for an alert that goes on.
+    guard let left = state.seen, !hasFresh(left) else { return .none }
+    state.alarmLevel = nil
+    let stillOn = Set(left.map(\.region))
+    guard seen.contains(where: { !$0.isLongRunning(at: now) && !stillOn.contains($0.region) }) else { return .none }
+    state.endFlashes += 1
+    return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)
   }
 
   private func post(_ id: String, _ title: String, _ body: String, _ state: State) -> Effect<Action> {
