@@ -47,7 +47,8 @@ struct OnboardingFeature {
     /// Permissions whose check waited for this launch's relaunch: the pasteboard's page gives the recheck hint only
     /// once that relaunch still reads it off, as nothing before it can tell.
     var checkedAtLaunch: Set<Permission> = []
-    /// "Click Allow in the notification…" under the notifications row, for 15 s or until the status changes.
+    /// "Click Allow in the notification…" under the notifications row, after the "Turn on" that brings macOS's
+    /// notification, for 15 s or until the status changes.
     var isNotificationHintVisible = false
     /// "Turn on" ignores more clicks until the status changes, or for 2 s (15 s for notifications).
     var turnOnIgnored: Set<Permission> = []
@@ -73,8 +74,9 @@ struct OnboardingFeature {
     var settingsNames = SystemSettingsNames()
     /// This build's version, short version and build ("0.1.2 (17)"), as `progress` keeps it; the shell sets it.
     var appVersion = ""
-    /// What Vortex had asked macOS for (Platform's permissions.json), read at launch: a release that kept no grants yet
-    /// counts these as granted then (`grantedVersion`).
+    /// What Vortex has asked macOS for: Platform's permissions.json, read at launch, and each "Turn on" since. A release
+    /// that kept no grants yet counts what it had asked for as granted then (`grantedVersion`); macOS shows its
+    /// notification only to the first request for notifications.
     var askedBefore: Set<Permission> = []
     /// After an update, the pages still to show, in onboarding order: the next opens when a single page closes.
     var afterUpdate: [Permission] = []
@@ -579,7 +581,11 @@ struct OnboardingFeature {
         guard state.rowState(permission) == .off, !state.turnOnIgnored.contains(permission) else { return .none }
         state.turnOnIgnored.insert(permission)
         state.guideArmed = permission
-        if permission == .notifications { state.isNotificationHintVisible = true }
+        // macOS shows its notification only the first time Vortex asks; after that the request opens System Settings
+        // (`PermissionsClient.request`), and the hint about the notification would wait for one that never comes.
+        let macOSAsks = permission == .notifications && !state.askedBefore.contains(.notifications)
+        state.askedBefore.insert(permission)
+        if macOSAsks { state.isNotificationHintVisible = true }
         var effects: [Effect<Action>] = [
           .run { _ in await permissions.request(permission) },
           .run { [ignoreFor = permission == .notifications ? 15 : 2] send in
@@ -589,7 +595,7 @@ struct OnboardingFeature {
           .cancellable(id: CancelID.turnOn(permission), cancelInFlight: true),
           armGuide(),
         ]
-        if permission == .notifications {
+        if macOSAsks {
           effects.append(
             .run { send in
               try await clock.sleep(for: .seconds(15))
@@ -1011,14 +1017,10 @@ struct OnboardingFeature {
   private func pageRequested(_ permission: Permission, _ kind: SinglePage.Kind, _ state: inout State) -> Effect<Action> {
     // While blocked every request shows the blocking page, whatever was asked for.
     if !state.missingRequired.isEmpty { return showBlocking(activate: true, &state) }
-    switch state.presentation {
-    case .flow:
-      // The onboarding comes to the front at its page.
-      return bringForward(activate: true, &state)
-    case .hidden, .single:
-      // Closed before completion: a single page, and the saved page stays as it was.
-      return showSingle(permission, kind, activate: true, &state)
-    }
+    // The onboarding on the page with the permission's row comes to the front there. Any other request gets a single
+    // page, in the onboarding's place too, and the saved page stays as it was.
+    if state.isFlow, state.rows(on: state.page).contains(permission) { return bringForward(activate: true, &state) }
+    return showSingle(permission, kind, activate: true, &state)
   }
 
   private func statusesChanged(old: [Permission: PermissionStatus], _ state: inout State) -> Effect<Action> {

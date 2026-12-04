@@ -123,10 +123,11 @@ private struct FeatureChoiceRow: View {
                 .overlay(Capsule().strokeBorder(VortexColor.track))
             }
           }
+          // A line too long for the row wraps rather than being cut; the row grows for it.
           Text(feature.summary)
             .font(.system(size: 12))
             .foregroundStyle(VortexColor.secondaryText)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         if !needs.isEmpty {
@@ -137,7 +138,8 @@ private struct FeatureChoiceRow: View {
             .frame(maxWidth: 132, alignment: .trailing)
         }
       }
-      .frame(height: 66)
+      .padding(.vertical, 10)
+      .frame(minHeight: 66)
       .contentShape(Rectangle())
       .overlay(alignment: .bottom) { Hairline() }
     }

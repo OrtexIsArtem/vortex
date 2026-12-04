@@ -32,10 +32,12 @@ struct OnboardingFeatureTests {
     steps: [FeatureID] = [],
     statuses: [Permission: PermissionStatus]? = OnboardingNeeds.allOff,
     appliesLoginItem: Bool = false,
-    choosable: [FeatureDescriptor] = []
+    choosable: [FeatureDescriptor] = [],
+    askedBefore: Set<Permission> = []
   ) -> TestStoreOf<OnboardingFeature> {
     write(statuses ?? [:])
     var state = OnboardingFeature.State(progress: progress)
+    state.askedBefore = askedBefore
     state.choosable = choosable
     state.catalog = PermissionCatalog(features: features, required: required)
     state.steps = steps
@@ -397,6 +399,32 @@ struct OnboardingFeatureTests {
     #expect(!store.state.turnOnIgnored.contains(.notifications))
   }
 
+  /// macOS shows its notification only to Vortex's first request: after a deny, "Turn on" opens System Settings, and
+  /// no hint waits for a notification that never comes; nor after a relaunch, as permissions.json keeps the request.
+  @Test
+  func theNotificationsHintShowsOnlyWhileMacOSWillStillAsk() async {
+    mac.answer(.notifications, with: .deny)
+    let store = makeStore(progress: .at(.basics))
+    await store.send(.launched)
+    await store.send(.turnOnTapped(.notifications))
+    #expect(await asked.next() == "request:notifications")
+    #expect(mac.state.events == [.prompt(.notifications)])
+    #expect(store.state.isNotificationHintVisible)
+    await clock.advance(by: .seconds(15))
+    await store.receive(\.notificationHintExpired)
+    await store.send(.turnOnUnlocked(.notifications))
+
+    await store.send(.turnOnTapped(.notifications))
+    #expect(await asked.next() == "request:notifications")
+    #expect(mac.state.events.last == .settings(.notifications))
+    #expect(!store.state.isNotificationHintVisible)
+
+    let relaunched = makeStore(progress: .at(.basics), askedBefore: [.notifications])
+    await relaunched.send(.launched)
+    await relaunched.send(.turnOnTapped(.notifications))
+    #expect(!relaunched.state.isNotificationHintVisible)
+  }
+
   // MARK: - Pasteboard and restarts
 
   @Test
@@ -601,14 +629,15 @@ struct OnboardingFeatureTests {
     await openPanel(store, for: .accessibility)
     await store.send(.continueSetupTapped)
     #expect(await windowCalls.next() == "panel+activate")
-    await store.send(.pageRequested(.screenRecording, .request))
+    await store.send(.pageRequested(.accessibility, .request))
     #expect(await windowCalls.next() == "panel+activate")
     #expect(store.state.presentation == .flow(.panel(.accessibility, isHidden: false)))
     // Stepped aside, a request brings the window back.
     await store.send(.appActivated("com.apple.Safari"))
     #expect(await windowCalls.next() == "panelHidden")
-    await store.send(.pageRequested(.screenRecording, .request))
+    await store.send(.pageRequested(.accessibility, .request))
     #expect(await windowCalls.next() == "window+activate")
+    #expect(store.state.presentation == .flow(.window))
   }
 
   @Test
@@ -639,15 +668,48 @@ struct OnboardingFeatureTests {
 
   // MARK: - The single page
 
+  /// While the onboarding's page has the permission's row, a request brings it to the front there, without jumping.
   @Test
-  func aRequestWhileTheOnboardingShowsBringsItForwardWithoutJumping() async {
+  func aRequestForARowOfTheOnboardingsPageBringsItForward() async {
     let store = makeStore(progress: .at(.basics))
     await store.send(.launched)
     #expect(await windowCalls.next() == "window+activate")
-    await store.send(.pageRequested(.screenRecording, .request))
+    await store.send(.pageRequested(.notifications, .request))
     #expect(await windowCalls.next() == "window+activate")
     #expect(store.state.presentation == .flow(.window))
     #expect(store.state.page == .basics)
+  }
+
+  /// Air Alerts asks for notifications as its switch turns on, a need the onboarding never asks for, so Basics has no
+  /// row for it: the request isn't lost while the onboarding shows, but gets its single page in the onboarding's place,
+  /// and the saved page stays for «Continue setup».
+  @Test
+  func aRequestWhileTheOnboardingShowsGetsItsSinglePageAndTheSavedPageStays() async {
+    let alerts = FeatureDescriptor(
+      id: "airalerts", title: "Air Alerts", symbol: "megaphone",
+      permissionNeeds: [PermissionNeed(.notifications, reason: "Tells you when an alert starts.", isOptional: true)]
+    )
+    let store = makeStore(progress: .at(.basics), features: [OnboardingNeeds.home, OnboardingNeeds.tasks, alerts])
+    await store.send(.launched)
+    #expect(await windowCalls.next() == "window+activate")
+    #expect(store.state.rows(on: .basics).isEmpty)
+    await store.send(.pageRequested(.notifications, .request))
+    #expect(await windowCalls.next() == "window+activate")
+    #expect(store.state.presentation == .single(.init(permission: .notifications, kind: .request), .window))
+    #expect(store.state.progress.page == OnboardingPage.basics.id)
+    await store.send(.closeTapped)
+    #expect(await windowCalls.next() == "hide+front")
+    await store.send(.continueSetupTapped)
+    #expect(await windowCalls.next() == "window+activate")
+    #expect(store.state.presentation == .flow(.window))
+    #expect(store.state.page == .basics)
+
+    // A page with another permission's row gives way the same.
+    let page = makeStore(progress: .at(.permission(.accessibility)))
+    await page.send(.launched)
+    await page.send(.pageRequested(.screenRecording, .request))
+    #expect(page.state.presentation == .single(.init(permission: .screenRecording, kind: .request), .window))
+    #expect(page.state.page == .permission(.accessibility))
   }
 
   @Test

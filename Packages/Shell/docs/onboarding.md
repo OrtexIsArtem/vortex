@@ -13,7 +13,7 @@
 - Only permissions that added features and utilities need get rows and pages, so Accessibility's only while keyboard cleaning is added; one macOS doesn't ask for (`notNeeded`) gets none, nor one that only optional needs want (`isOptional`), which no configuration makes required.
 - A saved page that no longer exists resumes at the next page in order, else Done.
 - Welcome: the vortex animation (about 2.5 s; only its last frame with Reduce Motion), "Vortex", three lines and "Get started"; a dark backdrop in both appearances.
-- Basics: the Notifications row and "Open at login"; after "Turn on" the hint about the notification shows for 15 s or until the status changes.
+- Basics: the Notifications row and "Open at login". macOS shows its notification only to Vortex's first request: after that "Turn on" the hint about it shows for 15 s or until the status changes; a later one, as after a deny, opens System Settings without the hint.
 - "Open at login" shows on for a fresh install, and the real state for one that set it up before; in release builds the user's choice is applied on leaving Basics, never while it shows. Afterwards the switch shows and sets the real state.
 - A hard page: the reasons of every feature that needs it, the drawn System Settings mock, and the "Turn on" checkbox; Screen Recording and the pasteboard add the relaunch note.
 - The mock's pointer and switch move by Core Animation: the page uses no CPU while it shows. No text is cut short: a page too long for the window scrolls.
@@ -39,7 +39,7 @@
 
 ## The single page
 - A feature's request, or an update that dropped a permission (behavior.md), shows that permission's page in the same window, with Close instead of Skip and Next; an optional need's page too, with the reasons of every feature that needs it.
-- With the onboarding on screen, a request only brings it to the front at its page; with it closed before completion, the request gets a single page and the saved page stays.
+- A request only brings the onboarding to the front while its page has that permission's row; otherwise the request gets a single page, in the onboarding's place while it shows, and the saved page stays.
 - A new request switches the single page to the latest permission.
 - On a grant it shows ✓ and closes after 1.5 s, the pasteboard's too, which then reads `notNeeded`; turned off again within those 1.5 s, it stays open with the checkbox off. A grant that waits for a relaunch offers "Restart Vortex" and "Later".
 - "Restart Vortex" and "Restart to check" reopen the page once after the relaunch.
