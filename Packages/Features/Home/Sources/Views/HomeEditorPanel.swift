@@ -151,20 +151,34 @@ private struct FeatureRow: View {
           .font(.system(size: 9, weight: .semibold))
           .foregroundStyle(VortexColor.tertiaryText)
       }
-      .frame(height: VortexMetrics.hitTarget)
+      // Room above and below a subtitle on two lines, which makes the row taller than the others.
+      .padding(.vertical, 4)
+      .frame(minHeight: VortexMetrics.hitTarget)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .padding(.top, 4)
   }
 
-  /// "2 widgets · 1 on Home", "1 widget · on Home", "1 widget", or "In the notch row".
-  private func subtitle(widgets: Int, onHome: Int, isNotchRow: Bool) -> Text {
-    if isNotchRow { return Text("In the notch row", bundle: .module) }
+  /// "2 widgets · 1 on Home", "1 widget · on Home", "1 widget", or "In the notch row". Where one line is too narrow, as
+  /// for «2 віджети · 1 на головній», the count and how many are on Home take a line each.
+  @ViewBuilder
+  private func subtitle(widgets: Int, onHome: Int, isNotchRow: Bool) -> some View {
     let count = Text("\(widgets) widgets", bundle: .module)
-    guard onHome > 0 else { return count }
-    let where_ = widgets == 1 ? Text("on Home", bundle: .module) : Text("\(onHome) on Home", bundle: .module)
-    return count + Text(verbatim: " · ") + where_
+    if isNotchRow {
+      Text("In the notch row", bundle: .module)
+    } else if onHome == 0 {
+      count
+    } else {
+      let where_ = widgets == 1 ? Text("on Home", bundle: .module) : Text("\(onHome) on Home", bundle: .module)
+      ViewThatFits(in: .horizontal) {
+        count + Text(verbatim: " · ") + where_
+        VStack(alignment: .leading, spacing: 1) {
+          count
+          where_
+        }
+      }
+    }
   }
 }
 
