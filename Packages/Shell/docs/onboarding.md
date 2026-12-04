@@ -39,7 +39,7 @@
 
 ## The single page
 - A feature's request, or an update that dropped a permission (behavior.md), shows that permission's page in the same window, with Close instead of Skip and Next; an optional need's page too, with the reasons of every feature that needs it.
-- A request only brings the onboarding to the front while its page has that permission's row; otherwise the request gets a single page, in the onboarding's place while it shows, and the saved page stays.
+- A request only brings the onboarding to the front while its page has that permission's checkbox (Basics' notifications, a hard page's own); otherwise the request gets a single page, in the onboarding's place while it shows, and the saved page stays.
 - A new request switches the single page to the latest permission.
 - On a grant it shows ✓ and closes after 1.5 s, the pasteboard's too, which then reads `notNeeded`; turned off again within those 1.5 s, it stays open with the checkbox off. A grant that waits for a relaunch offers "Restart Vortex" and "Later".
 - "Restart Vortex" and "Restart to check" reopen the page once after the relaunch.
@@ -56,5 +56,5 @@
 - System Settings in front within 10 s of "Turn on" (once per click) turns the window into a 340×300 panel next to System Settings: right of it, left of it, or bottom right of its display.
 - It holds the title, a smaller mock, the live checkbox and "Back"; it never takes focus and has no close control.
 - It turns back into the window, in front, on the grant, on "Back" or when System Settings quits; it hides while another app is in front.
-- "Continue setup", a blocked entry point or a request brings a showing panel forward as a panel; one that hid behind another app turns back into the window, in front.
+- "Continue setup", a blocked entry point or a request for the panel's own permission brings a showing panel forward as a panel; a request for another permission closes the panel and shows that permission's single page. A panel that hid behind another app turns back into the window, in front.
 - Back on the page with the permission still off, at once on a page an update opened, and at once on any page of Accessibility or Screen Recording that macOS granted under an earlier version (a new signature drops them while System Settings still shows Vortex on): "Already on in System Settings? Turn it off and on again.", with the pane button. Accessibility and Screen Recording add "Not in the list? Click + and choose Vortex.": the other panes have no +. For the pasteboard only after a relaunch still reads it off: before one, its page says "Checked after restart" and offers "Restart to check".
