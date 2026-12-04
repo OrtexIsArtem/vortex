@@ -80,19 +80,25 @@ struct OutagesFeature: Sendable {
       schedule.map { now.timeIntervalSince($0.fetched) > OutagesFeature.staleAge } ?? false
     }
 
-    /// A stale schedule stays as it was while rounds fail, and the tab's footer and the widget say by it that it
-    /// couldn't update.
+    /// A stale schedule of today stays as it was while rounds fail, and the tab's footer and the widget say by it that
+    /// it couldn't update. Without today nothing of it shows, and the headline says so instead.
     var keepsStaleSchedule: Bool {
-      lastRound == .failed && isStale
+      lastRound == .failed && isStale && schedule?.day(KyivDay(now)) != nil
     }
 
-    /// What the tab's headline and the widget say of `day`: its schedule, or why there's none to draw.
+    /// What the tab's headline and the widget say of `day`: its schedule, or why there's none to draw. A day the
+    /// schedule lacks, or no schedule, says how the latest round ended: under way, failed, or none for the day.
     func headline(_ day: KyivDay) -> Headline {
-      guard let schedule else { return lastRound == .failed ? .couldNotUpdate : .updating }
-      return switch schedule.day(day)?.status {
+      switch schedule?.day(day)?.status {
       case .published, .noOutages: .schedule
       case .emergency: .emergency
-      case .waiting, .unknown, nil: .noSchedule
+      case .waiting, .unknown: .noSchedule
+      case nil:
+        switch lastRound {
+        case nil: .updating
+        case .failed: .couldNotUpdate
+        case .updated, .queueGone: .noSchedule
+        }
       }
     }
 
@@ -116,18 +122,15 @@ struct OutagesFeature: Sendable {
     }
 
     /// What the snail's middle says under the queue: the time to the change the widget's header counts down to; with no
-    /// change known ahead, whether the power is on; or why there's no schedule to count on.
+    /// change known ahead, whether the power is on; or why not, as "Now" says it.
     var spiralCentre: SpiralCentre {
-      switch headline(KyivDay(now)) {
-      case .updating: return .updating
-      case .couldNotUpdate: return .couldNotUpdate
-      case .noSchedule, .emergency: return .noSchedule
-      case .schedule:
-        if keepsStaleSchedule { return .couldNotUpdate }
-        if let headerChange { return .countdown(headerChange) }
-        guard let state = schedule?.periods(from: now).first?.state, state != .unknown else { return .noSchedule }
-        return .state(state)
-      }
+      let headline = headline(KyivDay(now))
+      guard headline == .schedule else { return .why(headline) }
+      // As the header says by a stale schedule.
+      if keepsStaleSchedule { return .why(.couldNotUpdate) }
+      if let headerChange { return .countdown(headerChange) }
+      guard let state = schedule?.periods(from: now).first?.state, state != .unknown else { return .why(.noSchedule) }
+      return .state(state)
     }
 
     /// A half-hour as the grid draws it: the yellow as on while possible outages are hidden.
@@ -183,9 +186,9 @@ struct OutagesFeature: Sendable {
     case emergency
     /// The source has none for the day: none today, or tomorrow's isn't out yet.
     case noSchedule
-    /// No schedule yet: the first round is under way.
+    /// None for the day yet: the first round is under way.
     case updating
-    /// No schedule, and the latest round failed.
+    /// None for the day, and the latest round failed.
     case couldNotUpdate
   }
 
@@ -195,12 +198,9 @@ struct OutagesFeature: Sendable {
     case countdown(Change)
     /// No change known ahead: the power is on, or off.
     case state(SlotState)
-    /// None for today: none published, or emergency outages instead.
-    case noSchedule
-    /// No schedule yet: the first round is under way.
-    case updating
-    /// No schedule and the latest round failed, or one that rounds have failed to confirm for an hour.
-    case couldNotUpdate
+    /// Nothing to count on, and why, in "Now"'s words: today's headline; by today's schedule, "Couldn't update" while
+    /// it's stale, as the header says, or "No schedule for today" while now's state is unknown.
+    case why(Headline)
   }
 
   enum Action: Equatable, Sendable {

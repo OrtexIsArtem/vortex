@@ -15,8 +15,9 @@ struct OutagesHomeWidget: View {
         .font(.system(size: 12))
         .foregroundStyle(VortexColor.secondaryText)
         .lineLimit(1)
-        // «Графіки відключень» is a little wider than Small.
-        .minimumScaleFactor(0.9)
+        // Shrunk only as it must, never cut: «Графіки відключень», a little wider than Small, to 95 %, the longest
+        // countdown, «Вимкнуть через 23:59», to about 82 %.
+        .minimumScaleFactor(0.8)
 
       if let chosenOperator = store.chosenOperator, let queue = store.goneQueue {
         prompt(chosenOperator.queues.gone(queue))
@@ -80,15 +81,14 @@ struct CurrentAndNext: View {
   @Environment(\.homeWidgetSize) private var widgetSize
 
   var body: some View {
-    switch store.state.headline(KyivDay(store.now)) {
+    let headline = store.state.headline(KyivDay(store.now))
+    switch headline {
     case .schedule, .noSchedule:
       periods
     case .emergency:
-      status(Text("Emergency outages instead of the schedule", bundle: .module), VortexColor.primaryText)
-    case .updating:
-      status(Text("Updating…", bundle: .module), VortexColor.secondaryText)
-    case .couldNotUpdate:
-      status(Text("Couldn't update", bundle: .module), VortexColor.secondaryText)
+      status(headline.text, VortexColor.primaryText)
+    case .updating, .couldNotUpdate:
+      status(headline.text, VortexColor.secondaryText)
     }
   }
 
@@ -176,14 +176,14 @@ private struct PeriodView: View {
     var times: CGFloat
     var note: CGFloat = 11
     var noteDot: CGFloat = 6
-    /// One line, shrunk to fit, or as many as it takes.
-    var noteLines: Int? = 1
+    /// The note takes as many lines as it needs.
+    var noteWraps = false
     var spacing: CGFloat = 3
 
     static let large = Size(dot: 9, state: .system(size: 15, weight: .medium), times: 12)
     static let small = Size(dot: 7, state: .system(size: 12), times: 11)
     static let compact = Size(
-      title: 10, dot: 7, state: .system(size: 13, weight: .medium), times: 11, note: 10, noteDot: 5, noteLines: nil,
+      title: 10, dot: 7, state: .system(size: 13, weight: .medium), times: 11, note: 10, noteDot: 5, noteWraps: true,
       spacing: 1.5
     )
   }
@@ -220,17 +220,30 @@ private struct PeriodView: View {
           Circle()
             .fill(SlotState.maybe.color)
             .frame(width: size.noteDot, height: size.noteDot)
-          note
-            .font(.system(size: size.note).monospacedDigit())
+          lines(of: note)
             .foregroundStyle(VortexColor.secondaryText)
-            .lineLimit(size.noteLines)
-            .minimumScaleFactor(0.8)
         }
         .padding(.top, 2)
       }
     }
     // Its full height, never scaled down to share it with Wide's hours or the room over Small's Next.
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// The note on one line, at 90 % if it must, else on two, as "possible outage 14:00–14:30" is wider than Small's and
+  /// Medium's columns; beside the snail, on as many as it takes.
+  @ViewBuilder
+  private func lines(of note: Text) -> some View {
+    let font = Font.system(size: size.note).monospacedDigit()
+    if size.noteWraps {
+      note.font(font)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        note.font(font)
+        note.font(.system(size: size.note * 0.9).monospacedDigit())
+        note.font(font).lineLimit(2).minimumScaleFactor(0.8)
+      }
+    }
   }
 }
 

@@ -96,12 +96,8 @@ private struct Snail: View {
           .baseline(22)
       case let .state(state):
         label(state == .on ? Text("power on", bundle: .module) : Text("no power", bundle: .module))
-      case .noSchedule:
-        label(Text("No schedule for today", bundle: .module), wraps: true)
-      case .updating:
-        label(Text("Updating…", bundle: .module), wraps: true)
-      case .couldNotUpdate:
-        label(Text("Couldn't update", bundle: .module), wraps: true)
+      case let .why(headline):
+        label(headline.text, wraps: true)
       }
     }
     .multilineTextAlignment(.center)

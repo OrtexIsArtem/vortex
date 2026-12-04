@@ -6,7 +6,7 @@ struct Period: Equatable, Sendable {
   let state: SlotState
   let start: Date
   var end: Date
-  /// The yellow in an on period, in order: half-hours in a row when the power may be off.
+  /// The yellow in an on period yet to end, in order: half-hours in a row when the power may be off.
   var possibleOutages: [DateInterval] = []
 
   /// The yellow at an on period's start, short of its end: the power comes possibly as late as the yellow's end.
@@ -48,7 +48,8 @@ extension OutageSchedule {
   }
 
   /// The periods in real time from the one `date` falls in to the end of the schedule's last day, the yellow in the on
-  /// periods: empty when the schedule doesn't have `date`'s day.
+  /// periods yet to end: one that has ended by `date` is no longer a possible outage. Empty when the schedule doesn't
+  /// have `date`'s day.
   func periods(from date: Date) -> [Period] {
     var periods: [Period] = []
     var day = KyivDay(date)
@@ -63,7 +64,12 @@ extension OutageSchedule {
       }
       day = day.next
     }
-    return Array(periods.drop { $0.end <= date })
+    var ahead = Array(periods.drop { $0.end <= date })
+    // Only the period `date` falls in can hold a yellow that has ended.
+    if !ahead.isEmpty {
+      ahead[0].possibleOutages.removeAll { $0.end <= date }
+    }
+    return ahead
   }
 
   /// The power's next change after `date`: while on, to off or unknown; while off, to on or unknown. Past the

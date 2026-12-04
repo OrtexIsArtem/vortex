@@ -446,6 +446,30 @@ struct OutagesRoundTests {
     #expect(harness.store.state.keepsStaleSchedule)
     await harness.store.send(.stop)
   }
+
+  /// After two nights asleep, offline: the schedule saved then lacks today, so the headline says the round is under
+  /// way, then that it failed, never that the operator published none.
+  @Test
+  func aFailedRoundOnADayTheSavedScheduleLacksSaysSo() async throws {
+    let earlier = Harness()
+    try earlier.answerPOE()
+    await earlier.start()
+    await earlier.store.send(.stop)
+
+    let harness = Harness()
+    harness.files.setValue(earlier.files.value)
+    let later = KyivDay(recorded).next.next
+    let morning = try #require(later.time(9 * 60))
+    harness.now.setValue(morning)
+    await harness.store.send(.start)
+    await harness.store.receive(\.lastGoodLoaded)
+    #expect(harness.store.state.schedule?.fetched == recorded)
+    #expect(harness.store.state.headline(later) == .updating)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.store.state.lastRound == .failed)
+    #expect(harness.store.state.headline(later) == .couldNotUpdate)
+    await harness.store.send(.stop)
+  }
 }
 
 extension Data {

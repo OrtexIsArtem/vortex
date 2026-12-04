@@ -185,7 +185,7 @@ struct OutagesFeatureTests {
   }
 
   /// The snail's middle counts down as the header does; with no change known ahead it says whether the power is on, and
-  /// otherwise why there's nothing to count on.
+  /// otherwise why there's nothing to count on, as "Now" says it: today's headline.
   @Test
   func spiralsCentreSaysWhatItCan() throws {
     let today = KyivDay(recorded)
@@ -196,18 +196,40 @@ struct OutagesFeatureTests {
     #expect(try state(days: [ScheduleDay(today, .noOutages)]).spiralCentre == .state(.on))
     let offToTheEnd = [SlotState](pattern: String(repeating: ".", count: 24) + String(repeating: "X", count: 24))
     #expect(try state(days: [ScheduleDay(today, .published, slots: offToTheEnd)]).spiralCentre == .state(.off))
-    // None for today: not out yet, or emergency outages instead.
-    #expect(try state(days: [ScheduleDay(today, .waiting)]).spiralCentre == .noSchedule)
-    #expect(try state(days: [ScheduleDay(today, .emergency)]).spiralCentre == .noSchedule)
-    // Updating, a round that failed with no schedule, and a schedule kept stale.
+    // Not out yet, emergency outages instead, updating, and a round that failed with no schedule.
+    #expect(try state(days: [ScheduleDay(today, .waiting)]).spiralCentre == .why(.noSchedule))
+    #expect(try state(days: [ScheduleDay(today, .emergency)]).spiralCentre == .why(.emergency))
     var noSchedule = try state(days: nil)
-    #expect(noSchedule.spiralCentre == .updating)
+    #expect(noSchedule.spiralCentre == .why(.updating))
     noSchedule.lastRound = .failed
-    #expect(noSchedule.spiralCentre == .couldNotUpdate)
+    #expect(noSchedule.spiralCentre == .why(.couldNotUpdate))
+    // A schedule kept stale: as the header says.
     var stale = try state(days: published)
     stale.lastRound = .failed
     stale.now = recorded + OutagesFeature.staleAge + 60
-    #expect(stale.spiralCentre == .couldNotUpdate)
+    #expect(stale.spiralCentre == .why(.couldNotUpdate))
+  }
+
+  /// A day the schedule lacks says how the latest round ended: under way, failed, or, after one that went well, that
+  /// there's none for it; a failed one never says the operator published none. As nothing of a schedule without today
+  /// shows, the header names the feature rather than say it couldn't update as well.
+  @Test
+  func aDayTheScheduleLacksSaysHowTheLatestRoundEnded() throws {
+    let today = KyivDay(recorded)
+    var state = try state(days: [ScheduleDay(today, .noOutages)])
+    // 00:10 the next day.
+    state.now = try #require(today.next.time(10))
+    let day = KyivDay(state.now)
+    #expect(state.headline(day) == .updating)
+    state.lastRound = .updated
+    #expect(state.headline(day) == .noSchedule)
+    state.lastRound = .failed
+    #expect(state.headline(day) == .couldNotUpdate)
+    #expect(state.spiralCentre == .why(.couldNotUpdate))
+    // Two days on, stale.
+    state.now = try #require(today.next.next.time(9 * 60))
+    #expect(state.isStale && state.headline(KyivDay(state.now)) == .couldNotUpdate)
+    #expect(!state.keepsStaleSchedule)
   }
 
   /// Poltava's `queue`, at 12:20 on 2 December, with a schedule of `days`, on settings of its own.

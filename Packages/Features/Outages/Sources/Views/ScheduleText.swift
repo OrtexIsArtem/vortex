@@ -27,6 +27,20 @@ extension SlotState {
   }
 }
 
+extension OutagesFeature.Headline {
+  /// The headline in the tab's words, which "Now" and the snail's middle say of today too: "Updating…", "Couldn't
+  /// update", "No schedule for today", "Emergency outages instead of the schedule"; a schedule, "Schedule published".
+  var text: Text {
+    switch self {
+    case .schedule: Text("Schedule published", bundle: .module)
+    case .emergency: Text("Emergency outages instead of the schedule", bundle: .module)
+    case .noSchedule: Text("No schedule for today", bundle: .module)
+    case .updating: Text("Updating…", bundle: .module)
+    case .couldNotUpdate: Text("Couldn't update", bundle: .module)
+    }
+  }
+}
+
 extension Change {
   /// The tab's headline: "Power on in 0:59"; at the end of the schedule, "No schedule after 24:00". While possible
   /// outages show and the yellow may move it to a time still ahead, that time follows, quieter: "or 1:29".
@@ -47,8 +61,9 @@ extension Change {
 }
 
 extension Period {
-  /// Under an on period on Home, the yellow in it: "possibly from 17:00" at its start, "possibly until 12:30" at its end,
-  /// "possibly from 17:00 until 20:00" at both, or else the first, "possible outage 14:00–14:30". Nil without the yellow.
+  /// Under an on period on Home, the yellow in it yet to end: "possibly from 17:00" at its start, "possibly until
+  /// 12:30" at its end, "possibly from 17:00 until 20:00" at both, or else the next, "possible outage 14:00–14:30".
+  /// Nil without the yellow.
   func possibleOutageNote(seenAt now: Date) -> Text? {
     switch (lateStart, earlyEnd) {
     case let (from?, until?):

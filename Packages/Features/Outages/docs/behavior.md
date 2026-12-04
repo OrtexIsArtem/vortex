@@ -12,10 +12,10 @@
 - A Retry-After, in seconds or as a date, holds its source back till then, a day at most, unless its page is optional.
 - A request asks whether the saved answer changed (If-None-Match, If-Modified-Since); a 304 reads it again.
 - Each source's last good answers are saved; after a relaunch they show with their age, never as new.
-- A queue is gone only when every source that answered lacks it: "Queue 5.2 no longer exists. Choose another." Only
-  Kyiv, DTEK Dnipro, Chernivtsi and Mykolaiv can say so: every other chain ends in Svitlobot, whose missing file errs.
-- A failed round says «Не вдалося оновити» with no schedule, and drops the one shown if a source lacked the queue.
-- A schedule unconfirmed for an hour stays, with its age; «Не вдалося оновити» under it and in the widgets.
+- A queue is gone only when every source answers without it and none fails: "Queue 5.2 no longer exists. Choose
+  another." Only Kyiv, DTEK Dnipro, Chernivtsi and Mykolaiv can say so; the rest end in Svitlobot, whose missing file errs.
+- A failed round says «Не вдалося оновити» for a day no schedule has, and drops the one shown if a source lacked the queue.
+- A schedule unconfirmed for an hour stays, with its age; «Не вдалося оновити» under it and in the widgets while it has today.
 
 ## A schedule
 - Kyiv wall-clock time: half-hour i is minutes 30·i to 30·i + 30 after midnight; DST skips an hour or reads one twice.
@@ -43,10 +43,10 @@
   another time, the date line, "Now" and the notch say so. The clock ticks each minute, the tab shown or not.
 - Home's "Now": Small, the current period and the next; Medium, Now and Next side by side; Wide, also 12 hour bars.
   Without them it says why, in the tab's words. Its header counts down, "Queue 5.1 · outage in 3:50", else the name.
-- An on period notes its yellow: "possibly from 17:00", "possibly until 12:30", both, or "possible outage 14:00–14:30".
+- An on period notes its yellow yet to end: "possibly from 17:00", "possibly until 12:30", both, or "possible outage 14:00–14:30".
 - Home's "Spiral", 2×1: today only, 00:00 at the top inside, clockwise and outwards to 24:00; passed halves dimmed.
   A hand crosses the turn that holds now, blinking each second while the window is open, steady with Reduce Motion.
-  Inside, the queue and the header's countdown, else the state or why not; beside, Now over Next as in "Now"; no queue, "Now".
+  Inside, the queue and the header's countdown, else the state or why not as in "Now"; beside, Now over Next; no queue, "Now".
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.

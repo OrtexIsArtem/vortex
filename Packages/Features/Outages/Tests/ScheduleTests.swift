@@ -217,6 +217,30 @@ struct ScheduleTests {
     #expect(schedule.nextChange(after: at(8))?.possibly == nil)
   }
 
+  /// A yellow that has ended is no longer a possible outage: the period that holds now keeps the yellow still to come,
+  /// which its note names. Poltava's 5.1 on 4 December: on 12:00–18:00 with the yellow at 12:00 and at 14:00.
+  @Test
+  func theYellowThatHasEndedIsDropped() throws {
+    let schedule = try schedule("XXXXXXX............~XXXX~...~.......XXXX........")
+    // 11:00: the next period keeps all of its own.
+    #expect(halfHours(schedule.periods(from: at(22))).dropFirst().first == "on 24–36 ~24–25 ~28–29")
+    // 12:10, in the first: the power may come as late as 12:30.
+    #expect(halfHours(schedule.periods(from: at(24) + 600)).first == "on 24–36 ~24–25 ~28–29")
+    #expect(schedule.periods(from: at(24) + 600).first?.lateStart == at(25))
+    // 13:00, 13:50 and 14:10: that one has passed; the one at 14:00 is still to come, and stays while it lasts.
+    for now in [at(26), at(27) + 1200, at(28) + 600] {
+      let current = try #require(schedule.periods(from: now).first)
+      #expect(halfHours([current]) == ["on 24–36 ~28–29"])
+      #expect(current.lateStart == nil && current.earlyEnd == nil)
+    }
+    // 14:30: none is left.
+    #expect(halfHours(schedule.periods(from: at(29))) == ["on 24–36", "off 36–40", "on 40–48"])
+    // At both ends: once the yellow at the start has passed, the one before the outage stays till the outage.
+    let both = try self.schedule("X~~..~XX~X" + String(repeating: ".", count: 38))
+    #expect(halfHours(both.periods(from: at(3))).first == "on 1–6 ~5–6")
+    #expect(both.periods(from: at(5) + 600).first?.earlyEnd == at(5))
+  }
+
   /// The yellow runs on past midnight into tomorrow's: one stretch of it, the change on either side of midnight.
   @Test
   func theYellowRunsAcrossMidnight() throws {

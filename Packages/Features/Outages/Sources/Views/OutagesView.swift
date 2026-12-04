@@ -130,7 +130,8 @@ private struct DayView: View {
   /// to draw, why.
   @ViewBuilder
   private func headline(_ date: KyivDay, isToday: Bool) -> some View {
-    switch store.state.headline(date) {
+    let headline = store.state.headline(date)
+    switch headline {
     case .schedule:
       if isToday, let schedule = store.schedule {
         HStack(spacing: 8) {
@@ -141,25 +142,16 @@ private struct DayView: View {
             ?? SlotState.unknown.label
         }
       } else {
-        Text("Schedule published", bundle: .module)
+        headline.text
           .foregroundStyle(VortexColor.secondaryText)
       }
     case .emergency:
-      Text("Emergency outages instead of the schedule", bundle: .module)
-    case .noSchedule:
-      Group {
-        if isToday {
-          Text("No schedule for today", bundle: .module)
-        } else {
-          Text("Tomorrow's schedule isn't out yet", bundle: .module)
-        }
-      }
-      .foregroundStyle(VortexColor.secondaryText)
-    case .updating:
-      Text("Updating…", bundle: .module)
+      headline.text
+    case .noSchedule where !isToday:
+      Text("Tomorrow's schedule isn't out yet", bundle: .module)
         .foregroundStyle(VortexColor.secondaryText)
-    case .couldNotUpdate:
-      Text("Couldn't update", bundle: .module)
+    case .noSchedule, .updating, .couldNotUpdate:
+      headline.text
         .foregroundStyle(VortexColor.secondaryText)
     }
   }
