@@ -156,7 +156,6 @@ private struct AlertRow: View {
 private struct AboutTheData: View {
   let store: StoreOf<AirAlertsFeature>
   @Environment(\.isWindowOpen) private var isWindowOpen
-  @State private var isAddingToken = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
@@ -176,64 +175,31 @@ private struct AboutTheData: View {
     .lineLimit(1)
   }
 
-  /// siren.pp.ua's silence once it has lasted 30 s, with what stands in for it, or the token's field that would let
-  /// alerts.in.ua; then the source and how fresh its data is.
+  /// siren.pp.ua's silence once it has lasted 30 s; then the source and how fresh its data is.
   private func freshness(at now: Date) -> some View {
     VStack(alignment: .leading, spacing: 3) {
       if let silence = store.state.primarySilence(at: now) {
-        HStack(spacing: 8) {
-          outage(silence)
-            .foregroundStyle(VortexColor.secondaryText)
-          if store.outage == .addToken {
-            Button {
-              isAddingToken = true
-            } label: {
-              Text("Add a token", bundle: .module)
-            }
-            .buttonStyle(.quietCapsule)
-            .popover(isPresented: $isAddingToken, arrowEdge: .top) {
-              TokenRow(store: store)
-                .padding(.horizontal, 16)
-                // Room for the caption beside the field and its button, which keep their size.
-                .frame(width: 560)
-                // The settings' type, not the footer's small grey single line, which the popover would inherit.
-                .font(.system(size: 13))
-                .foregroundStyle(VortexColor.primaryText)
-                .lineLimit(nil)
-            }
-          }
-        }
+        outage(silence)
+          .foregroundStyle(VortexColor.secondaryText)
       }
       source(at: now)
     }
   }
 
-  /// "siren.pp.ua hasn't answered for 45 sec", and whether alerts.in.ua stands in, can't, or would with a token; or "No
-  /// internet" alone, while the Mac is offline.
+  /// "siren.pp.ua hasn't answered for 45 sec", or "No internet" while the Mac is offline.
   private func outage(_ silence: Duration) -> Text {
-    let silent = Text("siren.pp.ua hasn't answered for \(silence.ageText)", bundle: .module)
-    let separator = Text(verbatim: " · ")
-    switch store.outage {
-    case .offline: return Text("No internet", bundle: .module)
-    case .fallbackServes: return silent + separator + Text("data from alerts.in.ua", bundle: .module)
-    case .fallbackUnavailable: return silent + separator + Text("the backup source is unavailable", bundle: .module)
-    case .addToken: return silent + separator + Text("Add an alerts.in.ua token as a backup source", bundle: .module)
-    case .alone: return silent
-    }
+    store.isOffline
+      ? Text("No internet", bundle: .module)
+      : Text("siren.pp.ua hasn't answered for \(silence.ageText)", bundle: .module)
   }
 
-  /// Where the alerts shown come from, and how long ago their data was taken; with none to show, the source asked and
-  /// "no data".
+  /// Where the alerts shown come from, and how long ago their data was taken; with none to show, "no data".
   private func source(at now: Date) -> Text {
     guard store.reading != .noData, store.snapshot != nil, let updatedAt = store.updatedAt else {
-      return store.source == .fallback
-        ? Text("Data: alerts.in.ua · no data", bundle: .module)
-        : Text("Data: Ukraine Alarm via siren.pp.ua · no data", bundle: .module)
+      return Text("Data: Ukraine Alarm via siren.pp.ua · no data", bundle: .module)
     }
     let age = Duration.since(updatedAt, now: now).ageText
-    return store.shownSource == .fallback
-      ? Text("Data: alerts.in.ua · updated \(age) ago", bundle: .module)
-      : Text("Data: Ukraine Alarm via siren.pp.ua · updated \(age) ago", bundle: .module)
+    return Text("Data: Ukraine Alarm via siren.pp.ua · updated \(age) ago", bundle: .module)
   }
 }
 

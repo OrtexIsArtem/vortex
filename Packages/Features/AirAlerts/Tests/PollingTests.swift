@@ -87,19 +87,17 @@ struct PollingTests {
     await store.send(.stop)
   }
 
-  /// Opening the window moves no schedule: the weekly list, overdue and failing, is asked for once an hour at most, and
-  /// the token's check keeps its 15 minutes, however often the window opens.
+  /// Opening the window moves no schedule: the weekly list, overdue and failing, is asked for once an hour at most,
+  /// however often the window opens.
   @Test
   func openingTheWindowMovesNoSchedule() async {
     let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
     harness.answer(Harness.regions, .answer(InternetResponse(status: 503)))
-    harness.answer(Harness.tokenCheck, .answer(InternetResponse(status: 200, body: Data("NNNN".utf8))))
     let week = Harness.start.addingTimeInterval(-8 * 24 * 60 * 60)
     let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: week) } }
     await store.send(.start)
-    await store.receive(\.tokenRead)
+    await store.receive(\.primaryAnswered)
     await harness.pass(1)
 
     // Both switches off: the window closes and opens again five times in ten minutes.
@@ -111,23 +109,20 @@ struct PollingTests {
     }
     await harness.pass(300)
     #expect(harness.times(Harness.regions) == [0])
-    #expect(harness.times(Harness.tokenCheck) == [900])
     await store.send(.stop)
   }
 
-  /// A wake moves no schedule either: the weekly list, overdue and failing, waits for its hour, and the token's check
-  /// keeps its 15 minutes, however often the Mac sleeps and wakes.
+  /// A wake moves no schedule either: the weekly list, overdue and failing, waits for its hour, however often the Mac
+  /// sleeps and wakes.
   @Test
   func aWakeMovesNoSchedule() async {
     let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
     harness.answer(Harness.regions, .answer(InternetResponse(status: 503)))
-    harness.answer(Harness.tokenCheck, .answer(InternetResponse(status: 200, body: Data("NNNN".utf8))))
     let week = Harness.start.addingTimeInterval(-8 * 24 * 60 * 60)
     let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: week) } }
     await store.send(.start)
-    await store.receive(\.tokenRead)
+    await store.receive(\.primaryAnswered)
 
     // The Mac sleeps 5 s, three times in five minutes.
     for _ in 0..<3 {
@@ -140,7 +135,6 @@ struct PollingTests {
     }
     await harness.pass(20 * 60)
     #expect(harness.times(Harness.regions) == [0])
-    #expect(harness.times(Harness.tokenCheck) == [900])
     await store.send(.stop)
   }
 

@@ -5,8 +5,8 @@ import VortexPlatform
 
 @testable import FeatureAirAlerts
 
-/// The feature on a test clock: the sources' answers, the keychain and the Mac's sleep scripted, and what the feature
-/// asked and posted recorded. Time starts at 10:16 UTC on 2 December 2026, a minute after `Fixture.siren`'s capture.
+/// The feature on a test clock: siren.pp.ua's answers and the Mac's sleep scripted, and what the feature asked and
+/// posted recorded. Time starts at 10:16 UTC on 2 December 2026, a minute after `Fixture.siren`'s capture.
 @MainActor
 final class Harness {
   let clock = TestClock()
@@ -16,9 +16,6 @@ final class Harness {
   private let answers = LockIsolated<[String: [Outcome]]>([:])
   /// Every request, with the second it was sent at.
   let requests = LockIsolated<[(request: InternetRequest, at: Double)]>([])
-  /// What the keychain gives for the token.
-  let token = LockIsolated<Result<String?, KeychainError>>(.success(nil))
-  let tokenReads = LockIsolated(0)
   /// "id title · body".
   let posted = LockIsolated<[String]>([])
   let pages = LockIsolated<[Permission]>([])
@@ -63,12 +60,6 @@ final class Harness {
         case .failed: throw URLError(.timedOut)
         }
       }
-      $0.keychainClient.read = { [token, tokenReads] _, _ in
-        tokenReads.withValue { $0 += 1 }
-        return try token.value.get()
-      }
-      $0.keychainClient.save = { [token] _, _, value, _ in token.setValue(.success(value)) }
-      $0.keychainClient.delete = { [token] _, _ in token.setValue(.success(nil)) }
       $0.notificationClient.post = { [posted] id, title, body, _ in posted.withValue { $0.append("\(id) \(title) · \(body)") } }
       $0.permissionPage.open = { [pages] permission in pages.withValue { $0.append(permission) } }
       $0.permissionsClient.refresh = {}
@@ -118,8 +109,6 @@ final class Harness {
 
   static let alerts = "/api/v3/alerts"
   static let regions = "/api/v3/regions"
-  static let fallback = "/v1/alerts/active.json"
-  static let tokenCheck = "/v1/iot/active_air_raid_alerts_by_oblast.json"
 
   /// siren.pp.ua's full answer, with its ETag and its snapshot's age.
   static func siren(_ body: Data, etag: String = "\"a\"", age: Double = 1) -> Outcome {

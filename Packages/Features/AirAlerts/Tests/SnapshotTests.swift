@@ -3,9 +3,9 @@ import Testing
 
 @testable import FeatureAirAlerts
 
-/// The two decoders fill one model from each source's answer.
+/// The decoder fills the model from siren.pp.ua's answer.
 struct SnapshotTests {
-  @Test(arguments: [("siren-alerts-1.json", 43), ("siren-alerts-2.json", 42)])
+  @Test(arguments: [("siren-alerts-1.json", 43), ("siren-alerts-2.json", 42), ("siren-20261202T231427Z.json", 30)])
   func sirenFixtureDecodesEveryActiveAlert(fixture: String, distinct: Int) throws {
     let data = try Fixture.data(fixture)
     // Every alert in the answer, by region and type; a hromada's entry repeats its raion's, and the repeat is one alert.
@@ -71,73 +71,21 @@ struct SnapshotTests {
       try Snapshot(siren: Data(#"[{"activeAlerts": [{"regionId": 109, "type": "AIR", "lastUpdate": "2026-12-02T10:15:00Z"}]}]"#.utf8))
     }
     #expect(throws: (any Error).self) { try Snapshot(siren: Data(#"{"alerts": []}"#.utf8)) }
-    #expect(throws: (any Error).self) { try Snapshot(alertsInUA: Data("[]".utf8)) }
-    #expect(throws: (any Error).self) {
-      try Snapshot(alertsInUA: Data(#"{"alerts": [{"location_uid": "109", "alert_type": "air_raid"}]}"#.utf8))
-    }
   }
 
   @Test
   func unknownAlertTypeShowsAsOtherAndNeverFillsTheMap() throws {
     let since = "2026-12-02T10:15:00Z"
-    let siren = try Snapshot(siren: Fixture.siren([("109", "BALLOONS", ["Yellow"], since), ("140", "UNKNOWN", nil, since)]))
-    let alertsInUA = try Snapshot(alertsInUA: Data(#"""
-      {"alerts": [{"location_uid": "109", "alert_type": "balloons", "alert_level": "yellow", "started_at": "\#(since)"}]}
-      """#.utf8))
-    #expect(siren.alerts.allSatisfy { $0.kind == .unknown } && siren.alerts.count == 2)
-    #expect(alertsInUA.alerts.map(\.kind) == [.unknown])
+    let snapshot = try Snapshot(siren: Fixture.siren([("109", "BALLOONS", ["Yellow"], since), ("140", "UNKNOWN", nil, since)]))
+    #expect(snapshot.alerts.allSatisfy { $0.kind == .unknown } && snapshot.alerts.count == 2)
 
-    for snapshot in [siren, alertsInUA] {
-      // A badge on Poltava's hromada and an item in the list, as the other kinds are: never a fill, never yellow.
-      let poltava = snapshot.status(of: "1060", in: Fixture.regions, reading: .live, at: Fixture.now)
-      #expect(poltava == PlaceStatus(air: .calm, since: nil, others: [.unknown]))
-      #expect(snapshot.list(at: Fixture.now).contains { $0.region == "109" && $0.kind == .unknown })
-      #expect(snapshot.alerts.allSatisfy { $0.airLevel(at: Fixture.now) == nil })
-      let areas = Fixture.map.areas(snapshot, tree: Fixture.regions, reading: .live, at: Fixture.now)
-      #expect(areas.values.allSatisfy { $0 == .calm })
-    }
-  }
-
-  /// Decision 12's live check: siren.pp.ua and alerts.in.ua, captured in the same second, 23:14:27 UTC on 2 December
-  /// 2026, put the same areas under an air alert, at the same levels. Crimea is 29 at alerts.in.ua, which the decoder
-  /// maps to the official 9999. alerts.in.ua also lists cities of its own, with ids the official tree doesn't know, each
-  /// beside its hromada's alert: 5564, the city of Zaporizhzhia (564), the known difference; and 5351, the city of
-  /// Nikopol (351). Read against the tree, they are left out (`known(in:)`).
-  @Test
-  func bothSourcesInOneSecondPutTheSameAreasUnderAnAirAlert() throws {
-    let siren = try Snapshot(siren: Fixture.data("siren-20261202T231427Z.json"))
-    let alertsInUA = try Snapshot(alertsInUA: Fixture.data("alertsinua-20261202T231427Z.json"))
-    func air(_ snapshot: Snapshot) -> [RegionID: Alert.Level] {
-      Dictionary(snapshot.alerts.filter { $0.kind == .air }.map { ($0.region, $0.level) }) { first, _ in first }
-    }
-    let cities: [RegionID: RegionID] = ["5564": "564", "5351": "351"]
-    #expect(air(siren).count == 23)
-    #expect(air(alertsInUA).filter { cities[$0.key] == nil } == air(siren))
-    for (city, hromada) in cities {
-      #expect(Fixture.regions.regions[city] == nil)
-      #expect(air(alertsInUA)[city] == air(siren)[hromada])
-    }
-    #expect(air(alertsInUA.known(in: Fixture.regions)) == air(siren))
-  }
-
-  @Test
-  func alertsInUAFixtureMapsCrimeaAndCityIds() throws {
-    let snapshot = try Snapshot(alertsInUA: Fixture.data("alerts-in-ua-active.json"))
-    let regions = Set(snapshot.alerts.map(\.region))
-    // Crimea's 29 and Sevastopol's 30 are the official tree's Crimea; the cities keep their ids, which are the official
-    // ones, though alerts.in.ua calls them hromadas.
-    #expect(regions == ["16", "9999", "109", "1293", "564", "351", "1313", "122"])
-    #expect(snapshot.alerts.contains(Alert(region: "9999", kind: .air, level: .red, since: Fixture.date("2022-12-10T22:22:00Z"))))
-    #expect(snapshot.alerts.contains(Alert(region: "109", kind: .air, level: .yellow, since: Fixture.date("2026-12-02T10:15:12Z"))))
-    #expect(snapshot.alerts.contains(Alert(region: "1313", kind: .artillery, level: .red, since: Fixture.date("2024-05-20T09:31:37Z"))))
-    // No level is red.
-    #expect(snapshot.alerts.first { $0.region == "122" }?.level == .red)
-
-    // The official tree places them: Kharkiv's own alert, and Poltava's hromada under its raion's.
-    let kharkiv = snapshot.status(of: "1293", in: Fixture.regions, reading: .live, at: Fixture.now)
-    #expect(kharkiv.air == .alert(.red))
+    // A badge on Poltava's hromada and an item in the list, as the other kinds are: never a fill, never yellow.
     let poltava = snapshot.status(of: "1060", in: Fixture.regions, reading: .live, at: Fixture.now)
-    #expect(poltava.air == .alert(.yellow))
+    #expect(poltava == PlaceStatus(air: .calm, since: nil, others: [.unknown]))
+    #expect(snapshot.list(at: Fixture.now).contains { $0.region == "109" && $0.kind == .unknown })
+    #expect(snapshot.alerts.allSatisfy { $0.airLevel(at: Fixture.now) == nil })
+    let areas = Fixture.map.areas(snapshot, tree: Fixture.regions, reading: .live, at: Fixture.now)
+    #expect(areas.values.allSatisfy { $0 == .calm })
   }
 }
 

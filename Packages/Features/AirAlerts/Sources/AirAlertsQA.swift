@@ -10,14 +10,12 @@
     /// QA mode's `airalerts` command, which stands for the person in the tab and the settings:
     /// - `hromada id=<region id>` chooses the place: a hromada (`1060` is Poltava's), a raion (`109`) or an oblast (`19`);
     /// - `query=<text>` types into the picker's search, which the window `airalerts-picker` draws as its popover does;
-    /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches; `force=on|off` the debug switch "Use
-    ///   alerts.in.ua";
-    /// - `token=<value>` saves an alerts.in.ua token, as the settings' field does; `token=` with nothing removes it;
+    /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches;
     /// - `zoom=<1-6>` zooms the tab's map, as a pinch at the middle of the person's oblast would (the map's middle
     ///   without one); `zoom=1` is the whole map;
     /// - `press=turnOn|restart` presses the Notifications row in the settings.
-    /// The state section `airalerts` has the source in use, the freshness, the hromada's status, the token's state and
-    /// whether anything shows the alerts; the requests are in the system events log. The windows `airalerts` (the tab)
+    /// The state section `airalerts` has the freshness, the hromada's status, whether siren.pp.ua is silent and whether
+    /// anything shows the alerts; the requests are in the system events log. The windows `airalerts` (the tab)
     /// and `airalerts-settings` draw them, off every display, as a closed window does: kept for the next snapshot, they
     /// never count as on screen.
     static func registerQACommands() {
@@ -46,13 +44,11 @@
           restart: { store.send(.restartTapped) }
         )
         if pressedRow { return }
-        let actions = ["hromada", "query", "notch", "notify", "cities", "force", "token", "zoom"]
+        let actions = ["hromada", "query", "notch", "notify", "cities", "zoom"]
         guard arguments.keys.contains(where: actions.contains),
               arguments.keys.allSatisfy((actions + ["id"]).contains)
         else {
-          throw QAError(
-            "airalerts takes hromada id=, query=<text>, notch=on|off, notify=on|off, cities=on|off, force=on|off, token=<value>, zoom=<1-6>, press=turnOn|restart"
-          )
+          throw QAError("airalerts takes hromada id=, query=<text>, notch=on|off, notify=on|off, cities=on|off, zoom=<1-6>, press=turnOn|restart")
         }
         let zoom = try arguments["zoom"].map { text in
           guard let scale = Double(text), (1...Double(MapZoom.maxScale)).contains(scale) else {
@@ -66,16 +62,11 @@
         let notch = try QA.onOff("notch", in: arguments)
         let notify = try QA.onOff("notify", in: arguments)
         let cities = try QA.onOff("cities", in: arguments)
-        let force = try QA.onOff("force", in: arguments)
         if let hromada { store.send(.hromadaChosen(hromada)) }
         if let query = arguments["query"] { store.send(.queryChanged(query)) }
         if let notch { store.send(.notchSwitched(notch)) }
         if let notify { store.send(.notificationsSwitched(notify)) }
         if let cities { store.send(.cityNamesSwitched(cities)) }
-        if let force { store.send(.forceFallbackSwitched(force)) }
-        if let token = arguments["token"] {
-          store.send(token.isEmpty ? .tokenRemoveTapped : .tokenSaveTapped(token))
-        }
         if let zoom { QAMapZoom.shared.scale = zoom }
       }
     }
@@ -83,8 +74,6 @@
     /// Air Alerts in the state dump, as plain words.
     struct QAState: Encodable {
       var isRunning: Bool
-      /// siren.pp.ua or alerts.in.ua.
-      var source: String
       /// live, delayed or noData.
       var reading: String
       var hromada: String?
@@ -95,13 +84,9 @@
       /// When the data shown was taken, in seconds since the run started.
       var updatedAt: Double?
       /// Since when siren.pp.ua isn't answering, in seconds since the run started; nil while its last answer was good.
-      /// The tab says so 30 s on, adding `outage`: fallbackServes, fallbackUnavailable, addToken or alone; or says
-      /// "No internet" instead, `offline`, when its last request found no connection.
+      /// The tab says so 30 s on, or "No internet" instead, `isOffline`, when its last request found no connection.
       var silentSince: Double?
-      var outage: String
-      /// none, saved, unreadable or refused; never the token itself.
-      var token: String
-      var forcesFallback: Bool
+      var isOffline: Bool
       var showsInNotch: Bool
       var notifies: Bool
       var showsCityNames: Bool
@@ -111,7 +96,6 @@
       @MainActor
       init(_ state: AirAlertsFeature.State) {
         isRunning = state.isRunning
-        source = state.source == .primary ? "siren.pp.ua" : "alerts.in.ua"
         reading = "\(state.reading)"
         hromada = state.hromada?.name
         status = state.hromadaStatus.map { "\($0.air)" + ($0.others.isEmpty ? "" : " · \($0.others)") }
@@ -119,9 +103,7 @@
         alerts = state.snapshot?.alerts.count
         updatedAt = state.updatedAt.map(QA.time(of:))
         silentSince = state.primaryIsSilent ? state.primaryHeardAt.map(QA.time(of:)) : nil
-        outage = "\(state.outage)"
-        token = state.tokenProblem.map { "\($0)" } ?? (state.token == nil ? "none" : "saved")
-        forcesFallback = state.forcesFallback
+        isOffline = state.isOffline
         showsInNotch = state.settings.showsInNotch
         notifies = state.settings.notifies
         showsCityNames = state.settings.showsCityNames

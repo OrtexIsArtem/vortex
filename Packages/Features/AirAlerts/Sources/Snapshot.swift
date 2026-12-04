@@ -25,9 +25,9 @@ struct Alert: Hashable, Sendable {
   let since: Date
 }
 
-/// Every alert active in Ukraine at one moment, from one source. Only a fresh one, parsed in full, ever replaces the one
-/// shown; it is never saved. Both decoders throw at a missing or malformed field or a wrong shape rather than guess; a
-/// level or a type Vortex doesn't know is no such surprise: the level reads as red, the type as an other alert.
+/// Every alert active in Ukraine at one moment. Only a fresh one, parsed in full, ever replaces the one shown; it is never
+/// saved. The decoder throws at a missing or malformed field or a wrong shape rather than guess; a level or a type
+/// Vortex doesn't know is no such surprise: the level reads as red, the type as an other alert.
 struct Snapshot: Equatable, Sendable {
   var alerts: Set<Alert>
 
@@ -64,44 +64,8 @@ struct Snapshot: Equatable, Sendable {
     })
   }
 
-  /// `GET https://api.alerts.in.ua/v1/alerts/active.json`: one entry per alert. Its location ids are the official
-  /// region ids, but for Crimea's 29 and Sevastopol's 30: the official tree knows both as Crimea, 9999.
-  init(alertsInUA json: Data) throws {
-    struct Root: Decodable {
-      let alerts: [Item]
-    }
-    struct Item: Decodable {
-      let locationUid: RegionID
-      let alertType: String
-      let alertLevel: String?
-      let startedAt: Date
-    }
-    let kinds: [String: Alert.Kind] = [
-      "air_raid": .air, "artillery_shelling": .artillery, "urban_fights": .urbanFights, "chemical": .chemical,
-      "nuclear": .nuclear,
-    ]
-    let crimea: [RegionID: RegionID] = ["29": "9999", "30": "9999"]
-    let decoder = Self.decoder
-    decoder.keyDecodingStrategy = .convertFromSnakeCase
-    alerts = try Set(decoder.decode(Root.self, from: json).alerts.map { item in
-      let region = try Self.region(item.locationUid)
-      return Alert(
-        region: crimea[region] ?? region,
-        kind: kinds[item.alertType] ?? .unknown,
-        level: Self.level(item.alertLevel.map { [$0] } ?? []),
-        since: item.startedAt
-      )
-    })
-  }
-
   init(alerts: Set<Alert>) {
     self.alerts = alerts
-  }
-
-  /// The alerts on regions the tree knows: alerts.in.ua lists cities of its own, 5000 + the hromada's id, beside their
-  /// hromadas' alerts.
-  func known(in tree: RegionTree) -> Snapshot {
-    Snapshot(alerts: alerts.filter { tree.regions[$0.region] != nil })
   }
 
   /// Yellow only when every level named is yellow.

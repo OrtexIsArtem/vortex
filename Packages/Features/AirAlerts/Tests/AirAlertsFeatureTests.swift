@@ -79,12 +79,17 @@ struct AirAlertsFeatureTests {
     #expect(saved.hromada == "14" && saved.showsInNotch)
   }
 
+  /// A key that can't be read falls back to its default, and one the feature no longer reads, as the alerts.in.ua
+  /// fallback's would be, is left alone.
   @Test
   func settingsReadWhatTheyCanAndDefaultTheRest() throws {
     let settings = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": 1060, "showsInNotch": true}"#.utf8))
     #expect(settings.hromada == nil)
     #expect(settings.showsInNotch)
     #expect(!settings.notifies)
+    let older = Data(#"{"hromada": "1060", "notifies": true, "forcesFallback": true, "token": "t0k3n"}"#.utf8)
+    let loaded = try JSONDecoder().decode(AirAlertsSettings.self, from: older)
+    #expect(loaded.hromada == "1060" && loaded.notifies && !loaded.showsInNotch)
   }
 
   /// City names show on a fresh install and with a settings file from before their switch; turned off, they stay off.
@@ -134,15 +139,16 @@ struct AirAlertsFeatureTests {
     #expect(opened.value == [AirAlertsFeature.sirenURL])
   }
 
-  /// The catalog shows a beta for Ukraine that the user adds: never recommended, its hosts listed.
+  /// The catalog shows a beta for Ukraine that the user adds: never recommended, its one host listed. Erase Data takes
+  /// its settings and folder, and nothing else.
   @Test
   func theCatalogDescribesABetaForUkraine() {
     let descriptor = AirAlertsModule.descriptor
     #expect(descriptor.isBeta && !descriptor.isRecommended && !descriptor.isBuiltIn)
     #expect(descriptor.regionLabel != nil)
     #expect(descriptor.dataFolder == "AirAlerts")
-    #expect(descriptor.eraseNote != nil)
-    #expect(descriptor.internetAccess?.hosts.first?.name == "siren.pp.ua")
+    #expect(descriptor.keeps != nil && descriptor.eraseNote == nil)
+    #expect(descriptor.internetAccess?.hosts.map(\.name) == ["siren.pp.ua"])
     #expect(descriptor.preview?.video != nil && descriptor.preview?.still != nil)
   }
 

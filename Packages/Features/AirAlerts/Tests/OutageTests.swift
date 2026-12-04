@@ -23,8 +23,7 @@ struct OutageTests {
     await harness.pass(11)
     #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(29)) == nil)
     #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(45)) == .seconds(45))
-    // A debug build offers alerts.in.ua, and no token is saved.
-    #expect(store.state.outage == .addToken)
+    #expect(!store.state.isOffline)
 
     harness.answer(Harness.alerts, Harness.siren(Harness.morning, etag: "\"b\""))
     await harness.pass(61)
@@ -33,99 +32,8 @@ struct OutageTests {
     await store.send(.stop)
   }
 
-  /// The footer names the source of the data shown, not the one asked: siren.pp.ua's after the switch to alerts.in.ua,
-  /// whose first answer fails; alerts.in.ua's once its answer shows, and still once its token is refused and siren.pp.ua
-  /// is asked again.
-  @Test
-  func theFooterNamesTheSourceOfTheDataShown() async throws {
-    let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
-    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
-    let active = try Fixture.data("alerts-in-ua-active.json")
-    harness.answer(
-      Harness.fallback,
-      .answer(InternetResponse(status: 500)),
-      .answer(InternetResponse(status: 200, body: active)),
-      .answer(InternetResponse(status: 401))
-    )
-    let store = harness.makeStore()
-    await store.send(.start)
-    await harness.pass(31)
-    #expect(store.state.source == .fallback && store.state.reading == .delayed)
-    #expect(store.state.shownSource == .primary)
-
-    // alerts.in.ua answers 40 s after its failure, then refuses the token 20 s later.
-    await harness.pass(40)
-    #expect(store.state.shownSource == .fallback)
-    await harness.pass(21)
-    #expect(store.state.source == .primary && store.state.reading == .live)
-    #expect(store.state.shownSource == .fallback)
-    await store.send(.stop)
-  }
-
-  /// The line says alerts.in.ua stands in only while its data shows, as the footer names it: not after the switch,
-  /// whose first answer fails, while siren.pp.ua's data still shows; then once alerts.in.ua's does; and once its token
-  /// is refused, that it can't, though its data still shows.
-  @Test
-  func theLineSaysAlertsInUAStandsInOnlyWhileItsDataShows() async throws {
-    let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
-    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
-    let active = try Fixture.data("alerts-in-ua-active.json")
-    harness.answer(
-      Harness.fallback,
-      .answer(InternetResponse(status: 500)),
-      .answer(InternetResponse(status: 200, body: active)),
-      .answer(InternetResponse(status: 401))
-    )
-    let store = harness.makeStore()
-    await store.send(.start)
-    await harness.pass(31)
-    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(31)) != nil)
-    #expect(store.state.source == .fallback && store.state.shownSource == .primary)
-    #expect(store.state.outage == .alone)
-
-    await harness.pass(40)
-    #expect(store.state.outage == .fallbackServes)
-    await harness.pass(21)
-    #expect(store.state.shownSource == .fallback)
-    #expect(store.state.outage == .fallbackUnavailable)
-    await store.send(.stop)
-  }
-
-  /// What the tab adds: that alerts.in.ua stands in while its data shows, can't with its token refused or unread, would
-  /// with a token, or nothing while it isn't offered or none of its data shows; offline, only that, with no token hint.
-  @Test
-  func theTabSaysWhatStandsIn() {
-    var state = AirAlertsFeature.State()
-    state.offersFallback = true
-    #expect(state.outage == .addToken)
-    state.token = "t0k3n"
-    #expect(state.outage == .alone)
-    state.forcesFallback = true
-    state.reading = .live
-    #expect(state.outage == .alone)
-    state.shownSource = .fallback
-    #expect(state.outage == .fallbackServes)
-    state.reading = .noData
-    #expect(state.outage == .alone)
-    state.forcesFallback = false
-    state.tokenProblem = .refused
-    #expect(state.outage == .fallbackUnavailable)
-    state.token = nil
-    state.tokenProblem = .unreadable
-    #expect(state.outage == .fallbackUnavailable)
-    state.tokenProblem = nil
-    state.offersFallback = false
-    #expect(state.outage == .alone)
-    state.offersFallback = true
-    #expect(state.outage == .addToken)
-    state.isOffline = true
-    #expect(state.outage == .offline)
-  }
-
-  /// siren.pp.ua fails from 11 s on, and the data turns to No data at 179 s: one notification says why, with the token's
-  /// hint, and no more while it lasts. It answers again at 371 s, then fails again: a second outage, a second one.
+  /// siren.pp.ua fails from 11 s on, and the data turns to No data at 179 s: one notification says why, and no more
+  /// while it lasts. It answers again at 371 s, then fails again: a second outage, a second one.
   @Test
   func noDataBecauseOfSirenIsNotifiedOncePerOutage() async {
     let harness = Harness()
@@ -141,8 +49,9 @@ struct OutageTests {
     #expect(store.state.reading == .noData)
     #expect(harness.posted.value.count == 1)
     #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.noDataNotification) == true)
-    // "id title · body · hint": the hint follows what siren.pp.ua isn't doing.
-    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 3)
+    // "id title · body": the body names siren.pp.ua, which isn't answering.
+    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
+    #expect(harness.posted.value.first?.contains("siren.pp.ua") == true)
 
     harness.answer(Harness.alerts, Harness.siren(Harness.morning, etag: "\"b\""), .failed)
     await harness.pass(320)
@@ -153,22 +62,20 @@ struct OutageTests {
     await store.send(.stop)
   }
 
-  /// With the person's token, alerts.in.ua stands in from 30 s, and fails too: the notification has no hint, and the
-  /// tab's line no "data from alerts.in.ua", as none of its data shows.
+  /// siren.pp.ua never answers after a start: the data is No data from the start, and 30 s on, the notification says
+  /// why, once.
   @Test
-  func noDataWithATokenHasNoHint() async {
+  func aStartWithoutAnswerIsNotified30sOn() async {
     let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
-    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
     let store = harness.makeStore(notifying)
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
-    await harness.pass(200)
-    #expect(store.state.source == .fallback)
-    #expect(store.state.outage == .alone)
+    await harness.pass(30)
+    #expect(harness.posted.value.isEmpty)
+    await harness.pass(1)
     #expect(harness.posted.value.count == 1)
-    // "id title · body", no hint.
-    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.noDataNotification) == true)
+    await harness.pass(120)
+    #expect(harness.posted.value.count == 1)
     await store.send(.stop)
   }
 
@@ -192,16 +99,16 @@ struct OutageTests {
     #expect(harness.times(Harness.alerts) == [0, 603])
     #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(604)) == nil)
     #expect(harness.posted.value.isEmpty)
-    // Asked again at 623 s and 663 s: 63 s since the wake, the notification, "id title · body", with no hint.
+    // Asked again at 623 s and 663 s: 63 s since the wake, the notification, that there's no internet.
     await harness.pass(60)
     #expect(harness.posted.value.count == 1)
-    #expect(store.state.outage == .offline)
-    #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
+    #expect(store.state.isOffline)
+    #expect(harness.posted.value.first?.contains("siren.pp.ua") == false)
     await store.send(.stop)
   }
 
   /// The Mac loses its connection, as in a blackout: no source is to blame. 30 s on, the tab's line says there's no
-  /// internet, with no token hint; the data runs out, and the notification says so too, with no word on siren.pp.ua.
+  /// internet; the data runs out, and the notification says so too, with no word on siren.pp.ua.
   @Test
   func noConnectionBlamesNoSource() async {
     let harness = Harness()
@@ -211,12 +118,12 @@ struct OutageTests {
     await store.receive(\.primaryAnswered)
     await harness.pass(31)
     #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(31)) != nil)
-    #expect(store.state.outage == .offline)
+    #expect(store.state.isOffline)
 
     await harness.pass(169)
     #expect(store.state.reading == .noData)
     #expect(harness.posted.value.count == 1)
-    // "id title · body": no hint, and siren.pp.ua isn't named.
+    // "id title · body": siren.pp.ua isn't named.
     #expect(harness.posted.value.first?.components(separatedBy: " · ").count == 2)
     #expect(harness.posted.value.first?.contains("siren.pp.ua") == false)
     await store.send(.stop)

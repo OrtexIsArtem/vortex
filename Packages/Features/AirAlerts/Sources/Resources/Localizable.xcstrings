@@ -43,28 +43,6 @@
         }
       }
     },
-    "Add a token" : {
-      "comment" : "Button on the tab while siren.pp.ua isn't answering: opens the alerts.in.ua token field",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Додати токен"
-          }
-        }
-      }
-    },
-    "Add an alerts.in.ua token as a backup source" : {
-      "comment" : "After \"siren.pp.ua hasn't answered for 45 sec · \" on the tab, and in the notification that the data is gone",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Додайте токен alerts.in.ua як запасне джерело"
-          }
-        }
-      }
-    },
     "Air alert" : {
       "localizations" : {
         "uk" : {
@@ -125,26 +103,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тривоги"
-          }
-        }
-      }
-    },
-    "alerts.in.ua refused the token. Check it, or ask for a new one." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "alerts.in.ua не прийняв токен. Перевірте його або попросіть новий."
-          }
-        }
-      }
-    },
-    "alerts.in.ua token" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Токен alerts.in.ua"
           }
         }
       }
@@ -272,38 +230,6 @@
         }
       }
     },
-    "data from alerts.in.ua" : {
-      "comment" : "After \"siren.pp.ua hasn't answered for 45 sec · \": alerts.in.ua stands in",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "дані з alerts.in.ua"
-          }
-        }
-      }
-    },
-    "Data: alerts.in.ua · no data" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дані: alerts.in.ua · немає даних"
-          }
-        }
-      }
-    },
-    "Data: alerts.in.ua · updated %@ ago" : {
-      "comment" : "%@ is how long ago: 4 s",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дані: alerts.in.ua · оновлено %@ тому"
-          }
-        }
-      }
-    },
     "Data: Ukraine Alarm via siren.pp.ua · no data" : {
       "localizations" : {
         "uk" : {
@@ -343,16 +269,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Для України"
-          }
-        }
-      }
-    },
-    "Get a token" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отримати токен"
           }
         }
       }
@@ -501,33 +417,12 @@
         }
       }
     },
-    "only if you add your alerts.in.ua token: every 15 min to check it, every 20 s while siren.pp.ua is down" : {
-      "comment" : "When Vortex reaches api.alerts.in.ua, in the catalog",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "лише якщо ви додасте свій токен alerts.in.ua: кожні 15 хв, щоб перевірити його, і кожні 20 с, поки siren.pp.ua не відповідає"
-          }
-        }
-      }
-    },
     "Open" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відкрити"
-          }
-        }
-      }
-    },
-    "Optional: with your own token, alerts.in.ua stands in while siren.pp.ua doesn't answer. It stays in the keychain." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Необовʼязково: з вашим власним токеном alerts.in.ua підміняє siren.pp.ua, поки той не відповідає. Токен лишається у вʼязці ключів."
           }
         }
       }
@@ -562,17 +457,6 @@
         }
       }
     },
-    "Remove" : {
-      "comment" : "Removes the alerts.in.ua token",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видалити"
-          }
-        }
-      }
-    },
     "Reset zoom" : {
       "comment" : "The button in the corner of the zoomed Air Alerts map, and its tooltip: back to the whole map.",
       "localizations" : {
@@ -580,27 +464,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скинути масштаб"
-          }
-        }
-      }
-    },
-    "Save" : {
-      "comment" : "Saves the alerts.in.ua token typed",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Зберегти"
-          }
-        }
-      }
-    },
-    "Saved in the keychain. alerts.in.ua stands in while siren.pp.ua doesn't answer." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Збережено у вʼязці ключів. alerts.in.ua підміняє siren.pp.ua, поки той не відповідає."
           }
         }
       }
@@ -657,17 +520,6 @@
         }
       }
     },
-    "the backup source is unavailable" : {
-      "comment" : "After \"siren.pp.ua hasn't answered for 45 sec · \": alerts.in.ua refused the token, or it couldn't be read",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "запасне джерело недоступне"
-          }
-        }
-      }
-    },
     "The list of regions no longer has your area. Choose it again." : {
       "localizations" : {
         "uk" : {
@@ -698,27 +550,6 @@
         }
       }
     },
-    "Token" : {
-      "comment" : "The empty field for the alerts.in.ua token",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Токен"
-          }
-        }
-      }
-    },
-    "Try again" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Спробувати ще раз"
-          }
-        }
-      }
-    },
     "Updated %@ ago" : {
       "comment" : "A Home widget's header once the alerts' data is 2 min old or older; %@ is how long ago, \"2 min\".",
       "localizations" : {
@@ -726,16 +557,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оновлено %@ тому"
-          }
-        }
-      }
-    },
-    "Vortex couldn't read the token from the keychain." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vortex не зміг прочитати токен із вʼязки ключів."
           }
         }
       }
@@ -760,16 +581,6 @@
         }
       }
     },
-    "Your alerts.in.ua token leaves the keychain." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ваш токен alerts.in.ua буде видалено з вʼязки ключів."
-          }
-        }
-      }
-    },
     "Your area" : {
       "comment" : "The widget with the person's area: the oblast, raion or hromada they chose",
       "localizations" : {
@@ -787,16 +598,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваш регіон, перемикачі й останній список регіонів."
-          }
-        }
-      }
-    },
-    "Your area, the switches, the latest list of regions, and your alerts.in.ua token if you added one." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ваш регіон, перемикачі, останній список регіонів і ваш токен alerts.in.ua, якщо ви його додали."
           }
         }
       }

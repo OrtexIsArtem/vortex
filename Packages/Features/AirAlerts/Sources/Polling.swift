@@ -1,16 +1,16 @@
 import Foundation
 import VortexPlatform
 
-/// When the sources are asked, as the letters to their authors promised, and what their answers say about time.
+/// When siren.pp.ua is asked, as the letter to its author promised, and what its answers say about time.
 enum Polling {
-  /// siren.pp.ua: every 10 s, and up to 2 s more, so Macs don't ask in step.
+  /// Every 10 s, and up to 2 s more, so Macs don't ask in step.
   static let primaryEvery = Duration.seconds(10)
   static let jitterMilliseconds = 0...2000
-  /// alerts.in.ua, only while it stands in: every 20 s, and 10 minutes after a 429 without Retry-After.
-  static let fallbackEvery = Duration.seconds(20)
-  static let fallbackTooMany = Duration.seconds(10 * 60)
-  /// Errors double the wait, up to a minute; siren.pp.ua's 429 without Retry-After waits that minute.
+  /// Errors double the wait, up to a minute; a 429 without Retry-After waits that minute.
   static let longestWait = Duration.seconds(60)
+  /// How long siren.pp.ua may go without a good answer before the tab says so, and the notification that the data is
+  /// gone blames it.
+  static let silentAfter = Duration.seconds(30)
   /// After a wake, the first request.
   static let afterWake = Duration.seconds(3)
   /// The region list: once a week, and an hour after a try that failed.
@@ -54,7 +54,7 @@ enum Outcome: Equatable, Sendable {
   }
 }
 
-/// A source's last full answer, and what makes the source answer 304 while it still holds: its ETag or Last-Modified.
+/// siren.pp.ua's last full answer, and its ETag, which makes it answer 304 while the answer still holds.
 struct Answer: Equatable, Sendable {
   var validator: String?
   var snapshot: Snapshot

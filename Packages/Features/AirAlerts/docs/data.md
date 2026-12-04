@@ -7,7 +7,6 @@ The feature keeps no tables.
 | Settings | `DataFolder/airalerts.json` | Until Erase Data |
 | The region list of the last weekly check, as served | `DataFolder/AirAlerts/regions.json` | Replaced when a check brings a new one; until Erase Data |
 | That check's ETag and time | `DataFolder/AirAlerts/regions-check.json` | Until Erase Data |
-| The alerts.in.ua token | the keychain: service `io.github.ortexisartem.vortex.airalerts`, account `alerts.in.ua`, label "Vortex: Air Alerts token" | Until Remove or Erase Data (`eraseData()`) |
 | Snapshots | memory only | Never saved: a start shows No data until the first answer |
 
 Bundled, and read once off the main thread at the start:

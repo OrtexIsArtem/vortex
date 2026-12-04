@@ -1,7 +1,6 @@
 import ComposableArchitecture
 import SwiftUI
 import VortexCore
-import VortexPlatform
 
 /// Entry point the app shell reads; registered in Features/Registry.
 @MainActor
@@ -17,8 +16,7 @@ public enum AirAlertsModule: FeatureModule {
   public static let author = "@OrtexIsArtem"
   public static let isBeta = true
   public static let regionLabel: LocalizedStringResource? = LocalizedStringResource("For Ukraine", bundle: .atURL(Bundle.module.bundleURL))
-  public static let keeps: LocalizedStringResource? = AirAlertsFeature.keeps(withFallback: AirAlertsFeature.offersFallback)
-  public static let eraseNote = AirAlertsFeature.eraseNote(withFallback: AirAlertsFeature.offersFallback)
+  public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your area, the switches and the latest list of regions.", bundle: .atURL(Bundle.module.bundleURL))
   public static let dataFolder: String? = "AirAlerts"
   /// The files in Resources/Catalog/, which the build copies to the top of the bundle, without the folder.
   public static let preview: FeaturePreview? = FeaturePreview(
@@ -32,7 +30,10 @@ public enum AirAlertsModule: FeatureModule {
       isOptional: true
     ),
   ]
-  public static let internetAccess: InternetAccess? = AirAlertsFeature.internetAccess(withFallback: AirAlertsFeature.offersFallback)
+  public static let internetAccess: InternetAccess? = InternetAccess(
+    hosts: [InternetAccess.Host(name: "siren.pp.ua")],
+    reason: LocalizedStringResource("Checks for alerts every 10 seconds, and the list of regions once a week.", bundle: .atURL(Bundle.module.bundleURL))
+  )
 
   /// One store for the life of the app: the tab, the widgets and the notch show the same alerts.
   static let store = Store(initialState: AirAlertsFeature.State()) {
@@ -56,12 +57,6 @@ public enum AirAlertsModule: FeatureModule {
       registerQACommands()
     #endif
     store.send(isEnabled ? .start : .stop)
-  }
-
-  /// The token is the one thing kept outside the feature's settings file and folder.
-  public static func eraseData() async {
-    @Dependency(\.keychainClient) var keychain
-    await keychain.delete(AirAlertsFeature.tokenService, AirAlertsFeature.tokenAccount)
   }
 
   /// The place's status first, Small or Medium, then the map, Medium, Wide or Full.

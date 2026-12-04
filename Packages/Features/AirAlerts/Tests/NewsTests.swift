@@ -8,8 +8,7 @@ import VortexPlatform
 
 /// Spec B's news, never by duration: a start when a region over the hromada newly carries an air alert or the level
 /// over it rises from yellow to red, from live or late data; an end once the last fresh one over it ends, or one of a
-/// day that its status shows, leaving it calm, from live data only. A day passing, a source's new start time and a
-/// switch of source are no news.
+/// day that its status shows, leaving it calm, from live data only. A day passing and a new start time are no news.
 @MainActor
 struct NewsTests {
   /// A yellow alert comes over Poltava's hromada, then the level rises to red: on the same alert, or as a red alert on
@@ -162,28 +161,6 @@ struct NewsTests {
     await store.send(.stop)
   }
 
-  /// siren.pp.ua shows Poltava raion's alert as yellow, then goes offline; alerts.in.ua, standing in, gives the same
-  /// alert no level, which reads red. The first answer after a switch weighs presence alone: no start, then or later.
-  @Test
-  func aSwitchsOtherLevelIsNoStart() async {
-    let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
-    harness.answer(Harness.alerts, Harness.siren(Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-02T10:15:00Z")])), .failed)
-    let noLevel = Data(#"{"alerts": [{"location_uid": "109", "alert_type": "air_raid", "started_at": "2026-12-02T10:15:00.000Z"}]}"#.utf8)
-    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: noLevel)))
-    let store = harness.makeStore(watching)
-    await store.send(.start)
-    await store.receive(\.primaryAnswered)
-
-    await harness.pass(55)
-    #expect(harness.times(Harness.fallback).count == 2)
-    #expect(store.state.source == .fallback)
-    #expect(store.state.hromadaStatus?.air == .alert(.red))
-    #expect(harness.posted.value.isEmpty)
-    #expect(store.state.alarms == 0)
-    await store.send(.stop)
-  }
-
   /// A red alert over Poltava raion, 23 h 59 min 30 s old at the start, goes on past a day: nothing ends.
   @Test
   func anAlertTurningADayOldIsNoNews() async {
@@ -266,55 +243,34 @@ struct NewsTests {
     await store.send(.stop)
   }
 
-  /// The sources date one alert differently: siren.pp.ua 20 h ago, alerts.in.ua 25 h ago, at its level or at red, a
-  /// level higher. alerts.in.ua stands in, and answers twice: the alert never stopped, so nothing is posted, as an alert
-  /// at its level or higher on its region holds it on. The cases run one after the other: they share settings.
-  @Test(.serialized, arguments: ["yellow", "red"])
-  func aSwitchOfStartTimesIsNoNews(level: String) async {
+  /// siren.pp.ua writes an alert of two levels in either of two shapes: two alerts, a level each, or one holding both,
+  /// which reads red since its red level. Luhansk oblast, 16, under its own red since November, has a yellow level
+  /// declared now, in one shape, then the other, then the first again: none is news, as an alert at its level or higher
+  /// on its region holds the yellow on, though the red is a day old.
+  @Test
+  func anAlertsShapeIsNoNews() async {
     let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
-    let siren = Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-01T14:16:00Z")])
-    harness.answer(Harness.alerts, Harness.siren(siren), .failed)
-    let active = Data(#"{"alerts": [{"location_uid": "109", "alert_type": "air_raid", "alert_level": "\#(level)", "started_at": "2026-12-01T09:16:00.000Z"}]}"#.utf8)
-    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: active)))
-    let store = harness.makeStore(watching)
+    let red = #"{"alertLevel": "Red", "createdAt": "2026-11-01T22:11:31Z"}"#
+    let yellow = #"{"alertLevel": "Yellow", "createdAt": "2026-12-02T10:15:30Z"}"#
+    func luhansk(_ alerts: [String]) -> Data {
+      let items = alerts.map { #"{"regionId": "16", "type": "AIR", "lastUpdate": "2026-12-02T10:15:30Z", "activeAlertLevels": [\#($0)]}"# }
+      return Data(#"[{"activeAlerts": [\#(items.joined(separator: ", "))]}]"#.utf8)
+    }
+    harness.answer(
+      Harness.alerts, Harness.siren(luhansk([red, yellow])), Harness.siren(luhansk([red + ", " + yellow]), etag: "\"o\""),
+      Harness.siren(luhansk([red, yellow]), etag: "\"t\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "16" }
+    }
     await store.send(.start)
     await store.receive(\.primaryAnswered)
     #expect(store.state.hromadaStatus?.air == .alert(.yellow))
 
-    await harness.pass(55)
-    #expect(harness.times(Harness.fallback).count == 2)
-    #expect(store.state.source == .fallback)
+    await harness.pass(11)
     #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
-    #expect(harness.posted.value.isEmpty)
-    #expect(store.state.alarms == 0 && store.state.endFlashes == 0)
-    await store.send(.stop)
-  }
-
-  /// siren.pp.ua shows Poltava raion's alert and goes offline; alerts.in.ua stands in, its first answer without that
-  /// alert, then goes offline too; siren.pp.ua comes back with the alert. A switch never ends an alert, so neither an end
-  /// nor a second start is posted.
-  @Test
-  func aSwitchOfSourceNeverPostsAnEnd() async {
-    let harness = Harness()
-    harness.token.setValue(.success("t0k3n"))
-    harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed, .failed, .failed)
-    let crimea = Data(#"{"alerts": [{"location_uid": "29", "alert_type": "air_raid", "alert_level": "red", "started_at": "2022-12-10T22:22:00.000Z"}]}"#.utf8)
-    harness.answer(Harness.fallback, .answer(InternetResponse(status: 200, body: crimea)), .failed)
-    let store = harness.makeStore(watching)
-    await store.send(.start)
-    await store.receive(\.primaryAnswered)
-
-    await harness.pass(35)
-    #expect(harness.times(Harness.fallback).count == 1)
-    #expect(store.state.source == .fallback)
-    #expect(harness.posted.value.isEmpty)
-    #expect(store.state.endFlashes == 0)
-
-    // siren.pp.ua answers again from 131 s, and is back at its third answer, at 153 s.
-    harness.answer(Harness.alerts, Harness.siren(Harness.morning, etag: "\"z\""))
-    await harness.pass(200)
-    #expect(store.state.source == .primary)
+    await harness.pass(11)
     #expect(store.state.hromadaStatus?.air == .alert(.yellow))
     #expect(harness.posted.value.isEmpty)
     #expect(store.state.alarms == 0 && store.state.endFlashes == 0)
