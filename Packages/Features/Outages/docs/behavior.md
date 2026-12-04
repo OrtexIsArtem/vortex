@@ -38,21 +38,21 @@
 - Yellow counts as on in every "when"; yellow by a change adds a possible time at its far end: on 16:30, possibly 17:00.
 
 ## The tab and Home
-- Today or Tomorrow, the menus, the date, then today the half-hour's dot, "Power on in 0:59", quiet "or 1:29" if ahead.
+- Today's headline (`OutagesView` tells the tab's order): the current half-hour's dot and the time to the next change, "Power on in 0:59".
+- While possible outages show, a quieter countdown to that change's possible time, if still ahead, follows: "or 1:29".
 - Without a schedule the headline says why: none for today, tomorrow's not out yet, emergency outages, updating, failed.
 - Then the notice, and 24 hour rows in three columns, split into half-hours, the current hour outlined.
-- Under them: «Оновлено N тому» by the operator's stamp, or the fetch if earlier or alone; the source with its credit
-  (outage-data-ua: «графік не підтверджує наявності світла»; OE_OUTAGE_DATA: t.me/OUTAGE_CHAT; Svitlobot: CC BY 4.0);
-  the disclaimer with the operator's schedule page.
+- Under them, «Оновлено N тому» goes by the operator's stamp, or by the fetch if earlier or alone.
+- Then the source, with its credit: outage-data-ua «графік не підтверджує наявності світла», OE_OUTAGE_DATA t.me/OUTAGE_CHAT, Svitlobot CC BY 4.0.
+- Last, the disclaimer, with the operator's schedule page.
 - Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow".
 - On a Mac that reads another time, the date line, "Now" and the notch say the times are Kyiv's.
 - The clock ticks each minute, the tab shown or not.
 - Home's "Now": Small, the current period and the next; Medium, Now and Next side by side; Wide, also 12 hour bars.
-- Without periods "Now" says why, in the tab's words; its header counts down, "Queue 5.1 · outage in 3:50", else the name.
+- Without periods "Now" says why, in the tab's words.
+- "Now"'s header counts down to the next change, "Queue 5.1 · outage in 3:50"; without one to count to, it names the feature.
 - An on period notes its yellow yet to end: "possibly from 17:00", "possibly until 12:30", both, or "possible outage 14:00–14:30".
-- Home's "Spiral", 2×1: today only, 00:00 at the top inside, clockwise and outwards to 24:00; passed halves dimmed.
-  A hand crosses the turn that holds now, blinking each second while the window is open, steady with Reduce Motion.
-  Inside, the queue and the header's countdown, else the state or why not as in "Now"; beside, Now over Next; no queue, "Now".
+- Home's "Spiral", 2×1, shows today only, never tomorrow; `OutagesSpiralWidget`'s doc comment tells what it draws, and when.
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00"; a flash 10 minutes before an off.

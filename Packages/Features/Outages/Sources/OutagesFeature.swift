@@ -59,7 +59,7 @@ struct OutagesFeature: Sendable {
     }
 
     var chosenOperator: Operator? {
-      region?.operators.first { $0.id == settings.operatorID }
+      settings.chosenOperator
     }
 
     /// The saved queue, while its operator numbers its queues so: the one rounds ask for.
@@ -393,7 +393,7 @@ struct OutagesFeature: Sendable {
   }
 
   /// A new region or operator: the saved answers of every source it doesn't ask go, as no round would read or replace
-  /// them again; then as for a new queue.
+  /// them again, and the round it cancels removes what it saves on its way out (`refresh`); then as for a new queue.
   private func operatorChanged(_ state: inout State) -> Effect<Action> {
     let unasked = Set(Region.all.flatMap(\.operators).flatMap(\.sources)).subtracting(state.chosenOperator?.sources ?? [])
     return .merge(
@@ -428,9 +428,14 @@ struct OutagesFeature: Sendable {
     state.nextRound = .distantFuture
     return .merge(
       .cancel(id: CancelID.poll),
-      .run { send in
+      .run { [settings = state.$settings] send in
         if let wake { try await clock.sleep(for: .seconds(wake == .first ? Self.wakeDelay : Self.wakeRetry)) }
         let result = await Fetch.round(sources, queue: queue, now: now, internet: internet, files: files)
+        // A new region or operator cancels the round, but not what it saves on its way out, which may land after the
+        // change's removal: POE's table once the request for its regimes fails, or a save under way. So, once over, the
+        // round removes the answers of its sources the choice no longer asks.
+        let asked = settings.wrappedValue.chosenOperator?.sources ?? []
+        for source in sources where !asked.contains(source) { await files.remove(source.savedFile) }
         await send(.roundEnded(queue: queue, result, wake: wake))
       }
       .cancellable(id: CancelID.round, cancelInFlight: true)

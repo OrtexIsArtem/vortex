@@ -39,6 +39,11 @@ struct OutagesSettings: Codable, Equatable, Sendable {
     notifies = (try? container.decodeIfPresent(Bool.self, forKey: .notifies)) ?? false
     warnedOutage = try? container.decodeIfPresent(Date.self, forKey: .warnedOutage)
   }
+
+  /// The chosen operator, of the chosen region: the one whose sources rounds ask.
+  var chosenOperator: Operator? {
+    Region.all.first { $0.id == region }?.operators.first { $0.id == operatorID }
+  }
 }
 
 extension SharedKey where Self == FileStorageKey<OutagesSettings>.Default {

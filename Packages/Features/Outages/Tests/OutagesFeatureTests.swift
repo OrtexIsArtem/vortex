@@ -75,6 +75,48 @@ struct OutagesFeatureTests {
     #expect(Set(harness.files.value.keys) == savedFiles([.yasno(region: 3, dso: 303), .svitlobot(region: "dnipro_cek")]))
   }
 
+  /// The removal wins over the round the new region cancels, which goes on to its end: what that round saves after the
+  /// removal goes too, POE's table read once the cancelled request for its regimes fails, or a save already under way.
+  /// The cases run one after the other, as they share the settings.
+  @Test(.serialized, arguments: [false, true])
+  func aRoundANewRegionCancelsLeavesNoAnswersBehind(savingAlready: Bool) async throws {
+    let harness = Harness()
+    try harness.answerPOE()
+    // The round waits for the new region's removal of POE's answers, even once cancelled, and goes on after it.
+    let removal = AsyncStream.makeStream(of: Void.self)
+    let waited = LockIsolated(false)
+    let afterRemoval: @Sendable () async -> Void = {
+      await Task { for await _ in removal.stream { return } }.value
+      waited.setValue(true)
+    }
+    harness.store.dependencies.fileClient.remove = { [files = harness.files] url in
+      files.withValue { $0[url] = nil }
+      if url == Source.poe.savedFile { removal.continuation.yield() }
+    }
+    if savingAlready {
+      harness.store.dependencies.fileClient.write = { [files = harness.files] data, url in
+        await afterRemoval()
+        files.withValue { $0[url] = data }
+      }
+    } else {
+      let get = harness.store.dependencies.internetClient.get
+      harness.store.dependencies.internetClient.get = { feature, request in
+        guard request.url.lastPathComponent == "dynamic-unloading-info.php" else { return try await get(feature, request) }
+        await afterRemoval()
+        throw URLError(.cancelled)
+      }
+    }
+    await harness.store.send(.start)
+    await harness.store.receive(\.lastGoodLoaded)
+    await harness.store.send(.regionChosen("kyiv"))
+    // Every effect over, the round's too.
+    await harness.store.send(.stop)
+    await harness.store.finish()
+    // The round went on after the removal, and left nothing.
+    #expect(waited.value)
+    #expect(harness.files.value.isEmpty)
+  }
+
   /// Where the sources' answers are saved.
   private func savedFiles(_ sources: [Source]) -> Set<URL> {
     Set(sources.map(\.savedFile))

@@ -3,9 +3,14 @@ import SwiftUI
 import VortexCore
 import VortexPlatform
 
-/// "Spiral" on Home, 2×1: today, never tomorrow, as a snail from 00:00 at the top inside, clockwise and outwards to
-/// 24:00 at the top outside, with a hand on the turn that holds now and the time to the next change in its middle;
-/// beside it the current period and the next, as "Now" shows them. Without a queue, what "Now" says.
+/// "Spiral" on Home, 2×1: today, never tomorrow, on `Spiral`'s snail, from 00:00 at the top inside, clockwise and
+/// outwards to 24:00 at the top outside.
+/// - Each half-hour is in its colour, as the tab's grid draws it; those passed are dimmed.
+/// - A hand crosses the turn that holds now, blinking each second while the window is open, steady with Reduce Motion.
+/// - In the middle, the queue over what `State.spiralCentre` says: the time to the change "Now"'s header counts down
+///   to; with none known ahead, whether the power is on; or why not, in "Now"'s words.
+/// - Beside it, Now over Next, as "Now" shows them.
+/// - Without a queue, or with a gone one, it shows what "Now" shows.
 struct OutagesSpiralWidget: View {
   let store: StoreOf<OutagesFeature>
 
