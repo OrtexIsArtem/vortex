@@ -2,8 +2,7 @@ import Foundation
 
 /// The air alert over an area: the strongest of the alerts covering it, red first, then yellow, then a long-running one.
 enum AirLevel: Hashable, Comparable, Sendable {
-  /// An air alert of a day or more, as over occupied Luhansk oblast and Crimea: darker red, never counted, and never news
-  /// by itself.
+  /// An air alert of a day or more, as over occupied Luhansk oblast and Crimea: darker red and never counted.
   case longRunning
   case yellow
   case red
@@ -76,7 +75,6 @@ extension Snapshot {
     guard reading != .noData else { return .unknown }
     let all = airAlerts(over: place, in: tree)
     let fresh = all.filter { !$0.isLongRunning(at: now) }
-    // Provisional, until the owner confirms it; `let air = all` counts a part's alert of a day again, as before.
     let air = tree.isCovered(place, by: Set(all.subtracting(fresh).map(\.region))) ? all : fresh
     let level = air.compactMap { $0.airLevel(at: now) }.max()
     let coversAll = tree.isCovered(place, by: Set((fresh.isEmpty ? air : fresh).map(\.region)))

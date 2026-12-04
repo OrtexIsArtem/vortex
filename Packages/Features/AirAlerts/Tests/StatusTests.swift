@@ -76,7 +76,7 @@ struct StatusTests {
   /// An alert of a day on a part is background, as on Pokrovska (353) and Chervonohryhorivka (356) since September:
   /// Nikopol raion, 47, and Dnipropetrovsk oblast, 9, read calm, and a fresh alert on a part tells the part alone. The
   /// map and the list still show them. One of a day over all of the place reads as today: on the hromada itself, or on
-  /// each of the raion's hromadas. Provisional, until the owner confirms it.
+  /// each of the raion's hromadas, as the owner confirmed on 4 December 2026.
   @Test
   func aDaysAlertOnAPartLeavesTheAreaCalm() {
     let september = Fixture.date("2026-09-17T10:06:09Z")

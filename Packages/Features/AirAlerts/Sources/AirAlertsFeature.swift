@@ -26,7 +26,7 @@ struct AirAlertsFeature: Sendable {
   static let startNotification = "airalerts.start"
   static let endNotification = "airalerts.end"
   static let noDataNotification = "airalerts.nodata"
-  /// The notch's flash when the last fresh alert over the place, or inside it, ends.
+  /// The notch's flash at the all clear.
   static let allClear = ColorValue(hex: 0x34C759)
 
   /// Whether alerts.in.ua is offered: always in a debug build, so it can be checked; in a release once it is released.
@@ -122,6 +122,10 @@ struct AirAlertsFeature: Sendable {
     /// weighs and the notch shows. Live data tells them all; late data only adds to them, so only live data ends an
     /// alert. Nil before the first answer.
     var seen: Set<Alert>?
+    /// The alerts whose end the all clear posted, until their region carries one at their level or higher again: one
+    /// back with the same start, as after a gap in the data, is a start again, so no all clear stands while its alert
+    /// is on.
+    var cleared: Set<Alert> = []
     /// The source changed since the last answer shown: the next one only adds to what is seen, and weighs presence
     /// alone.
     var switchedSource = false
@@ -500,6 +504,7 @@ struct AirAlertsFeature: Sendable {
         // Another hromada's alerts are no news: what shows now is only what is seen.
         state.seen = nil
         state.alarmLevel = nil
+        state.cleared = []
         return news(&state)
 
       case let .notchSwitched(isOn):
@@ -755,13 +760,14 @@ struct AirAlertsFeature: Sendable {
   }
 
   /// The place's news, never by duration: an alarm in the notch and a notification, at the level its card shows, when
-  /// a region over it newly carries an air alert, or one inside it while no fresh alert covered all of it, as we don't
-  /// know which part of an oblast the person is in, or a red one while the card isn't red; a part's notification names
-  /// the level that started there, and a part at that level first; a green flash and a notification once a fresh
-  /// alert has ended and no fresh one is over it or inside it, as one of a day is background. Each only when an alert
-  /// under a day old is involved, so a day passing and a source's other start time are no news, though the alarm ends
-  /// once no fresh alert is left, whether it ended or turned a day old. A start may come from late data, an end only
-  /// from live data.
+  /// a region over it newly carries a fresh air alert, or one inside it while no fresh alert covered all of it, as we
+  /// don't know which part of an oblast the person is in, or a red one while the card isn't red; a part's notification
+  /// names the level that started there, and a part at that level first. One whose end was posted, back with the same
+  /// start, is a start again whatever its age, notified without the alarm, which only a fresh alert raises. A green
+  /// flash and a notification once no fresh alert is left over it or inside it, and a fresh one has ended, or one of a
+  /// day that its card showed, leaving it calm; one of a day on a part alone is background. So a day passing and a
+  /// source's other start time are no news, though the alarm ends once no fresh alert is left, whether it ended or
+  /// turned a day old. A start may come from late data, an end only from live data.
   /// The first answer only tells what is seen; late data, and the first answer after a switch of source, only add to
   /// it, and that one weighs presence alone: a switch ends nothing. A hromada has nothing inside it.
   private func news(_ state: inout State) -> Effect<Action> {
@@ -780,6 +786,14 @@ struct AirAlertsFeature: Sendable {
     func hasFresh(_ alerts: Set<Alert>) -> Bool {
       alerts.contains { !$0.isLongRunning(at: now) }
     }
+    /// Whether these no longer hold the alert: none on its region at its level or higher, so a red level that drops back
+    /// to a yellow ends, and a new start time ends nothing.
+    func hasEnded(_ alert: Alert, by alerts: Set<Alert>) -> Bool {
+      !alerts.contains { $0.region == alert.region && $0.level >= alert.level }
+    }
+    // Back after its all clear: the same region and start.
+    let back = current.filter { alert in state.cleared.contains { $0.region == alert.region && $0.since == alert.since } }
+    state.cleared = state.cleared.filter { hasEnded($0, by: current) }
     // What is new: an alert on a region that carried none, over the place, or inside it while no fresh alert covered
     // all of it; or a red one on a region that carried no red while the card wasn't red, except on a switch's first
     // answer.
@@ -792,23 +806,34 @@ struct AirAlertsFeature: Sendable {
       !carried.contains($0.region) && (over.contains($0.region) || !wasCovered)
         || (!wasRed && !switched && $0.level == .red && !carriedRed.contains($0.region))
     }
-    if hasFresh(new), let air = state.hromadaStatus?.air, let level = air.level {
-      state.alarms += 1
-      state.alarmLevel = level
+    let started = new.filter { !$0.isLongRunning(at: now) || back.contains($0) }
+    if !started.isEmpty, let air = state.hromadaStatus?.air, let level = air.level {
+      if hasFresh(started) {
+        state.alarms += 1
+        state.alarmLevel = level
+      }
       // Over a part: the strongest level that started and where, the first part at that level and how many more.
-      if case .partial = air, let started = regions.alerted(by: new.filter { !$0.isLongRunning(at: now) }, at: now) {
-        let place = started.places.shownNames ?? hromada.shownName
-        return post(Self.startNotification, hromada.kind.partialAlert, "\(started.level.name) · \(place)", state)
+      if case .partial = air, let parts = regions.alerted(by: started, at: now) {
+        let place = parts.places.shownNames ?? hromada.shownName
+        return post(Self.startNotification, hromada.kind.partialAlert, "\(parts.level.name) · \(place)", state)
       }
       return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
     }
     // No fresh alert is left over the place or inside it: its alarm ends, whether the last one ended or turned a day
-    // old, as one of a day is background. The all clear needs a fresh one to have ended: a day passing is no news, nor
-    // a new start time for an alert that goes on.
+    // old. The all clear needs a fresh one to have ended, or one of a day that the card showed, leaving the place calm:
+    // a day passing is no news, nor a new start time for an alert that goes on.
     guard let left = state.seen, !hasFresh(left) else { return .none }
     state.alarmLevel = nil
-    let stillOn = Set(left.map(\.region))
-    guard seen.contains(where: { !$0.isLongRunning(at: now) && !stillOn.contains($0.region) }) else { return .none }
+    /// Whether the card shows the alerts of a day among these: while they cover the place, on it, around it or on all
+    /// its parts; one on a part alone is background.
+    func showsDaysAlerts(_ alerts: Set<Alert>) -> Bool {
+      regions.isCovered(hromada.id, by: Set(alerts.filter { $0.isLongRunning(at: now) }.map(\.region)))
+    }
+    let ended = seen.filter { hasEnded($0, by: left) }
+    let showed = showsDaysAlerts(seen)
+    guard hasFresh(ended) || showed && !showsDaysAlerts(left) else { return .none }
+    // The ends it posts: the fresh alerts', and those of a day the card showed.
+    state.cleared.formUnion(ended.filter { !$0.isLongRunning(at: now) || showed })
     state.endFlashes += 1
     return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)
   }

@@ -12,7 +12,8 @@ struct Alert: Hashable, Sendable {
     case unknown
   }
 
-  enum Level: Hashable, Sendable {
+  /// Red outranks yellow.
+  enum Level: Hashable, Sendable, Comparable {
     case yellow
     case red
   }

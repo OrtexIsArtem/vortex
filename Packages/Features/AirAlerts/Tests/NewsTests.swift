@@ -7,8 +7,9 @@ import VortexPlatform
 @testable import FeatureAirAlerts
 
 /// Spec B's news, never by duration: a start when a region over the hromada newly carries an air alert or the level
-/// over it rises from yellow to red, from live or late data; an end once the last fresh one over it ends, from live data only.
-/// A day passing, a source's new start time and a switch of source are no news.
+/// over it rises from yellow to red, from live or late data; an end once the last fresh one over it ends, or one of a
+/// day that its status shows, leaving it calm, from live data only. A day passing, a source's new start time and a
+/// switch of source are no news.
 @MainActor
 struct NewsTests {
   /// A yellow alert comes over Poltava's hromada, then the level rises to red: on the same alert, or as a red alert on
@@ -208,7 +209,7 @@ struct NewsTests {
 
   /// A yellow alert over Poltava raion starts 23 h 59 min 50 s after it was declared, so the notch alarms; it turns a
   /// day old, then ends. No fresh alert is left once it turns a day old: the alarm ends then, unflashed, as a day
-  /// passing is no news, and so is the end of an alert of a day.
+  /// passing is no news. The hromada's status still shows the alert of a day, so its end is the all clear.
   @Test
   func anAlarmEndsOnceNoFreshAlertIsLeft() async {
     let harness = Harness()
@@ -233,8 +234,9 @@ struct NewsTests {
 
     await harness.pass(11)
     #expect(store.state.hromadaStatus?.air == .calm)
-    #expect(harness.posted.value.count == 1)
-    #expect(store.state.endFlashes == 0)
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(store.state.endFlashes == 1)
     #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
     await store.send(.stop)
   }
@@ -626,6 +628,127 @@ struct NewsTests {
     #expect(store.state.endFlashes == 1)
     #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
     #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.longRunning.colorValue)
+    await store.send(.stop)
+  }
+
+  /// An alert of a day that the place's status shows ends as a fresh one does, with the all clear and a green flash,
+  /// though it never alarmed: over Pokrovska's hromada, 353, its own since September; over Crimea, 9999, its own since
+  /// 2022; over Luhansk oblast, 16, its own since November, beside one on Svatove's hromada, 813, which alone leaves the
+  /// oblast calm, so its end later is no news. The cases run one after the other: they share the notch indicators.
+  @Test(.serialized, arguments: [
+    ("353", "2026-09-17T10:06:09Z", nil), ("9999", "2022-12-10T22:22:00Z", nil), ("16", "2026-11-01T22:11:31Z", "813"),
+  ] as [(RegionID, String, RegionID?)])
+  func aDaysAlertTheStatusShowsEndsWithTheAllClear(place: RegionID, since: String, part: RegionID?) async {
+    let harness = Harness()
+    let own = (place, "AIR", ["Red"] as [String]?, since)
+    let background = part.map { [($0, "AIR", ["Yellow"] as [String]?, "2026-09-20T08:00:00Z")] } ?? []
+    harness.answer(
+      Harness.alerts, Harness.siren(Fixture.siren([own] + background)),
+      Harness.siren(Fixture.siren(background), etag: "\"b\""), Harness.siren(Harness.calm, etag: "\"c\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = place }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .calm)
+    let name = Fixture.regions.regions[place]?.shownName ?? "-"
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(harness.posted.value.last?.hasSuffix(" · \(name)") == true)
+    #expect(store.state.endFlashes == 1 && store.state.alarms == 0)
+    #expect(indicators[AirAlertsFeature.id]?.flashColor == AirAlertsFeature.allClear)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [])
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .calm)
+    #expect(harness.posted.value.count == 1 && store.state.endFlashes == 1)
+    await store.send(.stop)
+  }
+
+  /// A gap in the data: Crimea's alert since 2022 is missing from one answer, then back with the same start. Its end
+  /// was posted, so its start is posted again, as the person would otherwise believe it over: once, without the
+  /// notch's alarm, which counts only fresh alerts. Its end, when it goes again, is posted again.
+  @Test
+  func anAlertBackAfterItsAllClearIsAStartAgain() async {
+    let harness = Harness()
+    let crimea = Fixture.siren([("9999", "AIR", ["Red"], "2022-12-10T22:22:00Z")])
+    harness.answer(
+      Harness.alerts, Harness.siren(crimea), Harness.siren(Harness.calm, etag: "\"c\""), Harness.siren(crimea, etag: "\"b\""),
+      Harness.notModified(), Harness.siren(Harness.calm, etag: "\"e\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "9999" }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    await harness.pass(11)
+    #expect(harness.posted.value.count == 1 && store.state.endFlashes == 1)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(harness.posted.value.last?.contains(AirLevel.longRunning.name) == true)
+    #expect(store.state.alarms == 0 && indicators[AirAlertsFeature.id]?.alarm == nil)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+
+    await harness.pass(11)
+    #expect(harness.posted.value.count == 2)
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .calm)
+    #expect(harness.posted.value.count == 3)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(store.state.endFlashes == 2)
+    await store.send(.stop)
+  }
+
+  /// A red level declared on Pokrovska's yellow alert of a day (353), then gone again, as siren.pp.ua dates each level
+  /// apart: the red one starts, and once it is gone and nothing fresh is left, it has ended, so the all clear comes and
+  /// the alarm ends. Dnipropetrovsk oblast, 9, reads calm around it, the hromada under its alert of a day. The cases
+  /// run one after the other: they share the notch indicators.
+  @Test(.serialized, arguments: [("9", AreaState.calm, AreaState.partial(.red)), ("353", .alert(.longRunning), .alert(.red))])
+  func aRedLevelOnADaysYellowEndsWithTheAllClear(place: RegionID, around: AreaState, during: AreaState) async {
+    let harness = Harness()
+    let yellow = #"{"alertLevel": "Yellow", "createdAt": "2026-09-17T10:06:09Z"}"#
+    let red = #"{"alertLevel": "Red", "createdAt": "2026-12-02T10:16:05Z"}"#
+    func pokrovska(_ levels: String) -> Data {
+      Data(#"[{"activeAlerts": [{"regionId": "353", "type": "AIR", "lastUpdate": "2026-12-02T10:16:05Z", "activeAlertLevels": [\#(levels)]}]}]"#.utf8)
+    }
+    harness.answer(
+      Harness.alerts, Harness.siren(pokrovska(yellow)), Harness.siren(pokrovska(yellow + ", " + red), etag: "\"r\""),
+      Harness.siren(pokrovska(yellow), etag: "\"y\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = place }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    #expect(store.state.hromadaStatus?.air == around)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == during)
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.startNotification) == true)
+    #expect(harness.posted.value.first?.contains(AirLevel.red.name) == true)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == 1)
+    #expect(indicators[AirAlertsFeature.id]?.flashColor == AirLevel.red.colorValue)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == around)
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last?.hasPrefix("\(AirAlertsFeature.endNotification) ") == true)
+    #expect(store.state.endFlashes == 1)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
     await store.send(.stop)
   }
 
