@@ -10,6 +10,6 @@ raion or hromada. Stale or missing data never reads as "no alert". It goes onlin
 | data.md | what is stored, and the region tree and map the feature bundles |
 | contracts.md | what the feature gives to others and takes from Core and Platform |
 
-The rules are plain values with their tests: `Snapshot`, `Status`, `Freshness`, `RegionTree`, `UkraineMap`,
+The rules are plain values with their tests: `Snapshot`, `Status`, `Freshness`, `News`, `RegionTree`, `UkraineMap`,
 `MapZoom`; `Polling` holds the timing. `AirAlertsFeature` runs them; `MapTools/` makes the map;
 `Fixtures/` holds the sources' answers the tests read.
