@@ -7,7 +7,7 @@ import VortexPlatform
 @testable import FeatureAirAlerts
 
 /// Spec B's news, never by duration: a start when a region over the hromada newly carries an air alert or the level
-/// over it rises from yellow to red, from live or late data; an end when none covers it any more, from live data only.
+/// over it rises from yellow to red, from live or late data; an end once the last fresh one over it ends, from live data only.
 /// A day passing, a source's new start time and a switch of source are no news.
 @MainActor
 struct NewsTests {
