@@ -1,6 +1,6 @@
 import Foundation
 
-/// An official Ukraine Alarm region id, as the sources write it: "19" for Poltava oblast, "1060" for Poltava's hromada.
+/// An official Ukraine Alarm region id, as siren.pp.ua writes it: "19" for Poltava oblast, "1060" for Poltava's hromada.
 typealias RegionID = String
 
 /// A place in the official region tree.

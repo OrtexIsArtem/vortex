@@ -18,7 +18,7 @@ struct PollingTests {
     #expect(harness.requests.value.isEmpty)
 
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(23)
     // The clock had run an hour before the start.
     #expect(harness.times(Harness.alerts) == [3600, 3611, 3622])
@@ -29,7 +29,7 @@ struct PollingTests {
     #expect(harness.requests.value.count == sent)
   }
 
-  /// The sources are asked only while something shows the alerts: one of the feature's views on screen, the notch or
+  /// siren.pp.ua is asked only while something shows the alerts: one of the feature's views on screen, the notch or
   /// notifications. When something does again, at once.
   @Test
   func asksOnlyWhileSomethingShowsTheAlerts() async {
@@ -97,7 +97,7 @@ struct PollingTests {
     let week = Harness.start.addingTimeInterval(-8 * 24 * 60 * 60)
     let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: week) } }
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(1)
 
     // Both switches off: the window closes and opens again five times in ten minutes.
@@ -122,7 +122,7 @@ struct PollingTests {
     let week = Harness.start.addingTimeInterval(-8 * 24 * 60 * 60)
     let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: week) } }
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
 
     // The Mac sleeps 5 s, three times in five minutes.
     for _ in 0..<3 {
@@ -145,7 +145,7 @@ struct PollingTests {
     harness.answer(Harness.alerts, .refused(.notAllowed))
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(600)
     #expect(harness.times(Harness.alerts) == [0])
     await store.send(.stop)
@@ -157,7 +157,7 @@ struct PollingTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning))
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
 
     harness.power(.willSleep)
     await store.receive(\.power)
@@ -183,7 +183,7 @@ struct PollingTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning))
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     harness.power(.willSleep)
     await store.receive(\.power)
     await harness.pass(5)
@@ -201,7 +201,7 @@ struct PollingTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning, etag: "\"a\""), Harness.notModified())
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(34)
 
     let times = harness.times(Harness.alerts)
@@ -210,7 +210,7 @@ struct PollingTests {
     let requests = harness.requests(to: Harness.alerts)
     #expect(requests.first?.headers["If-None-Match"] == nil)
     #expect(requests.dropFirst().allSatisfy { $0.headers["If-None-Match"] == "\"a\"" })
-    #expect(Polling.primaryEvery == .seconds(10) && Polling.jitterMilliseconds == 0...2000)
+    #expect(Polling.every == .seconds(10) && Polling.jitterMilliseconds == 0...2000)
     await store.send(.stop)
   }
 
@@ -235,7 +235,7 @@ struct PollingTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     let shown = store.state.snapshot
     #expect(shown == Fixture.siren)
 
@@ -338,7 +338,7 @@ struct PollingTests {
     harness.answer(Harness.regions, .answer(InternetResponse(status: 304)))
     let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: Harness.start) } }
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(3599)
     #expect(harness.times(Harness.regions) == [0])
     // siren.pp.ua is asked every 11 s: the first answer past the hour, at 3608 s, asks for the list again.

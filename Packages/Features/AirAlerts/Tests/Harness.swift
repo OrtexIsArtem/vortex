@@ -27,7 +27,7 @@ final class Harness {
   /// The store `pass` brings up to date.
   private var store: TestStoreOf<AirAlertsFeature>?
 
-  /// The store, with Poltava's hromada chosen, the bundled tree and map read, and the tab on screen, so the sources are
+  /// The store, with Poltava's hromada chosen, the bundled tree and map read, and the tab on screen, so siren.pp.ua is
   /// asked.
   func makeStore(_ edit: (inout AirAlertsFeature.State) -> Void = { _ in }) -> TestStoreOf<AirAlertsFeature> {
     var state = AirAlertsFeature.State()

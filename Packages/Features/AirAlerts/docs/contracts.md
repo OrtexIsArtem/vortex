@@ -3,7 +3,7 @@
 ## Provides
 - `AirAlertsModule`, in Features/Registry after Keys: id `airalerts`, symbol `megaphone`, Beta, "For Ukraine", never recommended; `makeTab()`, `makeSettings()`, `makeHomeWidgets()`; `setEnabled` starts and stops the feature, which asks siren.pp.ua only while its views, the notch or notifications show the alerts.
 - `internetAccess`: `siren.pp.ua` alone. `keeps`: the area, the switches and the latest list of regions; no `eraseNote` and no `eraseData()`, as nothing lives outside its settings file and folder.
-- `permissionNeeds`: Notifications, optional.
+- `permissionNeeds`: Notifications, optional, so never a yellow dot in the sidebar.
 - Home widget `airalerts.status` ("Your area") on the grid: Small first, then Medium.
 - Home widget `airalerts.map` ("Map") on the grid: Medium first, then Wide and Full.
 - Its entry in `@Shared(.notchIndicators)`: priority 25, the megaphone tinted with the level; an alarm at the place's level at a start that `News` says alarms, live or late data alike, never for an alert of a day; the alarm ends as soon as no alert under a day old is left over the place or inside it; a green flash at the all clear, from live data only.

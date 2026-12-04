@@ -3,8 +3,8 @@ import VortexPlatform
 
 /// When siren.pp.ua is asked, as the letter to its author promised, and what its answers say about time.
 enum Polling {
-  /// Every 10 s, and up to 2 s more, so Macs don't ask in step.
-  static let primaryEvery = Duration.seconds(10)
+  /// The alerts every 10 s, and up to 2 s more, so Macs don't ask in step.
+  static let every = Duration.seconds(10)
   static let jitterMilliseconds = 0...2000
   /// Errors double the wait, up to a minute; a 429 without Retry-After waits that minute.
   static let longestWait = Duration.seconds(60)
@@ -17,8 +17,8 @@ enum Polling {
   static let regionsEvery = Duration.seconds(7 * 24 * 60 * 60)
   static let regionsRetry = Duration.seconds(60 * 60)
 
-  /// The wait after `failures` failed requests in a row: `every`, doubled for each, at most a minute.
-  static func wait(every: Duration, failures: Int) -> Duration {
+  /// The wait after `failures` failed requests in a row: 10 s, doubled for each, at most a minute.
+  static func wait(failures: Int) -> Duration {
     min(every * (1 << min(failures, 6)), longestWait)
   }
 

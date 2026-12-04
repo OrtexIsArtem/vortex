@@ -58,9 +58,10 @@ struct MapWidget: View {
 }
 
 /// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live. Over the map
-/// alone it says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago"; over the area's status,
-/// which says the rest, only that age. Small's title fills its line, and a line more would push its status out: there
-/// the age takes the title's place. It ticks every second while the window is open.
+/// alone it says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; over the
+/// area's status (Your area, and the map at Wide with an area), which says the rest, only that age, from 2 min. Small's
+/// title fills its line, and a line more would push its status out: there the age takes the title's place. It ticks
+/// every second while the window is open, as the tab's source line does.
 private struct WidgetHeader: View {
   let store: StoreOf<AirAlertsFeature>
   /// Only the age, from 2 min: over the area's status, which already says Delayed or No data.
@@ -113,7 +114,10 @@ private struct WidgetHeader: View {
   }
 }
 
-/// The place's icon, name and status, with its other alerts under them: the tab's card and the widgets'.
+/// The place's icon, name and status, with its other alerts under them: the tab's card and the widgets'. Small stacks
+/// them, without the other alerts: the name whole, in up to four lines that shrink rather than break a word; the caption
+/// in two lines, "Red level · as last known" while Delayed, that in the duration's place. Short of room, the caption
+/// loses the duration, then goes, so the header above is never squeezed.
 struct AreaStatusView: View {
   let place: Region
   /// The places above it, under its name: the tab's card, as the picker's row.

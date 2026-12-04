@@ -329,6 +329,20 @@ struct NewsTests {
     #expect(news.read([svatove, raion], over: "16") == .start([raion], alarms: true))
   }
 
+  /// The all clear posts the end of a fresh alert, and of one of a day only while the status showed it. Verkhovyna
+  /// raion, 67: an alert of a day on its hromada 620, a part alone, so background, and a fresh one on 621 end in one
+  /// answer, the fresh one's all clear. 620's comes back, now with alerts of a day on 621 and 622 that make the three
+  /// cover the raion, as after a gap in the data: its end was never posted, so it is no start.
+  @Test
+  func aPartsDaysAlertThatEndedUnshownIsNoStartWhenItComesBack() {
+    let day = air("620", .red, "2026-10-01T08:00:00Z")
+    let covering: Set<Alert> = [day, air("621", .red, "2026-10-02T08:00:00Z"), air("622", .red, "2026-10-03T08:00:00Z")]
+    var news = News()
+    #expect(news.read([day, air("621", .yellow, "2026-12-02T10:16:05Z")], over: "67") == nil)
+    #expect(news.read([], over: "67") == .end)
+    #expect(news.read(covering, over: "67") == nil)
+  }
+
   /// A red level declared on Pokrovska's yellow alert of a day (353), then gone again, as siren.pp.ua dates each level
   /// apart: the red one starts, and once it is gone and nothing fresh is left, it has ended, so the all clear comes and
   /// the alarm ends; for Dnipropetrovsk oblast around it, 9, or the hromada itself.

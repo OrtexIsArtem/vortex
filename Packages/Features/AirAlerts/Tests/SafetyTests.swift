@@ -15,7 +15,7 @@ struct SafetyTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning, age: 61), Harness.notModified(age: 70))
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(store.state.reading == .delayed)
     // Poltava keeps its alert, as last known; Lviv has none in it, yet old data never says so.
     #expect(store.state.areaStatus?.air == .alert(.yellow))
@@ -38,7 +38,7 @@ struct SafetyTests {
     }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(store.state.reading == .live)
     #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.yellow.colorValue)
 
@@ -72,11 +72,11 @@ struct SafetyTests {
     let store = harness.makeStore { $0.$settings.withLock { $0.showsInNotch = true } }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(indicators[AirAlertsFeature.id]?.leading == [])
 
     await harness.pass(5)
-    await store.send(.primaryAnswered(.failed))
+    await store.send(.answered(.failed))
     #expect(store.state.reading == .live)
     #expect(indicators[AirAlertsFeature.id]?.leading == [])
 
@@ -96,7 +96,7 @@ struct SafetyTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), .answer(InternetResponse(status: 304)))
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(store.state.reading == .live)
     await harness.pass(31)
     #expect(store.state.reading == .delayed)
@@ -109,7 +109,7 @@ struct SafetyTests {
     other.answer(Harness.alerts, .answer(InternetResponse(status: 200, headers: ["ETag": "\"a\""], body: Harness.morning)))
     let next = other.makeStore()
     await next.send(.start)
-    await next.receive(\.primaryAnswered)
+    await next.receive(\.answered)
     #expect(next.state.snapshot == nil)
     #expect(next.state.reading == .noData)
     await next.send(.stop)
@@ -124,7 +124,7 @@ struct SafetyTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), .answer(InternetResponse(status: 304, headers: stale)))
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(store.state.reading == .live)
     await harness.pass(31)
     #expect(store.state.reading == .delayed)
@@ -137,7 +137,7 @@ struct SafetyTests {
     other.answer(Harness.alerts, .answer(InternetResponse(status: 200, headers: stale, body: Harness.morning)))
     let next = other.makeStore()
     await next.send(.start)
-    await next.receive(\.primaryAnswered)
+    await next.receive(\.answered)
     #expect(next.state.snapshot == nil)
     #expect(next.state.reading == .noData)
     await next.send(.stop)
@@ -153,7 +153,7 @@ struct SafetyTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning, age: 2), Harness.siren(Harness.calm, etag: "\"b\"", age: 90))
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(store.state.updatedAt == Harness.start.addingTimeInterval(-2))
 
     await harness.pass(11)
@@ -188,7 +188,7 @@ struct SafetyTests {
     }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
 
     // A calm answer whose data is a minute old ends nothing: the alert stays in the notch.
     await harness.pass(11)
@@ -221,7 +221,7 @@ struct SafetyTests {
     }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(harness.posted.value.isEmpty)
     #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
 

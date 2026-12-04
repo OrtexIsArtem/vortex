@@ -80,7 +80,8 @@ struct AirAlertsView: View {
     }
   }
 
-  /// Every alert in force, the newest first; the count leaves out the alerts of a day or more.
+  /// Every alert in force, the newest first; the count leaves out the alerts of a day or more. Empty, it says "No
+  /// alerts" only in Live, else "Delayed" or "No data".
   private var alerts: some View {
     let list = store.reading == .noData ? [] : store.snapshot?.list(at: store.now) ?? []
     return VStack(alignment: .leading, spacing: 4) {
@@ -178,7 +179,7 @@ private struct AboutTheData: View {
   /// siren.pp.ua's silence once it has lasted 30 s; then the source and how fresh its data is.
   private func freshness(at now: Date) -> some View {
     VStack(alignment: .leading, spacing: 3) {
-      if let silence = store.state.primarySilence(at: now) {
+      if let silence = store.state.silence(at: now) {
         outage(silence)
           .foregroundStyle(VortexColor.secondaryText)
       }

@@ -79,15 +79,15 @@ struct AirAlertsFeatureTests {
     #expect(kept.area == "14" && kept.showsInNotch)
   }
 
-  /// A key that can't be read falls back to its default. Keys the feature no longer reads are left alone: the area's
-  /// before 4 December 2026, `hromada`, so it is chosen again, and any the alerts.in.ua fallback's would be.
+  /// A key that can't be read falls back to its default. A key the feature no longer reads is left alone: the area's
+  /// before 4 December 2026, `hromada`, so it is chosen again.
   @Test
   func settingsReadWhatTheyCanAndDefaultTheRest() throws {
     let settings = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"area": 1060, "showsInNotch": true}"#.utf8))
     #expect(settings.area == nil)
     #expect(settings.showsInNotch)
     #expect(!settings.notifies)
-    let older = Data(#"{"hromada": "1060", "notifies": true, "forcesFallback": true, "token": "t0k3n"}"#.utf8)
+    let older = Data(#"{"hromada": "1060", "notifies": true}"#.utf8)
     let loaded = try JSONDecoder().decode(AirAlertsSettings.self, from: older)
     #expect(loaded.area == nil && loaded.notifies && !loaded.showsInNotch)
   }

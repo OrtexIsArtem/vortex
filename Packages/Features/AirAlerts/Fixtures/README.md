@@ -6,7 +6,7 @@ Answers of siren.pp.ua, which the tests read from this folder. Nothing here come
 | --- | --- | --- |
 | `siren-alerts-1.json` | `GET https://siren.pp.ua/api/v3/alerts`, as served, with `curl` | 2026-12-02 10:15:48 UTC: 39 entries, 43 alerts; `X-Snapshot-Age: 0.564` |
 | `siren-alerts-2.json` | The same, 46 minutes later: Poltava raion's alert ran on, its `lastUpdate` moved but not its level's `createdAt`, and the oblast's other three raions had theirs | 2026-12-02 11:02:02 UTC: 38 entries, 42 alerts; `X-Snapshot-Age: 0.607` |
-| `siren-20261202T231427Z.json` | `GET https://siren.pp.ua/api/v3/alerts`, as served, with `curl`, for decision 12's live check | 2026-12-02 23:14:27 UTC: 25 entries, 30 alerts; `X-Snapshot-Age: 1.855` |
+| `siren-20261202T231427Z.json` | `GET https://siren.pp.ua/api/v3/alerts`, as served, with `curl` | 2026-12-02 23:14:27 UTC: 25 entries, 30 alerts; `X-Snapshot-Age: 1.855` |
 
 The region tree the feature bundles, `Sources/Resources/regions.json`, is `GET https://siren.pp.ua/api/v3/regions`, captured as served at 2026-12-02 10:15:06 UTC (203,940 bytes).
 

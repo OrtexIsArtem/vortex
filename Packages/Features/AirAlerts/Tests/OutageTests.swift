@@ -17,18 +17,18 @@ struct OutageTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
     let store = harness.makeStore()
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
-    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(45)) == nil)
+    await store.receive(\.answered)
+    #expect(store.state.silence(at: Harness.start.addingTimeInterval(45)) == nil)
 
     await harness.pass(11)
-    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(29)) == nil)
-    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(45)) == .seconds(45))
+    #expect(store.state.silence(at: Harness.start.addingTimeInterval(29)) == nil)
+    #expect(store.state.silence(at: Harness.start.addingTimeInterval(45)) == .seconds(45))
     #expect(!store.state.isOffline)
 
     harness.answer(Harness.alerts, Harness.siren(Harness.morning, etag: "\"b\""))
     await harness.pass(61)
     #expect(harness.times(Harness.alerts) == [0, 11, 31, 71])
-    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(110)) == nil)
+    #expect(store.state.silence(at: Harness.start.addingTimeInterval(110)) == nil)
     await store.send(.stop)
   }
 
@@ -40,7 +40,7 @@ struct OutageTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
     let store = harness.makeStore(notifying)
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
 
     await harness.pass(178)
     #expect(store.state.reading == .delayed)
@@ -87,7 +87,7 @@ struct OutageTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), .offline)
     let store = harness.makeStore(notifying)
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     harness.power(.willSleep)
     await store.receive(\.power)
     await harness.pass(600)
@@ -97,7 +97,7 @@ struct OutageTests {
 
     await harness.pass(4)
     #expect(harness.times(Harness.alerts) == [0, 603])
-    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(604)) == nil)
+    #expect(store.state.silence(at: Harness.start.addingTimeInterval(604)) == nil)
     #expect(harness.posted.value.isEmpty)
     // Asked again at 623 s and 663 s: 63 s since the wake, the notification, that there's no internet.
     await harness.pass(60)
@@ -115,9 +115,9 @@ struct OutageTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), .offline)
     let store = harness.makeStore(notifying)
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(31)
-    #expect(store.state.primarySilence(at: Harness.start.addingTimeInterval(31)) != nil)
+    #expect(store.state.silence(at: Harness.start.addingTimeInterval(31)) != nil)
     #expect(store.state.isOffline)
 
     await harness.pass(169)
@@ -142,7 +142,7 @@ struct OutageTests {
       }
     }
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(12)
     await store.send(.viewHidden)
     #expect(!store.state.isShown)

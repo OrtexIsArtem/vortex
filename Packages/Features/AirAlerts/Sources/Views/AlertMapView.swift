@@ -3,8 +3,10 @@ import VortexCore
 
 /// The map: each raion in its alert's colour, grey without one, hatched where an alert covers only part of it or nothing
 /// is known. Raion borders take the colour under the map, so they read as gaps; a thin faint grey line outlines each
-/// oblast, the coast and the country's border, and a white one the person's oblast. Over them, the capitals' small grey
-/// dots and names. Zoomed, only the shapes grow: every line, dot and name is drawn on screen at its own size.
+/// oblast, the coast and the country's border, and a white one the person's oblast. Over every line, on the tab's map and
+/// the Full widget's while their setting is on, the capitals' small grey dots and names: Kyiv, the other oblast centres,
+/// Simferopol and Sevastopol, each name on the side the map gives it, so none meet. Zoomed, only the shapes grow: every
+/// line, dot and name is drawn on screen at its own size.
 struct AlertMapView: View, Animatable {
   let map: UkraineMap
   let areas: [String: AreaState]

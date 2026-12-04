@@ -45,14 +45,14 @@ struct AirAlertsFeature: Sendable {
     /// How fresh the snapshot is now.
     var reading = Freshness.Reading.noData
     /// siren.pp.ua's last full answer: a 304 says it still holds.
-    var primary: Answer?
+    var answer: Answer?
     /// Failed requests in a row, which lengthen the wait.
-    var primaryFailures = 0
+    var failures = 0
     /// When siren.pp.ua last gave a good answer, on the wall clock, or was asked again after a pause: the start, a wake,
     /// the alerts showing again. How long it isn't answering counts from there.
-    var primaryHeardAt: Date?
+    var heardAt: Date?
     /// siren.pp.ua's last answer since then wasn't good, or none came: it isn't answering.
-    var primaryIsSilent = false
+    var isSilent = false
     /// Its last request found the Mac with no connection: the tab and the notification say so, not that it isn't
     /// answering.
     var isOffline = false
@@ -78,9 +78,9 @@ struct AirAlertsFeature: Sendable {
 
     /// How long siren.pp.ua hasn't answered at `date`, once that's 30 s or more; nil before, and while its last answer
     /// was good.
-    func primarySilence(at date: Date) -> Duration? {
-      guard primaryIsSilent, let primaryHeardAt else { return nil }
-      let silence = Duration.since(primaryHeardAt, now: date)
+    func silence(at date: Date) -> Duration? {
+      guard isSilent, let heardAt else { return nil }
+      let silence = Duration.since(heardAt, now: date)
       return silence >= Polling.silentAfter ? silence : nil
     }
 
@@ -170,8 +170,8 @@ struct AirAlertsFeature: Sendable {
     case start
     case stop
     case loaded(RegionTree, UkraineMap)
-    case pollPrimary
-    case primaryAnswered(Outcome)
+    case poll
+    case answered(Outcome)
     case refreshRegions
     case regionsAnswered(Outcome)
     /// A full region list as read off the main thread; nil when it doesn't read or doesn't hold together.
@@ -209,7 +209,7 @@ struct AirAlertsFeature: Sendable {
   @Dependency(\.withRandomNumberGenerator) var random
 
   private enum CancelID: CaseIterable {
-    case load, primary, regions, reread, minute, power
+    case load, poll, regions, reread, minute, power
   }
 
   init() {}
@@ -249,19 +249,19 @@ struct AirAlertsFeature: Sendable {
         state.regions = state.regions ?? regions
         state.map = map
         // The first answer counts only with the tree, which tells what is over the area: asked now.
-        return .send(.pollPrimary)
+        return .send(.poll)
 
-      case .pollPrimary:
+      case .poll:
         guard state.isRunning else { return .none }
-        guard state.isShown else { return whenShown(.pollPrimary, &state) }
-        let headers = state.primary?.validator.map { ["If-None-Match": $0] } ?? [:]
-        return fetch(InternetRequest(url: Self.alertsURL, headers: headers, maxBytes: 1_000_000), id: .primary) {
-          .primaryAnswered($0)
+        guard state.isShown else { return whenShown(.poll, &state) }
+        let headers = state.answer?.validator.map { ["If-None-Match": $0] } ?? [:]
+        return fetch(InternetRequest(url: Self.alertsURL, headers: headers, maxBytes: 1_000_000), id: .poll) {
+          .answered($0)
         }
 
-      case let .primaryAnswered(outcome):
+      case let .answered(outcome):
         guard state.isRunning else { return .none }
-        return primaryAnswered(outcome, &state)
+        return answered(outcome, &state)
 
       case .refreshRegions:
         guard state.isRunning else { return .none }
@@ -300,7 +300,7 @@ struct AirAlertsFeature: Sendable {
       case .power(.willSleep):
         // Asleep, nothing is asked. siren.pp.ua's loop stops until the wake; the region list's check keeps its time, as
         // the data ages on, on the clock that counts sleep.
-        return .cancel(id: CancelID.primary)
+        return .cancel(id: CancelID.poll)
 
       case .power(.didWake):
         guard state.isRunning else { return .none }
@@ -308,7 +308,7 @@ struct AirAlertsFeature: Sendable {
         state.now = now
         askedAgain(&state)
         // The sleep stopped siren.pp.ua's loop: it is asked again shortly after the wake.
-        return .merge(reread(at: elapsedTime(), &state), after(Polling.afterWake, .pollPrimary, id: .primary))
+        return .merge(reread(at: elapsedTime(), &state), after(Polling.afterWake, .poll, id: .poll))
 
       case .viewShown:
         state.viewsOnScreen += 1
@@ -382,7 +382,7 @@ struct AirAlertsFeature: Sendable {
   /// siren.pp.ua's answer: a full one or a 304 that tells its snapshot's age is good, unless that snapshot was taken
   /// before the one shown; the rest count as failures. The next request comes 10–12 s later, after a doubled wait for
   /// each failure in a row, after a 429's Retry-After, or never after a refusal.
-  private func primaryAnswered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
+  private func answered(_ outcome: Outcome, _ state: inout State) -> Effect<Action> {
     let instant = elapsedTime()
     state.now = now
     var age: Duration?
@@ -392,38 +392,38 @@ struct AirAlertsFeature: Sendable {
       break
     case let .answer(response) where response.status == 200:
       if let snapshot = try? Snapshot(siren: response.body) {
-        state.primary = Answer(validator: response.header("ETag"), snapshot: snapshot)
+        state.answer = Answer(validator: response.header("ETag"), snapshot: snapshot)
         age = Polling.snapshotAge(response)
         regions = askForRegions(ifUnknownIn: snapshot, at: instant, state)
       }
-    case let .answer(response) where response.status == 304 && state.primary != nil:
+    case let .answer(response) where response.status == 304 && state.answer != nil:
       age = Polling.snapshotAge(response)
     case .answer, .refused, .offline, .failed:
       break
     }
     state.isOffline = outcome == .offline
     if let age {
-      state.primaryFailures = 0
+      state.failures = 0
       if age <= Freshness.oldestLiveSnapshot {
-        state.primaryHeardAt = now
-        state.primaryIsSilent = false
+        state.heardAt = now
+        state.isSilent = false
       } else {
-        state.primaryIsSilent = true
+        state.isSilent = true
       }
     } else {
-      state.primaryFailures += 1
-      state.primaryIsSilent = true
+      state.failures += 1
+      state.isSilent = true
     }
 
     // A failure changes nothing on screen: the data just ages, and the read at its next edge stays.
     var effects = [regions, noDataNews(&state)]
-    if let age, let answer = state.primary {
+    if let age, let answer = state.answer {
       effects.append(show(answer.snapshot, at: instant, snapshotAge: age, &state))
     }
-    if let wait = next(after: outcome, failures: state.primaryFailures, isGood: age != nil) {
+    if let wait = next(after: outcome, failures: state.failures) {
       // Up to 2 s more after a good answer, so Macs don't ask in step.
       let jitter = age == nil ? .zero : random { Duration.milliseconds(Int.random(in: Polling.jitterMilliseconds, using: &$0)) }
-      effects.append(after(wait + jitter, .pollPrimary, id: .primary))
+      effects.append(after(wait + jitter, .poll, id: .poll))
     }
     return .merge(effects)
   }
@@ -462,11 +462,11 @@ struct AirAlertsFeature: Sendable {
     return after(Polling.regionsRetry, .refreshRegions, id: .regions)
   }
 
-  /// The wait before siren.pp.ua is asked again: 10 s after a good answer, doubled for each failure in a row up to a
-  /// minute; after a 429, its Retry-After or else that minute, never less than the back-off; nil after a refusal, which
-  /// stops its loop.
-  private func next(after outcome: Outcome, failures: Int, isGood: Bool) -> Duration? {
-    let backOff = isGood ? Polling.primaryEvery : Polling.wait(every: Polling.primaryEvery, failures: failures)
+  /// The wait before siren.pp.ua is asked again: 10 s after a good answer, which leaves no failure in a row, doubled for
+  /// each failure up to a minute; after a 429, its Retry-After or else that minute, never less than the back-off; nil
+  /// after a refusal, which stops its loop.
+  private func next(after outcome: Outcome, failures: Int) -> Duration? {
+    let backOff = Polling.wait(failures: failures)
     switch outcome {
     case .refused: return nil
     case let .answer(response) where response.status == 429: return max(response.retryAfter(now: now) ?? Polling.longestWait, backOff)
@@ -497,7 +497,7 @@ struct AirAlertsFeature: Sendable {
   /// again until live data. Never when the data is gone only as nothing shows the alerts, so nothing asks for them.
   private func noDataNews(_ state: inout State) -> Effect<Action> {
     if state.reading == .live { state.toldNoData = false }
-    guard state.reading == .noData, !state.toldNoData, state.isShown, state.primarySilence(at: now) != nil else { return .none }
+    guard state.reading == .noData, !state.toldNoData, state.isShown, state.silence(at: now) != nil else { return .none }
     state.toldNoData = true
     let body = state.isOffline
       ? String(localized: "No internet", bundle: .module)
@@ -537,8 +537,8 @@ struct AirAlertsFeature: Sendable {
   /// siren.pp.ua is asked from now on, at the start or after a pause, a sleep or nothing showing the alerts: how long it
   /// isn't answering counts from now, not from before the pause.
   private func askedAgain(_ state: inout State) {
-    state.primaryHeardAt = now
-    state.primaryIsSilent = false
+    state.heardAt = now
+    state.isSilent = false
     state.isOffline = false
   }
 

@@ -90,7 +90,7 @@
       var showsInNotch: Bool
       var notifies: Bool
       var showsCityNames: Bool
-      /// A view on screen, the notch or notifications show the alerts: the sources are asked only then.
+      /// A view on screen, the notch or notifications show the alerts: siren.pp.ua is asked only then.
       var isShown: Bool
 
       @MainActor
@@ -102,7 +102,7 @@
         since = state.areaStatus?.since.map(QA.time(of:))
         alerts = state.snapshot?.alerts.count
         updatedAt = state.updatedAt.map(QA.time(of:))
-        silentSince = state.primaryIsSilent ? state.primaryHeardAt.map(QA.time(of:)) : nil
+        silentSince = state.isSilent ? state.heardAt.map(QA.time(of:)) : nil
         isOffline = state.isOffline
         showsInNotch = state.settings.showsInNotch
         notifies = state.settings.notifies

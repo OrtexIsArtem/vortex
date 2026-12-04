@@ -16,7 +16,7 @@ struct NotchTests {
     let store = harness.makeStore()
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(indicators[AirAlertsFeature.id] == nil)
 
     await store.send(.notchSwitched(true))
@@ -42,7 +42,7 @@ struct NotchTests {
     let store = harness.makeStore { $0.$settings.withLock { $0.area = "99999" } }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(store.state.areaIsGone)
     #expect(indicators[AirAlertsFeature.id] == nil)
 
@@ -74,7 +74,7 @@ struct NotchTests {
     let store = harness.makeStore { $0.$settings.withLock { $0.showsInNotch = true } }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     // 12 h 46 min before 10:16; or two days, which read as a day and more.
     let text = isLongRunning ? Duration.seconds(24 * 60 * 60).alertText : Duration.seconds(12 * 60 * 60 + 46 * 60).alertText
     #expect(text.hasSuffix("+") == isLongRunning)
@@ -102,7 +102,7 @@ struct NotchTests {
     $statuses.withLock { $0[.notifications] = .notGranted }
 
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(harness.pages.value.isEmpty)
 
     await store.send(.notificationsSwitched(true))
@@ -139,7 +139,7 @@ struct NotchTests {
     let store = harness.makeStore(watching)
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(harness.posted.value.isEmpty)
 
     await harness.pass(11)
@@ -181,7 +181,7 @@ struct NotchTests {
       $0.$settings.withLock { $0.area = "9" }
     }
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     let name = { (id: RegionID) in tree.regions[id]?.shownName ?? id }
     let partial = "\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert)"
     #expect(tree.places.firstIndex { $0.id == "44" } ?? 0 < tree.places.firstIndex { $0.id == "46" } ?? 0)
@@ -216,7 +216,7 @@ struct NotchTests {
       $0.$settings.withLock { $0.area = "109" }
     }
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
 
     await harness.pass(11)
     #expect(store.state.areaStatus?.air == .partial(.red))
@@ -238,7 +238,7 @@ struct NotchTests {
     let store = harness.makeStore(watching)
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
 
     await harness.pass(11)
     #expect(store.state.reading == .delayed)
@@ -273,7 +273,7 @@ struct NotchTests {
     }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     await harness.pass(11)
     #expect(harness.posted.value.count == 1 && store.state.endFlashes == 1)
 
@@ -308,7 +308,7 @@ struct NotchTests {
     }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(indicators[AirAlertsFeature.id]?.leading == (first == nil ? [] : [.symbol("megaphone.fill")]))
     #expect(indicators[AirAlertsFeature.id]?.tint == first?.colorValue)
 
@@ -330,7 +330,7 @@ struct NotchTests {
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
     await harness.clock.advance(by: .seconds(1))
-    await store.receive(\.primaryAnswered, timeout: .seconds(30))
+    await store.receive(\.answered, timeout: .seconds(30))
     #expect(store.state.reading == .live)
     #expect(store.state.areaStatus?.air == .alert(.red))
     #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
@@ -348,7 +348,7 @@ struct NotchTests {
     let store = harness.makeStore(relaunched)
     await store.send(.start)
     await harness.clock.advance(by: .seconds(1))
-    await store.receive(\.primaryAnswered, timeout: .seconds(30))
+    await store.receive(\.answered, timeout: .seconds(30))
     #expect(harness.posted.value.isEmpty)
 
     await harness.pass(11)
@@ -371,7 +371,7 @@ struct NotchTests {
       $0.$settings.withLock { $0.area = "845" }
     }
     await store.send(.start)
-    await store.receive(\.primaryAnswered)
+    await store.receive(\.answered)
     #expect(store.state.areaStatus?.air == .calm)
 
     await store.send(.areaChosen("1060"))
@@ -379,6 +379,26 @@ struct NotchTests {
     #expect(harness.posted.value.isEmpty && store.state.alarms == 0 && store.state.news.alarmLevel == nil)
     await harness.pass(11)
     #expect(harness.posted.value.count == 1 && store.state.alarms == 1)
+    await store.send(.stop)
+  }
+
+  /// What a run saw never outlives it: one sees Poltava raion's yellow alert, the feature stops and starts again, and the
+  /// next run's first answer is calm. A first answer only tells what is seen, so no all clear comes for the alert the
+  /// run before saw.
+  @Test
+  func aRestartForgetsWhatTheLastRunSaw() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.siren(Harness.calm, etag: "\"c\""))
+    let store = harness.makeStore(watching)
+    await store.send(.start)
+    await store.receive(\.answered)
+    #expect(store.state.areaStatus?.air == .alert(.yellow))
+
+    await store.send(.stop)
+    await store.send(.start)
+    await store.receive(\.answered)
+    #expect(store.state.areaStatus?.air == .calm)
+    #expect(harness.posted.value.isEmpty && store.state.endFlashes == 0)
     await store.send(.stop)
   }
 

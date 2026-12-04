@@ -1,6 +1,6 @@
 import Foundation
 
-/// An alert a source lists as active, on the region it was declared for.
+/// An alert siren.pp.ua lists as active, on the region it was declared for.
 struct Alert: Hashable, Sendable {
   enum Kind: Hashable, Sendable, CaseIterable {
     case air
