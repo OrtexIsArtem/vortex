@@ -110,7 +110,8 @@ struct TokenRow: View {
 
   var body: some View {
     SettingsRow(title: Text("alerts.in.ua token", bundle: .module), caption: caption) {
-      control
+      // Its buttons keep to one line, «Отримати токен» too: the caption wraps instead.
+      control.fixedSize()
     }
   }
 

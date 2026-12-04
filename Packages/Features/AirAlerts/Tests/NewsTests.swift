@@ -206,6 +206,36 @@ struct NewsTests {
     await store.send(.stop)
   }
 
+  /// A yellow alert over Poltava raion starts 23 h 59 min 50 s after it was declared, so the notch alarms; it turns a
+  /// day old, then ends. The end of an alert of a day is no news, yet the place is calm: the alarm ends, unflashed.
+  @Test
+  func anAlarmEndsWithTheLastAlertWhateverItsAge() async {
+    let harness = Harness()
+    let day = Fixture.siren([("109", "AIR", ["Yellow"], "2026-12-01T10:16:21Z")])
+    harness.answer(
+      Harness.alerts, Harness.siren(Harness.calm), Harness.siren(day, etag: "\"d\""), Harness.notModified(),
+      Harness.siren(Harness.calm, etag: "\"c\"")
+    )
+    let store = harness.makeStore(watching)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+
+    await harness.pass(11)
+    #expect(harness.posted.value.count == 1)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == 1)
+    #expect(indicators[AirAlertsFeature.id]?.flashColor == AirLevel.yellow.colorValue)
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .calm)
+    #expect(harness.posted.value.count == 1)
+    #expect(store.state.endFlashes == 0)
+    #expect(indicators[AirAlertsFeature.id]?.alarm == nil)
+    await store.send(.stop)
+  }
+
   /// siren.pp.ua bumps the start of Luhansk oblast's alert of a month, so it reads fresh, then it reads a month old
   /// again: it never stopped covering Svatove's hromada, so neither is news.
   @Test
@@ -394,7 +424,7 @@ struct NewsTests {
     await store.receive(\.primaryAnswered)
 
     await harness.pass(11)
-    let named = tree.shownNames(of: Set(three))
+    let named = tree.places.filter { three.contains($0.id) }.shownNames
     #expect(named?.hasPrefix(tree.regions["107"]?.shownName ?? "-") == true)
     #expect(harness.posted.value == [
       "\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert) · \(AirLevel.red.name) · \(named ?? "-")",
@@ -403,6 +433,45 @@ struct NewsTests {
     #expect(store.state.hromadaStatus?.air == .alert(.red))
     #expect(harness.posted.value.count == 2)
     #expect(harness.posted.value.last?.hasSuffix("\(AirLevel.red.name) · \(tree.regions["19"]?.shownName ?? "-")") == true)
+    await store.send(.stop)
+  }
+
+  /// Dnipropetrovsk oblast, 9: Kryvyi Rih raion, 46, goes red and Dniprovskyi, 44, yellow at once. The start names a
+  /// part at the level it states, red, though Dniprovskyi comes first in the picker's order. Then Synelnykivskyi, 48,
+  /// goes yellow while Kryvyi Rih stays red: what started is yellow, and so is the level it states.
+  @Test
+  func aPartStartNamesAPartAtTheLevelItStates() async {
+    let harness = Harness()
+    let tree = Fixture.regions
+    let red = ("46", "AIR", ["Red"] as [String]?, "2026-12-02T10:16:05Z")
+    let yellow = ("44", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:05Z")
+    let more = ("48", "AIR", ["Yellow"] as [String]?, "2026-12-02T10:16:20Z")
+    harness.answer(
+      Harness.alerts, Harness.siren(Harness.calm),
+      Harness.siren(Fixture.siren([red, yellow]), etag: "\"2\""), Harness.siren(Fixture.siren([red, yellow, more]), etag: "\"3\"")
+    )
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$settings.withLock { $0.hromada = "9" }
+    }
+    await store.send(.start)
+    await store.receive(\.primaryAnswered)
+    let name = { (id: RegionID) in tree.regions[id]?.shownName ?? id }
+    let partial = "\(AirAlertsFeature.startNotification) \(Region.Kind.oblast.partialAlert)"
+    #expect(tree.places.firstIndex { $0.id == "44" } ?? 0 < tree.places.firstIndex { $0.id == "46" } ?? 0)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.red))
+    #expect(harness.posted.value.count == 1)
+    #expect(harness.posted.value.last?.hasPrefix("\(partial) · \(AirLevel.red.name) · \(name("46"))") == true)
+    #expect(harness.posted.value.last?.contains(name("44")) == false)
+
+    await harness.pass(11)
+    #expect(store.state.hromadaStatus?.air == .partial(.red))
+    #expect(harness.posted.value.count == 2)
+    #expect(harness.posted.value.last == "\(partial) · \(AirLevel.yellow.name) · \(name("48"))")
+    // The notch alarms at the place's level, as its card shows it.
+    #expect(store.state.alarmLevel == .red)
     await store.send(.stop)
   }
 

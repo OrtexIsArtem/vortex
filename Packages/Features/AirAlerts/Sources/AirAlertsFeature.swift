@@ -295,6 +295,8 @@ struct AirAlertsFeature: Sendable {
     case viewShown
     case viewHidden
     case queryChanged(String)
+    /// The picker closed, a place picked or not: its search starts empty the next time it opens.
+    case pickerClosed
     case hromadaChosen(RegionID)
     case notchSwitched(Bool)
     case notificationsSwitched(Bool)
@@ -489,9 +491,12 @@ struct AirAlertsFeature: Sendable {
         state.query = query
         return .none
 
+      case .pickerClosed:
+        state.query = ""
+        return .none
+
       case let .hromadaChosen(id):
         state.$settings.withLock { $0.hromada = id }
-        state.query = ""
         // Another hromada's alerts are no news: what shows now is only what is seen.
         state.seen = nil
         state.alarmLevel = nil
@@ -751,9 +756,11 @@ struct AirAlertsFeature: Sendable {
 
   /// The place's news, never by duration: an alarm in the notch and a notification, at the level its card shows, when
   /// a region over it newly carries an air alert, or one inside it while no fresh alert covered all of it, as we don't
-  /// know which part of an oblast the person is in, or a red one while the card isn't red; a green flash and a
+  /// know which part of an oblast the person is in, or a red one while the card isn't red; a part's notification names
+  /// the level that started there, and a part at that level first; a green flash and a
   /// notification once none is over it or inside it. Each only when an alert under a day old is involved, so a day
-  /// passing and a source's other start time are no news. A start may come from late data, an end only from live data.
+  /// passing and a source's other start time are no news, though the alarm ends once the place is calm whatever the
+  /// alert's age. A start may come from late data, an end only from live data.
   /// The first answer only tells what is seen; late data, and the first answer after a switch of source, only add to
   /// it, and that one weighs presence alone: a switch ends nothing. A hromada has nothing inside it.
   private func news(_ state: inout State) -> Effect<Action> {
@@ -787,16 +794,17 @@ struct AirAlertsFeature: Sendable {
     if hasFresh(new), let air = state.hromadaStatus?.air, let level = air.level {
       state.alarms += 1
       state.alarmLevel = level
-      guard case .partial = air else {
-        return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
+      // Over a part: the strongest level that started and where, the first part at that level and how many more.
+      if case .partial = air, let started = regions.alerted(by: new.filter { !$0.isLongRunning(at: now) }, at: now) {
+        let place = started.places.shownNames ?? hromada.shownName
+        return post(Self.startNotification, hromada.kind.partialAlert, "\(started.level.name) · \(place)", state)
       }
-      // Over a part: where it started, the first of the parts in the picker's order and how many more.
-      let started = Set(new.filter { !$0.isLongRunning(at: now) }.map(\.region))
-      let place = regions.shownNames(of: started) ?? hromada.shownName
-      return post(Self.startNotification, hromada.kind.partialAlert, "\(level.name) · \(place)", state)
+      return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
     }
-    if state.seen?.isEmpty == true, hasFresh(seen) {
+    if state.seen?.isEmpty == true {
+      // The place is calm: its alarm ends, whatever the age of the alert that ended; only a fresh one's end is news.
       state.alarmLevel = nil
+      guard hasFresh(seen) else { return .none }
       state.endFlashes += 1
       return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)
     }

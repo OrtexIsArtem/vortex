@@ -108,3 +108,16 @@ extension Snapshot {
     alerts.count(where: { !$0.isLongRunning(at: now) })
   }
 }
+
+extension RegionTree {
+  /// The places these air alerts are on, as a start notification names where they started: at their strongest level,
+  /// the places at that level first, then the rest, each in the picker's order, so the place named after the level is
+  /// one at that level. Nil without an air alert.
+  func alerted(by alerts: Set<Alert>, at now: Date) -> (level: AirLevel, places: [Region])? {
+    guard let level = alerts.compactMap({ $0.airLevel(at: now) }).max() else { return nil }
+    let atLevel = Set(alerts.filter { $0.airLevel(at: now) == level }.map(\.region))
+    let regions = Set(alerts.filter { $0.kind == .air }.map(\.region))
+    let alerted = places.filter { regions.contains($0.id) }
+    return (level, alerted.filter { atLevel.contains($0.id) } + alerted.filter { !atLevel.contains($0.id) })
+  }
+}

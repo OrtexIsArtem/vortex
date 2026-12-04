@@ -194,7 +194,8 @@ private struct AboutTheData: View {
             .popover(isPresented: $isAddingToken, arrowEdge: .top) {
               TokenRow(store: store)
                 .padding(.horizontal, 16)
-                .frame(width: 460)
+                // Room for the caption beside the field and its button, which keep their size.
+                .frame(width: 560)
                 // The settings' type, not the footer's small grey single line, which the popover would inherit.
                 .font(.system(size: 13))
                 .foregroundStyle(VortexColor.primaryText)

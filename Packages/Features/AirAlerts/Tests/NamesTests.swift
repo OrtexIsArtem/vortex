@@ -68,21 +68,40 @@ struct NamesTests {
   }
 
   /// The places above a place, as its row in the picker and the tab write them: a hromada's raion and oblast, a raion's
-  /// oblast, nothing for an oblast. Where alerts started, as a notification says it: the first in the picker's order,
-  /// and how many more.
+  /// oblast, nothing for an oblast or Kyiv. Kharkiv and Zaporizhzhia, which the tree keeps at the top, get the raion
+  /// and oblast they lie in, as Poltava's city does.
   @Test
-  func thePlacesAboveAndThoseWhereAlertsStartedAreNamed() {
+  func thePlacesAboveAPlaceAreNamed() {
     let tree = Fixture.regions
     let name = { (id: RegionID) in tree.regions[id]?.shownName ?? id }
     #expect(tree.shownParents(of: "1578") == "\(name("140")), \(name("25"))")
     #expect(tree.shownParents(of: "140") == name("25"))
     #expect(tree.shownParents(of: "25") == nil && tree.shownParents(of: "31") == nil)
+    #expect(tree.shownParents(of: "1293") == "\(name("124")), \(name("22"))")
+    #expect(tree.shownParents(of: "564") == "\(name("149")), \(name("12"))")
+  }
 
-    #expect(tree.shownNames(of: ["75"]) == name("75"))
-    // «Кременчуцький район» comes first in Ukrainian order.
-    let three = tree.shownNames(of: ["106", "107", "108"])
+  /// Where alerts started, as a notification says it: their strongest level, and the first place at that level in the
+  /// picker's order, then how many more. «Дніпровський район» comes before «Криворізький район», but only Kryvyi Rih's
+  /// alert is red.
+  @Test
+  func whereAlertsStartedIsNamedAtTheirStrongestLevel() {
+    let tree = Fixture.regions
+    let name = { (id: RegionID) in tree.regions[id]?.shownName ?? id }
+    func air(_ region: RegionID, _ level: Alert.Level) -> Alert {
+      Alert(region: region, kind: .air, level: level, since: Fixture.date("2026-12-02T10:16:00Z"))
+    }
+    let started = tree.alerted(by: [air("44", .yellow), air("46", .red)], at: Fixture.now)
+    #expect(started?.level == .red)
+    #expect(started?.places.map(\.id) == ["46", "44"])
+    #expect(tree.alerted(by: [air("44", .yellow)], at: Fixture.now)?.level == .yellow)
+
+    // «Кременчуцький район» comes first in Ukrainian order among three at one level.
+    let three = tree.alerted(by: [air("106", .red), air("107", .red), air("108", .red)], at: Fixture.now)?.places.shownNames
     #expect(three?.hasPrefix(name("107")) == true && three != name("107"))
     #expect(three?.contains(name("106")) == false && three?.contains(name("108")) == false)
-    #expect(tree.shownNames(of: ["nowhere"]) == nil)
+    #expect(tree.places.filter { $0.id == "75" }.shownNames == name("75"))
+    #expect(tree.alerted(by: [air("nowhere", .red)], at: Fixture.now)?.places.shownNames == nil)
+    #expect(tree.alerted(by: [], at: Fixture.now) == nil)
   }
 }

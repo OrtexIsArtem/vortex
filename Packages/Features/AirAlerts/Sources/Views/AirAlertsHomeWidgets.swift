@@ -80,6 +80,8 @@ private struct WidgetHeader: View {
     }
     .font(.system(size: 12))
     .foregroundStyle(VortexColor.secondaryText)
+    // Never squeezed by the status under it, which gives up its own lines instead.
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   @ViewBuilder
@@ -119,47 +121,70 @@ struct HromadaStatusView: View {
   let status: PlaceStatus
   let reading: Freshness.Reading
   let now: Date
-  /// The icon over the texts and the name in two lines, without the other alerts, for a Small widget; beside them, in
-  /// three lines and with them elsewhere.
+  /// The icon over the texts, without the other alerts, for a Small widget; beside them, with them, elsewhere.
   var isStacked = false
 
   var body: some View {
-    let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+    let details = status.details(reading: reading, now: now, isShort: isStacked)
+    if isStacked {
+      // Small never cuts the name nor squeezes the header above: where they leave no room, the last line gives way,
+      // the duration first, then the level.
+      ViewThatFits(in: .vertical) {
+        ForEach(details, id: \.self) { stacked($0) }
+        stacked(nil)
+      }
+    } else {
+      HStack(alignment: .top, spacing: 10) {
+        AlertIcon(state: status.air)
+        texts(details.first)
+      }
+    }
+  }
+
+  private func stacked(_ detail: String?) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      AlertIcon(state: status.air, size: 30)
+      texts(detail)
+    }
+  }
+
+  private func texts(_ detail: String?) -> some View {
     let isPartial = if case .partial = status.air { true } else { false }
-    layout {
-      AlertIcon(state: status.air, size: isStacked ? 30 : 32)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(verbatim: place.shownName)
-          .font(.system(size: 12.5, weight: .medium))
-          .lineLimit(isStacked ? 2 : 3)
-          // An oblast's or a raion's long word, «Дніпропетровська», shrinks a little on Small rather than break.
-          .minimumScaleFactor(place.kind == .hromada ? 1 : 0.85)
-        if let parents {
-          Text(verbatim: parents)
-            .font(.system(size: 11))
-            .foregroundStyle(VortexColor.tertiaryText)
-            .lineLimit(2)
-        }
-        // «Повітряна тривога» is a little wider than Small: one line, so the level and its duration fit under it.
-        // «Тривога в частині області» takes two.
-        status.title(of: place.kind)
-          .font(.system(size: 13, weight: .semibold))
-          .lineLimit(isPartial ? 2 : 1)
-          .minimumScaleFactor(0.85)
-        // Small's two lines, «Червоний рівень · за останніми даними» while Delayed, shrink a little rather than cut it.
-        status.detail(reading: reading, now: now, isShort: isStacked)?
+    return VStack(alignment: .leading, spacing: 3) {
+      Text(verbatim: place.shownName)
+        .font(.system(size: 12.5, weight: .medium))
+        // On Small up to four lines, shrinking rather than break a word or cut the name, which fits every place of the
+        // tree in either language; elsewhere three, an oblast's or a raion's long word, «Дніпропетровська», shrinking
+        // a little rather than break.
+        .lineLimit(isStacked ? 4 : 3)
+        .minimumScaleFactor(isStacked ? 0.7 : place.kind == .hromada ? 1 : 0.85)
+      if let parents {
+        Text(verbatim: parents)
+          .font(.system(size: 11))
+          .foregroundStyle(VortexColor.tertiaryText)
+          .lineLimit(2)
+      }
+      // «Повітряна тривога» is a little wider than Small: one line, so the level and its duration fit under it.
+      // «Тривога в частині області» takes two.
+      status.title(of: place.kind)
+        .font(.system(size: 13, weight: .semibold))
+        .lineLimit(isPartial ? 2 : 1)
+        .minimumScaleFactor(0.85)
+      // Small's two lines, «Червоний рівень · за останніми даними» while Delayed, shrink a little rather than cut it.
+      if let detail {
+        Text(verbatim: detail)
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.secondaryText)
           .lineLimit(isStacked ? 2 : nil)
           .minimumScaleFactor(isStacked ? 0.85 : 1)
-        // Small has no room for them under the level and its duration.
-        if !isStacked, let first = status.others.first {
-          status.others.dropFirst().reduce(first.label) { $0 + Text(verbatim: " · ") + $1.label }
-            .font(.system(size: 11))
-            .foregroundStyle(VortexColor.tertiaryText)
-        }
       }
-      .fixedSize(horizontal: false, vertical: true)
+      // Small has no room for them under the level and its duration.
+      if !isStacked, let first = status.others.first {
+        status.others.dropFirst().reduce(first.label) { $0 + Text(verbatim: " · ") + $1.label }
+          .font(.system(size: 11))
+          .foregroundStyle(VortexColor.tertiaryText)
+      }
     }
+    .fixedSize(horizontal: false, vertical: true)
   }
 }

@@ -146,4 +146,26 @@ struct StatusTests {
     // The fixture's 43 alerts but Crimea's, Luhansk oblast's and nine on frontline hromadas, all older than a day.
     #expect(Fixture.siren.count(at: Fixture.now) == 32)
   }
+
+  /// The status's last line, and what it shortens to where room runs short, as on Small under a long name: the level
+  /// and how long it has run, with "as last known" while delayed (on Small in the duration's place), then the level
+  /// alone. Nothing without an alert; an alert of a day tells no duration.
+  @Test
+  func theLastLineLosesTheDurationFirstThenTheLevel() {
+    let since = Fixture.date("2026-12-02T09:08:00Z")
+    let partial = PlaceStatus(air: .partial(.red), since: since, others: [])
+    let (level, duration) = (AirLevel.red.name, Duration.since(since, now: Fixture.now).alertText)
+    for isShort in [false, true] {
+      #expect(partial.details(reading: .live, now: Fixture.now, isShort: isShort) == ["\(level) · \(duration)", level])
+    }
+    let delayed = partial.details(reading: .delayed, now: Fixture.now)
+    #expect(delayed.count == 2 && delayed[0].hasPrefix("\(level) · \(duration) · ") && delayed[1] == level)
+    let short = partial.details(reading: .delayed, now: Fixture.now, isShort: true)
+    #expect(short.count == 2 && short[0].hasPrefix("\(level) · ") && !short[0].contains(duration) && short[1] == level)
+
+    let day = PlaceStatus(air: .alert(.longRunning), since: since, others: [])
+    #expect(day.details(reading: .live, now: Fixture.now) == [AirLevel.longRunning.name])
+    #expect(PlaceStatus(air: .calm, since: nil, others: []).details(reading: .live, now: Fixture.now).isEmpty)
+    #expect(PlaceStatus.unknown.details(reading: .noData, now: Fixture.now).isEmpty)
+  }
 }

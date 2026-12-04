@@ -46,6 +46,7 @@ struct PlacePicker: View {
     .frame(width: 340, height: 380)
     .background(VortexColor.windowBackground)
     .onAppear { isFocused = true }
+    .onDisappear { store.send(.pickerClosed) }
   }
 
   private func row(_ region: Region) -> some View {

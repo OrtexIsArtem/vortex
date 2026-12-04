@@ -63,18 +63,21 @@ extension Region.Kind {
 
 extension RegionTree {
   /// The places above a place, as the picker writes them under its name and the tab under the person's: a hromada's
-  /// raion and oblast, "Chernihivskyi raion, Chernihivska oblast", a raion's oblast; nil for an oblast.
+  /// raion and oblast, "Chernihivskyi raion, Chernihivska oblast", a raion's oblast, and Kharkiv's and Zaporizhzhia's,
+  /// which the tree keeps at the top, the raion and oblast they lie in (`cities`); nil for an oblast.
   func shownParents(of place: RegionID) -> String? {
-    let parents = lineage(of: place).dropFirst().compactMap { regions[$0]?.shownName }
+    let above = Self.cities[place].map { lineage(of: $0) } ?? Array(lineage(of: place).dropFirst())
+    let parents = above.compactMap { regions[$0]?.shownName }
     return parents.isEmpty ? nil : parents.joined(separator: ", ")
   }
+}
 
-  /// Where alerts on these places started, in a notification: the first in the picker's order, "Buchanskyi raion", and
-  /// how many more, "Buchanskyi raion and 2 more"; nil for none the tree knows.
-  func shownNames(of ids: Set<RegionID>) -> String? {
-    let named = places.filter { ids.contains($0.id) }
-    guard let first = named.first?.shownName else { return nil }
-    return named.count == 1 ? first : String(localized: "\(first) and \(named.count - 1) more", bundle: .module)
+extension [Region] {
+  /// Where alerts started, in a notification: the first place, "Buchanskyi raion", and how many more, "Buchanskyi raion
+  /// and 2 more"; nil for none.
+  var shownNames: String? {
+    guard let first = first?.shownName else { return nil }
+    return count == 1 ? first : String(localized: "\(first) and \(count - 1) more", bundle: .module)
   }
 }
 
@@ -123,18 +126,19 @@ extension PlaceStatus {
     }
   }
 
-  /// The level and how long it has run, "Red level · 1 hr 12 min", over all of the place or a part, and "as last
-  /// known" when the data is delayed, after the duration or, `isShort` as on Small, in its place; nil without an alert.
-  func detail(reading: Freshness.Reading, now: Date, isShort: Bool = false) -> Text? {
-    guard let level = air.level else { return nil }
-    var detail = Text(verbatim: level.name)
+  /// The status's last line, and what it shortens to where room runs short: the level and how long it has run, "Red
+  /// level · 1 hr 12 min", over all of the place or a part, with "as last known" when the data is delayed, after the
+  /// duration or, `isShort` as on Small, in its place; then the level alone. Empty without an alert.
+  func details(reading: Freshness.Reading, now: Date, isShort: Bool = false) -> [String] {
+    guard let level = air.level else { return [] }
+    var line = [level.name]
     if let since, level != .longRunning, !(isShort && reading == .delayed) {
-      detail = detail + Text(verbatim: " · ") + Text(verbatim: Duration.since(since, now: now).alertText)
+      line.append(Duration.since(since, now: now).alertText)
     }
     if reading == .delayed {
-      detail = detail + Text(verbatim: " · ") + Text("as last known", bundle: .module)
+      line.append(String(localized: "as last known", bundle: .module))
     }
-    return detail
+    return line.count == 1 ? line : [line.joined(separator: " · "), level.name]
   }
 }
 

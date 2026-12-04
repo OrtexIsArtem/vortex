@@ -35,9 +35,19 @@ struct AirAlertsFeatureTests {
     // Before any answer, the hromada's status is unknown, never calm.
     await store.send(.hromadaChosen("1060"))
     #expect(store.state.settings.hromada == "1060")
-    #expect(store.state.query == "")
     #expect(store.state.hromadaStatus == .unknown)
     #expect(store.state.areas.values.allSatisfy { $0 == .unknown })
+  }
+
+  /// The picker's search starts empty each time it opens, in the tab or the settings: what was typed goes as the picker
+  /// closes, whether a place was picked or not.
+  @Test
+  func thePickersSearchStartsEmptyEachTimeItOpens() async {
+    let store = Harness().makeStore()
+    await store.send(.queryChanged("полтава"))
+    await store.send(.pickerClosed)
+    #expect(store.state.query == "")
+    #expect(store.state.results == Fixture.regions.places)
   }
 
   /// The maps outline the oblast over the person's hromada, and none before one is chosen.
