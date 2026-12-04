@@ -8,7 +8,7 @@ import VortexCore
 struct AlertMapView: View, Animatable {
   let map: UkraineMap
   let areas: [String: AreaState]
-  /// The shapes of the person's oblast, outlined in white; none before a hromada is chosen.
+  /// The shapes of the person's oblast, outlined in white; none before an area is chosen.
   var ownOblast: Set<String> = []
   /// The tab's map and the Full widget's, both large, have raion borders; the smaller widgets' only the oblasts', in a
   /// little thinner lines.

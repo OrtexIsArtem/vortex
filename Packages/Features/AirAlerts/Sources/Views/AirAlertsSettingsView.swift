@@ -10,7 +10,7 @@ struct AirAlertsSettingsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      SettingsRow(title: Text("Area", bundle: .module), caption: hromadaCaption) {
+      SettingsRow(title: Text("Area", bundle: .module), caption: areaCaption) {
         Button {
           isPicking = true
         } label: {
@@ -69,10 +69,10 @@ struct AirAlertsSettingsView: View {
     .showsAlerts(store)
   }
 
-  private var hromadaCaption: Text {
-    if let hromada = store.hromada {
-      Text(verbatim: hromada.shownName)
-    } else if store.hromadaIsGone {
+  private var areaCaption: Text {
+    if let area = store.area {
+      Text(verbatim: area.shownName)
+    } else if store.areaIsGone {
       Text("The list of regions no longer has your area. Choose it again.", bundle: .module)
     } else {
       Text("Not chosen yet", bundle: .module)

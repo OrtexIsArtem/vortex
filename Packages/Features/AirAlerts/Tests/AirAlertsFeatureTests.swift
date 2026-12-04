@@ -27,15 +27,15 @@ struct AirAlertsFeatureTests {
   }
 
   @Test
-  func choosingAHromadaKeepsItAndShowsItsStatus() async {
+  func choosingAnAreaKeepsItAndShowsItsStatus() async {
     let harness = Harness()
-    let store = harness.makeStore { $0.$settings.withLock { $0.hromada = nil } }
+    let store = harness.makeStore { $0.$settings.withLock { $0.area = nil } }
     await store.send(.queryChanged("полтава"))
     #expect(store.state.results.map(\.id).contains("1060"))
-    // Before any answer, the hromada's status is unknown, never calm.
-    await store.send(.hromadaChosen("1060"))
-    #expect(store.state.settings.hromada == "1060")
-    #expect(store.state.hromadaStatus == .unknown)
+    // Before any answer, the area's status is unknown, never calm.
+    await store.send(.areaChosen("1060"))
+    #expect(store.state.settings.area == "1060")
+    #expect(store.state.areaStatus == .unknown)
     #expect(store.state.areas.values.allSatisfy { $0 == .unknown })
   }
 
@@ -50,55 +50,55 @@ struct AirAlertsFeatureTests {
     #expect(store.state.results == Fixture.regions.places)
   }
 
-  /// The maps outline the oblast over the person's hromada, and none before one is chosen.
+  /// The maps outline the oblast over the person's area, and none before one is chosen.
   @Test
-  func theOwnOblastFollowsTheHromada() async {
+  func theOwnOblastFollowsTheArea() async {
     let harness = Harness()
-    let store = harness.makeStore { $0.$settings.withLock { $0.hromada = nil } }
+    let store = harness.makeStore { $0.$settings.withLock { $0.area = nil } }
     #expect(store.state.ownOblast.isEmpty)
-    await store.send(.hromadaChosen("1060"))
+    await store.send(.areaChosen("1060"))
     #expect(store.state.ownOblast == ["UA5302", "UA5304", "UA5306", "UA5308"])
   }
 
-  /// A settings file from before oblasts and raions could be chosen keeps a hromada's id under `hromada`: it loads as it
-  /// did. An oblast chosen now, as «Київ» finds it, is kept under the same key and outlined itself.
+  /// The area is kept under `area`, whatever its kind: a hromada loads as it was saved, and an oblast chosen now, as
+  /// «Київ» finds it, is kept the same way and outlined itself.
   @Test
-  func aSavedHromadaLoadsAsBeforeAndAnOblastIsKeptTheSameWay() async throws {
-    let old = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": "1060", "showsInNotch": true}"#.utf8))
-    #expect(old.hromada == "1060")
-    let store = Harness().makeStore { $0.$settings.withLock { $0 = old } }
-    #expect(store.state.hromada?.kind == .hromada && store.state.hromadaStatus == .unknown)
+  func anAreaIsKeptUnderItsKeyWhateverItsKind() async throws {
+    let saved = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"area": "1060", "showsInNotch": true}"#.utf8))
+    #expect(saved.area == "1060")
+    let store = Harness().makeStore { $0.$settings.withLock { $0 = saved } }
+    #expect(store.state.area?.kind == .hromada && store.state.areaStatus == .unknown)
     #expect(store.state.ownOblast == ["UA5302", "UA5304", "UA5306", "UA5308"])
 
     await store.send(.queryChanged("Київ"))
     #expect(store.state.results.map(\.id) == ["14", "31"])
-    await store.send(.hromadaChosen("14"))
-    #expect(store.state.hromada?.kind == .oblast)
+    await store.send(.areaChosen("14"))
+    #expect(store.state.area?.kind == .oblast)
     #expect(store.state.ownOblast == Set(Fixture.map.shapes.map(\.id).filter { $0.hasPrefix("UA32") }))
-    let saved = try JSONDecoder().decode(AirAlertsSettings.self, from: JSONEncoder().encode(store.state.settings))
-    #expect(saved.hromada == "14" && saved.showsInNotch)
+    let kept = try JSONDecoder().decode(AirAlertsSettings.self, from: JSONEncoder().encode(store.state.settings))
+    #expect(kept.area == "14" && kept.showsInNotch)
   }
 
-  /// A key that can't be read falls back to its default, and one the feature no longer reads, as the alerts.in.ua
-  /// fallback's would be, is left alone.
+  /// A key that can't be read falls back to its default. Keys the feature no longer reads are left alone: the area's
+  /// before 4 December 2026, `hromada`, so it is chosen again, and any the alerts.in.ua fallback's would be.
   @Test
   func settingsReadWhatTheyCanAndDefaultTheRest() throws {
-    let settings = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": 1060, "showsInNotch": true}"#.utf8))
-    #expect(settings.hromada == nil)
+    let settings = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"area": 1060, "showsInNotch": true}"#.utf8))
+    #expect(settings.area == nil)
     #expect(settings.showsInNotch)
     #expect(!settings.notifies)
     let older = Data(#"{"hromada": "1060", "notifies": true, "forcesFallback": true, "token": "t0k3n"}"#.utf8)
     let loaded = try JSONDecoder().decode(AirAlertsSettings.self, from: older)
-    #expect(loaded.hromada == "1060" && loaded.notifies && !loaded.showsInNotch)
+    #expect(loaded.area == nil && loaded.notifies && !loaded.showsInNotch)
   }
 
   /// City names show on a fresh install and with a settings file from before their switch; turned off, they stay off.
   @Test
   func cityNamesShowUntilTurnedOff() throws {
     #expect(AirAlertsSettings().showsCityNames)
-    let older = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"hromada": "1060", "notifies": true}"#.utf8))
+    let older = try JSONDecoder().decode(AirAlertsSettings.self, from: Data(#"{"area": "1060", "notifies": true}"#.utf8))
     #expect(older.showsCityNames)
-    #expect(older.hromada == "1060" && older.notifies)
+    #expect(older.area == "1060" && older.notifies)
     var hidden = AirAlertsSettings()
     hidden.showsCityNames = false
     #expect(try JSONDecoder().decode(AirAlertsSettings.self, from: JSONEncoder().encode(hidden)) == hidden)

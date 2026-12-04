@@ -4,25 +4,26 @@ import VortexCore
 
 /// What the person sets for Air Alerts. Stored as JSON; a key that can't be read falls back to its default.
 struct AirAlertsSettings: Codable, Equatable, Sendable {
-  /// The person's place, by its region id: an oblast, a raion or a hromada; nil until they choose. Named for the
-  /// hromada it held at first, so a saved one reads as it did.
-  var hromada: RegionID?
-  /// The alert over the hromada shows in the notch.
+  /// The person's area, by its region id: an oblast, a raion or a hromada; nil until they choose. A file from before
+  /// 4 December 2026 keeps it under `hromada`, which isn't read: nothing was released with that key, so the area is
+  /// chosen again.
+  var area: RegionID?
+  /// The alert over the area shows in the notch.
   var showsInNotch = false
-  /// A notification when an alert over the hromada starts and when it ends.
+  /// A notification when an alert over the area starts and when it ends.
   var notifies = false
   /// The capitals' names on the tab's map and the Full widget's.
   var showsCityNames = true
 
   private enum CodingKeys: String, CodingKey {
-    case hromada, showsInNotch, notifies, showsCityNames
+    case area, showsInNotch, notifies, showsCityNames
   }
 
   init() {}
 
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    hromada = try? container.decodeIfPresent(RegionID.self, forKey: .hromada)
+    area = try? container.decodeIfPresent(RegionID.self, forKey: .area)
     showsInNotch = (try? container.decodeIfPresent(Bool.self, forKey: .showsInNotch)) ?? false
     notifies = (try? container.decodeIfPresent(Bool.self, forKey: .notifies)) ?? false
     showsCityNames = (try? container.decodeIfPresent(Bool.self, forKey: .showsCityNames)) ?? true

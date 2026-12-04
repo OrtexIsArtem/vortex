@@ -29,7 +29,7 @@ struct PlacePicker: View {
         LazyVStack(alignment: .leading, spacing: 0) {
           ForEach(results) { region in
             Button {
-              store.send(.hromadaChosen(region.id))
+              store.send(.areaChosen(region.id))
               chosen()
             } label: {
               row(region)
@@ -65,7 +65,7 @@ struct PlacePicker: View {
         }
       }
       Spacer(minLength: 0)
-      if region.id == store.settings.hromada {
+      if region.id == store.settings.area {
         Image(systemName: "checkmark")
           .font(.system(size: 11, weight: .semibold))
       }

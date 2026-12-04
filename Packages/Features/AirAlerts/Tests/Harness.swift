@@ -34,7 +34,7 @@ final class Harness {
     state.regions = Fixture.regions
     state.map = Fixture.map
     state.viewsOnScreen = 1
-    state.$settings.withLock { $0.hromada = "1060" }
+    state.$settings.withLock { $0.area = "1060" }
     edit(&state)
     let store = TestStore(initialState: state) {
       AirAlertsFeature()

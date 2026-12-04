@@ -2,7 +2,7 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The Air Alerts tab: the map, the person's hromada with its status, the alerts in force, and under them where the data
+/// The Air Alerts tab: the map, the person's area with its status, the alerts in force, and under them where the data
 /// comes from, how fresh it is, and that this isn't an official warning system.
 struct AirAlertsView: View {
   let store: StoreOf<AirAlertsFeature>
@@ -30,7 +30,7 @@ struct AirAlertsView: View {
         }
         .frame(width: 380, height: 255, alignment: .topLeading)
         VStack(alignment: .leading, spacing: 14) {
-          hromada
+          area
             .popover(isPresented: $isPicking, arrowEdge: .bottom) {
               PlacePicker(store: store) { isPicking = false }
             }
@@ -52,14 +52,14 @@ struct AirAlertsView: View {
   /// The person's place, the places above it and its status; a click chooses another. Before they choose, the button
   /// to.
   @ViewBuilder
-  private var hromada: some View {
-    if let hromada = store.hromada, let status = store.hromadaStatus {
+  private var area: some View {
+    if let area = store.area, let status = store.areaStatus {
       Button {
         isPicking = true
       } label: {
-        HromadaStatusView(
-          place: hromada,
-          parents: store.regions?.shownParents(of: hromada.id),
+        AreaStatusView(
+          place: area,
+          parents: store.regions?.shownParents(of: area.id),
           status: status,
           reading: store.reading,
           now: store.now

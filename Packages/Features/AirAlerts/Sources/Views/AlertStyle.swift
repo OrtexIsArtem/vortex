@@ -14,7 +14,7 @@ extension AirLevel {
 
   var color: Color { colorValue.color }
 
-  /// "Red level": in a notification, and in the hromada's status.
+  /// "Red level": in a notification, and in the area's status.
   var name: String {
     switch self {
     case .red: String(localized: "Red level", bundle: .module)

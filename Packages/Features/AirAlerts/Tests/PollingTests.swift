@@ -63,16 +63,16 @@ struct PollingTests {
     await store.send(.stop)
   }
 
-  /// The notch and notifications show the alerts of a hromada: with both on and none chosen, nothing is asked until one
+  /// The notch and notifications show the alerts of an area: with both on and none chosen, nothing is asked until one
   /// is, then at once.
   @Test
-  func theNotchAndNotificationsAskOnlyWithAHromada() async {
+  func theNotchAndNotificationsAskOnlyWithAnArea() async {
     let harness = Harness()
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.notModified())
     let store = harness.makeStore {
       $0.viewsOnScreen = 0
       $0.$settings.withLock {
-        $0.hromada = nil
+        $0.area = nil
         $0.showsInNotch = true
         $0.notifies = true
       }
@@ -81,7 +81,7 @@ struct PollingTests {
     await harness.pass(60)
     #expect(harness.requests.value.isEmpty)
 
-    await store.send(.hromadaChosen("1060"))
+    await store.send(.areaChosen("1060"))
     await harness.pass(12)
     #expect(harness.times(Harness.alerts) == [60, 71])
     await store.send(.stop)
@@ -214,7 +214,7 @@ struct PollingTests {
     await store.send(.stop)
   }
 
-  /// Every request is for the whole country, alerts or the region list: none would tell the server the hromada.
+  /// Every request is for the whole country, alerts or the region list: none would tell the server the area.
   @Test
   func neverAsksForOneRegion() async throws {
     let harness = Harness()

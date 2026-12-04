@@ -129,7 +129,7 @@ struct OutageTests {
     await store.send(.stop)
   }
 
-  /// With no hromada chosen, nothing shows the alerts once the tab closes, so siren.pp.ua is asked no more: the data
+  /// With no area chosen, nothing shows the alerts once the tab closes, so siren.pp.ua is asked no more: the data
   /// that then runs out is no news, though siren.pp.ua's last answer failed.
   @Test
   func noDataBecauseNothingAsksIsNoNews() async {
@@ -137,7 +137,7 @@ struct OutageTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), .failed)
     let store = harness.makeStore {
       $0.$settings.withLock {
-        $0.hromada = nil
+        $0.area = nil
         $0.notifies = true
       }
     }

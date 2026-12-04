@@ -67,7 +67,7 @@ public enum AirAlertsModule: FeatureModule {
         feature: id,
         title: LocalizedStringResource("Your area", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.small, .medium]),
-        view: HromadaWidget(store: store)
+        view: AreaWidget(store: store)
       ),
       HomeWidget(
         id: "airalerts.map",

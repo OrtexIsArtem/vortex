@@ -12,7 +12,7 @@ The feature keeps no tables.
 Bundled, and read once off the main thread at the start:
 - `Resources/regions.json`: the official region tree, `GET https://siren.pp.ua/api/v3/regions` as served on 2026-12-02; 1,605 places once the test region 0 is dropped. The saved list replaces it once a check brings one; a list a check brings while the start still reads them stays.
 - A list that names an id twice is turned down, as its lineages could loop: the tree in use stays.
-- Known limit: a raion siren.pp.ua renumbers after the map was made reaches the hromada once the list is refreshed, but its shape reads unknown until `MapTools/` makes the map again.
+- Known limit: a raion siren.pp.ua renumbers after the map was made reaches the area once the list is refreshed, but its shape reads unknown until `MapTools/` makes the map again.
 - `Resources/Map/ukraine.topojson`: 139 raion-level shapes of OCHA's COD-AB Ukraine v05 (CC BY 3.0 IGO), projected and simplified by `MapTools/generate-map.py`, and the 26 cities the map names, as points on the same grid, each with its Ukrainian name and the side its name goes; a test keeps it at or under 100 KB.
 - `Resources/Map/crosswalk.json`: the official region each shape stands for, and the shape Kharkiv and Zaporizhzhia lie in, whose raions `RegionTree.cities` repeats; tests check every official raion has one shape, every shape a region, and the two tables agree.
 - Tests check every place, hromada, raion or oblast, is outlined in its own oblast, by that oblast's KATOTTH code, and each city the map names lies in its place's outline.

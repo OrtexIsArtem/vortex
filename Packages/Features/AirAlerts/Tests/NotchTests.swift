@@ -32,18 +32,18 @@ struct NotchTests {
     await store.send(.stop)
   }
 
-  /// A saved hromada the region tree no longer has, as after a renumbering, can't be told about: while the notch or
+  /// A saved area the region tree no longer has, as after a renumbering, can't be told about: while the notch or
   /// notifications are on, the notch shows the grey question mark, never nothing, which would read as "no alert"; the
   /// settings ask to choose it again.
   @Test
-  func aHromadaTheTreeNoLongerHasAsksInTheNotch() async {
+  func anAreaTheTreeNoLongerHasAsksInTheNotch() async {
     let harness = Harness()
     harness.answer(Harness.alerts, Harness.siren(Harness.calm))
-    let store = harness.makeStore { $0.$settings.withLock { $0.hromada = "99999" } }
+    let store = harness.makeStore { $0.$settings.withLock { $0.area = "99999" } }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
     await store.receive(\.primaryAnswered)
-    #expect(store.state.hromadaIsGone)
+    #expect(store.state.areaIsGone)
     #expect(indicators[AirAlertsFeature.id] == nil)
 
     for (notch, notify) in [(true, false), (false, true)] {
@@ -56,10 +56,10 @@ struct NotchTests {
     await store.send(.notificationsSwitched(false))
     #expect(indicators[AirAlertsFeature.id] == nil)
 
-    // Chosen again, with the notch on: the hromada's own indicator, calm in live data, with no ears.
+    // Chosen again, with the notch on: the area's own indicator, calm in live data, with no ears.
     await store.send(.notchSwitched(true))
-    await store.send(.hromadaChosen("1060"))
-    #expect(!store.state.hromadaIsGone)
+    await store.send(.areaChosen("1060"))
+    #expect(!store.state.areaIsGone)
     #expect(indicators[AirAlertsFeature.id]?.leading == [])
     await store.send(.stop)
   }
@@ -178,7 +178,7 @@ struct NotchTests {
     )
     let store = harness.makeStore {
       watching(&$0)
-      $0.$settings.withLock { $0.hromada = "9" }
+      $0.$settings.withLock { $0.area = "9" }
     }
     await store.send(.start)
     await store.receive(\.primaryAnswered)
@@ -187,13 +187,13 @@ struct NotchTests {
     #expect(tree.places.firstIndex { $0.id == "44" } ?? 0 < tree.places.firstIndex { $0.id == "46" } ?? 0)
 
     await harness.pass(11)
-    #expect(store.state.hromadaStatus?.air == .partial(.red))
+    #expect(store.state.areaStatus?.air == .partial(.red))
     #expect(harness.posted.value.count == 1)
     #expect(harness.posted.value.last?.hasPrefix("\(partial) · \(AirLevel.red.name) · \(name("46"))") == true)
     #expect(harness.posted.value.last?.contains(name("44")) == false)
 
     await harness.pass(11)
-    #expect(store.state.hromadaStatus?.air == .partial(.red))
+    #expect(store.state.areaStatus?.air == .partial(.red))
     #expect(harness.posted.value.count == 2)
     #expect(harness.posted.value.last == "\(partial) · \(AirLevel.yellow.name) · \(name("48"))")
     // The notch alarms at the place's level, as its status shows it.
@@ -213,17 +213,17 @@ struct NotchTests {
     )
     let store = harness.makeStore {
       watching(&$0)
-      $0.$settings.withLock { $0.hromada = "109" }
+      $0.$settings.withLock { $0.area = "109" }
     }
     await store.send(.start)
     await store.receive(\.primaryAnswered)
 
     await harness.pass(11)
-    #expect(store.state.hromadaStatus?.air == .partial(.red))
+    #expect(store.state.areaStatus?.air == .partial(.red))
     let poltava = Fixture.regions.regions["1060"]?.shownName ?? "-"
     #expect(harness.posted.value == ["\(AirAlertsFeature.startNotification) \(Region.Kind.raion.partialAlert) · \(AirLevel.red.name) · \(poltava)"])
     await harness.pass(11)
-    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(store.state.areaStatus?.air == .alert(.red))
     #expect(harness.posted.value.count == 2 && store.state.alarms == 2)
     await store.send(.stop)
   }
@@ -242,7 +242,7 @@ struct NotchTests {
 
     await harness.pass(11)
     #expect(store.state.reading == .delayed)
-    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(store.state.areaStatus?.air == .alert(.red))
     #expect(harness.posted.value.count == 1)
     #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.startNotification) == true)
     #expect(store.state.alarms == 1)
@@ -269,7 +269,7 @@ struct NotchTests {
     harness.answer(Harness.alerts, Harness.siren(crimea), Harness.siren(Harness.calm, etag: "\"c\""), Harness.siren(crimea, etag: "\"b\""))
     let store = harness.makeStore {
       watching(&$0)
-      $0.$settings.withLock { $0.hromada = "9999" }
+      $0.$settings.withLock { $0.area = "9999" }
     }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
@@ -278,7 +278,7 @@ struct NotchTests {
     #expect(harness.posted.value.count == 1 && store.state.endFlashes == 1)
 
     await harness.pass(11)
-    #expect(store.state.hromadaStatus?.air == .alert(.longRunning))
+    #expect(store.state.areaStatus?.air == .alert(.longRunning))
     #expect(harness.posted.value.count == 2)
     #expect(harness.posted.value.last?.hasPrefix(AirAlertsFeature.startNotification) == true)
     #expect(harness.posted.value.last?.contains(AirLevel.longRunning.name) == true)
@@ -304,7 +304,7 @@ struct NotchTests {
     harness.answer(Harness.alerts, Harness.siren(Fixture.siren(alerts)), Harness.notModified())
     let store = harness.makeStore {
       watching(&$0)
-      $0.$settings.withLock { $0.hromada = place }
+      $0.$settings.withLock { $0.area = place }
     }
     @Shared(.notchIndicators) var indicators
     await store.send(.start)
@@ -332,7 +332,7 @@ struct NotchTests {
     await harness.clock.advance(by: .seconds(1))
     await store.receive(\.primaryAnswered, timeout: .seconds(30))
     #expect(store.state.reading == .live)
-    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(store.state.areaStatus?.air == .alert(.red))
     #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
     #expect(indicators[AirAlertsFeature.id]?.tint == AirLevel.red.colorValue)
     await store.send(.stop)
@@ -352,7 +352,7 @@ struct NotchTests {
     #expect(harness.posted.value.isEmpty)
 
     await harness.pass(11)
-    #expect(store.state.hromadaStatus?.air == .alert(.red))
+    #expect(store.state.areaStatus?.air == .alert(.red))
     #expect(harness.posted.value.count == 1)
     #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.startNotification) == true)
     #expect(store.state.alarms == 1)
@@ -368,14 +368,14 @@ struct NotchTests {
     harness.answer(Harness.alerts, Harness.siren(Harness.morning), Harness.siren(Fixture.siren([red]), etag: "\"r\""))
     let store = harness.makeStore {
       watching(&$0)
-      $0.$settings.withLock { $0.hromada = "845" }
+      $0.$settings.withLock { $0.area = "845" }
     }
     await store.send(.start)
     await store.receive(\.primaryAnswered)
-    #expect(store.state.hromadaStatus?.air == .calm)
+    #expect(store.state.areaStatus?.air == .calm)
 
-    await store.send(.hromadaChosen("1060"))
-    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    await store.send(.areaChosen("1060"))
+    #expect(store.state.areaStatus?.air == .alert(.yellow))
     #expect(harness.posted.value.isEmpty && store.state.alarms == 0 && store.state.news.alarmLevel == nil)
     await harness.pass(11)
     #expect(harness.posted.value.count == 1 && store.state.alarms == 1)

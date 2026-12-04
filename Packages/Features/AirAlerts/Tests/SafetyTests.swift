@@ -18,7 +18,7 @@ struct SafetyTests {
     await store.receive(\.primaryAnswered)
     #expect(store.state.reading == .delayed)
     // Poltava keeps its alert, as last known; Lviv has none in it, yet old data never says so.
-    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    #expect(store.state.areaStatus?.air == .alert(.yellow))
     let lviv = store.state.snapshot?.status(of: "845", in: Fixture.regions, reading: store.state.reading, at: store.state.now)
     #expect(lviv?.air == .unknown)
     await harness.pass(12)
@@ -53,7 +53,7 @@ struct SafetyTests {
     // says only that the data is gone.
     await harness.pass(240)
     #expect(store.state.reading == .noData)
-    #expect(store.state.hromadaStatus?.air == .unknown)
+    #expect(store.state.areaStatus?.air == .unknown)
     #expect(harness.posted.value.count == 1)
     #expect(harness.posted.value.first?.hasPrefix(AirAlertsFeature.noDataNotification) == true)
     #expect(store.state.endFlashes == 0)
@@ -159,7 +159,7 @@ struct SafetyTests {
     await harness.pass(11)
     #expect(store.state.snapshot == Fixture.siren)
     #expect(store.state.reading == .live)
-    #expect(store.state.hromadaStatus?.air == .alert(.yellow))
+    #expect(store.state.areaStatus?.air == .alert(.yellow))
     #expect(store.state.updatedAt == Harness.start.addingTimeInterval(-2))
     await harness.pass(20)
     #expect(harness.times(Harness.alerts) == [0, 11, 31])
@@ -183,7 +183,7 @@ struct SafetyTests {
       $0.$settings.withLock {
         $0.showsInNotch = true
         $0.notifies = true
-        if crimea { $0.hromada = "9999" }
+        if crimea { $0.area = "9999" }
       }
     }
     @Shared(.notchIndicators) var indicators
@@ -210,7 +210,7 @@ struct SafetyTests {
 
   /// The first answer only tells what is seen; a new alert after it alarms the notch and notifies, with its level.
   @Test
-  func aNewAlertOverTheHromadaAlarmsAndNotifies() async {
+  func aNewAlertOverTheAreaAlarmsAndNotifies() async {
     let harness = Harness()
     harness.answer(Harness.alerts, Harness.siren(Harness.calm), Harness.siren(Harness.morning, etag: "\"b\""))
     let store = harness.makeStore {

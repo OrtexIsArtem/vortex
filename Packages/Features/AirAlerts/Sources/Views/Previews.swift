@@ -38,7 +38,7 @@
 
   extension AirAlertsFeature.State {
     /// The tab, the widgets and the settings at 10:27 UTC that morning, with Poltava's hromada chosen.
-    static func preview(_ reading: Freshness.Reading, hromada: RegionID? = "1060") -> Self {
+    static func preview(_ reading: Freshness.Reading, area: RegionID? = "1060") -> Self {
       var state = Self()
       state.regions = try? RegionTree.bundled()
       state.map = try? UkraineMap.bundled()
@@ -46,14 +46,14 @@
       state.reading = reading
       state.snapshot = reading == .noData ? nil : .preview
       state.updatedAt = state.now.addingTimeInterval(reading == .live ? -4 : -75)
-      state.$settings.withLock { $0.hromada = hromada }
+      state.$settings.withLock { $0.area = area }
       return state
     }
   }
 
   extension StoreOf<AirAlertsFeature> {
-    static func preview(_ reading: Freshness.Reading, hromada: RegionID? = "1060") -> StoreOf<AirAlertsFeature> {
-      Store(initialState: .preview(reading, hromada: hromada)) { AirAlertsFeature() }
+    static func preview(_ reading: Freshness.Reading, area: RegionID? = "1060") -> StoreOf<AirAlertsFeature> {
+      Store(initialState: .preview(reading, area: area)) { AirAlertsFeature() }
     }
   }
 
@@ -69,23 +69,23 @@
     AirAlertsView(store: .preview(.noData)).frame(width: 624, height: 440)
   }
 
-  #Preview("Tab, no hromada") {
-    AirAlertsView(store: .preview(.live, hromada: nil)).frame(width: 624, height: 440)
+  #Preview("Tab, no area") {
+    AirAlertsView(store: .preview(.live, area: nil)).frame(width: 624, height: 440)
   }
 
-  #Preview("Hromada, Small") {
+  #Preview("Your area, Small") {
     HomeWidgetPreview(AirAlertsModule.homeWidgets(.preview(.live))[0], size: .small)
   }
 
-  #Preview("Hromada, Medium") {
+  #Preview("Your area, Medium") {
     HomeWidgetPreview(AirAlertsModule.homeWidgets(.preview(.live))[0], size: .medium)
   }
 
-  #Preview("Hromada, Small, Delayed") {
+  #Preview("Your area, Small, Delayed") {
     HomeWidgetPreview(AirAlertsModule.homeWidgets(.preview(.delayed))[0], size: .small)
   }
 
-  #Preview("Hromada, Medium, No data") {
+  #Preview("Your area, Medium, No data") {
     HomeWidgetPreview(AirAlertsModule.homeWidgets(.preview(.noData))[0], size: .medium)
   }
 

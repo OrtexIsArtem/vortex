@@ -108,7 +108,7 @@
       }
     },
     "All clear" : {
-      "comment" : "The notification when the last alert over the person's hromada ends",
+      "comment" : "The notification when the last alert over the person's area ends",
       "localizations" : {
         "uk" : {
           "stringUnit" : {

@@ -2,16 +2,16 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The person's hromada on Home: the alert icon, its name, and its status with how long it has run.
-struct HromadaWidget: View {
+/// The person's area on Home: the alert icon, its name, and its status with how long it has run.
+struct AreaWidget: View {
   let store: StoreOf<AirAlertsFeature>
   @Environment(\.homeWidgetSize) private var size
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       WidgetHeader(store: store, saysAgeOnly: true)
-      if let hromada = store.hromada, let status = store.hromadaStatus {
-        HromadaStatusView(place: hromada, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
+      if let area = store.area, let status = store.areaStatus {
+        AreaStatusView(place: area, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
       } else {
         Text("Choose your area in the Air Alerts tab.", bundle: .module)
           .font(.system(size: 12))
@@ -23,15 +23,15 @@ struct HromadaWidget: View {
   }
 }
 
-/// The map on Home, oblast borders only; Wide has the hromada's status beside it, Full the raions and the city names too.
+/// The map on Home, oblast borders only; Wide has the area's status beside it, Full the raions and the city names too.
 struct MapWidget: View {
   let store: StoreOf<AirAlertsFeature>
   @Environment(\.homeWidgetSize) private var size
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      // Wide's hromada status, beside the map, says Delayed or No data itself.
-      WidgetHeader(store: store, saysAgeOnly: size == .wide && store.hromada != nil)
+      // Wide's area status, beside the map, says Delayed or No data itself.
+      WidgetHeader(store: store, saysAgeOnly: size == .wide && store.area != nil)
       HStack(alignment: .top, spacing: 16) {
         if let map = store.map {
           AlertMapView(
@@ -43,8 +43,8 @@ struct MapWidget: View {
             background: VortexColor.dock
           )
         }
-        if size == .wide, let hromada = store.hromada, let status = store.hromadaStatus {
-          HromadaStatusView(place: hromada, status: status, reading: store.reading, now: store.now)
+        if size == .wide, let area = store.area, let status = store.areaStatus {
+          AreaStatusView(place: area, status: status, reading: store.reading, now: store.now)
             .frame(maxWidth: 280, alignment: .leading)
           Spacer(minLength: 0)
         }
@@ -58,12 +58,12 @@ struct MapWidget: View {
 }
 
 /// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live. Over the map
-/// alone it says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago"; over the hromada's status,
+/// alone it says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago"; over the area's status,
 /// which says the rest, only that age. Small's title fills its line, and a line more would push its status out: there
 /// the age takes the title's place. It ticks every second while the window is open.
 private struct WidgetHeader: View {
   let store: StoreOf<AirAlertsFeature>
-  /// Only the age, from 2 min: over the hromada's status, which already says Delayed or No data.
+  /// Only the age, from 2 min: over the area's status, which already says Delayed or No data.
   var saysAgeOnly = false
   @Environment(\.homeWidgetSize) private var size
   @Environment(\.isWindowOpen) private var isWindowOpen
@@ -114,7 +114,7 @@ private struct WidgetHeader: View {
 }
 
 /// The place's icon, name and status, with its other alerts under them: the tab's card and the widgets'.
-struct HromadaStatusView: View {
+struct AreaStatusView: View {
   let place: Region
   /// The places above it, under its name: the tab's card, as the picker's row.
   var parents: String?

@@ -4,7 +4,7 @@ import os
 import VortexCore
 import VortexPlatform
 
-/// Air-raid alerts across Ukraine: a map by raion and the status of the person's hromada, from the official Ukraine
+/// Air-raid alerts across Ukraine: a map by raion and the status of the person's area, from the official Ukraine
 /// Alarm data through siren.pp.ua. Stale or missing data never reads as "no alert".
 @Reducer
 struct AirAlertsFeature: Sendable {
@@ -67,11 +67,11 @@ struct AirAlertsFeature: Sendable {
     var news = News()
     /// When the region list was last asked for, on `elapsedTime`: an alert on an unknown region asks at most hourly.
     var regionsAskedAt: Duration?
-    /// The notch: an alarm for each start over the hromada that alarms, in its level's colour, a green flash for each
+    /// The notch: an alarm for each start over the area that alarms, in its level's colour, a green flash for each
     /// end. The numbers outlive a run: the notch counts only growth.
     var alarms = 0
     var endFlashes = 0
-    /// What the hromada picker searches for.
+    /// What the picker searches for.
     var query = ""
 
     init() {}
@@ -84,22 +84,22 @@ struct AirAlertsFeature: Sendable {
       return silence >= Polling.silentAfter ? silence : nil
     }
 
-    /// The person's place, a hromada, a raion or an oblast; nil until they choose one.
-    var hromada: Region? {
-      settings.hromada.flatMap { regions?.regions[$0] }
+    /// The person's area, a hromada, a raion or an oblast; nil until they choose one.
+    var area: Region? {
+      settings.area.flatMap { regions?.regions[$0] }
     }
 
     /// The saved place isn't in the region tree, as after a renumbering: nothing over it can be told, and the person
     /// chooses it again.
-    var hromadaIsGone: Bool {
-      guard let id = settings.hromada, let regions else { return false }
+    var areaIsGone: Bool {
+      guard let id = settings.area, let regions else { return false }
       return regions.regions[id] == nil
     }
 
-    var hromadaStatus: PlaceStatus? {
-      guard let hromada, let regions else { return nil }
+    var areaStatus: PlaceStatus? {
+      guard let area, let regions else { return nil }
       guard let snapshot else { return .unknown }
-      return snapshot.status(of: hromada.id, in: regions, reading: reading, at: now)
+      return snapshot.status(of: area.id, in: regions, reading: reading, at: now)
     }
 
     /// What each map shape shows.
@@ -111,8 +111,8 @@ struct AirAlertsFeature: Sendable {
     /// The map's shapes in the oblast of the person's place, itself for an oblast, which every map outlines in white;
     /// none before one is chosen.
     var ownOblast: Set<String> {
-      guard let hromada, let map, let regions else { return [] }
-      return map.oblast(of: hromada.id, in: regions)
+      guard let area, let map, let regions else { return [] }
+      return map.oblast(of: area.id, in: regions)
     }
 
     /// The picker's results.
@@ -121,23 +121,23 @@ struct AirAlertsFeature: Sendable {
     }
 
     /// Whether anything shows the alerts: one of the feature's views on screen, or the notch or notifications, which show
-    /// a hromada's. siren.pp.ua is asked only while something does.
+    /// an area's. siren.pp.ua is asked only while something does.
     var isShown: Bool {
-      viewsOnScreen > 0 || hromada != nil && (settings.showsInNotch || settings.notifies)
+      viewsOnScreen > 0 || area != nil && (settings.showsInNotch || settings.notifies)
     }
 
-    /// The megaphone in the level's colour and how long the alert over the hromada has run, while the switch is on. The
+    /// The megaphone in the level's colour and how long the alert over the area has run, while the switch is on. The
     /// alert as last known, from live or late data, holds through Delayed and No data, which never clear it, and No
     /// data adds a question mark; late data without one shows a grey question mark, never "no alert". So does a saved
-    /// hromada the tree no longer has, while the notch or notifications would tell about it.
+    /// area the tree no longer has, while the notch or notifications would tell about it.
     var indicator: NotchIndicator? {
       guard isRunning else { return nil }
-      if hromadaIsGone {
+      if areaIsGone {
         guard settings.showsInNotch || settings.notifies else { return nil }
-        // The flash keeps its number, so the notch doesn't flash when the hromada's indicator comes back.
+        // The flash keeps its number, so the notch doesn't flash when the area's indicator comes back.
         return NotchIndicator(leading: [.symbol("megaphone")], trailing: [.text("?")], priority: 25, flash: endFlashes)
       }
-      guard settings.showsInNotch, hromada != nil else { return nil }
+      guard settings.showsInNotch, area != nil else { return nil }
       let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
       if let alert, reading != .noData {
@@ -159,8 +159,8 @@ struct AirAlertsFeature: Sendable {
     /// The alert over the place the notch shows: what was seen and not ended by live data, as the place's status reads
     /// it, at its level since the earliest at that level; a part's alert of a day is background there too.
     private var notchAlert: (level: AirLevel, since: Date)? {
-      guard let seen = news.seen, let hromada, let regions else { return nil }
-      let status = Snapshot(alerts: seen).status(of: hromada.id, in: regions, reading: .live, at: now)
+      guard let seen = news.seen, let area, let regions else { return nil }
+      let status = Snapshot(alerts: seen).status(of: area.id, in: regions, reading: .live, at: now)
       guard let level = status.air.level, let since = status.since else { return nil }
       return (level, since)
     }
@@ -186,7 +186,7 @@ struct AirAlertsFeature: Sendable {
     case queryChanged(String)
     /// The picker closed, a place picked or not: its search starts empty the next time it opens.
     case pickerClosed
-    case hromadaChosen(RegionID)
+    case areaChosen(RegionID)
     case notchSwitched(Bool)
     case notificationsSwitched(Bool)
     case cityNamesSwitched(Bool)
@@ -248,7 +248,7 @@ struct AirAlertsFeature: Sendable {
         // A weekly list that came in while the saved one was read is newer: it stays.
         state.regions = state.regions ?? regions
         state.map = map
-        // The first answer counts only with the tree, which tells what is over the hromada: asked now.
+        // The first answer counts only with the tree, which tells what is over the area: asked now.
         return .send(.pollPrimary)
 
       case .pollPrimary:
@@ -326,9 +326,9 @@ struct AirAlertsFeature: Sendable {
         state.query = ""
         return .none
 
-      case let .hromadaChosen(id):
-        state.$settings.withLock { $0.hromada = id }
-        // Another hromada's alerts are no news: what shows now is only what is seen.
+      case let .areaChosen(id):
+        state.$settings.withLock { $0.area = id }
+        // Another area's alerts are no news: what shows now is only what is seen.
         state.news = News()
         return postNews(&state)
 
@@ -476,7 +476,7 @@ struct AirAlertsFeature: Sendable {
 
   // MARK: - What shows
 
-  /// A good answer goes on screen: its alerts, its freshness, and its news over the hromada.
+  /// A good answer goes on screen: its alerts, its freshness, and its news over the area.
   private func show(_ snapshot: Snapshot, at instant: Duration, snapshotAge: Duration, _ state: inout State) -> Effect<Action> {
     state.snapshot = snapshot
     state.freshness.answered(at: instant, snapshotAge: snapshotAge)
@@ -509,23 +509,23 @@ struct AirAlertsFeature: Sendable {
   /// level the place's status shows, or over a part at the strongest level that started and where, a part at that level
   /// first; the all clear flashes the notch green and is posted.
   private func postNews(_ state: inout State) -> Effect<Action> {
-    guard let hromada = state.hromada, let regions = state.regions, let snapshot = state.snapshot else { return .none }
+    guard let area = state.area, let regions = state.regions, let snapshot = state.snapshot else { return .none }
     let (reading, now) = (state.reading, state.now)
-    switch state.news.read(snapshot, reading: reading, place: hromada.id, in: regions, at: now) {
+    switch state.news.read(snapshot, reading: reading, place: area.id, in: regions, at: now) {
     case nil:
       return .none
     case let .start(started, alarms)?:
       if alarms { state.alarms += 1 }
-      guard let air = state.hromadaStatus?.air, let level = air.level else { return .none }
+      guard let air = state.areaStatus?.air, let level = air.level else { return .none }
       // Over a part: the strongest level that started and where, the first part at that level and how many more.
       if case .partial = air, let parts = regions.alerted(by: started, at: now) {
-        let place = parts.places.shownNames ?? hromada.shownName
-        return post(Self.startNotification, hromada.kind.partialAlert, "\(parts.level.name) · \(place)", state)
+        let place = parts.places.shownNames ?? area.shownName
+        return post(Self.startNotification, area.kind.partialAlert, "\(parts.level.name) · \(place)", state)
       }
-      return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(hromada.shownName)", state)
+      return post(Self.startNotification, String(localized: "Air alert", bundle: .module), "\(level.name) · \(area.shownName)", state)
     case .end?:
       state.endFlashes += 1
-      return post(Self.endNotification, String(localized: "All clear", bundle: .module), hromada.shownName, state)
+      return post(Self.endNotification, String(localized: "All clear", bundle: .module), area.shownName, state)
     }
   }
 
