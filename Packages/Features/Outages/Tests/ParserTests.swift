@@ -46,13 +46,16 @@ struct ParserTests {
   }
 
   /// The operator's words say emergency outages are on while a clause of them names them and doesn't call them off:
-  /// stabilisation outages alone, emergency outages called off and emergency repairs don't.
+  /// stabilisation outages alone, emergency outages called off, past commas too, and emergency repairs don't.
   @Test(arguments: [
     ("За наказом НЕК Укренерго у Києві діють стабілізаційні відключення.", false),
     ("За командою НЕК «Укренерго» застосовано ГАВ.", true),
     ("Діють графіки аварійних відключень.", true),
     ("Застосовано екстрені відключення, графіки стабілізаційних відключень не діють.", true),
     ("Екстрені відключення скасовано. Діють графіки стабілізаційних відключень.", false),
+    ("Аварійні відключення, запроваджені зранку, скасовано.", false),
+    ("Графіки аварійних відключень, які діяли з 08:00, скасовано.", false),
+    ("Екстрені відключення, на щастя, вже не діють.", false),
     ("Укренерго скасувало аварійні відключення", false),
     ("Замість екстрених відключень знову діють графіки стабілізаційних відключень.", false),
     ("Тривають аварійно-відновлювальні роботи.", false),

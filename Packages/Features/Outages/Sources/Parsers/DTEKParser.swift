@@ -27,11 +27,31 @@ enum DTEKParser {
   /// відключення, ГАВ or СГАВ, and doesn't call them off. Kyiv oblast's notice of 2 December does, for two of its
   /// raions; "діють стабілізаційні відключення", stabilisation outages alone, doesn't.
   private static func saysEmergencyOutages(_ text: String) -> Bool {
-    text.lowercased().split(whereSeparator: { ".,;!?\n".contains($0) }).contains { clause in
-      let names = clause.split { !$0.isLetter }.contains { $0 == "гав" || $0 == "сгав" }
+    clauses(text.lowercased()).contains { clause in
+      let names = namesGAV(clause)
         || (clause.contains("відключ") && (clause.contains("екстрен") || clause.contains("аварійн")))
       return names && !callingOff.contains { clause.contains($0) }
     }
+  }
+
+  /// The sentences split at commas, where a part that names no outages goes on with the clause before it: "Аварійні
+  /// відключення, запроваджені зранку, скасовано" is one clause, which calls them off; "Застосовано екстрені відключення,
+  /// графіки стабілізаційних відключень не діють" is two.
+  private static func clauses(_ text: String) -> [String] {
+    text.split(whereSeparator: { ".;!?\n".contains($0) }).flatMap { sentence in
+      sentence.split(separator: ",").reduce(into: [String]()) { clauses, part in
+        if clauses.isEmpty || part.contains("відключ") || namesGAV(part) {
+          clauses.append(String(part))
+        } else {
+          clauses[clauses.count - 1] += ",\(part)"
+        }
+      }
+    }
+  }
+
+  /// ГАВ or СГАВ, as a word.
+  private static func namesGAV(_ text: some StringProtocol) -> Bool {
+    text.split { !$0.isLetter }.contains { $0 == "гав" || $0 == "сгав" }
   }
 
   /// What calls emergency outages off in the clause that names them: "скасовано", "скасування", "відмінено",

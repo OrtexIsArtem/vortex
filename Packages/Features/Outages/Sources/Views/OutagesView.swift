@@ -96,9 +96,9 @@ private struct DayView: View {
 
   var body: some View {
     let isToday = store.shownDay == .today
-    let date = isToday ? KyivDay(store.now) : KyivDay(store.now).next
+    let date = store.shownDate
     let day = store.schedule?.day(date)
-    let name = date.name(in: locale)
+    let name = date.formatted(Self.dateStyle.locale(locale))
     VStack(alignment: .leading, spacing: 10) {
       VStack(alignment: .leading, spacing: 2) {
         Group {
@@ -155,6 +155,13 @@ private struct DayView: View {
         .foregroundStyle(VortexColor.secondaryText)
     }
   }
+
+  /// "Wednesday, 2 December", starting the line: `KyivDay.formatted` reads it on Kyiv's calendar.
+  private static let dateStyle: Date.FormatStyle = {
+    var style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+    style.capitalizationContext = .beginningOfSentence
+    return style
+  }()
 }
 
 /// The source's notice, word for word; when it says emergency outages are on, a line above it says so, as the queue's
@@ -196,7 +203,7 @@ private struct ScheduleFooter: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
       if let schedule = store.schedule {
-        updated(schedule) + (store.keepsStaleSchedule ? Text(verbatim: " · ") + Text("Couldn't update", bundle: .module) : Text(verbatim: ""))
+        updated(schedule) + (store.footerSaysCouldNotUpdate ? Text(verbatim: " · ") + Text("Couldn't update", bundle: .module) : Text(verbatim: ""))
           + Text(verbatim: " · ") + credit(schedule.source)
       }
       if let chosenOperator = store.chosenOperator, let host = chosenOperator.schedulePage.host() {

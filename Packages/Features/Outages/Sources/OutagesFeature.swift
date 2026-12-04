@@ -86,6 +86,17 @@ struct OutagesFeature: Sendable {
       lastRound == .failed && isStale && schedule?.day(KyivDay(now)) != nil
     }
 
+    /// The tab's footer says so too, unless the headline of the day shown already does: on Tomorrow while the schedule
+    /// lacks it, only the headline says it couldn't update.
+    var footerSaysCouldNotUpdate: Bool {
+      keepsStaleSchedule && headline(shownDate) != .couldNotUpdate
+    }
+
+    /// `shownDay`'s date in Kyiv.
+    var shownDate: KyivDay {
+      shownDay == .today ? KyivDay(now) : KyivDay(now).next
+    }
+
     /// What the tab's headline and the widget say of `day`: its schedule, or why there's none to draw. A day the
     /// schedule lacks, or no schedule, says how the latest round ended: under way, failed, or none for the day.
     func headline(_ day: KyivDay) -> Headline {

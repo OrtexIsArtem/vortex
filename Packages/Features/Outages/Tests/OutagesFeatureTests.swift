@@ -232,6 +232,26 @@ struct OutagesFeatureTests {
     #expect(!state.keepsStaleSchedule)
   }
 
+  /// The tab says it couldn't update once for the day it shows: a stale schedule says so under the day, but on Tomorrow,
+  /// a day it lacks, only the headline does.
+  @Test
+  func theTabSaysItCouldNotUpdateOnceForTheDayItShows() throws {
+    let today = KyivDay(recorded)
+    var stale = try state(days: [ScheduleDay(today, .noOutages)])
+    stale.lastRound = .failed
+    stale.now = recorded + OutagesFeature.staleAge + 60
+    #expect(stale.headline(stale.shownDate) == .schedule && stale.footerSaysCouldNotUpdate)
+    stale.shownDay = .tomorrow
+    #expect(stale.shownDate == today.next)
+    #expect(stale.headline(stale.shownDate) == .couldNotUpdate && !stale.footerSaysCouldNotUpdate)
+    // With tomorrow's schedule, under it as under today's.
+    var withTomorrow = try state(days: [ScheduleDay(today, .noOutages), ScheduleDay(today.next, .noOutages)])
+    withTomorrow.lastRound = .failed
+    withTomorrow.now = stale.now
+    withTomorrow.shownDay = .tomorrow
+    #expect(withTomorrow.headline(withTomorrow.shownDate) == .schedule && withTomorrow.footerSaysCouldNotUpdate)
+  }
+
   /// Poltava's `queue`, at 12:20 on 2 December, with a schedule of `days`, on settings of its own.
   func state(queue: String? = "5.1", days: [ScheduleDay]?) throws -> OutagesFeature.State {
     var settings = OutagesSettings()
