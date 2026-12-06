@@ -58,8 +58,9 @@ public protocol FeatureModule {
   static var permissionNeeds: [PermissionNeed] { get }
   /// The hosts the feature reaches on the internet, and why; nil for a feature that never goes online, as most don't.
   /// The shell shows them on its catalog page before it is added, and lets it reach only these while it runs
-  /// (`InternetClient`). Such a feature is never recommended or built in: only the user adds it, from that page or, on a
-  /// Mac in the country it is made for (`country`), the onboarding's Features page, which shows it checked.
+  /// (`InternetClient`). Such a feature is never recommended or built in: only the user adds it, from that page or,
+  /// on a Mac in the country it is made for (`country`), from the onboarding's Features page, which shows it checked
+  /// on a first run.
   static var internetAccess: InternetAccess? { get }
   /// The feature's own page in the onboarding, after the permission pages, if it has one.
   static func makeOnboardingStep() -> OnboardingStep?

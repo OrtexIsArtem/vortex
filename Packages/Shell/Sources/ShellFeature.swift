@@ -390,7 +390,7 @@ struct ShellFeature {
       if !isAdded, feature.isRecommended { badges.append(.recommended) }
       if visitNew.contains(feature.id) { badges.append(.new) }
       if feature.isBeta { badges.append(.beta) }
-      if let country = feature.country { badges.append(.region(country.label)) }
+      if let country = feature.country { badges.append(.country(country.label)) }
       if feature.internetAccess != nil { badges.append(.internet) }
       if feature.suspension != nil {
         badges.append(.paused)

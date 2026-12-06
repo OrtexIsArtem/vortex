@@ -20,8 +20,9 @@ extension TimeZone {
 }
 
 /// The onboarding's Features page on a Mac in a country some features are made for (`FeatureDescriptor.country`): those
-/// features come first under the country's label, checked as a fresh install comes to the page, those that go online
-/// too; the others follow under "For everyone". On any other Mac the page stays as it was.
+/// features come first under the country's label, those that go online too, checked as the onboarding comes to the page
+/// while the features aren't chosen yet; the others follow under "For everyone", without one that goes online. On any
+/// other Mac the page stays as it was.
 @MainActor
 struct OnboardingCountryTests {
   let onboarding = ShellOnboardingTests()
@@ -42,6 +43,15 @@ struct OnboardingCountryTests {
   /// Built in, recommended, not recommended, the two that go online for Ukraine, and a utility.
   static let all: [FeatureDescriptor] = [.home, .timer, .secrets, alerts, .outages, .cleaning]
 
+  /// Features that go online but aren't made for Ukraine: one for a second country, one for everyone.
+  static let onlineElsewhere = [
+    FeatureDescriptor(
+      id: "polishalerts", title: "Polish Alerts", symbol: "p.square", internetAccess: alerts.internetAccess,
+      country: polish.country
+    ),
+    FeatureDescriptor(id: "weather", title: "Weather", symbol: "cloud.sun", internetAccess: alerts.internetAccess),
+  ]
+
   /// A fresh install's state, on a Mac with this region and time zone.
   func freshInstall(_ locale: Locale, _ timeZone: TimeZone, features: [FeatureDescriptor] = Self.all) -> ShellFeature.State {
     var settings = ShellSettings()
@@ -50,13 +60,13 @@ struct OnboardingCountryTests {
   }
 
   /// An onboarding on Welcome, on a Mac with this region and time zone: a fresh install's, its features not chosen yet,
-  /// unless `featuresChosen`.
+  /// unless `featuresChosen`. Of Timer and Keys, made for everyone, only Timer is checked.
   func welcome(_ locale: Locale, _ timeZone: TimeZone, featuresChosen: Bool = false) async -> TestStoreOf<ShellFeature> {
     let store = onboarding.makeStore(
       progress: OnboardingProgress(),
-      disabled: ["airalerts", "outages"],
+      disabled: ["secrets", "airalerts", "outages"],
       statuses: nil,
-      features: [.home, .timer, Self.alerts, .outages],
+      features: [.home, .timer, .secrets, Self.alerts, .outages],
       featuresChosen: featuresChosen,
       locale: locale,
       timeZone: timeZone
@@ -105,6 +115,15 @@ struct OnboardingCountryTests {
     #expect(page.choosable.count == 5)
   }
 
+  /// In Ukraine a feature that goes online but is made for another country, or for none, stays off the page: only its
+  /// catalog page adds it.
+  @Test
+  func aFeatureThatGoesOnlineForAnotherCountryOrForNoneStaysOff() {
+    let page = freshInstall(.ukUA, .kyiv, features: Self.all + Self.onlineElsewhere).onboarding
+    #expect(page.macCountry == .ukraine)
+    #expect(page.choosable.map(\.id) == ["timer", "secrets", "airalerts", "outages", "keyboard"])
+  }
+
   /// Elsewhere the page stays as it was: no feature that goes online and no country's group, the features without a
   /// header, then the utilities, the recommended ones checked.
   @Test
@@ -131,9 +150,9 @@ struct OnboardingCountryTests {
 
   // MARK: - Checked as the page first shows
 
-  /// A fresh install in Ukraine: coming to the page checks the country's features, which nothing starts or lets online
-  /// before the user leaves the page; Next starts them with the others, each after its hosts. Air Alerts' notifications
-  /// stay optional: the next pages don't ask for them.
+  /// A fresh install in Ukraine: coming to the page checks the country's features and no other, so Keys stays
+  /// unchecked; nothing starts them or lets them online before the user leaves the page; Next starts them with the
+  /// others, each after its hosts. Air Alerts' notifications stay optional: the next pages don't ask for them.
   @Test
   func comingToThePageChecksTheCountrysFeatures() async {
     let gate = CallLog()
@@ -142,6 +161,8 @@ struct OnboardingCountryTests {
     #expect(store.state.onboarding.chosen == ["timer"])
     await store.send(.onboarding(.getStartedTapped))
     #expect(store.state.onboarding.page == .features)
+    #expect(store.state.onboarding.choosableFeatures.map(\.id) == ["timer", "secrets"])
+    #expect(!store.state.onboarding.chosen.contains("secrets"))
     #expect(store.state.settings.addedFeatures == ["home", "timer", "airalerts", "outages"])
     #expect(store.state.onboarding.chosen == ["timer", "airalerts", "outages"])
     #expect(store.state.onboarding.catalog.asked.isEmpty)
@@ -197,7 +218,7 @@ struct OnboardingCountryTests {
     let store = await welcome(.enUS, .newYork)
     await store.send(.onboarding(.getStartedTapped))
     #expect(store.state.onboarding.page == .features)
-    #expect(store.state.onboarding.choosable.map(\.id) == ["timer"])
+    #expect(store.state.onboarding.choosable.map(\.id) == ["timer", "secrets"])
     #expect(store.state.settings.addedFeatures == ["home", "timer"])
   }
 }

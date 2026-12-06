@@ -5,15 +5,17 @@
 - Home is built in: always added and running, safe mode included, never stopped after a crash, never in the catalog or on the Features page.
 - An added feature doesn't run before the user chooses features (a fresh install), while the maintainer pauses it (`suspension`), after a crash stopped it, or in safe mode until started.
 - However what runs changes, a feature that stops gets `setEnabled(false)`, leaves the sidebar, frees its tab shortcut and its utility actions' shortcuts and hides its notch indicator; one that starts gets `setEnabled(true)`. One that goes online (`internetAccess`) has its hosts allowed in `InternetGate` right before it starts and taken back right after it stops, which cancels its requests in flight: at launch nothing else is allowed.
-- The permissions Vortex asks for come from the added features and utilities, paused ones and optional needs (`isOptional`, which a feature asks for itself) left out: Accessibility only with keyboard cleaning.
 
 ## The onboarding's Features page
-- Right after Welcome, while the onboarding isn't completed: every feature but Home and the paused ones, then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names the permissions the feature needs but the optional ones, and Internet for one that goes online; its one line wraps to a second rather than being cut.
-- On a Mac in a country some features are made for (`country`: the one macOS's region names, else one whose time zones hold the Mac's), they come first under the country's label, checked as a fresh install comes to the page, never before, and the other features follow under "For everyone". Elsewhere the page has no such headers and offers no feature that goes online: the user adds it from its catalog page, where it shows the hosts.
+- Right after Welcome, while the onboarding isn't completed: every feature but Home, the paused ones and those that go online, then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names the permissions the feature needs but the optional ones, and Internet for one that goes online; its one line wraps to a second rather than being cut.
+- Only on a Mac in a country some features are made for (`country`; how the shell finds it: contracts.md) are the features grouped: those first, under the country's label, then the others under "For everyone".
+- On such a Mac, the country's features that go online are offered too, but one made for another country or for none stays off the page: the user adds it from its catalog page, where it shows the hosts.
+- The country's features are checked as the onboarding comes to the page, only while the features aren't chosen yet (`featuresChosen`), so nothing starts before the user leaves the page.
 - The footer counts the checked features and names the permissions the next pages ask for; leaving the page with Next, or closing the onboarding, starts the checked ones.
 
 ## The catalog
-- The puzzle-piece icon above Settings opens the catalog in the large window, and has a dot while a feature or a utility is new, stopped after a crash, or waiting in safe mode; the feature icons above it scroll when there are more than fit.
+- The puzzle-piece icon above Settings opens the catalog in the large window.
+- The icon has a dot while a feature or a utility is new, stopped after a crash, or waiting in safe mode.
 - Added comes first, in the user's order, then Can add, the recommended ones first, both of features with a tab; an empty section doesn't show, and with nothing to add the catalog says "Everything is added".
 - "Utilities" comes last: every utility, added or not, in the user's order, each a compact row in one card: symbol, name, one line, its badges, and a switch at the end. On, the switch adds it as Add does (saved at once, a trial, the list stays; one with a setup step not done goes to its page); off, it removes it as Remove does, with Undo. A paused utility's switch doesn't move.
 - A card: symbol, name, one line, and the badges Recommended (Can add only), New, Beta, its country (`country`'s label, as "For Ukraine"), Internet (it goes online), Stopped or Paused, on as many lines as they need, the cards of a section as tall as the tallest; an added card has the yellow dot of a permission that is off.
@@ -36,7 +38,6 @@
 - It asks first, in a layer over the window: what the feature keeps, its own note (`eraseNote`), and that Vortex restarts; the window stays open meanwhile and Esc cancels.
 - Confirmed, the feature goes into `pendingErase`, saved at once, and Vortex restarts.
 - At launch, before any feature runs, the list is emptied and saved; then each feature on it that isn't added again loses its tables `<id>_…`, migrations `<id>.…`, `<id>.json`, folder and tab shortcut, and its own `eraseData()` runs, waited for 10 s at most. Only then do the features start, those that run by then: one removed meanwhile doesn't start, one added meanwhile starts then.
-- Erase deletes `<id>.json` and the folder only when each is one plain name (letters, digits, spaces, `-`, `_`), and never the shell's own settings, onboarding, permissions or launch file.
 - A crash during an erase doesn't repeat: the list was emptied first.
 
 ## Window sizes
@@ -57,4 +58,3 @@
 - A crash after the first 15 s, outside any call and trial, changes nothing.
 - Safe mode lasts one launch: only Home runs, Home and the catalog show the banner, and features start one by one (from a card or page) or all with "Start All".
 - Add, Start, Try Again and Start All start features on a 15 s trial.
-- A build other than the one that stopped features forgets them: it may have fixed the crash.

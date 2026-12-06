@@ -334,7 +334,7 @@ struct CatalogTests {
   @Test
   func theCountryShowsAsABadge() {
     let state = ShellFeature.State(features: [.timer, .alerts], onboarding: .finished)
-    #expect(state.catalogBadges(for: .alerts) == [.beta, .region("For Ukraine"), .internet])
+    #expect(state.catalogBadges(for: .alerts) == [.beta, .country("For Ukraine"), .internet])
     #expect(state.catalogBadges(for: .timer) == [])
   }
 

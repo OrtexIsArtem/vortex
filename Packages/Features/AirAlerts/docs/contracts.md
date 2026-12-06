@@ -3,7 +3,7 @@
 ## Provides
 - `AirAlertsModule`, in Features/Registry after Keys: id `airalerts`, symbol `megaphone`, Beta, never recommended; `makeTab()`, `makeSettings()`, `makeHomeWidgets()`; `setEnabled` starts and stops the feature, which asks siren.pp.ua only while its views, the notch or notifications show the alerts.
 - `internetAccess`: `siren.pp.ua` alone. `keeps`: the area, the switches and the latest list of regions; no `eraseNote` and no `eraseData()`, as nothing lives outside its settings file and folder.
-- `country`: Ukraine, `UA`, with the time zones Europe/Kyiv and its old name Europe/Kiev, labelled "For Ukraine": on a Mac whose region or time zone is Ukraine's, the onboarding's Features page lists it first, checked, with Internet; elsewhere only its catalog page adds it.
+- `country`: Ukraine, `UA`, with the time zones Europe/Kyiv and the old Europe/Kiev, Europe/Uzhgorod and Europe/Zaporozhye, labelled "For Ukraine": on a Mac whose region or time zone is Ukraine's, the onboarding's Features page lists it first, checked on a first run, with Internet; elsewhere only its catalog page adds it.
 - `permissionNeeds`: Notifications, optional, so never a yellow dot in the sidebar.
 - Home widget `airalerts.status` ("Your area") on the grid: Small first, then Medium.
 - Home widget `airalerts.map` ("Map") on the grid: Medium first, then Wide and Full.

@@ -19,7 +19,7 @@
 | Added features (`addedFeatures`) | fresh install: the recommended and built-in ones; an update from before the catalog, or a settings file missing or unreadable after all: every feature but the turned-off ones; never one that goes online (`internetAccess`), which only the user adds, or the onboarding's Features page checks for this Mac's country (catalog.md) | Built-in ones are always added; ids of features this build lacks are kept; the first launch with keyboard cleaning as a utility adds it for an existing install (`migrations`) |
 | Features chosen (`featuresChosen`) | false on a fresh install, true otherwise | Until true only built-in features run; set by leaving the onboarding's Features page or closing the onboarding |
 | Seen features (`seenFeatures`) | every feature at the first launch with the catalog | One missing is New in the catalog |
-| Stopped features (`stoppedFeatures`, `stoppedInVersion`) | none | Stopped after a crash until Try Again; another build forgets them |
+| Stopped features (`stoppedFeatures`, `stoppedInVersion`) | none | Stopped after a crash until Try Again; another build forgets them, as it may have fixed the crash |
 | Features to erase (`pendingErase`) | none | Erased at the next launch, before anything starts |
 | `disabledFeatures` | — | Read once from settings written before the catalog to fill the added features; empty afterwards |
 | Required permissions | none | `OnboardingConfig.requiredPermissions`, not in settings.json; QA mode may change them per run |

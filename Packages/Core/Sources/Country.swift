@@ -2,7 +2,7 @@ import Foundation
 
 /// The country a feature is made for, as it declares it (`FeatureModule.country`): plain data the shell reads. On a Mac
 /// in that country, by macOS's region or the Mac's time zone, the onboarding's Features page offers the feature first,
-/// checked, under `label`; the catalog shows `label` as a badge.
+/// under `label`, checked on a first run; the catalog shows `label` as a badge.
 public struct Country: Equatable, Sendable {
   /// The country's code, as macOS's region gives it (ISO 3166-1, in capitals): "UA".
   public var code: String

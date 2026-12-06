@@ -16,7 +16,7 @@ public enum AirAlertsModule: FeatureModule {
   public static let author = "@OrtexIsArtem"
   public static let isBeta = true
   public static let country: Country? = Country(
-    code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"],
+    code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev", "Europe/Uzhgorod", "Europe/Zaporozhye"],
     label: LocalizedStringResource("For Ukraine", bundle: .atURL(Bundle.module.bundleURL))
   )
   public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your area, the switches and the latest list of regions.", bundle: .atURL(Bundle.module.bundleURL))

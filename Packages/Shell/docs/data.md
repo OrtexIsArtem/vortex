@@ -15,6 +15,7 @@
 - Missing, unknown or unreadable keys in settings.json fall back to their defaults; delays are clamped to 0–2 s.
 - A fresh install is one with none of settings.json, onboarding.json and vortex.sqlite; launch.json doesn't count. The launch that first settles the added features writes settings.json at once, so a quit before any other save can't make it look like an update.
 - Erase Data deletes a feature's tables `<id>_…`, its rows in `grdb_migrations` (`<id>.…`), `<id>.json`, its folder and its tab shortcut; its own `eraseData()` deletes what only it knows (catalog.md).
+- Erase deletes `<id>.json` and the folder only when each is one plain name (letters, digits, spaces, `-`, `_`), and never the shell's own settings, onboarding, permissions or launch file.
 - `version` is written after the launch's check for permissions an update dropped. A grant that reads `notGranted` under the version that saw it was turned off and is dropped; under a later version it stays, as granted before.
 - An onboarding.json without `version` (0.1.1 and earlier) counts Accessibility and Screen Recording as granted then when permissions.json says Vortex asked for them, for that launch's check only: `granted` never keeps the guess, and a guess an earlier build kept is dropped at launch.
 - `migrations` names the one-time changes to the saved features made already: `keyboard.added` kept keyboard cleaning added, and seen, for whoever had Vortex before the build that made it a utility; a fresh install, or a build without the utility, counts it as done only once it ships it.

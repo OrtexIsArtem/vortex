@@ -8,7 +8,9 @@ import VortexPlatform
 
 extension Country {
   /// As Air Alerts and Power Outages declare it.
-  static let ukraine = Country(code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"], label: "For Ukraine")
+  static let ukraine = Country(
+    code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev", "Europe/Uzhgorod", "Europe/Zaporozhye"], label: "For Ukraine"
+  )
 }
 
 extension FeatureDescriptor {
