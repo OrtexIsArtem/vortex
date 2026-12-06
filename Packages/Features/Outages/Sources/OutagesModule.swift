@@ -13,7 +13,10 @@ public enum OutagesModule: FeatureModule {
   public static let details = LocalizedStringResource("Today's and tomorrow's schedule for your region and queue, half-hour by half-hour, with the time to the next change. From the operators' own pages and open mirrors of them; the notch and a notification can warn you 10 minutes before an outage.", bundle: .atURL(Bundle.module.bundleURL))
   public static let author = "@OrtexIsArtem"
   public static let isBeta = true
-  public static let regionLabel: LocalizedStringResource? = LocalizedStringResource("For Ukraine", bundle: .atURL(Bundle.module.bundleURL))
+  public static let country: Country? = Country(
+    code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"],
+    label: LocalizedStringResource("For Ukraine", bundle: .atURL(Bundle.module.bundleURL))
+  )
   public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your region and queue, and the last schedule each source gave.", bundle: .atURL(Bundle.module.bundleURL))
   public static let dataFolder: String? = "Outages"
   /// The files in Resources/Catalog/, which the build copies to the top of the bundle, without the folder.

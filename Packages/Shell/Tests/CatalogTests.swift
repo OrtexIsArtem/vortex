@@ -332,7 +332,7 @@ struct CatalogTests {
   /// A feature made for one country shows it on its card, after Beta and before Internet, the badge of a feature that
   /// goes online; a feature made for everyone that never goes online shows neither.
   @Test
-  func regionLabelShowsAsABadge() {
+  func theCountryShowsAsABadge() {
     let state = ShellFeature.State(features: [.timer, .alerts], onboarding: .finished)
     #expect(state.catalogBadges(for: .alerts) == [.beta, .region("For Ukraine"), .internet])
     #expect(state.catalogBadges(for: .timer) == [])

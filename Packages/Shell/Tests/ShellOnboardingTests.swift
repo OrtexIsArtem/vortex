@@ -26,7 +26,9 @@ struct ShellOnboardingTests {
     appVersion: AppVersion = Self.thisVersion,
     askedBefore: Set<Permission> = [],
     features: [FeatureDescriptor] = OnboardingNeeds.all + [.shelf],
-    featuresChosen: Bool = true
+    featuresChosen: Bool = true,
+    locale: Locale = Locale(identifier: ""),
+    timeZone: TimeZone = .gmt
   ) -> TestStoreOf<ShellFeature> {
     @Shared(.permissionStatuses) var shared
     $shared.withLock { $0 = statuses ?? [:] }
@@ -38,7 +40,9 @@ struct ShellOnboardingTests {
       features: features,
       onboarding: progress,
       appVersion: appVersion,
-      askedBefore: askedBefore
+      askedBefore: askedBefore,
+      locale: locale,
+      timeZone: timeZone
     )
     state.requiredPermissions = required
     state.onboarding.catalog = state.permissionCatalog

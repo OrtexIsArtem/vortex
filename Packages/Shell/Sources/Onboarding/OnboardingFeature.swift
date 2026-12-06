@@ -21,15 +21,21 @@ struct OnboardingFeature {
     var steps: [FeatureID] = []
     /// Every feature with a step, on or off, in sidebar order: where a step's page sits in the order.
     var stepOrder: [FeatureID] = []
-    /// The features the Features page offers: every one but the built-in and the paused ones, in sidebar order.
+    /// The features the Features page offers: every one but the built-in and the paused ones, and of those that go online
+    /// only the ones made for this Mac's country, in sidebar order.
     var choosable: [FeatureDescriptor] = []
     /// The ones checked there: those the user has added.
     var chosen: Set<FeatureID> = []
+    /// The country this Mac is in, of those features are made for (`ShellFeature.State.macCountry`).
+    var macCountry: Country?
 
-    /// The Features page's first group: the features with a tab.
-    var choosableFeatures: [FeatureDescriptor] { choosable.filter(\.hasTab) }
-    /// Its second group, "Utilities".
-    var choosableUtilities: [FeatureDescriptor] { choosable.filter { !$0.hasTab } }
+    /// The Features page's first group, on a Mac in a country some of its features are made for: those features, under
+    /// the country's label. Empty elsewhere, where the page has no header but "Utilities".
+    var countryFeatures: [FeatureDescriptor] { choosable.filter { $0.isMade(for: macCountry) } }
+    /// Then the other features with a tab, under "For everyone" after the country's group.
+    var choosableFeatures: [FeatureDescriptor] { choosable.filter { $0.hasTab && !$0.isMade(for: macCountry) } }
+    /// Last, "Utilities".
+    var choosableUtilities: [FeatureDescriptor] { choosable.filter { !$0.hasTab && !$0.isMade(for: macCountry) } }
     @SharedReader(.permissionStatuses) var statuses
     @SharedReader(.onboardingStepsDone) var stepsDone
     /// Whether the window shows, what, and as the full window or the guide panel.
@@ -1096,5 +1102,19 @@ struct OnboardingFeature {
   private func leavePanel(_ state: inout State) -> Effect<Action> {
     state.setSurface(.window)
     return present(state, activate: true)
+  }
+}
+
+extension FeatureDescriptor {
+  /// Whether the feature is made for `country`, the one this Mac is in; never when the Mac is in none.
+  func isMade(for country: Country?) -> Bool {
+    country != nil && self.country?.code == country?.code
+  }
+
+  /// What its row on the Features page names in the right column: the permissions it needs but the optional ones, then
+  /// Internet for a feature that goes online.
+  var choiceNeeds: [LocalizedStringResource] {
+    permissionNeeds.filter { !$0.isOptional }.map(\.permission.title)
+      + (internetAccess == nil ? [] : [LocalizedStringResource("Internet", bundle: .atURL(Bundle.module.bundleURL))])
   }
 }

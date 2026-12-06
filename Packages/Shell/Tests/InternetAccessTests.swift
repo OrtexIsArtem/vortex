@@ -6,6 +6,11 @@ import VortexPlatform
 
 @testable import VortexShell
 
+extension Country {
+  /// As Air Alerts and Power Outages declare it.
+  static let ukraine = Country(code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"], label: "For Ukraine")
+}
+
 extension FeatureDescriptor {
   /// Features that go online, as Air Alerts and Power Outages declare it: made for one country, neither recommended.
   static let alerts = FeatureDescriptor(
@@ -20,7 +25,7 @@ extension FeatureDescriptor {
       reason: "Checks for alerts every 10 seconds."
     ),
     isBeta: true,
-    regionLabel: "For Ukraine"
+    country: .ukraine
   )
   static let outages = FeatureDescriptor(
     id: "outages",
@@ -31,7 +36,7 @@ extension FeatureDescriptor {
       reason: "Checks your region's schedule every 15 minutes."
     ),
     isBeta: true,
-    regionLabel: "For Ukraine"
+    country: .ukraine
   )
 }
 
@@ -128,8 +133,9 @@ struct InternetAccessTests {
     #expect(calls.value.suffix(2) == ["airalerts:false", "allow airalerts: nil"])
   }
 
-  /// The onboarding's Features page never offers a feature that goes online, and its check adds none: the user adds it
-  /// from its catalog page, which shows the hosts it reaches.
+  /// On a Mac in no country it is made for, the onboarding's Features page never offers a feature that goes online, and
+  /// its check adds none: the user adds it from its catalog page, which shows the hosts it reaches. On a Mac in its
+  /// country: OnboardingCountryTests.
   @Test
   func theOnboardingNeverOffersAFeatureThatGoesOnline() async {
     var settings = ShellSettings()

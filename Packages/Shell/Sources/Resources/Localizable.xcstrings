@@ -513,6 +513,17 @@
         }
       }
     },
+    "For everyone" : {
+      "comment" : "The onboarding's Features page: the header over the features made for everyone, after those made for the Mac's country.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для всіх"
+          }
+        }
+      }
+    },
     "General" : {
       "comment" : "Settings section",
       "localizations" : {

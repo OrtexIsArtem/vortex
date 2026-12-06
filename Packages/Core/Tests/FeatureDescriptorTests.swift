@@ -19,7 +19,7 @@ private enum SampleModule: FeatureModule {
   static let keeps: LocalizedStringResource? = "Its own things"
   static let dataFolder: String? = "Sample"
   static let hasOnboardingStep = true
-  static let regionLabel: LocalizedStringResource? = "For Ukraine"
+  static let country: Country? = Country(code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"], label: "For Ukraine")
   static let internetAccess: InternetAccess? = InternetAccess(
     hosts: [InternetAccess.Host(name: "siren.pp.ua"), InternetAccess.Host(name: "api.alerts.in.ua", note: "only with a token")],
     reason: "Checks for alerts every 10 seconds."
@@ -72,11 +72,12 @@ struct FeatureDescriptorTests {
   /// The hosts a feature reaches, with their notes, and the country it is made for reach the shell as declared; a
   /// feature that declares neither never goes online and is made for everyone.
   @Test
-  func theDescriptorCarriesTheInternetAccessAndTheRegion() {
+  func theDescriptorCarriesTheInternetAccessAndTheCountry() {
     #expect(SampleModule.descriptor.internetAccess == SampleModule.internetAccess)
     #expect(SampleModule.descriptor.internetAccess?.hosts.map(\.name) == ["siren.pp.ua", "api.alerts.in.ua"])
-    #expect(SampleModule.descriptor.regionLabel == "For Ukraine")
-    #expect(PlainModule.descriptor.internetAccess == nil && PlainModule.descriptor.regionLabel == nil)
+    #expect(SampleModule.descriptor.country == SampleModule.country)
+    #expect(SampleModule.descriptor.country?.code == "UA")
+    #expect(PlainModule.descriptor.internetAccess == nil && PlainModule.descriptor.country == nil)
   }
 
   /// The type is the kind: a `FeatureModule` is a feature, which must make its tab, and a `UtilityModule` a utility,

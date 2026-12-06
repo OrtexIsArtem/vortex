@@ -57,8 +57,9 @@ public protocol FeatureModule {
   /// `@Dependency(\.permissionPage)`.
   static var permissionNeeds: [PermissionNeed] { get }
   /// The hosts the feature reaches on the internet, and why; nil for a feature that never goes online, as most don't.
-  /// The shell shows them before the feature is added, and lets it reach only these while it runs (`InternetClient`).
-  /// Such a feature is never recommended or built in: only the user adds it.
+  /// The shell shows them on its catalog page before it is added, and lets it reach only these while it runs
+  /// (`InternetClient`). Such a feature is never recommended or built in: only the user adds it, from that page or, on a
+  /// Mac in the country it is made for (`country`), the onboarding's Features page, which shows it checked.
   static var internetAccess: InternetAccess? { get }
   /// The feature's own page in the onboarding, after the permission pages, if it has one.
   static func makeOnboardingStep() -> OnboardingStep?
@@ -75,9 +76,9 @@ public protocol FeatureModule {
   static var isRecommended: Bool { get }
   /// New and may still change: marked "Beta" in the catalog.
   static var isBeta: Bool { get }
-  /// The country the feature is made for, as a short label from its own bundle that the catalog shows as a badge:
-  /// "For Ukraine". Nil for a feature made for everyone.
-  static var regionLabel: LocalizedStringResource? { get }
+  /// The country the feature is made for: its code, its time zones and a short label from its own bundle, "For
+  /// Ukraine"; see `Country`. Nil for a feature made for everyone.
+  static var country: Country? { get }
   /// Always added and running, never in the catalog or the onboarding, never stopped after a crash: Home.
   static var isBuiltIn: Bool { get }
   /// Set by the maintainer for a release in which the feature must not run, with the reason the catalog shows.
@@ -118,7 +119,7 @@ extension FeatureModule {
   public static func makeOnboardingStep() -> OnboardingStep? { nil }
   public static var isRecommended: Bool { false }
   public static var isBeta: Bool { false }
-  public static var regionLabel: LocalizedStringResource? { nil }
+  public static var country: Country? { nil }
   public static var isBuiltIn: Bool { false }
   public static var suspension: LocalizedStringResource? { nil }
   public static var keeps: LocalizedStringResource? { nil }
@@ -143,7 +144,7 @@ extension FeatureModule {
       author: author,
       isRecommended: isRecommended,
       isBeta: isBeta,
-      regionLabel: regionLabel,
+      country: country,
       isBuiltIn: isBuiltIn,
       suspension: suspension,
       keeps: keeps,
@@ -185,7 +186,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
   public var author: String
   public var isRecommended: Bool
   public var isBeta: Bool
-  public var regionLabel: LocalizedStringResource?
+  public var country: Country?
   public var isBuiltIn: Bool
   public var suspension: LocalizedStringResource?
   public var keeps: LocalizedStringResource?
@@ -209,7 +210,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     author: String = "",
     isRecommended: Bool = false,
     isBeta: Bool = false,
-    regionLabel: LocalizedStringResource? = nil,
+    country: Country? = nil,
     isBuiltIn: Bool = false,
     suspension: LocalizedStringResource? = nil,
     keeps: LocalizedStringResource? = nil,
@@ -230,7 +231,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     self.author = author
     self.isRecommended = isRecommended
     self.isBeta = isBeta
-    self.regionLabel = regionLabel
+    self.country = country
     self.isBuiltIn = isBuiltIn
     self.suspension = suspension
     self.keeps = keeps

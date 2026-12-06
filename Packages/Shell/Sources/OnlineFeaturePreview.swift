@@ -23,7 +23,7 @@
       details: verbatim("Today's and tomorrow's forecast for the town you choose, with a widget for Home."),
       author: "Vortex",
       isBeta: true,
-      regionLabel: verbatim("For Ukraine")
+      country: Country(code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"], label: verbatim("For Ukraine"))
     )
   }
 

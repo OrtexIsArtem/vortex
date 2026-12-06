@@ -22,6 +22,8 @@ public final class ShellController: NSObject {
     @Dependency(\.permissionsClient) var permissions
     @Dependency(\.installHistory) var installHistory
     @Dependency(\.launchGuard) var launchGuard
+    @Dependency(\.locale) var locale
+    @Dependency(\.timeZone) var timeZone
     // Plain data: no feature's code runs to describe it.
     let descriptors = FeatureRegistry.all.map { $0.descriptor }
     // How the last launch ended, read before any feature's code runs: a crash stops the feature it is blamed on, or
@@ -58,7 +60,9 @@ public final class ShellController: NSObject {
       onboarding: onboardingProgress.load(),
       stepFeatures: Set(descriptors.filter(\.hasOnboardingStep).map(\.id)),
       askedBefore: permissions.requested(),
-      isSafeMode: verdict == .safeMode
+      isSafeMode: verdict == .safeMode,
+      locale: locale,
+      timeZone: timeZone
     )
     store = Store(initialState: state) {
       ShellFeature()

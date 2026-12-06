@@ -110,8 +110,13 @@ struct ShellFeature {
     var pendingTab: Tab?
     /// The feature whose Erase Data asks for confirmation, in the window, which stays open meanwhile.
     var eraseConfirmation: FeatureID?
+    /// The country this Mac is in, of those features are made for (`FeatureDescriptor.country`): the one macOS's region
+    /// names, else one whose time zones hold the Mac's; nil for none. The onboarding's Features page offers its features
+    /// first, those that go online too.
+    let macCountry: Country?
 
     /// `askedBefore`: what Vortex had asked macOS for, which a release that kept no grants yet counts as granted.
+    /// `locale` and `timeZone`: macOS's, read at launch, which place the Mac in a country (`macCountry`).
     init(
       settings: ShellSettings = ShellSettings(),
       features: [FeatureDescriptor] = [],
@@ -120,7 +125,9 @@ struct ShellFeature {
       stepFeatures: Set<FeatureID> = [],
       appVersion: AppVersion = .current,
       askedBefore: Set<Permission> = [],
-      isSafeMode: Bool = false
+      isSafeMode: Bool = false,
+      locale: Locale = Locale(identifier: ""),
+      timeZone: TimeZone = .gmt
     ) {
       // Settings written before the catalog, or by a test, count as an update: every feature that wasn't off is added.
       // A launch settles them first, telling a fresh install apart (ShellController).
@@ -134,6 +141,9 @@ struct ShellFeature {
       self.onboarding = OnboardingFeature.State(progress: onboarding)
       self.stepFeatures = stepFeatures
       self.isSafeMode = isSafeMode
+      let countries = features.compactMap(\.country)
+      self.macCountry = countries.first { $0.code == locale.region?.identifier }
+        ?? countries.first { $0.timeZones.contains(timeZone.identifier) }
       self.selectedTab = restoredTab
       self.onboarding.appliesLoginItem = OnboardingConfig.appliesLoginItem
       self.onboarding.appVersion = appVersion.full
@@ -311,16 +321,18 @@ struct ShellFeature {
       let stepOrder = orderedFeatures.map(\.id).filter(stepFeatures.contains)
       let running = Set(runningFeatures.map(\.id))
       // The Features page shows only in an onboarding not done yet; a finished one has nothing to choose there. A feature
-      // that goes online isn't offered: it is added from its catalog page, which shows the hosts it reaches.
+      // that goes online is offered only on a Mac in the country it is made for; elsewhere it is added from its catalog
+      // page, which shows the hosts it reaches.
       let choosable = onboarding.progress.completed
-        ? [] : catalogFeatures.filter { $0.suspension == nil && $0.internetAccess == nil }
+        ? [] : catalogFeatures.filter { $0.suspension == nil && ($0.internetAccess == nil || $0.isMade(for: macCountry)) }
       return OnboardingContext(
         catalog: permissionCatalog,
         steps: stepOrder.filter(running.contains),
         stepOrder: stepOrder,
         hint: doneHint,
         choosable: choosable,
-        chosen: Set(choosable.filter(isAdded).map(\.id))
+        chosen: Set(choosable.filter(isAdded).map(\.id)),
+        macCountry: macCountry
       )
     }
 
@@ -378,7 +390,7 @@ struct ShellFeature {
       if !isAdded, feature.isRecommended { badges.append(.recommended) }
       if visitNew.contains(feature.id) { badges.append(.new) }
       if feature.isBeta { badges.append(.beta) }
-      if let region = feature.regionLabel { badges.append(.region(region)) }
+      if let country = feature.country { badges.append(.region(country.label)) }
       if feature.internetAccess != nil { badges.append(.internet) }
       if feature.suspension != nil {
         badges.append(.paused)
@@ -505,6 +517,7 @@ struct ShellFeature {
     var hint: OnboardingFeature.DoneHint
     var choosable: [FeatureDescriptor]
     var chosen: Set<FeatureID>
+    var macCountry: Country?
 
     func apply(to onboarding: inout OnboardingFeature.State) {
       onboarding.catalog = catalog
@@ -513,6 +526,7 @@ struct ShellFeature {
       onboarding.doneHint = hint
       onboarding.choosable = choosable
       onboarding.chosen = chosen
+      onboarding.macCountry = macCountry
     }
   }
 
@@ -711,10 +725,8 @@ struct ShellFeature {
 
         case let .onboarding(.featureToggled(id)):
           // Added or removed at once, without a trial or a page: before the user's choice nothing runs anyway, and the
-          // onboarding then asks only for the chosen features' permissions.
-          guard let feature = state.features.first(where: { $0.id == id }), !feature.isBuiltIn, feature.suspension == nil,
-                feature.internetAccess == nil
-          else { return .none }
+          // onboarding then asks only for the chosen features' permissions. Only a feature the page offers.
+          guard let feature = state.onboarding.choosable.first(where: { $0.id == id }) else { return .none }
           state.setAdded(id, !state.isAdded(feature))
           return .none
 
@@ -1150,11 +1162,16 @@ struct ShellFeature {
         return .merge(close(&state), .send(.onboarding(.blocked)))
       }
     }
-    .onChange(of: \.onboarding.progress.page) { old, _ in
+    .onChange(of: \.onboarding.progress.page) { old, new in
       Reduce { state, _ in
         // Leaving the Features page is the user's choice: from now on the chosen features run. Before the observer of
         // `runningFeatures` below, so it starts them in this same action.
         if old == OnboardingPage.features.id { state.settings.featuresChosen = true }
+        // Coming to it before that choice, the features made for this Mac's country are checked, as a fresh install's
+        // recommended ones are; only now, so one that goes online is added only once the user sees it there.
+        if new == OnboardingPage.features.id, !state.settings.featuresChosen {
+          for feature in state.onboarding.countryFeatures { state.setAdded(feature.id, true) }
+        }
         return .none
       }
     }

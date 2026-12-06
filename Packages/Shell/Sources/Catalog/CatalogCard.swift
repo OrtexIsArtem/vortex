@@ -136,7 +136,7 @@ enum CatalogBadge: Equatable {
   case recommended
   case new
   case beta
-  /// The country the feature is made for (`FeatureDescriptor.regionLabel`).
+  /// The country the feature is made for: its label (`FeatureDescriptor.country`).
   case region(LocalizedStringResource)
   /// The feature goes online (`FeatureDescriptor.internetAccess`).
   case internet

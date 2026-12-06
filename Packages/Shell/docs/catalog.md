@@ -8,15 +8,15 @@
 - The permissions Vortex asks for come from the added features and utilities, paused ones and optional needs (`isOptional`, which a feature asks for itself) left out: Accessibility only with keyboard cleaning.
 
 ## The onboarding's Features page
-- Right after Welcome, while the onboarding isn't completed: every feature but Home, the paused ones and those that go online, which the user adds from their catalog page, where it shows the hosts; then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names the permissions the feature needs but the optional ones; its one line wraps to a second rather than being cut.
+- Right after Welcome, while the onboarding isn't completed: every feature but Home and the paused ones, then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names the permissions the feature needs but the optional ones, and Internet for one that goes online; its one line wraps to a second rather than being cut.
+- On a Mac in a country some features are made for (`country`: the one macOS's region names, else one whose time zones hold the Mac's), they come first under the country's label, checked as a fresh install comes to the page, never before, and the other features follow under "For everyone". Elsewhere the page has no such headers and offers no feature that goes online: the user adds it from its catalog page, where it shows the hosts.
 - The footer counts the checked features and names the permissions the next pages ask for; leaving the page with Next, or closing the onboarding, starts the checked ones.
 
 ## The catalog
-- The puzzle-piece icon above Settings opens the catalog in the large window; the feature icons above it scroll when there are more than fit.
-- The icon has a dot while a feature or a utility is new, stopped after a crash, or waiting in safe mode.
+- The puzzle-piece icon above Settings opens the catalog in the large window, and has a dot while a feature or a utility is new, stopped after a crash, or waiting in safe mode; the feature icons above it scroll when there are more than fit.
 - Added comes first, in the user's order, then Can add, the recommended ones first, both of features with a tab; an empty section doesn't show, and with nothing to add the catalog says "Everything is added".
 - "Utilities" comes last: every utility, added or not, in the user's order, each a compact row in one card: symbol, name, one line, its badges, and a switch at the end. On, the switch adds it as Add does (saved at once, a trial, the list stays; one with a setup step not done goes to its page); off, it removes it as Remove does, with Undo. A paused utility's switch doesn't move.
-- A card: symbol, name, one line, and the badges Recommended (Can add only), New, Beta, its country (`regionLabel`, as "For Ukraine"), Internet (it goes online), Stopped or Paused, on as many lines as they need, the cards of a section as tall as the tallest; an added card has the yellow dot of a permission that is off.
+- A card: symbol, name, one line, and the badges Recommended (Can add only), New, Beta, its country (`country`'s label, as "For Ukraine"), Internet (it goes online), Stopped or Paused, on as many lines as they need, the cards of a section as tall as the tallest; an added card has the yellow dot of a permission that is off.
 - Coming into the catalog marks every feature seen; the new ones keep "New" until the user leaves it.
 - In safe mode the banner shows on top with "Start All", and an added card that waits has "Start".
 - A card or a utility's row opens its page; Esc on a page goes back to the list, on the list it closes the window.

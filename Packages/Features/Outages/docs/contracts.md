@@ -1,15 +1,18 @@
 # Contracts
 
 ## Provides
-- `OutagesModule`: id `outages`, title "Power Outages", symbol `bolt`, Beta, "For Ukraine"; in Features/Registry after Keys.
+- `OutagesModule`: id `outages`, title "Power Outages", symbol `bolt`, Beta; in Features/Registry after Keys.
 - `internetAccess`: the 8 hosts below, each with when it's reached, and "Checks your region's schedule every 15 minutes".
+- `country`: Ukraine, `UA`, with the time zones Europe/Kyiv and its old name Europe/Kiev, labelled "For Ukraine": on
+  a Mac whose region or time zone is Ukraine's, the onboarding's Features page lists it first, checked, with Internet;
+  elsewhere only its catalog page adds it.
 - Home widgets on the grid: `outages.now` ("Now"), Small first, then Medium and Wide; `outages.spiral` ("Spiral"), Medium.
 - The notch indicator, priority 5, while its switch is on; the notification `outages.off`.
 - An optional need: notifications, asked for only as their switch turns on.
 
 ## Uses
-- VortexCore: `FeatureModule`, `InternetAccess`, `HomeWidget`, `NotchIndicator`, `PermissionNeed`, the design system,
-  `isWindowOpen`.
+- VortexCore: `FeatureModule`, `Country`, `InternetAccess`, `HomeWidget`, `NotchIndicator`, `PermissionNeed`, the design
+  system, `isWindowOpen`.
 - VortexPlatform: `InternetClient.get` for every request, under the feature's id; `FileClient` for the saved answers
   and for the pages opened in the browser; `NotificationClient.post`; `PermissionPage.open`; `SystemClient.powerEvents`
   and `relaunch`; `PermissionsClient.refresh`; `reduceMotion`. QA: `QA`, `QAPermissions`, `sim internet`, `sim sleep`,

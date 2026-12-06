@@ -145,7 +145,7 @@ struct AirAlertsFeatureTests {
   func theCatalogDescribesABetaForUkraine() {
     let descriptor = AirAlertsModule.descriptor
     #expect(descriptor.isBeta && !descriptor.isRecommended && !descriptor.isBuiltIn)
-    #expect(descriptor.regionLabel != nil)
+    #expect(descriptor.country?.code == "UA")
     #expect(descriptor.dataFolder == "AirAlerts")
     #expect(descriptor.keeps != nil && descriptor.eraseNote == nil)
     #expect(descriptor.internetAccess?.hosts.map(\.name) == ["siren.pp.ua"])
