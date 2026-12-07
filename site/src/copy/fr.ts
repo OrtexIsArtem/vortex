@@ -249,7 +249,7 @@ export const fr: Copy = {
   privacy: {
     title: 'Fonctionne sans Internet.',
     titleQuiet: 'Vos données restent sur votre Mac.',
-    body: 'Les fonctions essentielles se passent d’Internet. Ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Une fonction qui a besoin d’Internet, comme Air Alerts, indique où elle se connecte avant que vous l’ajoutiez.',
+    body: 'Les fonctions essentielles se passent d’Internet. Ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Une fonction qui a besoin d’Internet, comme Air Alerts, le signale avant que vous l’ajoutiez, et sa page indique où elle se connecte.',
     facts: [
       { label: 'Vos données', text: en.privacy.facts[0].text },
       { label: 'Vos secrets', text: 'votre trousseau de session' },

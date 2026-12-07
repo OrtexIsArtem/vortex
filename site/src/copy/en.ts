@@ -387,7 +387,7 @@ export const en = {
   privacy: {
     title: 'Works without the internet.',
     titleQuiet: 'Your data stays on your Mac.',
-    body: 'The core features work without the internet. No analytics, no update checks, no accounts. A feature that needs the internet, such as Air Alerts, shows where it connects before you add it.',
+    body: 'The core features work without the internet. No analytics, no update checks, no accounts. A feature that needs the internet, such as Air Alerts, says so before you add it, and its page lists where it connects.',
     facts: [
       { label: 'Your data', text: '`~/Library/Application Support/Vortex`' },
       { label: 'Your secrets', text: 'your login keychain' },

@@ -251,7 +251,7 @@ export const ptBr: Copy = {
   privacy: {
     title: 'Funciona sem internet.',
     titleQuiet: 'Seus dados ficam no seu Mac.',
-    body: 'Os recursos principais não precisam de internet. Sem telemetria, sem busca de atualizações, sem contas. Um recurso que precisa de internet, como o Air Alerts, mostra onde se conecta antes de você adicioná-lo.',
+    body: 'Os recursos principais não precisam de internet. Sem telemetria, sem busca de atualizações, sem contas. Um recurso que precisa de internet, como o Air Alerts, avisa antes de você adicioná-lo, e a página dele mostra onde se conecta.',
     facts: [
       { label: 'Seus dados', text: en.privacy.facts[0].text },
       { label: 'Seus segredos', text: 'suas chaves de início de sessão' },

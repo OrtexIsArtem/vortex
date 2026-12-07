@@ -48,7 +48,7 @@ Home is a 4×2 grid of widgets that you lay out yourself, with room for one more
 To build a feature or a widget of your own, see [CONTRIBUTING.md](CONTRIBUTING.md) and its [step-by-step guide to widgets](CONTRIBUTING.md#make-a-widget-for-home).
 
 ## Privacy
-The core features work without the internet. No analytics, no update checks, no accounts. A feature that needs the internet, such as Air Alerts, shows where it connects before you add it. Your data stays in `~/Library/Application Support/Vortex` and your secrets in your login keychain. Text recognition runs on your Mac. Vortex's only listener is the MCP server for Claude Code: it listens on this Mac's loopback interface and needs a token.
+The core features work without the internet. No analytics, no update checks, no accounts. A feature that needs the internet, such as Air Alerts, says so before you add it, and its page lists where it connects. Your data stays in `~/Library/Application Support/Vortex` and your secrets in your login keychain. Text recognition runs on your Mac. Vortex's only listener is the MCP server for Claude Code: it listens on this Mac's loopback interface and needs a token.
 
 ## Permissions
 On first launch, Vortex walks you through the permissions it can use. Every one of them is optional.

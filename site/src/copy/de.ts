@@ -249,7 +249,7 @@ export const de: Copy = {
   privacy: {
     title: 'Funktioniert ohne Internet.',
     titleQuiet: 'Deine Daten bleiben auf deinem Mac.',
-    body: 'Die Kernfunktionen kommen ohne Internet aus. Keine Analysedaten, keine Update-Prüfung, keine Konten. Eine Funktion, die das Internet braucht, etwa Air Alerts, zeigt, womit sie sich verbindet, bevor du sie hinzufügst.',
+    body: 'Die Kernfunktionen kommen ohne Internet aus. Keine Analysedaten, keine Update-Prüfung, keine Konten. Eine Funktion, die das Internet braucht, etwa Air Alerts, sagt das, bevor du sie hinzufügst, und ihre Seite zeigt, womit sie sich verbindet.',
     facts: [
       { label: 'Deine Daten', text: en.privacy.facts[0].text },
       { label: 'Deine Zugangsdaten', text: 'dein Anmeldeschlüsselbund' },

@@ -249,7 +249,7 @@ export const zh: Copy = {
   privacy: {
     title: '不联网也能用。',
     titleQuiet: '你的数据留在你的 Mac 上。',
-    body: '核心功能无需联网。没有统计分析，没有更新检查，也没有账户。需要联网的功能，比如 Air Alerts，会在你添加之前说明它连接到哪里。',
+    body: '核心功能无需联网。没有统计分析，没有更新检查，也没有账户。需要联网的功能，比如 Air Alerts，会在你添加之前说明这一点，并在它的页面上列出它连接到哪里。',
     facts: [
       { label: '你的数据', text: en.privacy.facts[0].text },
       { label: '你的密钥', text: '你的登录钥匙串' },
