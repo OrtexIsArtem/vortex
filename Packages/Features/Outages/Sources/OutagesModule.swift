@@ -14,7 +14,7 @@ public enum OutagesModule: FeatureModule {
   public static let author = "@OrtexIsArtem"
   public static let isBeta = true
   public static let country: Country? = Country(
-    code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev", "Europe/Uzhgorod", "Europe/Zaporozhye"],
+    code: "UA", timeZones: ["Europe/Kyiv", "Europe/Simferopol", "Europe/Kiev", "Europe/Uzhgorod", "Europe/Zaporozhye"],
     label: LocalizedStringResource("For Ukraine", bundle: .atURL(Bundle.module.bundleURL))
   )
   public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your region and queue, and the last schedule each source gave.", bundle: .atURL(Bundle.module.bundleURL))
