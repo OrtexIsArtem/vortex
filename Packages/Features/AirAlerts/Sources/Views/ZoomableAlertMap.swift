@@ -11,11 +11,6 @@ struct ZoomableAlertMap: View {
   let ownOblast: Set<String>
   let showsCityNames: Bool
   @State private var zoom = MapZoom()
-  /// The zoom the pinch going on started from: each change of the pinch scales it anew.
-  @State private var pinchStart: MapZoom?
-  /// Whether a pinch is going on. SwiftUI resets it when the pinch ends and also when it is cancelled, which `onEnded`
-  /// never hears of, so the next pinch starts from the zoom on screen.
-  @GestureState private var isPinching = false
   /// Where the drag going on last was.
   @State private var dragPoint: CGPoint?
 
@@ -23,20 +18,12 @@ struct ZoomableAlertMap: View {
     GeometryReader { proxy in
       let size = proxy.size
       AlertMapView(map: map, areas: areas, ownOblast: ownOblast, showsCityNames: showsCityNames, zoom: zoom)
-        // AppKit-backed: SwiftUI on macOS 14 has no scroll events outside a scroll view.
-        .overlay { ScrollDragArea { pan($0, in: size) } }
-        // The pinch reaches this gesture through the area above, which takes only scrolls and drags.
-        .gesture(
-          MagnifyGesture()
-            .updating($isPinching) { _, isPinching, _ in isPinching = true }
-            .onChanged { value in
-              let start = pinchStart ?? zoom
-              pinchStart = start
-              set(start.zoomed(by: value.magnification, at: value.startLocation, in: size))
-            }
-        )
-        .onChange(of: isPinching) { _, isPinching in
-          if !isPinching { pinchStart = nil }
+        // AppKit-backed: SwiftUI on macOS 14 has no scroll events outside a scroll view, and its own pinch rarely
+        // hears one through the area, so the area takes the pinch too, each step about where the fingers are.
+        .overlay {
+          ScrollDragArea(onMagnify: { factor, point in set(zoom.zoomed(by: factor, at: point, in: size)) }) {
+            pan($0, in: size)
+          }
         }
         .overlay(alignment: .topTrailing) {
           if zoom.isZoomed {

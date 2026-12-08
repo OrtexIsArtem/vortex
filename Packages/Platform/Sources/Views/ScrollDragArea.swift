@@ -37,11 +37,19 @@ public enum ScrollDragEvent: Equatable, Sendable {
 /// SwiftUI on macOS 14 has no scroll events outside a scroll view.
 public struct ScrollDragArea: NSViewRepresentable {
   private let help: String?
+  private let onMagnify: (@MainActor (CGFloat, CGPoint) -> Void)?
   private let onEvent: @MainActor (ScrollDragEvent) -> Void
 
   /// `help` shows as a tooltip: SwiftUI's `help` on the views under the area never shows through it.
-  public init(help: String? = nil, onEvent: @escaping @MainActor (ScrollDragEvent) -> Void) {
+  /// `onMagnify` takes a trackpad pinch, each step as a factor and where the fingers are: SwiftUI's own pinch on the
+  /// views under the area rarely hears one through it. Without it, a pinch goes on to what is behind the area.
+  public init(
+    help: String? = nil,
+    onMagnify: (@MainActor (CGFloat, CGPoint) -> Void)? = nil,
+    onEvent: @escaping @MainActor (ScrollDragEvent) -> Void
+  ) {
     self.help = help
+    self.onMagnify = onMagnify
     self.onEvent = onEvent
   }
 
@@ -53,6 +61,7 @@ public struct ScrollDragArea: NSViewRepresentable {
 
   public func updateNSView(_ view: ScrollDragView, context: Context) {
     view.onEvent = onEvent
+    view.onMagnify = onMagnify
     // Set again, even to the same text, the tooltip would start over at every change of the control.
     if view.toolTip != help { view.toolTip = help }
   }
@@ -60,6 +69,8 @@ public struct ScrollDragArea: NSViewRepresentable {
 
 public final class ScrollDragView: NSView {
   var onEvent: @MainActor (ScrollDragEvent) -> Void = { _ in }
+  /// Each step of a pinch, as a factor, and where the fingers are; nil lets a pinch go on.
+  var onMagnify: (@MainActor (CGFloat, CGPoint) -> Void)?
 
   private var isPressed = false {
     didSet {
@@ -90,6 +101,15 @@ public final class ScrollDragView: NSView {
       beginsGesture: event.phase.contains(.began) || event.phase.contains(.mayBegin),
       isMomentum: !event.momentumPhase.isEmpty
     )))
+  }
+
+  /// A step's `magnification` is its change of scale: 0.25 makes what's under the fingers a quarter larger.
+  override public func magnify(with event: NSEvent) {
+    guard let onMagnify else {
+      super.magnify(with: event)
+      return
+    }
+    onMagnify(1 + event.magnification, point(of: event))
   }
 
   override public func mouseDown(with event: NSEvent) {
