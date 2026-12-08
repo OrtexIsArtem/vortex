@@ -18,8 +18,8 @@ struct ZoomableAlertMap: View {
     GeometryReader { proxy in
       let size = proxy.size
       AlertMapView(map: map, areas: areas, ownOblast: ownOblast, showsCityNames: showsCityNames, zoom: zoom)
-        // AppKit-backed: SwiftUI on macOS 14 has no scroll events outside a scroll view, and its own pinch rarely
-        // hears one through the area, so the area takes the pinch too, each step about where the fingers are.
+        // AppKit-backed: SwiftUI on macOS 14 has no scroll events outside a scroll view, and in the notch's panel no
+        // pinch reaches a view at all, so the area takes the pinch too, each step about where the fingers are.
         .overlay {
           ScrollDragArea(onMagnify: { factor, point in set(zoom.zoomed(by: factor, at: point, in: size)) }) {
             pan($0, in: size)

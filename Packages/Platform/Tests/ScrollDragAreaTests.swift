@@ -3,7 +3,7 @@ import Testing
 
 @testable import VortexPlatform
 
-/// Pinches sent straight to the view, as AppKit sends them to the view under the fingers.
+/// Pinches as the app gets them, for the window the view fills.
 @MainActor
 struct ScrollDragAreaTests {
   let view = ScrollDragView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
@@ -21,30 +21,39 @@ struct ScrollDragAreaTests {
     return pinch
   }
 
-  /// The area takes a pinch itself, each step as a factor: SwiftUI's own pinch, on the map under it, rarely heard one.
+  /// A window `view` fills, as the tab's map fills its part of the notch's panel.
+  func window(filledBy view: NSView) -> NSWindow {
+    _ = NSApplication.shared
+    let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+    window.contentView = view
+    return window
+  }
+
+  /// AppKit never hands a pinch over the area to the area, in the notch's panel: the app gets it, for the area's window,
+  /// under the fingers the area, and no view's `magnify(with:)` hears of it. So the area takes it from the app's events,
+  /// each step as a factor.
   @Test
-  func aPinchReachesTheAreaAsAFactorPerStep() throws {
+  func aPinchOverTheAreaIsTheAreasAsAFactorPerStep() throws {
+    let window = window(filledBy: view)
     var factors: [CGFloat] = []
     view.onMagnify = { factor, _ in factors.append(factor) }
-    view.magnify(with: try pinch(0.25))
-    view.magnify(with: try pinch(-0.5))
+    #expect(view.takesPinch(try pinch(0.25), in: window, at: CGPoint(x: 150, y: 100)))
+    #expect(view.takesPinch(try pinch(-0.5), in: window, at: CGPoint(x: 150, y: 100)))
     #expect(factors == [1.25, 0.5])
   }
 
-  /// An area with nothing to zoom, such as the timer's drum, lets a pinch go on to what is behind it.
+  /// A pinch for another window or past the area's edge goes on as AppKit sends it, and so does every pinch on an area
+  /// with nothing to zoom, such as the timer's drum.
   @Test
-  func withoutAZoomAPinchGoesOn() throws {
-    let behind = PinchSpy()
-    view.nextResponder = behind
-    view.magnify(with: try pinch(0.25))
-    #expect(behind.pinches == 1)
-  }
-}
-
-private final class PinchSpy: NSResponder {
-  var pinches = 0
-
-  override func magnify(with event: NSEvent) {
-    pinches += 1
+  func otherPinchesGoOn() throws {
+    let window = window(filledBy: view)
+    let other = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+    var factors: [CGFloat] = []
+    view.onMagnify = { factor, _ in factors.append(factor) }
+    #expect(!view.takesPinch(try pinch(0.25), in: other, at: CGPoint(x: 150, y: 100)))
+    #expect(!view.takesPinch(try pinch(0.25), in: window, at: CGPoint(x: 400, y: 100)))
+    view.onMagnify = nil
+    #expect(!view.takesPinch(try pinch(0.25), in: window, at: CGPoint(x: 150, y: 100)))
+    #expect(factors.isEmpty)
   }
 }
