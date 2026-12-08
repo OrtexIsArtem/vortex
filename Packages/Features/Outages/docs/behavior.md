@@ -41,10 +41,10 @@
 - Today's headline (`OutagesView` tells the tab's order): the current half-hour's dot and the time to the next change, "Power on in 0:59".
 - While possible outages show, a quieter countdown to that change's possible time, if still ahead, follows: "or 1:29".
 - Without a schedule the headline says why: none for today, tomorrow's not out yet, emergency outages, updating, failed.
-- Then the notice, and 24 hour rows in three columns, split into half-hours, the current hour outlined.
+- Then the notice, one line when it means emergency outages: "Emergency outages are on. The schedule may not hold. (ГАВ)", the source's words gray; then 24 hour rows in three columns, split into half-hours, the current hour outlined.
 - Under them, «Оновлено N тому» goes by the operator's stamp, or by the fetch if earlier or alone.
 - Then the source, with its credit: outage-data-ua «графік не підтверджує наявності світла», OE_OUTAGE_DATA t.me/OUTAGE_CHAT, Svitlobot CC BY 4.0.
-- Last, the disclaimer, with the operator's schedule page.
+- Last, the disclaimer, with the operator's schedule page, unless the schedule shown came from that page's site, as POE's does.
 - Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow".
 - On a Mac that reads another time, the date line, "Now" and the notch say the times are Kyiv's.
 - The clock ticks each minute, the tab shown or not.

@@ -322,6 +322,29 @@ struct OutagesFeatureTests {
     #expect(withTomorrow.headline(withTomorrow.shownDate) == .schedule && withTomorrow.footerSaysCouldNotUpdate)
   }
 
+  /// The disclaimer links the operator's schedule page, unless the schedule shown came from that very site: POE's own
+  /// schedule in Poltava hides it, Svitlobot's copy there and YASNO's for Kyiv keep it, and so does no schedule.
+  @Test
+  func theDisclaimerLinksTheOperatorsPageUnlessTheScheduleCameFromIt() throws {
+    let days = [ScheduleDay(KyivDay(recorded), .noOutages)]
+    var poltava = try state(days: days)
+    let poePage = try #require(poltava.chosenOperator?.schedulePage)
+    #expect(poltava.disclaimerPage == nil)
+    poltava.schedule = try OutageSchedule(Reading(days: days), queue: "5.1", source: .svitlobot(region: "poltava"), fetched: recorded)
+    #expect(poltava.disclaimerPage == poePage)
+    poltava.schedule = nil
+    #expect(poltava.disclaimerPage == poePage)
+
+    var kyiv = try state(queue: "1.1", days: nil)
+    kyiv.$settings.withLock {
+      $0.region = "kyiv"
+      $0.operatorID = "dtek-kyiv"
+    }
+    kyiv.schedule = try OutageSchedule(Reading(days: days), queue: "1.1", source: .yasno(region: 25, dso: 902), fetched: recorded)
+    let kyivPage = try #require(kyiv.chosenOperator?.schedulePage)
+    #expect(kyiv.disclaimerPage == kyivPage)
+  }
+
   /// Poltava's `queue`, at 12:20 on 2 December, with a schedule of `days`, on settings of its own.
   func state(queue: String? = "5.1", days: [ScheduleDay]?) throws -> OutagesFeature.State {
     var settings = OutagesSettings()

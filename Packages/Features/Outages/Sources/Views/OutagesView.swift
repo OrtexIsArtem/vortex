@@ -164,39 +164,39 @@ private struct DayView: View {
   }()
 }
 
-/// The source's notice, word for word; when it says emergency outages are on, a line above it says so, as the queue's
-/// schedule may not hold.
+/// The source's notice, word for word; when it says emergency outages are on, one line says so, as the queue's schedule
+/// may not hold, with the source's words after it in gray parentheses.
 private struct NoticeView: View {
   let notice: Notice
 
   var body: some View {
-    HStack(alignment: .top, spacing: 8) {
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
       Image(systemName: "exclamationmark.triangle")
         .font(.system(size: 11, weight: .semibold))
-      VStack(alignment: .leading, spacing: 2) {
-        if notice.isEmergency {
-          Text("Emergency outages are on. The schedule may not hold.", bundle: .module)
-            .font(.system(size: 12, weight: .semibold))
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        Text(verbatim: notice.text)
-          .font(.system(size: 11.5))
-          .foregroundStyle(notice.isEmergency ? VortexColor.secondaryText : VortexColor.primaryText)
-          .lineLimit(3)
-          .fixedSize(horizontal: false, vertical: true)
-          .help(Text(verbatim: notice.text))
-      }
+      line
+        .lineLimit(3)
+        .fixedSize(horizontal: false, vertical: true)
+        .help(Text(verbatim: notice.text))
     }
     .foregroundStyle(VortexColor.primaryText)
     .padding(.horizontal, 10)
-    .padding(.vertical, 8)
+    .padding(.vertical, 6)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(VortexColor.raised))
+  }
+
+  /// "Emergency outages are on. The schedule may not hold. (ГАВ)", each of the source's lines in the parentheses; any
+  /// other notice is the source's words alone.
+  private var line: Text {
+    guard notice.isEmergency else { return Text(verbatim: notice.text).font(.system(size: 11.5)) }
+    return Text("Emergency outages are on. The schedule may not hold.", bundle: .module).font(.system(size: 12, weight: .semibold))
+      + Text(verbatim: " (\(notice.text.replacing("\n", with: "; ")))").font(.system(size: 12))
+      .foregroundStyle(VortexColor.secondaryText)
   }
 }
 
 /// Under the schedule: when it was last updated, the source it came from with what that source asks of its users, and
-/// the disclaimer with the operator's own schedule.
+/// the disclaimer with the operator's own schedule, unless the schedule came from there.
 private struct ScheduleFooter: View {
   let store: StoreOf<OutagesFeature>
 
@@ -206,9 +206,9 @@ private struct ScheduleFooter: View {
         updated(schedule) + (store.footerSaysCouldNotUpdate ? Text(verbatim: " · ") + Text("Couldn't update", bundle: .module) : Text(verbatim: ""))
           + Text(verbatim: " · ") + credit(schedule.source)
       }
-      if let chosenOperator = store.chosenOperator, let host = chosenOperator.schedulePage.host() {
+      if let page = store.disclaimerPage, let host = page.host() {
         Text("Schedules come from open sources and may be inaccurate or out of date. The official schedule is on", bundle: .module)
-          + Text(verbatim: " ") + link(host.hasPrefix("www.") ? String(host.dropFirst(4)) : host, chosenOperator.schedulePage)
+          + Text(verbatim: " ") + link(host.hasPrefix("www.") ? String(host.dropFirst(4)) : host, page)
           + Text(verbatim: ".")
       }
     }
