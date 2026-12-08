@@ -36,7 +36,7 @@
 - Raions the official tree lacks take their oblast's alerts, as Sevastopol Crimea's and the Chornobyl zone Kyiv oblast's.
 - A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
 - The area's oblast is outlined in white, an oblast itself, as `UkraineMap.oblast(of:in:)` tells.
-- Only the tab's map zooms, with a trackpad pinch, as `ZoomableAlertMap` tells.
+- No map zooms or pans.
 - The tab: the map; the area with the places above it, and its status: "Alert in part of the oblast" (or raion) while partly, level, duration and badges; the active alerts, newest first, those of a day last and uncounted.
 - Always at the bottom: the source and its data's age, which ticks each second while the window is open, that this isn't an official warning system, and the map's credit.
 - After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long; or "No internet", when its last request found no connection.

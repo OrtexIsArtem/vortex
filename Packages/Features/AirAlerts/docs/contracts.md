@@ -11,5 +11,5 @@
 
 ## Uses
 - VortexCore: `FeatureModule`, `Country`, `InternetAccess`, `HomeWidget` and `HomeWidgetPreview`, `NotchIndicator` with `tint`, `PermissionNeed`, `PermissionPage`, the design system and its `isWindowOpen`, `DataFolder`.
-- VortexPlatform: `InternetClient.get` only, with its own id; `NotificationClient.post`; `PermissionsClient.refresh`; `SystemClient.powerEvents` and `relaunch`; `FileClient` for the region list and the links; `ScrollDragArea` for the tab map's scroll, drag and pinch; QA's `register` calls in debug builds.
+- VortexPlatform: `InternetClient.get` only, with its own id; `NotificationClient.post`; `PermissionsClient.refresh`; `SystemClient.powerEvents` and `relaunch`; `FileClient` for the region list and the links; QA's `register` calls in debug builds.
 - The continuous clock, for sleeping and for the age of the data (`elapsedTime`, which counts sleep).

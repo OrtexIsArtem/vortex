@@ -18,12 +18,13 @@ struct AirAlertsView: View {
       HStack(alignment: .top, spacing: 16) {
         Group {
           if let map = store.map {
-            ZoomableAlertMap(
+            AlertMapView(
               map: map,
               areas: store.areas,
               ownOblast: store.ownOblast,
               showsCityNames: store.settings.showsCityNames
             )
+            .aspectRatio(map.bounds.width / map.bounds.height, contentMode: .fit)
           } else {
             Color.clear
           }

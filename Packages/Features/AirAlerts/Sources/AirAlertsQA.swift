@@ -11,8 +11,6 @@
     /// - `area id=<region id>` chooses the area: a hromada (`1060` is Poltava's), a raion (`109`) or an oblast (`19`);
     /// - `query=<text>` types into the picker's search, which the window `airalerts-picker` draws as its popover does;
     /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches;
-    /// - `zoom=<1-6>` zooms the tab's map, as a pinch at the middle of the person's oblast would (the map's middle
-    ///   without one); `zoom=1` is the whole map;
     /// - `press=turnOn|restart` presses the Notifications row in the settings.
     /// The state section `airalerts` has the freshness, the area's status, whether siren.pp.ua is silent and whether
     /// anything shows the alerts; the requests are in the system events log. The windows `airalerts` (the tab)
@@ -44,17 +42,11 @@
           restart: { store.send(.restartTapped) }
         )
         if pressedRow { return }
-        let actions = ["area", "query", "notch", "notify", "cities", "zoom"]
+        let actions = ["area", "query", "notch", "notify", "cities"]
         guard arguments.keys.contains(where: actions.contains),
               arguments.keys.allSatisfy((actions + ["id"]).contains)
         else {
-          throw QAError("airalerts takes area id=, query=<text>, notch=on|off, notify=on|off, cities=on|off, zoom=<1-6>, press=turnOn|restart")
-        }
-        let zoom = try arguments["zoom"].map { text in
-          guard let scale = Double(text), (1...Double(MapZoom.maxScale)).contains(scale) else {
-            throw QAError("zoom takes a scale from 1 to 6")
-          }
-          return CGFloat(scale)
+          throw QAError("airalerts takes area id=, query=<text>, notch=on|off, notify=on|off, cities=on|off, press=turnOn|restart")
         }
         // Every argument is checked before any applies, so a refused command changes nothing.
         let area: RegionID? = arguments["area"] == nil ? nil : arguments["id"] ?? ""
@@ -67,7 +59,6 @@
         if let notch { store.send(.notchSwitched(notch)) }
         if let notify { store.send(.notificationsSwitched(notify)) }
         if let cities { store.send(.cityNamesSwitched(cities)) }
-        if let zoom { QAMapZoom.shared.scale = zoom }
       }
     }
 
@@ -110,13 +101,5 @@
         isShown = state.isShown
       }
     }
-  }
-
-  /// QA's way to the tab map's zoom, which is the view's own: `airalerts zoom=` sets the scale, and every tab map on
-  /// screen or drawn for a snapshot takes it.
-  @MainActor @Observable
-  final class QAMapZoom {
-    static let shared = QAMapZoom()
-    var scale: CGFloat?
   }
 #endif

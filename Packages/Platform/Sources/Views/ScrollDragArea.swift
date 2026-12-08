@@ -37,20 +37,11 @@ public enum ScrollDragEvent: Equatable, Sendable {
 /// SwiftUI on macOS 14 has no scroll events outside a scroll view.
 public struct ScrollDragArea: NSViewRepresentable {
   private let help: String?
-  private let onMagnify: (@MainActor (CGFloat, CGPoint) -> Void)?
   private let onEvent: @MainActor (ScrollDragEvent) -> Void
 
   /// `help` shows as a tooltip: SwiftUI's `help` on the views under the area never shows through it.
-  /// `onMagnify` takes a trackpad pinch, each step as a factor and where the fingers are: in the notch's panel AppKit
-  /// gives a pinch over the area to no view, so neither SwiftUI's pinch nor the area would hear it. Without it, a pinch
-  /// goes on as AppKit sends it.
-  public init(
-    help: String? = nil,
-    onMagnify: (@MainActor (CGFloat, CGPoint) -> Void)? = nil,
-    onEvent: @escaping @MainActor (ScrollDragEvent) -> Void
-  ) {
+  public init(help: String? = nil, onEvent: @escaping @MainActor (ScrollDragEvent) -> Void) {
     self.help = help
-    self.onMagnify = onMagnify
     self.onEvent = onEvent
   }
 
@@ -62,7 +53,6 @@ public struct ScrollDragArea: NSViewRepresentable {
 
   public func updateNSView(_ view: ScrollDragView, context: Context) {
     view.onEvent = onEvent
-    view.onMagnify = onMagnify
     // Set again, even to the same text, the tooltip would start over at every change of the control.
     if view.toolTip != help { view.toolTip = help }
   }
@@ -70,12 +60,6 @@ public struct ScrollDragArea: NSViewRepresentable {
 
 public final class ScrollDragView: NSView {
   var onEvent: @MainActor (ScrollDragEvent) -> Void = { _ in }
-  /// Each step of a pinch, as a factor, and where the fingers are; nil lets a pinch go on.
-  var onMagnify: (@MainActor (CGFloat, CGPoint) -> Void)? {
-    didSet { watchPinches() }
-  }
-  /// The app's events, watched for pinches over this view while it zooms and is in a window.
-  private var pinchWatch: Any?
 
   private var isPressed = false {
     didSet {
@@ -106,40 +90,6 @@ public final class ScrollDragView: NSView {
       beginsGesture: event.phase.contains(.began) || event.phase.contains(.mayBegin),
       isMomentum: !event.momentumPhase.isEmpty
     )))
-  }
-
-  override public func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    watchPinches()
-  }
-
-  /// In the notch's panel AppKit hands a pinch over this view to no view: the app gets it, for this window and with this
-  /// view under the fingers, but no `magnify(with:)` hears of it, the panel key or not. So the view takes its pinches
-  /// from the app's events.
-  private func watchPinches() {
-    let watches = window != nil && onMagnify != nil
-    if watches, pinchWatch == nil {
-      pinchWatch = NSEvent.addLocalMonitorForEvents(matching: .magnify) { [weak self] event in
-        let taken = MainActor.assumeIsolated {
-          self?.takesPinch(event, in: event.window, at: event.locationInWindow) ?? false
-        }
-        return taken ? nil : event
-      }
-    } else if !watches, let pinchWatch {
-      NSEvent.removeMonitor(pinchWatch)
-      self.pinchWatch = nil
-    }
-  }
-
-  /// Takes a step of a pinch for `eventWindow` at `location`, in that window's coordinates, when this view is under the
-  /// fingers there and zooms; false leaves the pinch to AppKit. A step's `magnification` is its change of scale: 0.25
-  /// makes what's under the fingers a quarter larger.
-  func takesPinch(_ event: NSEvent, in eventWindow: NSWindow?, at location: CGPoint) -> Bool {
-    guard let onMagnify, let window, eventWindow === window, window.contentView?.hitTest(location) === self else {
-      return false
-    }
-    onMagnify(1 + event.magnification, convert(location, from: nil))
-    return true
   }
 
   override public func mouseDown(with event: NSEvent) {

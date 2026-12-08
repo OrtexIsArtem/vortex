@@ -457,17 +457,6 @@
         }
       }
     },
-    "Reset zoom" : {
-      "comment" : "The button in the corner of the zoomed Air Alerts map, and its tooltip: back to the whole map.",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скинути масштаб"
-          }
-        }
-      }
-    },
     "Shows an alert over your area next to the notch, and how long it has run." : {
       "localizations" : {
         "uk" : {
