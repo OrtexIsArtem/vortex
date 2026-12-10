@@ -114,21 +114,25 @@ struct RegionTree: Equatable, Sendable {
   }
 
   /// The places whose Ukrainian or English name holds `query`, in any case and with any apostrophe («камʼянське» and
-  /// "kamianske" both find «Кам’янське»): first those where it starts a word, as «Київ» in «м. Київ», then those where
-  /// it is inside one, each in the picker's order.
+  /// "kamianske" both find «Кам’янське»): first those where it starts a word, as «Київ» in «м. Київ»; then those where
+  /// it starts one less the vowels it ends in, as a city's name starts its oblast's and raion's, «Полтавська» for
+  /// «полтава» and "Poltavska" for "poltava"; then those where it is inside a word; each in the picker's order.
   func places(matching query: String) -> [Region] {
     let query = Self.searchable(query.trimmingCharacters(in: .whitespaces))
     guard !query.isEmpty else { return places }
-    var startingAWord: [Region] = [], inside: [Region] = []
-    // Only the places whose names hold the query are read for a word it starts.
-    for (place, names) in zip(places, names) where names.contains(where: { $0.contains(query) }) {
+    let stem = Self.stem(of: query)
+    var startingAWord: [Region] = [], startingItsStem: [Region] = [], inside: [Region] = []
+    // Only the places whose names hold the query, or its stem, are read for a word it starts.
+    for (place, names) in zip(places, names) where names.contains(where: { $0.contains(stem ?? query) }) {
       if names.contains(where: { Self.word(in: $0, startsWith: query) }) {
         startingAWord.append(place)
-      } else {
+      } else if let stem, names.contains(where: { Self.word(in: $0, startsWith: stem) }) {
+        startingItsStem.append(place)
+      } else if names.contains(where: { $0.contains(query) }) {
         inside.append(place)
       }
     }
-    return startingAWord + inside
+    return startingAWord + startingItsStem + inside
   }
 
   /// Kharkiv and Zaporizhzhia, which the tree keeps at the top, by the raion each lies in: MapTools' CITIES, which the
@@ -142,6 +146,17 @@ struct RegionTree: Equatable, Sendable {
   private static func searchable(_ text: String) -> String {
     String(text.lowercased().map { $0 == "\u{2019}" || $0 == "\u{02BC}" ? "'" : $0 })
   }
+
+  /// The query less the vowels it ends in, «полтав» for «полтава», "vinnyts" for "vinnytsia", while its last word keeps
+  /// three letters; nil when it ends in no vowel, or for a short word, as «ки» in «м. ки».
+  private static func stem(of query: String) -> String? {
+    let stem = query.dropLast(query.reversed().prefix(while: vowels.contains).count)
+    guard stem.count < query.count, stem.reversed().prefix(while: \.isLetter).count >= 3 else { return nil }
+    return String(stem)
+  }
+
+  /// Ukrainian and Latin vowels, and «й», with which «-ий» ends as "-yi" does.
+  private static let vowels = Set("аеєиіїоуюяйaeiouy")
 
   /// Whether `query` starts a word of `name`, searchable both: a word starts after anything but a letter or an
   /// apostrophe, so «янська» starts none in «кам'янська».

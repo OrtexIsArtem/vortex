@@ -5,8 +5,10 @@ import VortexCore
 /// The search for the person's place, an oblast, a raion or a hromada, by its Ukrainian or English name, each with the
 /// places above it under it, Kharkiv and Zaporizhzhia with the raion and oblast they lie in. The search starts empty each
 /// time it opens, and finds a name in any case and with any of ʼ ' ’, as `RegionTree.places(matching:)` tells: first the
-/// places where it starts a word, then those it is inside, each oblasts, then raions, then hromadas, in Ukrainian order.
-/// English names are the source's, or else the official 2010 transliteration.
+/// places where it starts a word, then those where it does less the vowels it ends in, so a city's name finds the
+/// oblast and the raion named after it, "poltava" «Полтавська область», then those it is inside, each oblasts, then
+/// raions, then hromadas, in Ukrainian order. English names are the source's, or else the official 2010
+/// transliteration.
 struct PlacePicker: View {
   let store: StoreOf<AirAlertsFeature>
   /// Once a place is chosen, so the popover closes.
