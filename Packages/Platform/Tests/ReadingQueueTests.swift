@@ -128,7 +128,10 @@ struct ReadingQueueTests {
     #expect(order.value == ["holding", "interactive", "background"])
   }
 
-  /// A reading keeps nothing after its turn, as the picture it read, which may be a whole screen.
+  /// A reading keeps nothing after its turn, as the picture it read, which may be a whole screen: none of it is left by
+  /// the time its caller has the result. The operation that ran it may still be around then, even once the queue holds
+  /// nothing (`count` 0): Foundation lets go of it on the thread that ran it, which a busy Mac can hold up for a quarter
+  /// of a second.
   @Test
   func aReadingKeepsNothingAfterItsTurn() async throws {
     final class Picture: Sendable {}
@@ -139,7 +142,6 @@ struct ReadingQueueTests {
       kept = picture
       _ = try await queue.run(.background) { _ in withExtendedLifetime(picture) { 1 } }
     }
-    try await waitUntil(queue, holds: 0)
     #expect(kept == nil)
   }
 

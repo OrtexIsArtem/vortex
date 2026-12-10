@@ -92,6 +92,7 @@ enum Urgency: Sendable {
 /// before any waiting in the background, and runs at a higher quality of service. A reading waiting for its turn holds
 /// no thread; one whose task is cancelled ends at once with `CancellationError` and frees its turn (`VisionRead`): given
 /// up while its work runs, it lends the turn to the next reading until that work, which stops when it next looks, ends.
+/// Its work, with the picture it reads, goes once it has run or the reading is given up before it (`PendingReading`).
 final class ReadingQueue: Sendable {
   private let queue: OperationQueue
   private let width: Int
@@ -118,24 +119,20 @@ final class ReadingQueue: Sendable {
     let read = VisionRead()
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
-        let ending = Ending(continuation)
+        let pending = PendingReading(work, continuation)
         let operation = BlockOperation { [self] in
           read.beginWork()
-          ending.resume(with: Swift.Result {
-            try read.check()
-            return try work(read)
-          })
+          pending.run(by: read)
           read.endWork { lend(-1) }
         }
         operation.queuePriority = urgency == .interactive ? .veryHigh : .normal
         operation.qualityOfService = urgency == .interactive ? .userInitiated : .utility
         // Given up: the work, if it runs, stops when it next looks, its turn going to the next reading meanwhile, and the
-        // task goes on at once. The operation holds the reading, so the reading holds it weakly, and neither outlives its
-        // turn with the picture it reads.
+        // task goes on at once. The operation holds the reading, so the reading holds it weakly.
         read.whenGivenUp { [weak operation, weak self] in
           operation?.cancel()
           read.lendTurn { self?.lend(1) }
-          ending.resume(with: .failure(CancellationError()))
+          pending.end(with: .failure(CancellationError()))
         }
         queue.addOperation(operation)
       }
@@ -153,18 +150,45 @@ final class ReadingQueue: Sendable {
   }
 }
 
-/// A continuation resumed once, by whichever comes first: the reading's end, or its giving up.
-private final class Ending<Result: Sendable>: @unchecked Sendable {
+/// A reading not over yet: its work, run once unless the reading is given up first, and its caller, who hears once, of
+/// whichever comes first: the work's end, or its giving up. The work goes as either comes, with the picture it reads,
+/// before the caller hears. The operation that runs the work can't hold it: Foundation lets go of an operation after
+/// its turn, on the thread that ran it, which a busy Mac can hold up for a quarter of a second.
+private final class PendingReading<Result: Sendable>: @unchecked Sendable {
   private let lock = NSLock()
+  private var work: (@Sendable (VisionRead) throws -> Result)?
   private var continuation: CheckedContinuation<Result, Error>?
 
-  init(_ continuation: CheckedContinuation<Result, Error>) {
+  init(_ work: @escaping @Sendable (VisionRead) throws -> Result, _ continuation: CheckedContinuation<Result, Error>) {
+    self.work = work
     self.continuation = continuation
   }
 
-  func resume(with result: Swift.Result<Result, Error>) {
+  /// Runs the work, unless the reading was given up, and tells the caller what came of it.
+  func run(by read: VisionRead) {
+    end(with: result(by: read))
+  }
+
+  /// What the work made, the work let go of by the time this returns.
+  private func result(by read: VisionRead) -> Swift.Result<Result, Error> {
+    let work = lock.withLock {
+      defer { self.work = nil }
+      return self.work
+    }
+    return Swift.Result {
+      try read.check()
+      guard let work else { throw CancellationError() }
+      return try work(read)
+    }
+  }
+
+  /// Tells the caller, the first time only, and lets go of the work if it hasn't run.
+  func end(with result: Swift.Result<Result, Error>) {
     let continuation = lock.withLock {
-      defer { self.continuation = nil }
+      defer {
+        self.work = nil
+        self.continuation = nil
+      }
       return self.continuation
     }
     continuation?.resume(with: result)
