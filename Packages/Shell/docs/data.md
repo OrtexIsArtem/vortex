@@ -13,6 +13,7 @@
 | Permissions Vortex asked macOS for (notifications, Accessibility, Screen Recording) | ~/Library/Application Support/Vortex/permissions.json, kept by Platform's PermissionsClient | Forever |
 
 - Missing, unknown or unreadable keys in settings.json fall back to their defaults; delays are clamped to 0–2 s.
+- Settings are written 0.4 s after the last change and when the app quits; adding, removing, Try Again and Erase Data write them at once.
 - A feature's settings, `<id>.json`, go through swift-sharing's `.fileStorage`: a change made within a second of the file's last write is held until that second is up, and nothing writes it as the app quits.
 - So a quit within 1.25 s of a write to a feature's `<id>.json` waits until then (`SettingsWrites`): another app's quit (System Settings, logout, a newer Vortex) is answered then; Vortex's own (Quit, Restart, ⌘Q) is cancelled and asked for again then.
 - A fresh install is one with none of settings.json, onboarding.json and vortex.sqlite; launch.json doesn't count. The launch that first settles the added features writes settings.json at once, so a quit before any other save can't make it look like an update.

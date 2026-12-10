@@ -39,6 +39,7 @@
       QA.register(command: "utility") { arguments in try pressUtility(arguments, store: store) }
       QA.register(command: "utilities") { arguments in try utilities(arguments, store: store) }
       QA.registerState(section: "utilities") { UtilitiesState(store.state) }
+      QA.register(command: "sidebar") { arguments in try sidebar(arguments, store: store) }
       QA.register(command: "launch") { arguments in
         guard let word = arguments["set"] else { throw QAError("launch takes set=normal|safe|stop:<feature id>") }
         try LaunchQA.setNextVerdict(word)
@@ -157,6 +158,15 @@
       } else {
         throw QAError("utilities takes open, close or press id=<action id>")
       }
+    }
+
+    /// `sidebar arrow`: the arrow at the sidebar's top, in the open window while it shows: two columns of icons, or one.
+    static func sidebar(_ arguments: [String: String], store: StoreOf<ShellFeature>) throws {
+      guard arguments.keys.sorted() == ["arrow"] else { throw QAError("sidebar takes arrow") }
+      guard store.isOpen else { throw QAError("the arrow is in the open window") }
+      guard store.showsSidebarArrow else { throw QAError("the feature icons fit one column: no arrow shows") }
+      guard store.focusedFeature == nil else { throw QAError("a tab has the focus: the sidebar waits") }
+      store.send(.sidebarArrowTapped)
     }
 
     /// The utilities dock in the state dump.
@@ -384,6 +394,10 @@
       var settingsFeature: FeatureID?
       /// Enabled features, in sidebar order.
       var sidebar: [FeatureID]
+      /// The sidebar's columns, which the window is wider by at its left past the first.
+      var sidebarColumns: Int
+      /// The arrow at the sidebar's top shows: the feature icons don't fit one column.
+      var sidebarArrow: Bool
       /// The running features' utility actions, in sidebar order: "<id> <window need>[ <shortcut>]".
       var utilityActions: [String]
       var fileFeature: FeatureID?
@@ -420,6 +434,8 @@
         settingsSection = "\(state.settingsSection)"
         settingsFeature = state.settingsPage?.id
         sidebar = state.sidebarFeatures.map(\.id)
+        sidebarColumns = state.sidebarColumns
+        sidebarArrow = state.showsSidebarArrow
         utilityActions = state.utilityActions.map { action in
           "\(action.id) \(action.window)" + (action.shortcut.map { " \($0)" } ?? "")
         }
@@ -443,7 +459,8 @@
       }
 
       private enum CodingKeys: String, CodingKey {
-        case isOpen, openReason, selectedTab, settingsSection, settingsFeature, sidebar, utilityActions, fileFeature, cover
+        case isOpen, openReason, selectedTab, settingsSection, settingsFeature, sidebar, sidebarColumns, sidebarArrow
+        case utilityActions, fileFeature, cover
         case screens, notchWidth, windowSize, everyScreenHasNotch, menuBarIcon, ears, hoveredEar, pointerInWindow
         case attachedWindows, heldOpen, launchAtLogin, language, needsRestartForLanguage, settings
       }
@@ -457,6 +474,8 @@
         try container.encode(settingsSection, forKey: .settingsSection)
         try container.encode(settingsFeature, forKey: .settingsFeature)
         try container.encode(sidebar, forKey: .sidebar)
+        try container.encode(sidebarColumns, forKey: .sidebarColumns)
+        try container.encode(sidebarArrow, forKey: .sidebarArrow)
         try container.encode(utilityActions, forKey: .utilityActions)
         try container.encode(fileFeature, forKey: .fileFeature)
         try container.encode(cover, forKey: .cover)

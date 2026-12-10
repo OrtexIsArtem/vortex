@@ -12,6 +12,8 @@ final class WindowPresentationModel {
   var isExpanded = false
   /// The size the content is laid out at.
   var size: WindowSize = .regular
+  /// The sidebar's columns (`SidebarLayout`): the second widens the content at its left.
+  var sidebarColumns = 1
   /// The width the window is drawn at, its shoulders not counted. It follows `size` with an animation, while the
   /// content already has its new size.
   var shownWidth: CGFloat = WindowSize.regular.size.width
@@ -19,8 +21,15 @@ final class WindowPresentationModel {
 
   nonisolated init() {}
 
-  /// `size` in points on the notch the window grows out of, wider on a wide one; without a notch, the plain size.
-  var contentSize: CGSize { size.size(notchWidth: notch?.width) }
+  /// What the sidebar's second column adds to the window at its left.
+  var sidebarExtra: CGFloat { SidebarLayout.extraWidth(columns: sidebarColumns) }
+
+  /// `size` in points on the notch the window grows out of, wider on a wide one; without a notch, the plain size. Wider
+  /// still by the sidebar's second column.
+  var contentSize: CGSize {
+    let size = size.size(notchWidth: notch?.width)
+    return CGSize(width: size.width + sidebarExtra, height: size.height)
+  }
 }
 
 /// The window around the shell's content: morphs out of the notch, or drops under the menu bar icon.
@@ -42,6 +51,7 @@ struct WindowChromeView: View {
     content
       .frame(width: size.width, height: size.height, alignment: .topLeading)
       .environment(\.notchCutout, notch)
+      .environment(\.sidebarColumns, model.sidebarColumns)
       .environment(\.isWindowOpen, isExpanded)
       .opacity(isExpanded ? 1 : 0)
       .animation(isExpanded ? .easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.1) : .easeIn(duration: 0.1), value: isExpanded)

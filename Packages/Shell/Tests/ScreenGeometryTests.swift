@@ -100,6 +100,32 @@ struct ScreenGeometryTests {
     #expect(wide.minX >= visible.minX + 8 && wide.maxX == visible.maxX - 8)
   }
 
+  /// The sidebar's second column widens the window at its left by as much, at every size: the tab keeps its size and its
+  /// place on screen, and sees the notch where it was.
+  @Test
+  func theSidebarsSecondColumnWidensTheWindowAtItsLeft() {
+    let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)
+    let extra = SidebarLayout.extraWidth(columns: 2)
+    func frame(_ size: WindowSize, _ extra: CGFloat) -> CGRect {
+      ScreenGeometry.notchWindowFrame(
+        notch: notch, screenFrame: screen, visibleFrame: screen, size: size, sidebarExtra: extra, shoulder: 10
+      )
+    }
+    for size in [WindowSize.regular, .large, .dock] {
+      #expect(frame(size, extra).minX == frame(size, 0).minX - extra, "\(size)")
+      #expect(frame(size, extra).maxX == frame(size, 0).maxX && frame(size, extra).height == 440, "\(size)")
+    }
+    let cutout = ScreenGeometry.notchCutout(notch: notch, windowFrame: frame(.regular, extra), shoulder: 10)
+    #expect(cutout.minX == ScreenGeometry.notchCutout(notch: notch, windowFrame: frame(.regular, 0), shoulder: 10).minX + extra)
+
+    let visible = CGRect(x: 0, y: 0, width: 1512, height: 957)
+    for icon in [CGRect(x: 700, y: 957, width: 22, height: 25), CGRect(x: 1490, y: 957, width: 22, height: 25)] {
+      let one = ScreenGeometry.menuBarWindowFrame(anchor: icon, visibleFrame: visible, size: .regular)
+      let two = ScreenGeometry.menuBarWindowFrame(anchor: icon, visibleFrame: visible, size: .regular, sidebarExtra: extra)
+      #expect(two.minX == one.minX - extra && two.maxX == one.maxX && two.maxY == one.maxY)
+    }
+  }
+
   @Test
   func earsWidenTheNotchOnBothSides() {
     let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)

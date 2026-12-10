@@ -210,6 +210,16 @@ struct ShellFeature {
       runningFeatures.filter(\.hasTab)
     }
 
+    /// The arrow at the sidebar's top shows while its feature icons don't fit one column.
+    var showsSidebarArrow: Bool {
+      SidebarLayout.showsArrow(icons: sidebarFeatures.count)
+    }
+
+    /// The sidebar's columns: two only while the arrow shows and the user chose two. The window is wider by the second.
+    var sidebarColumns: Int {
+      SidebarLayout.columns(icons: sidebarFeatures.count, twoChosen: settings.twoColumnSidebar)
+    }
+
     /// Settings › Features: the running features with something to set, in sidebar order. That is every one: a feature
     /// with a tab has its tab's shortcut, and a utility the shortcuts of its utility actions, which its page shows before
     /// the module's own settings (`makeSettings()`).
@@ -617,6 +627,8 @@ struct ShellFeature {
     /// The keys of the dock's actions' shortcuts, by action id, for its tooltips.
     case dockKeysLoaded([String: String])
     case featureDropped(FeatureID, onto: FeatureID)
+    /// The arrow at the sidebar's top: two columns of icons, or one again.
+    case sidebarArrowTapped
     case settingsShown
     case launchAtLoginChanged(Bool)
     case launchAtLoginStatusLoaded(LaunchAtLoginStatus)
@@ -768,11 +780,13 @@ struct ShellFeature {
             .run { [
               isVisible = state.isMenuBarIconVisible,
               acceptsFiles = state.fileFeature != nil,
-              hidden = state.hiddenIndicatorOwners
+              hidden = state.hiddenIndicatorOwners,
+              columns = state.sidebarColumns
             ] send in
               await window.setMenuBarIconVisible(isVisible)
               await window.setAcceptsFiles(acceptsFiles)
               await window.setHiddenIndicatorOwners(hidden)
+              await window.setSidebarColumns(columns)
               for await event in await window.events() {
                 await send(.window(event))
               }
@@ -984,6 +998,12 @@ struct ShellFeature {
           guard let from = ids.firstIndex(of: dragged), let to = ids.firstIndex(of: target), from != to else { return .none }
           ids.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
           state.settings.featureOrder = ids
+          return .none
+
+        case .sidebarArrowTapped:
+          // The arrow shows only while the icons don't fit one column.
+          guard state.showsSidebarArrow else { return .none }
+          state.settings.twoColumnSidebar.toggle()
           return .none
 
 
@@ -1259,6 +1279,11 @@ struct ShellFeature {
         // Only while it stays open: a window that opens takes the size of its tab as it shows.
         guard old != nil, let new else { return .none }
         return .run { _ in await window.setSize(new) }
+      }
+    }
+    .onChange(of: \.sidebarColumns) { _, columns in
+      Reduce { _, _ in
+        .run { _ in await window.setSidebarColumns(columns) }
       }
     }
     .onChange(of: \.isMenuBarIconVisible) { _, isVisible in

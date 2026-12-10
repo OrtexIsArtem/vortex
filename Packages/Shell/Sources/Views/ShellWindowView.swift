@@ -7,6 +7,7 @@ import VortexCore
 struct ShellWindowView: View {
   let store: StoreOf<ShellFeature>
   @Environment(\.notchCutout) private var notchCutout
+  @Environment(\.sidebarColumns) private var sidebarColumns
 
   var body: some View {
     let cover = store.windowCover.flatMap { FeatureViews.shared.windowCover($0.feature) }
@@ -22,7 +23,7 @@ struct ShellWindowView: View {
           .animation(.easeOut(duration: 0.2), value: isSidebarWaiting)
         TabContent(store: store)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .environment(\.notchCutout, notchCutout?.offsetBy(dx: -VortexMetrics.sidebarWidth, dy: 0))
+          .environment(\.notchCutout, notchCutout?.offsetBy(dx: -SidebarLayout.width(columns: sidebarColumns), dy: 0))
       }
       // Under a utility's cover the tabs stay mounted, out of sight and reach.
       .opacity(isCovered ? 0 : 1)
@@ -134,14 +135,21 @@ private struct TabContent: View {
 }
 
 /// Feature icons in the user's order, then the catalog and settings, kept at the bottom. Icons are reordered by
-/// dragging one onto another, and scroll when there are more than fit.
+/// dragging one onto another, and scroll when there are more than fit. While they don't fit one column, the arrow at the
+/// top switches to two (`SidebarLayout`): the icons go left to right, then down, and the catalog and Settings sit side
+/// by side.
 private struct SidebarView: View {
   let store: StoreOf<ShellFeature>
+  /// As the window has them, which grows by the second column at its left.
+  @Environment(\.sidebarColumns) private var columns
 
   var body: some View {
-    VStack(spacing: 2) {
+    let spacing = SidebarLayout.spacing
+    let grid = Array(repeating: GridItem(.fixed(VortexMetrics.hitTarget), spacing: spacing), count: columns)
+    let bottom = columns > 1 ? AnyLayout(HStackLayout(spacing: spacing)) : AnyLayout(VStackLayout(spacing: spacing))
+    VStack(spacing: spacing) {
       ScrollView(.vertical, showsIndicators: false) {
-        VStack(spacing: 2) {
+        LazyVGrid(columns: grid, spacing: spacing) {
           ForEach(store.sidebarFeatures) { feature in
             SidebarButton(
               symbol: feature.symbol,
@@ -173,28 +181,61 @@ private struct SidebarView: View {
         }
       }
       .scrollBounceBehavior(.basedOnSize)
-      SidebarButton(
-        symbol: "puzzlepiece.extension",
-        title: Text("Features", bundle: .module),
-        isSelected: store.selectedTab.isCatalog,
-        // A feature is new, stopped after a crash, or waits in safe mode.
-        hasDot: store.catalogDot
-      ) {
-        store.send(.tabSelected(.catalog))
-      }
-      SidebarButton(
-        symbol: "gearshape",
-        title: Text("Settings", bundle: .module),
-        isSelected: store.selectedTab == .settings
-      ) {
-        store.send(.tabSelected(.settings))
+      bottom {
+        SidebarButton(
+          symbol: "puzzlepiece.extension",
+          title: Text("Features", bundle: .module),
+          isSelected: store.selectedTab.isCatalog,
+          // A feature is new, stopped after a crash, or waits in safe mode.
+          hasDot: store.catalogDot
+        ) {
+          store.send(.tabSelected(.catalog))
+        }
+        SidebarButton(
+          symbol: "gearshape",
+          title: Text("Settings", bundle: .module),
+          isSelected: store.selectedTab == .settings
+        ) {
+          store.send(.tabSelected(.settings))
+        }
       }
     }
     .padding(.top, VortexMetrics.headerHeight)
-    .padding(.bottom, 16)
-    .frame(width: VortexMetrics.sidebarWidth)
+    .padding(.bottom, SidebarLayout.bottomMargin)
+    .frame(width: SidebarLayout.width(columns: columns))
+    // In the header's corner, over the column that stays, so it keeps its place under the pointer as the window grows
+    // or shrinks at its left.
+    .overlay(alignment: .topTrailing) {
+      if store.showsSidebarArrow {
+        SidebarArrow(columns: columns) { store.send(.sidebarArrowTapped) }
+          .frame(width: VortexMetrics.sidebarWidth, height: VortexMetrics.headerHeight)
+      }
+    }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text("Sections", bundle: .module))
+  }
+}
+
+/// The arrow at the sidebar's top while its icons don't fit one column: two columns, or one again. It points where the
+/// sidebar's edge goes, left as the second column comes and right as it goes. Small, in a 44 pt target.
+private struct SidebarArrow: View {
+  let columns: Int
+  let action: () -> Void
+  @State private var isHovered = false
+
+  var body: some View {
+    let isTwo = columns > 1
+    Button(action: action) {
+      Image(systemName: isTwo ? "chevron.right" : "chevron.left")
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(isHovered ? VortexColor.secondaryText : VortexColor.tertiaryText)
+        .frame(width: VortexMetrics.hitTarget, height: VortexMetrics.hitTarget)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { isHovered = $0 }
+    .help(isTwo ? Text("Show the icons in one column", bundle: .module) : Text("Show the icons in two columns", bundle: .module))
+    .accessibilityLabel(isTwo ? Text("One column", bundle: .module) : Text("Two columns", bundle: .module))
   }
 }
 

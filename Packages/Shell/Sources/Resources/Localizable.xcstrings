@@ -826,6 +826,17 @@
         }
       }
     },
+    "One column" : {
+      "comment" : "Accessibility label of the arrow at the sidebar's top, which shows the icons in one column",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Один стовпець"
+          }
+        }
+      }
+    },
     "Only when Vortex opened as the pointer passed the notch." : {
       "localizations" : {
         "uk" : {
@@ -1203,6 +1214,28 @@
         }
       }
     },
+    "Show the icons in one column" : {
+      "comment" : "Tooltip of the arrow at the sidebar's top",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показати значки в один стовпець"
+          }
+        }
+      }
+    },
+    "Show the icons in two columns" : {
+      "comment" : "Tooltip of the arrow at the sidebar's top",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показати значки в два стовпці"
+          }
+        }
+      }
+    },
     "Skip" : {
       "localizations" : {
         "uk" : {
@@ -1397,6 +1430,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Увімкнути"
+          }
+        }
+      }
+    },
+    "Two columns" : {
+      "comment" : "Accessibility label of the arrow at the sidebar's top, which shows the icons in two columns",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Два стовпці"
           }
         }
       }

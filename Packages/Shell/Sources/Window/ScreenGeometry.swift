@@ -19,35 +19,41 @@ enum ScreenGeometry {
 
   /// The window hanging from the notch, its top edge at the top of the screen, wide enough for the concave shoulders
   /// on both sides, at its size for this notch's width (wider on a wide notch). The regular window is centered on the
-  /// notch; the large one keeps its left edge and grows right, moving left only as far as the visible area needs.
+  /// notch; the large one keeps its left edge and grows right, moving left only as far as the visible area needs. The
+  /// sidebar's second column (`sidebarExtra`) widens either at its left.
   static func notchWindowFrame(
     notch: CGRect,
     screenFrame: CGRect,
     visibleFrame: CGRect,
     size: WindowSize,
+    sidebarExtra: CGFloat = 0,
     shoulder: CGFloat
   ) -> CGRect {
-    let regularX = notch.midX - (WindowSize.regular.size(notchWidth: notch.width).width + shoulder * 2) / 2
+    let regularX = notch.midX - (WindowSize.regular.size(notchWidth: notch.width).width + shoulder * 2) / 2 - sidebarExtra
     let content = size.size(notchWidth: notch.width)
-    let width = content.width + shoulder * 2
+    let width = content.width + sidebarExtra + shoulder * 2
     let x = size == .regular ? regularX : max(min(regularX, visibleFrame.maxX - width), visibleFrame.minX)
     return CGRect(x: x, y: screenFrame.maxY - content.height, width: width, height: content.height)
   }
 
   /// The window under the menu bar icon on screens without a notch, kept inside the visible area: the regular window
-  /// is centered under the icon, the large one keeps its left edge and grows right as far as there is room.
+  /// is centered under the icon, the large one keeps its left edge and grows right as far as there is room. The
+  /// sidebar's second column (`sidebarExtra`) widens either at its left.
   static func menuBarWindowFrame(
     anchor: CGRect,
     visibleFrame: CGRect,
     size: WindowSize,
+    sidebarExtra: CGFloat = 0,
     gap: CGFloat = 6,
     margin: CGFloat = 8
   ) -> CGRect {
     let regular = WindowSize.regular.size.width
     let regularX = min(max(anchor.midX - regular / 2, visibleFrame.minX + margin), visibleFrame.maxX - margin - regular)
+      - sidebarExtra
     let content = size.size
-    let x = max(min(regularX, visibleFrame.maxX - margin - content.width), visibleFrame.minX + margin)
-    return CGRect(x: x, y: visibleFrame.maxY - gap - content.height, width: content.width, height: content.height)
+    let width = content.width + sidebarExtra
+    let x = max(min(regularX, visibleFrame.maxX - margin - width), visibleFrame.minX + margin)
+    return CGRect(x: x, y: visibleFrame.maxY - gap - content.height, width: width, height: content.height)
   }
 
   /// Where the notch cuts into the window's content (the window without its shoulders), in the content's coordinates

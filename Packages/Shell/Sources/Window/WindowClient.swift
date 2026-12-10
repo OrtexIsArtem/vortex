@@ -10,6 +10,9 @@ struct WindowClient: Sendable {
   var dismiss: @Sendable () async -> Void
   /// Grows or shrinks the window, keeping its left edge; a closed window takes the size at its next open.
   var setSize: @Sendable (_ size: WindowSize) async -> Void
+  /// Widens or narrows the window at its left by the sidebar's second column (`SidebarLayout`), keeping the tab where it
+  /// is; a closed window takes it at its next open.
+  var setSidebarColumns: @Sendable (_ columns: Int) async -> Void
   var setMenuBarIconVisible: @Sendable (_ isVisible: Bool) async -> Void
   /// Whether files may be dropped on the menu bar icon: only while some feature takes them.
   var setAcceptsFiles: @Sendable (_ acceptsFiles: Bool) async -> Void
@@ -25,6 +28,7 @@ extension WindowClient: DependencyKey {
     present: { reason in await WindowController.shared.present(reason) },
     dismiss: { await WindowController.shared.dismiss() },
     setSize: { size in await WindowController.shared.setSize(size) },
+    setSidebarColumns: { columns in await WindowController.shared.setSidebarColumns(columns) },
     setMenuBarIconVisible: { isVisible in await WindowController.shared.setMenuBarIconVisible(isVisible) },
     setAcceptsFiles: { acceptsFiles in await WindowController.shared.setAcceptsFiles(acceptsFiles) },
     holdKeyboard: { isHeld in await WindowController.shared.holdKeyboard(isHeld) },

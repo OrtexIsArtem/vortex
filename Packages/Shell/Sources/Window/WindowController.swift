@@ -283,7 +283,7 @@ final class WindowController: NSObject {
   /// takes the size at its next open. Sizes are in points on the notch the window grows out of.
   func setSize(_ size: WindowSize) {
     guard size != presentation.size else { return }
-    let width = size.size(notchWidth: presentation.notch?.width).width
+    let width = size.size(notchWidth: presentation.notch?.width).width + presentation.sidebarExtra
     let grows = width > presentation.contentSize.width
     guard let panel = mainPanel, panel.isVisible else {
       withoutAnimation {
@@ -326,6 +326,29 @@ final class WindowController: NSObject {
         finish()
       }
     }
+    panel.contentView?.updateTrackingAreas()
+  }
+
+  /// Widens or narrows the open window at its left by the sidebar's second column (`SidebarLayout`), at once: the tab
+  /// keeps its size and its place on screen, and so does the sidebar's arrow, over the column that stays. A closed window
+  /// takes it at its next open.
+  func setSidebarColumns(_ columns: Int) {
+    guard columns != presentation.sidebarColumns else { return }
+    withoutAnimation { presentation.sidebarColumns = columns }
+    guard let panel = mainPanel, panel.isVisible else { return }
+    let placement: Placement
+    if isOffscreenQA {
+      placement = qaPlacement(for: presentation.notch == nil ? .hotkey : .click)
+    } else if let screen = shownScreen {
+      placement = self.placement(on: screen)
+    } else {
+      return
+    }
+    withoutAnimation {
+      presentation.notch = placement.notch
+      presentation.shownWidth = presentation.contentSize.width
+    }
+    panel.setFrame(placement.frame, display: true)
     panel.contentView?.updateTrackingAreas()
   }
 
@@ -449,6 +472,7 @@ final class WindowController: NSObject {
         screenFrame: screen.frame,
         visibleFrame: screen.visibleFrame,
         size: size,
+        sidebarExtra: presentation.sidebarExtra,
         shoulder: VortexMetrics.shoulder
       )
       return Placement(
@@ -460,7 +484,9 @@ final class WindowController: NSObject {
     let iconFrame = menuBarItem?.button?.window.flatMap { $0.screen == screen ? $0.frame : nil }
     let anchor = iconFrame ?? CGRect(x: screen.visibleFrame.maxX - 60, y: screen.visibleFrame.maxY, width: 1, height: 1)
     return Placement(
-      frame: ScreenGeometry.menuBarWindowFrame(anchor: anchor, visibleFrame: screen.visibleFrame, size: size),
+      frame: ScreenGeometry.menuBarWindowFrame(
+        anchor: anchor, visibleFrame: screen.visibleFrame, size: size, sidebarExtra: presentation.sidebarExtra
+      ),
       notch: nil,
       screen: screen
     )
@@ -476,15 +502,18 @@ final class WindowController: NSObject {
       case .hotkey, .menuBarIcon: screens.first
       }
       let size = size ?? presentation.size
+      let extra = presentation.sidebarExtra
       if screen == .notch {
         let notch = qaNotchSize
         let content = size.size(notchWidth: notch.width)
-        let frame = CGRect(x: 0, y: 0, width: content.width + VortexMetrics.shoulder * 2, height: content.height)
-        // The notch stays in the middle of the regular window, which the large one keeps the left edge of.
-        let x = (WindowSize.regular.size(notchWidth: notch.width).width - notch.width) / 2
+        let frame = CGRect(x: 0, y: 0, width: content.width + extra + VortexMetrics.shoulder * 2, height: content.height)
+        // The notch stays in the middle of the regular window, which the large one keeps the left edge of; the
+        // sidebar's second column is left of both.
+        let x = (WindowSize.regular.size(notchWidth: notch.width).width - notch.width) / 2 + extra
         return Placement(frame: QA.offscreen(frame), notch: CGRect(x: x, y: 0, width: notch.width, height: notch.height))
       }
-      return Placement(frame: QA.offscreen(CGRect(origin: .zero, size: size.size)), notch: nil)
+      let frame = CGRect(x: 0, y: 0, width: size.size.width + extra, height: size.size.height)
+      return Placement(frame: QA.offscreen(frame), notch: nil)
     #else
       return Placement(frame: .zero, notch: nil)
     #endif

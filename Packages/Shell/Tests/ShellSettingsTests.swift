@@ -40,6 +40,16 @@ struct ShellSettingsTests {
     #expect(try JSONDecoder().decode(ShellSettings.self, from: data) == settings)
   }
 
+  /// The sidebar's two columns are kept; settings written before the arrow have one.
+  @Test
+  func theSidebarsTwoColumnsAreKeptAndOlderSettingsHaveOne() throws {
+    #expect(try decode("{}").twoColumnSidebar == false)
+    var settings = ShellSettings()
+    settings.twoColumnSidebar = true
+    let data = try JSONEncoder().encode(settings)
+    #expect(try JSONDecoder().decode(ShellSettings.self, from: data).twoColumnSidebar)
+  }
+
   /// A launch that settles the added features writes them at once: otherwise a fresh install that quit uncleanly
   /// before its first save (onboarding.json is written at once) would come back as an update, with every feature added
   /// and running. A launch with nothing new to write writes nothing; one that stops a feature does.

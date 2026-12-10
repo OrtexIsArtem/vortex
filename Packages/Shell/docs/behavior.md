@@ -37,7 +37,8 @@
 - When the cover goes, however it ended, the window closes; a required permission that went meanwhile blocks Vortex then. A utility that stops (turned off, removed, paused) takes its cover with it, even one it left up.
 
 ## Sidebar, features and permissions
-- The sidebar shows running features with a tab in the user's order; the catalog and Settings stay at the bottom, and the feature icons scroll when there are more than fit.
+- The sidebar shows running features with a tab in the user's order; the catalog and Settings stay at the bottom, and the feature icons scroll when there are more than fit. While they don't fit one column (more than 6), the arrow at its top switches to two columns and back, saved (settings.md); with all of them fitting, one column and no arrow.
+- In two columns the icons go left to right, then down, and the catalog and Settings sit side by side; the window is wider by a column at its left, at every size, so the tab keeps its size and place. The arrow sits over the column that stays, so it keeps its place too, and points where the sidebar's edge goes: left for two, right for one.
 - A yellow dot on a feature's icon while a permission it needs reads `notGranted`: decoration with the tooltip "<Permission> is off"; a click on it, as on the icon, opens the tab. None before the first read, for ↻, for an optional need (`isOptional`), or on Home and Settings.
 - Dropping a feature's icon onto another moves it to that place; other drags are refused.
 - Which features run, and how they are added and removed: catalog.md. At launch only running features start; nothing of the others runs, not even a stop.
@@ -57,4 +58,3 @@
 - An indicator's alarm flashes the notch, one flash after another, until the pointer comes or moves over the notch or the window opens; with the window open already it flashes three times and counts as seen; with no notch on any display it waits for one.
 - "Open at login" shows what the system decided; when the system wants approval, the caption names General › Login Items & Extensions and "Open System Settings" opens it. Nothing registers it at launch: the onboarding's Basics applies the switch (onboarding.md).
 - Settings › General has Quit, so Vortex can be quit even with the menu bar icon hidden, and the version (the short one, as 0.1.2); "Check for Updates" opens https://github.com/OrtexIsArtem/vortex/releases/latest in the default browser, which goes online for it, not Vortex.
-- Settings are written 0.4 s after the last change and when the app quits; adding, removing, Try Again and Erase Data write them at once.

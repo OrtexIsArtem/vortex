@@ -16,6 +16,8 @@ struct ShellSettings: Codable, Equatable, Sendable {
   var pointerLeaveDelay: Double = 0.5
   var showMenuBarIcon = true
   var theme: AppTheme = .system
+  /// The user chose two columns of icons with the arrow at the sidebar's top; they show while the icons don't fit one.
+  var twoColumnSidebar = false
   /// Feature ids in the user's order. Features missing here follow in registry order.
   var featureOrder: [FeatureID] = []
   /// Read once, from a settings file written before the catalog, to fill `addedFeatures`; empty after that.
@@ -59,6 +61,7 @@ struct ShellSettings: Codable, Equatable, Sendable {
     pointerLeaveDelay = Self.clampedDelay(value(.pointerLeaveDelay, defaults.pointerLeaveDelay))
     showMenuBarIcon = value(.showMenuBarIcon, defaults.showMenuBarIcon)
     theme = value(.theme, defaults.theme)
+    twoColumnSidebar = value(.twoColumnSidebar, defaults.twoColumnSidebar)
     featureOrder = value(.featureOrder, defaults.featureOrder)
     disabledFeatures = value(.disabledFeatures, defaults.disabledFeatures)
     addedFeatures = value(.addedFeatures, defaults.addedFeatures)

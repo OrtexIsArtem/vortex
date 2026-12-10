@@ -57,6 +57,7 @@ struct ShellOnboardingTests {
       $0.windowClient.holdKeyboard = { _ in }
       $0.windowClient.setHiddenIndicatorOwners = { _ in }
       $0.windowClient.setSize = { _ in }
+      $0.windowClient.setSidebarColumns = { _ in }
       $0.hotkeyClient.presses = { _ in .finished }
       $0.launchGuard.beginTrial = { _ in }
       $0.settingsClient.save = { _ in }

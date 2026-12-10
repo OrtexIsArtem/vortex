@@ -66,6 +66,7 @@ struct ShellFeatureTests {
         windowLog.withValue { $0.append("present:\(reason)") }
       }
       $0.windowClient.setSize = { [windowLog] size in windowLog.withValue { $0.append("size:\(size)") } }
+      $0.windowClient.setSidebarColumns = { _ in }
       $0.windowClient.dismiss = { [dismissals] in dismissals.withValue { $0 += 1 } }
       $0.windowClient.setMenuBarIconVisible = { [menuBarIcon] isVisible in menuBarIcon.withValue { $0.append(isVisible) } }
       $0.settingsClient.save = { [saved] settings in saved.withValue { $0.append(settings) } }
@@ -799,6 +800,75 @@ struct ShellFeatureTests {
     settings.featureOrder = ["gone", "tasks"]
     let state = ShellFeature.State(settings: settings, features: [.timer, .shelf, .tasks])
     #expect(state.orderedFeatures.map(\.id) == ["tasks", "timer", "shelf"])
+  }
+
+  // MARK: - The sidebar's columns
+
+  /// Seven features with a tab, Home's among them: one more than a column of the sidebar holds.
+  static let sevenWithTabs: [FeatureDescriptor] = [
+    .home, .timer, .shelf, .tasks, .secrets,
+    FeatureDescriptor(id: "clipboard", title: "Clipboard", symbol: "doc.on.clipboard"),
+    FeatureDescriptor(id: "outages", title: "Outages", symbol: "bolt"),
+  ]
+
+  /// The window hears each change of the sidebar's columns, to grow or shrink by one at its left.
+  func recordColumns(_ store: TestStoreOf<ShellFeature>) -> LockIsolated<[Int]> {
+    let columns = LockIsolated<[Int]>([])
+    store.dependencies.windowClient.setSidebarColumns = { count in columns.withValue { $0.append(count) } }
+    return columns
+  }
+
+  /// While the feature icons don't fit one column, the arrow at the sidebar's top switches to two columns and back; the
+  /// choice is saved with the settings, and the window hears it.
+  @Test
+  func theSidebarArrowSwitchesToTwoColumnsAndBack() async {
+    let store = makeStore(features: Self.sevenWithTabs)
+    let columns = recordColumns(store)
+    #expect(store.state.showsSidebarArrow && store.state.sidebarColumns == 1)
+    await store.send(.sidebarArrowTapped) { $0.settings.twoColumnSidebar = true }
+    #expect(store.state.sidebarColumns == 2)
+    await clock.advance(by: .milliseconds(400))
+    #expect(saved.value.last?.twoColumnSidebar == true)
+    await store.send(.sidebarArrowTapped) { $0.settings.twoColumnSidebar = false }
+    #expect(store.state.sidebarColumns == 1)
+    await clock.advance(by: .milliseconds(400))
+    #expect(saved.value.last?.twoColumnSidebar == false)
+    await store.finish()
+    #expect(columns.value == [2, 1])
+  }
+
+  /// With every icon fitting one column there is no arrow and a press does nothing; a choice of two stays saved and
+  /// shows again once the icons don't fit.
+  @Test
+  func iconsThatFitOneColumnShowOneWithoutTheArrow() async {
+    let store = makeStore(features: Self.sevenWithTabs) { $0.twoColumnSidebar = true }
+    let columns = recordColumns(store)
+    #expect(store.state.sidebarColumns == 2)
+    await store.send(.featureRemoved("outages")) {
+      $0.settings.addedFeatures = ["home", "timer", "shelf", "tasks", "secrets", "clipboard"]
+      $0.removedForUndo = "outages"
+    }
+    #expect(!store.state.showsSidebarArrow && store.state.sidebarColumns == 1)
+    await store.send(.sidebarArrowTapped)
+    #expect(store.state.settings.twoColumnSidebar)
+    await store.send(.featureAdded("outages")) {
+      $0.settings.addedFeatures = ["home", "timer", "shelf", "tasks", "secrets", "clipboard", "outages"]
+      $0.settings.lastTab = "feature:outages"
+      $0.removedForUndo = nil
+    }
+    #expect(store.state.sidebarColumns == 2)
+    await clock.advance(by: .milliseconds(400))
+    await store.finish()
+    #expect(columns.value == [1, 2])
+  }
+
+  /// The window has the sidebar's columns from the launch on, before it first opens.
+  @Test
+  func theWindowHearsTheSidebarsColumnsAtLaunch() async {
+    let store = makeStore(features: Self.sevenWithTabs) { $0.twoColumnSidebar = true }
+    let columns = recordColumns(store)
+    await launch(store)
+    #expect(columns.value == [2])
   }
 
   // MARK: - Settings and system
