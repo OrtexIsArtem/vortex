@@ -53,9 +53,11 @@
       }
       var client = PermissionsClient.simulated(simulated)
       client.request = { permission in
-        simulated.request(permission)
+        let isUnanswered = simulated.request(permission)
         save()
         QALog.record("permissions", "request", ["permission": permission.rawValue])
+        // An unanswered notification prompt keeps the live request waiting, until its task is cancelled.
+        if isUnanswered { try? await Task<Never, Never>.never() }
       }
       client.openSettings = { permission in
         simulated.openSettings(permission)

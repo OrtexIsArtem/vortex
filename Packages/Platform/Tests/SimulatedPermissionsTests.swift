@@ -1,4 +1,5 @@
 #if DEBUG
+  import ComposableArchitecture
   import Foundation
   import Testing
   import VortexCore
@@ -281,6 +282,32 @@
       #expect(await client.statuses()[.notifications] == .granted)
       var updates = client.updates().makeAsyncIterator()
       #expect(await updates.next() == mac.statuses)
+    }
+
+    /// As the live client: a notifications request comes back once macOS's prompt is answered, allowed or denied, and
+    /// waits while it stays unanswered; one that shows nothing opens the pane and comes back.
+    @Test
+    func theClientsNotificationsRequestWaitsForThePromptsAnswer() async {
+      for answer in [SimulatedPermissions.Answer.allow, .deny] {
+        let mac = SimulatedPermissions()
+        mac.answer(.notifications, with: answer)
+        await PermissionsClient.simulated(mac).request(.notifications)
+        #expect(mac.state.events == [.prompt(.notifications)])
+      }
+      let mac = SimulatedPermissions()
+      let client = PermissionsClient.simulated(mac)
+      let returned = LockIsolated(false)
+      let request = Task {
+        await client.request(.notifications)
+        returned.setValue(true)
+      }
+      try? await Task.sleep(for: .milliseconds(200))
+      #expect(mac.state.events == [.prompt(.notifications)])
+      #expect(!returned.value, "the prompt is unanswered")
+      request.cancel()
+      await request.value
+      await client.request(.notifications)
+      #expect(mac.state.events == [.prompt(.notifications), .settings(.notifications)])
     }
   }
 #endif

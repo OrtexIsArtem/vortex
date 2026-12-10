@@ -505,6 +505,9 @@ struct OnboardingFeature {
     case navigationUnlocked
     case turnOnUnlocked(Permission)
     case notificationHintExpired
+    /// The notifications request that showed the hint came back: macOS's prompt was answered, allowed or denied, or it
+    /// showed nothing and the pane opened.
+    case notificationRequestReturned
     case guideExpired
     case keepFrontExpired
     case singleCloseElapsed
@@ -593,7 +596,11 @@ struct OnboardingFeature {
         state.askedBefore.insert(permission)
         if macOSAsks { state.isNotificationHintVisible = true }
         var effects: [Effect<Action>] = [
-          .run { _ in await permissions.request(permission) },
+          .run { send in
+            // Notifications' comes back once macOS's prompt is answered, or at once when it showed nothing.
+            await permissions.request(permission)
+            if macOSAsks { await send(.notificationRequestReturned) }
+          },
           .run { [ignoreFor = permission == .notifications ? 15 : 2] send in
             try await clock.sleep(for: .seconds(ignoreFor))
             await send(.turnOnUnlocked(permission))
@@ -738,6 +745,13 @@ struct OnboardingFeature {
       case .notificationHintExpired:
         state.isNotificationHintVisible = false
         return .none
+
+      case .notificationRequestReturned:
+        // A deny reads `notGranted`, as the status did before the request: no change of status ends the hint, the answer
+        // does. "Turn on" takes clicks again, and the next one opens System Settings.
+        state.isNotificationHintVisible = false
+        state.turnOnIgnored.remove(.notifications)
+        return .merge(.cancel(id: CancelID.notificationHint), .cancel(id: CancelID.turnOn(.notifications)))
 
       case .guideExpired:
         state.guideArmed = nil

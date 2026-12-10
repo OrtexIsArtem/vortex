@@ -170,8 +170,11 @@
       change { $0.state.frequentChecks = isOn }
     }
 
-    /// As the live client: the same steps, and a read after them.
-    public func request(_ permission: Permission) {
+    /// As the live client: the same steps, and a read after them. True when macOS's notification prompt came up and is
+    /// left unanswered (`ignore`), which the live request waits on.
+    @discardableResult
+    public func request(_ permission: Permission) -> Bool {
+      let isUnanswered = LockIsolated(false)
       change { model in
         let askedBefore = model.state.requested.contains(permission)
         if permission.remembersRequests { model.state.requested.insert(permission) }
@@ -181,12 +184,17 @@
           case .promptOrSettings:
             // macOS's prompt comes up, or the app opens the pane: an alert or System Settings within 1.5 s, or a
             // notifications request that doesn't come back at once with no answer.
-            if !Self.prompt(permission, &model.state) { model.state.events.append(.settings(permission)) }
+            if !Self.prompt(permission, &model.state) {
+              model.state.events.append(.settings(permission))
+            } else if permission == .notifications, model.state.prompted.contains(.notifications) {
+              isUnanswered.setValue(true)
+            }
           case .openSettings:
             model.state.events.append(.settings(permission))
           }
         }
       }
+      return isUnanswered.value
     }
 
     public func openSettings(_ permission: Permission) {
@@ -280,7 +288,10 @@
         },
         updates: { permissions.updates() },
         setFrequentChecks: { isOn in permissions.setFrequentChecks(isOn) },
-        request: { permission in permissions.request(permission) },
+        request: { permission in
+          // An unanswered notification prompt keeps the live request waiting, until its task is cancelled.
+          if permissions.request(permission) { try? await Task<Never, Never>.never() }
+        },
         openSettings: { permission in permissions.openSettings(permission) },
         refresh: { permissions.refresh() },
         requested: { permissions.state.requested }

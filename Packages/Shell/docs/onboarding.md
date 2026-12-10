@@ -13,7 +13,7 @@
 - Only permissions that added features and utilities need get rows and pages, so Accessibility's only while keyboard cleaning is added; one macOS doesn't ask for (`notNeeded`) gets none, nor one that only optional needs want (`isOptional`), which no configuration makes required.
 - A saved page that no longer exists resumes at the next page in order, else Done.
 - Welcome: the vortex animation (about 2.5 s; only its last frame with Reduce Motion), "Vortex", three lines and "Get started"; a dark backdrop in both appearances.
-- Basics: the Notifications row and "Open at login". macOS shows its notification only to Vortex's first request: after that "Turn on" the hint about it shows for 15 s or until the status changes; a later one, as after a deny, opens System Settings without the hint.
+- Basics: the Notifications row and "Open at login". macOS shows its notification only to Vortex's first request: after that "Turn on" the hint about it shows until the notification is answered, allowed or denied, or the status changes, for 15 s at most; a later one, as after a deny, opens System Settings without the hint.
 - "Open at login" shows on for a fresh install, and the real state for one that set it up before; in release builds the user's choice is applied on leaving Basics, never while it shows. Afterwards the switch shows and sets the real state.
 - A hard page: the reasons of every feature that needs it, the drawn System Settings mock, and the "Turn on" checkbox; Screen Recording and the pasteboard add the relaunch note.
 - The mock's pointer and switch move by Core Animation: the page uses no CPU while it shows. No text is cut short: a page too long for the window scrolls.
@@ -24,7 +24,7 @@
 ## Checkboxes, Skip and Next
 - Every checkbox shows what macOS says; before the first read it shows no state, and Skip and Next are hidden.
 - Clicking a checkbox that is off asks macOS through `PermissionsClient.request`; clicking one that is on, ↻ included, does nothing.
-- After "Turn on", more clicks on it do nothing until the status changes, or for 2 s (15 s for notifications).
+- After "Turn on", more clicks on it do nothing until the status changes or, for notifications, macOS's prompt is answered; for 2 s at most (15 s for notifications).
 - Next works only when every permission on the page is on; Skip shows only while one is off and none of those is required.
 - A required permission that is off shows "Required": no Skip, Next disabled, and Done's final button disabled. One that can be skipped shows "Optional" while it is off, with Skip beside the disabled Next.
 - A feature's step shows Skip until the feature marks it done, then only Next.

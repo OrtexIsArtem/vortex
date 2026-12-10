@@ -23,7 +23,7 @@ enum LivePermissions {
   }
 
   /// Asks for a permission: macOS's own prompt the first time, its pane in System Settings after that,
-  /// or at once when macOS shows nothing. Returns without waiting for the user's answer.
+  /// or at once when macOS shows nothing. Returns without waiting for the user's answer, but to notifications' prompt.
   static func request(_ permission: Permission) async {
     let asked = AskedPermissions.inDataFolder
     let askedBefore = asked.contains(permission)
@@ -35,7 +35,7 @@ enum LivePermissions {
       switch step {
       case .promptOrSettings:
         let cameUp = permission == .notifications
-          ? await notificationsPromptComesUp()
+          ? await notificationsPromptAnswered()
           : await promptComesUp(for: permission)
         if !cameUp { await openSettings(permission) }
       case .openSettings:
@@ -202,16 +202,22 @@ enum LivePermissions {
     }
   }
 
-  /// Calls macOS's request for notifications. `requestAuthorization` waits for the answer while its prompt shows, and
-  /// returns at once when macOS shows nothing, as after a prompt that was never answered: then nothing came up.
-  private static func notificationsPromptComesUp() async -> Bool {
-    let returned: Void? = await Deadline.result(within: .seconds(1)) {
+  /// Calls macOS's request for notifications, and tells whether its prompt came up, once the user answered it.
+  /// `requestAuthorization` waits for the answer while its prompt shows, and returns at once when macOS shows nothing, as
+  /// after a prompt that was never answered: then nothing came up, and it returns within about 1 s. A prompt left
+  /// unanswered keeps it waiting.
+  private static func notificationsPromptAnswered() async -> Bool {
+    let answer = Task {
       _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
       // The answer, whenever it comes.
       feed.wakeUp()
     }
-    let returnedQuickly = returned != nil
+    let returnedQuickly = await Deadline.result(within: .seconds(1)) { await answer.value } != nil
     let authorization = returnedQuickly ? await notificationsAuthorization() : .notDetermined
-    return !PromptWatch.notificationsShowedNothing(returnedQuickly: returnedQuickly, authorization: authorization)
+    guard !PromptWatch.notificationsShowedNothing(returnedQuickly: returnedQuickly, authorization: authorization) else {
+      return false
+    }
+    await answer.value
+    return true
   }
 }

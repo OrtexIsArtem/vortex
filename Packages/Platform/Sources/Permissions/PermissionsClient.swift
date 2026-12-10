@@ -23,10 +23,11 @@ public struct PermissionsClient: Sendable {
   public var updates: @Sendable () -> AsyncStream<[Permission: PermissionStatus]> = { .finished }
   /// Reads once a second while a permission window is visible; off, it doesn't poll.
   public var setFrequentChecks: @Sendable (_ on: Bool) async -> Void
-  /// Asks for a permission, without waiting for the user's answer:
+  /// Asks for a permission, without waiting for the user's answer but to notifications' prompt:
   /// - Notifications: macOS's prompt while the user never answered and Vortex never asked, and the pane too if the
   ///   request comes back within about 1 s still unanswered, as macOS then showed nothing; otherwise the Notifications
-  ///   pane of Vortex, whatever the status, as a second request may show nothing.
+  ///   pane of Vortex, whatever the status, as a second request may show nothing. While the prompt shows, it returns
+  ///   once the user answers, allowing or denying, and never while the prompt stays unanswered.
   /// - Accessibility, Screen Recording: the first time, macOS's request, and the pane if within about 1.5 s neither
   ///   macOS's alert nor System Settings came up (launched, activated, or with the alert's window on screen at the
   ///   end); after that, the pane.

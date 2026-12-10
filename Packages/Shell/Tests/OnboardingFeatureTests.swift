@@ -399,20 +399,21 @@ struct OnboardingFeatureTests {
     #expect(!store.state.turnOnIgnored.contains(.notifications))
   }
 
-  /// macOS shows its notification only to Vortex's first request: after a deny, "Turn on" opens System Settings, and
-  /// no hint waits for a notification that never comes; nor after a relaunch, as permissions.json keeps the request.
+  /// A deny reads `notGranted`, as before the request, so no change of status ends the hint: macOS's prompt answered
+  /// does, at once, and "Turn on" takes clicks again. macOS shows its notification only to Vortex's first request: the
+  /// next "Turn on" opens System Settings, and no hint waits for a notification that never comes; nor after a relaunch,
+  /// as permissions.json keeps the request.
   @Test
-  func theNotificationsHintShowsOnlyWhileMacOSWillStillAsk() async {
+  func theNotificationsHintGoesOnceMacOSsPromptIsAnswered() async {
     mac.answer(.notifications, with: .deny)
     let store = makeStore(progress: .at(.basics))
     await store.send(.launched)
     await store.send(.turnOnTapped(.notifications))
     #expect(await asked.next() == "request:notifications")
     #expect(mac.state.events == [.prompt(.notifications)])
-    #expect(store.state.isNotificationHintVisible)
-    await clock.advance(by: .seconds(15))
-    await store.receive(\.notificationHintExpired)
-    await store.send(.turnOnUnlocked(.notifications))
+    await store.receive(\.notificationRequestReturned)
+    #expect(!store.state.isNotificationHintVisible)
+    #expect(!store.state.turnOnIgnored.contains(.notifications))
 
     await store.send(.turnOnTapped(.notifications))
     #expect(await asked.next() == "request:notifications")
