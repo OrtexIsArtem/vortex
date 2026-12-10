@@ -46,7 +46,8 @@ struct ParserTests {
   }
 
   /// The operator's words say emergency outages are on while a clause of them names them and doesn't call them off:
-  /// stabilisation outages alone, emergency outages called off, past commas too, and emergency repairs don't.
+  /// stabilisation outages alone, emergency outages called off, past commas too, and emergency repairs don't, after a
+  /// comma neither; schedules called off after a comma leave them on.
   @Test(arguments: [
     ("За наказом НЕК Укренерго у Києві діють стабілізаційні відключення.", false),
     ("За командою НЕК «Укренерго» застосовано ГАВ.", true),
@@ -59,6 +60,11 @@ struct ParserTests {
     ("Укренерго скасувало аварійні відключення", false),
     ("Замість екстрених відключень знову діють графіки стабілізаційних відключень.", false),
     ("Тривають аварійно-відновлювальні роботи.", false),
+    ("Діють графіки стабілізаційних відключень, тривають аварійно-відновлювальні роботи.", false),
+    ("Частину споживачів відключено, тривають аварійно-відновлювальні роботи.", false),
+    ("Застосовано екстрені відключення, графіки не діють.", true),
+    ("За командою Укренерго застосовано ГАВ, графіки не діють.", true),
+    ("Діють аварійні відключення, черговість не застосовується.", true),
   ])
   func outageDataUANoticeIsEmergencyByItsWords(attention: String, isEmergency: Bool) throws {
     let answer = try kyivRegion(attention: ["text": "\n\(attention) "])

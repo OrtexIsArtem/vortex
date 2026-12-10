@@ -24,29 +24,36 @@ enum DTEKParser {
   }
 
   /// Whether the operator's own words say emergency outages are on: a clause of them names екстрені or аварійні
-  /// відключення, ГАВ or СГАВ, and doesn't call them off. Kyiv oblast's notice of 2 December does, for two of its
-  /// raions; "діють стабілізаційні відключення", stabilisation outages alone, doesn't.
+  /// відключення, ГАВ or СГАВ in the part it starts with, and doesn't call them off. Kyiv oblast's notice of 2 December
+  /// does, for two of its raions; "діють стабілізаційні відключення", stabilisation outages alone, doesn't.
   private static func saysEmergencyOutages(_ text: String) -> Bool {
     clauses(text.lowercased()).contains { clause in
-      let names = namesGAV(clause)
-        || (clause.contains("відключ") && (clause.contains("екстрен") || clause.contains("аварійн")))
-      return names && !callingOff.contains { clause.contains($0) }
+      // The parts after the first add only the words that call them off: "тривають аварійно-відновлювальні роботи"
+      // after a comma names no outages.
+      let first = clause[0]
+      let names = namesGAV(first) || (first.contains("відключ") && (first.contains("екстрен") || first.contains("аварійн")))
+      return names && !clause.contains { part in callingOff.contains { part.contains($0) } }
     }
   }
 
-  /// The sentences split at commas, where a part that names no outages goes on with the clause before it: "Аварійні
-  /// відключення, запроваджені зранку, скасовано" is one clause, which calls them off; "Застосовано екстрені відключення,
-  /// графіки стабілізаційних відключень не діють" is two.
-  private static func clauses(_ text: String) -> [String] {
+  /// The sentences split at commas into clauses, each a part that names outages, ГАВ or the schedules, with the parts
+  /// after it that name none: "Аварійні відключення, запроваджені зранку, скасовано" is one clause, which calls them off;
+  /// "Застосовано екстрені відключення, графіки не діють" is two, the second calling off only the schedules.
+  private static func clauses(_ text: String) -> [[Substring]] {
     text.split(whereSeparator: { ".;!?\n".contains($0) }).flatMap { sentence in
-      sentence.split(separator: ",").reduce(into: [String]()) { clauses, part in
-        if clauses.isEmpty || part.contains("відключ") || namesGAV(part) {
-          clauses.append(String(part))
+      sentence.split(separator: ",").reduce(into: [[Substring]]()) { clauses, part in
+        if clauses.isEmpty || startsClause(part) {
+          clauses.append([part])
         } else {
-          clauses[clauses.count - 1] += ",\(part)"
+          clauses[clauses.count - 1].append(part)
         }
       }
     }
+  }
+
+  /// A part that names outages, ГАВ or СГАВ, or the schedules, "графіки" or "черговість", starts a clause of its own.
+  private static func startsClause(_ part: Substring) -> Bool {
+    ["відключ", "графік", "черговіст"].contains { part.contains($0) } || namesGAV(part)
   }
 
   /// ГАВ or СГАВ, as a word.

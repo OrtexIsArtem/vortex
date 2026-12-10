@@ -30,7 +30,7 @@
 - An answer is shown only with 48 half-hours a day, each day once, and Kyiv's today there; other days are left out.
 - The notice, on its own day only, is the source's words: outage-data-ua's `attention`, POE's ГАВ or СГАВ today with its note.
 - When POE's regimes fail, its table shows without a notice.
-- A notice means emergency outages if POE's, or if a clause of `attention` names екстрені/аварійні відключення or ГАВ, not called off.
+- A notice means emergency outages if POE's, or if a clause of `attention` opens with екстрені/аварійні відключення or ГАВ, not called off.
 - Under emergency outages the tab says so, and the widgets say so in red; Small drops Next.
 - Yellow counts as on in every "when".
 - Yellow by a change adds a possible time at its far end: on 16:30, possibly 17:00.
