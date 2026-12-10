@@ -11,7 +11,8 @@
     private static var isRegistered = false
 
     /// QA mode's `outages` command, each argument as the person's or the clock's:
-    /// - `region=<id>`, `operator=<id>`, `queue=<name>`, `day=today|tomorrow`: the menus and the day;
+    /// - `region=<id>`, `operator=<id>`, `queue=<name>`, `day=today|tomorrow`: the menus, only with what they offer
+    ///   (`checkChoice`), and the day;
     /// - `possible=on|off`, `notch=on|off`, `notify=on|off`: the switches of possible outages and of the two warnings,
     ///   as the settings flip them;
     /// - `now=<ISO 8601>|clear`: the feature's time, as when the fixtures were recorded, then a tick;
@@ -50,6 +51,7 @@
           )
         }
         // Every argument is checked before any applies, so a refused command changes nothing.
+        try checkChoice(arguments, store.settings)
         let possible = try QA.onOff("possible", in: arguments)
         let notch = try QA.onOff("notch", in: arguments)
         let notify = try QA.onOff("notify", in: arguments)
@@ -70,6 +72,35 @@
           store.send(.tick)
         }
         if arguments["refresh"] != nil { store.send(.refresh) }
+      }
+    }
+
+    /// `region=`, `operator=` and `queue=` as the menus offer them, each in the choice the ones before leave: a region of
+    /// the list; an operator of that region; a queue of that operator, a new region's first unless `operator=` names
+    /// another. Throws for any other, before anything applies.
+    static func checkChoice(_ arguments: [String: String], _ settings: OutagesSettings) throws {
+      var region = Region.all.first { $0.id == settings.region }
+      var chosenOperator = settings.chosenOperator
+      if let id = arguments["region"], id != settings.region {
+        guard let new = Region.all.first(where: { $0.id == id }) else {
+          throw QAError("region takes one of \(Region.all.map(\.id).joined(separator: ", "))")
+        }
+        region = new
+        chosenOperator = new.operators.first
+      }
+      if let id = arguments["operator"] {
+        guard let region else { throw QAError("operator takes an operator of the region: choose region= first") }
+        guard let named = region.operators.first(where: { $0.id == id }) else {
+          throw QAError("operator takes \(region.operators.map(\.id).joined(separator: " or ")) in \(region.id)")
+        }
+        chosenOperator = named
+      }
+      if let queue = arguments["queue"] {
+        guard let chosenOperator else { throw QAError("queue takes a queue of the operator: choose region= first") }
+        let queues = chosenOperator.queues.queues
+        guard queues.contains(queue) else {
+          throw QAError("queue takes one of \(chosenOperator.id)'s, \(queues.first ?? "")…\(queues.last ?? "")")
+        }
       }
     }
   }
