@@ -62,7 +62,9 @@ public final class ShellController: NSObject {
       askedBefore: permissions.requested(),
       isSafeMode: verdict == .safeMode,
       locale: locale,
-      timeZone: timeZone
+      timeZone: timeZone,
+      defaultHomeLayout: FeatureRegistry.defaultHomeLayout,
+      countryHomeLayouts: FeatureRegistry.countryHomeLayouts
     )
     store = Store(initialState: state) {
       ShellFeature()

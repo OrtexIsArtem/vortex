@@ -43,15 +43,20 @@ struct ShellFeatureTests {
   /// The window's sizes and opens, in order.
   let windowLog = LockIsolated<[String]>([])
 
+  /// `homeLayout`: Home's default first layout, the one a Mac in no country gets.
   func makeStore(
     features: [FeatureDescriptor] = [.timer, .shelf, .tasks],
     isSafeMode: Bool = false,
+    homeLayout: HomeFirstLayout = HomeFirstLayout(),
     _ configure: (inout ShellSettings) -> Void = { _ in }
   ) -> TestStoreOf<ShellFeature> {
     var settings = ShellSettings()
     configure(&settings)
     // The onboarding is done here; OnboardingFeatureTests and ShellOnboardingTests cover it.
-    let state = ShellFeature.State(settings: settings, features: features, onboarding: .finished, isSafeMode: isSafeMode)
+    let state = ShellFeature.State(
+      settings: settings, features: features, onboarding: .finished, isSafeMode: isSafeMode,
+      defaultHomeLayout: homeLayout
+    )
     return TestStore(initialState: state) {
       ShellFeature()
     } withDependencies: {

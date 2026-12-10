@@ -114,9 +114,14 @@ struct ShellFeature {
     /// names, else one whose time zones hold the Mac's; nil for none. The onboarding's Features page offers its features
     /// first, those that go online too.
     let macCountry: Country?
+    /// Home's first layout on this Mac: its country's (`macCountry`), else the default. The launch tells Home
+    /// (`homeFirstLayout`) before any feature starts.
+    let homeLayout: HomeFirstLayout
 
     /// `askedBefore`: what Vortex had asked macOS for, which a release that kept no grants yet counts as granted.
     /// `locale` and `timeZone`: macOS's, read at launch, which place the Mac in a country (`macCountry`).
+    /// `defaultHomeLayout` and `countryHomeLayouts`: the app's first layouts for Home (Features/Registry), every Mac's
+    /// and those of the countries that need their own, by code.
     init(
       settings: ShellSettings = ShellSettings(),
       features: [FeatureDescriptor] = [],
@@ -127,7 +132,9 @@ struct ShellFeature {
       askedBefore: Set<Permission> = [],
       isSafeMode: Bool = false,
       locale: Locale = Locale(identifier: ""),
-      timeZone: TimeZone = .gmt
+      timeZone: TimeZone = .gmt,
+      defaultHomeLayout: HomeFirstLayout = HomeFirstLayout(),
+      countryHomeLayouts: [String: HomeFirstLayout] = [:]
     ) {
       // Settings written before the catalog, or by a test, count as an update: every feature that wasn't off is added.
       // A launch settles them first, telling a fresh install apart (ShellController).
@@ -142,8 +149,10 @@ struct ShellFeature {
       self.stepFeatures = stepFeatures
       self.isSafeMode = isSafeMode
       let countries = features.compactMap(\.country)
-      self.macCountry = countries.first { $0.code == locale.region?.identifier }
+      let macCountry = countries.first { $0.code == locale.region?.identifier }
         ?? countries.first { $0.timeZones.contains(timeZone.identifier) }
+      self.macCountry = macCountry
+      self.homeLayout = macCountry.flatMap { countryHomeLayouts[$0.code] } ?? defaultHomeLayout
       self.selectedTab = restoredTab
       self.onboarding.appliesLoginItem = OnboardingConfig.appliesLoginItem
       self.onboarding.appVersion = appVersion.full
@@ -740,6 +749,10 @@ struct ShellFeature {
           return .send(.onboarding(.appTerminated(bundleID)))
 
         case .task:
+          // Home lays itself out by its first layout once the first widgets come, which only the features started below
+          // bring: it has the layout before them.
+          @Shared(.homeFirstLayout) var homeFirstLayout
+          $homeFirstLayout.withLock { $0 = state.homeLayout }
           // Erases left for this launch run first, before any feature does. They leave the list, saved at once, before
           // they run, so a crash inside one can't repeat at every launch. A feature added again meanwhile keeps its data.
           let erasing = state.settings.pendingErase.filter { id in
