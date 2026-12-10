@@ -128,10 +128,10 @@ final class ReadingQueue: Sendable {
         operation.queuePriority = urgency == .interactive ? .veryHigh : .normal
         operation.qualityOfService = urgency == .interactive ? .userInitiated : .utility
         // Given up: the work, if it runs, stops when it next looks, its turn going to the next reading meanwhile, and the
-        // task goes on at once. The operation holds the reading, so the reading holds it weakly.
-        read.whenGivenUp { [weak operation, weak self] in
+        // task goes on at once. The operation holds the reading, and the reading this, so this holds both weakly.
+        read.whenGivenUp { [weak operation, weak self, weak read] in
           operation?.cancel()
-          read.lendTurn { self?.lend(1) }
+          read?.lendTurn { self?.lend(1) }
           pending.end(with: .failure(CancellationError()))
         }
         queue.addOperation(operation)
