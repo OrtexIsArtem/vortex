@@ -28,6 +28,28 @@ struct FreshnessTests {
     #expect(Freshness.label(Freshness().reading(at: .seconds(5)), updatedAt: nil, now: taken) == .noData)
   }
 
+  /// A header over the area's status tells only the age, as the status says Delayed and No data itself. But Small's
+  /// status, short of room under a long name or a partial alert, gives up "as last known": Small's header says
+  /// "Delayed" in its title's place, so late data never looks live there. Over the map alone, a header tells it all.
+  @MainActor
+  @Test
+  func smallSaysTheDataIsDelayedWhereItsStatusMayNot() {
+    let age = Freshness.Label.updated(ago: .seconds(150))
+    func told(_ label: Freshness.Label?, overStatus: Bool = true, small: Bool) -> Freshness.Label? {
+      WidgetHeader.told(label, isOverStatus: overStatus, isSmall: small)
+    }
+    #expect(told(.delayed, small: true) == .delayed)
+    #expect(told(.delayed, small: false) == nil)
+    for small in [false, true] {
+      #expect(told(age, small: small) == age)
+      #expect(told(.noData, small: small) == nil)
+      #expect(told(nil, small: small) == nil)
+    }
+    for label in [Freshness.Label.delayed, .noData, age] {
+      #expect(told(label, overStatus: false, small: false) == label)
+    }
+  }
+
   @Test
   func liveOnlyWithin30sAndSnapshotAgeWithin60s() {
     var freshness = Freshness()

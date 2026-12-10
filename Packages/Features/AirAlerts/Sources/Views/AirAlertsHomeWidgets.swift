@@ -9,7 +9,7 @@ struct AreaWidget: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      WidgetHeader(store: store, saysAgeOnly: true)
+      WidgetHeader(store: store, isOverStatus: true)
       if let area = store.area, let status = store.areaStatus {
         AreaStatusView(place: area, status: status, reading: store.reading, now: store.now, isStacked: size == .small)
       } else {
@@ -31,7 +31,7 @@ struct MapWidget: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       // Wide's area status, beside the map, says Delayed or No data itself.
-      WidgetHeader(store: store, saysAgeOnly: size == .wide && store.area != nil)
+      WidgetHeader(store: store, isOverStatus: size == .wide && store.area != nil)
       HStack(alignment: .top, spacing: 16) {
         if let map = store.map {
           AlertMapView(
@@ -57,15 +57,16 @@ struct MapWidget: View {
   }
 }
 
-/// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live. Over the map
-/// alone it says "No data" before any, "Delayed" under 2 min old, then "Updated 5 min ago", Delayed or No data; over the
-/// area's status (Your area, and the map at Wide with an area), which says the rest, only that age, from 2 min. Small's
-/// title fills its line, and a line more would push its status out: there the age takes the title's place. It ticks
-/// every second while the window is open, as the tab's source line does.
-private struct WidgetHeader: View {
+/// Both widgets' first line: "Air Alerts", and on its right how fresh the alerts are while they aren't live, as `told`
+/// picks from `Freshness.label`: over the map alone "No data" before any, "Delayed" under 2 min old, then "Updated 5 min
+/// ago", Delayed or No data; over the area's status (Your area, and the map at Wide with an area), which says the rest,
+/// only that age, from 2 min, and on Small "Delayed" too. Small's title fills its line, and a line more would push its
+/// status out: there the freshness takes the title's place. It ticks every second while the window is open, as the
+/// tab's source line does.
+struct WidgetHeader: View {
   let store: StoreOf<AirAlertsFeature>
-  /// Only the age, from 2 min: over the area's status, which already says Delayed or No data.
-  var saysAgeOnly = false
+  /// Over the area's status, which says Delayed and No data itself.
+  var isOverStatus = false
   @Environment(\.homeWidgetSize) private var size
 
   var body: some View {
@@ -76,31 +77,39 @@ private struct WidgetHeader: View {
       .fixedSize(horizontal: false, vertical: true)
   }
 
+  /// What the header tells of how fresh the data is: all of it over the map alone; over the area's status only the age,
+  /// but on Small "Delayed" too, as Small's status, short of room, gives up "as last known" (`AreaStatusView`), and late
+  /// data would look live.
+  static func told(_ label: Freshness.Label?, isOverStatus: Bool, isSmall: Bool) -> Freshness.Label? {
+    switch label {
+    case .delayed? where isOverStatus && !isSmall, .noData? where isOverStatus: nil
+    default: label
+    }
+  }
+
   @ViewBuilder
   private func line(at now: Date) -> some View {
     let label = Freshness.label(store.reading, updatedAt: store.updatedAt, now: now)
+    let told = Self.told(label, isOverStatus: isOverStatus, isSmall: size == .small)
     if size == .small {
-      Group {
-        if case let .updated(age) = label {
-          Text("Updated \(age.ageText) ago", bundle: .module)
-        } else {
-          Text("Air Alerts", bundle: .module)
-        }
-      }
-      // «Оновлено 23 год тому» is a little wider than Small.
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
+      (told.map(Self.text) ?? Text("Air Alerts", bundle: .module))
+        // «Оновлено 23 год тому» is a little wider than Small.
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     } else {
       HStack(spacing: 6) {
         Text("Air Alerts", bundle: .module)
         Spacer(minLength: 0)
-        switch label {
-        case let .updated(age): Text("Updated \(age.ageText) ago", bundle: .module)
-        case .delayed where !saysAgeOnly: Text("Delayed", bundle: .module)
-        case .noData where !saysAgeOnly: Text("No data", bundle: .module)
-        default: EmptyView()
-        }
+        if let told { Self.text(told) }
       }
+    }
+  }
+
+  private static func text(_ label: Freshness.Label) -> Text {
+    switch label {
+    case let .updated(age): Text("Updated \(age.ageText) ago", bundle: .module)
+    case .delayed: Text("Delayed", bundle: .module)
+    case .noData: Text("No data", bundle: .module)
     }
   }
 }
