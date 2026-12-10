@@ -36,6 +36,16 @@ struct SavedAnswers: Codable, Equatable, Sendable {
       logger.error("Saving \(source.savedFile.lastPathComponent, privacy: .public) failed: \(error, privacy: .public)")
     }
   }
+
+  /// Removes a source's answers, which no round reads any more, but keeps a Retry-After's time till it passes: the
+  /// source, asked again by a region or operator chosen again, waits it out still.
+  static func remove(_ source: Source, now: Date, files: FileClient) async {
+    if let notBefore = await load(source, files: files)?.notBefore, now < notBefore {
+      await SavedAnswers(fetched: .distantPast, answers: [], notBefore: notBefore).save(source, files: files)
+    } else {
+      await files.remove(source.savedFile)
+    }
+  }
 }
 
 extension Source {

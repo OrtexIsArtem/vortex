@@ -213,6 +213,33 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// A Retry-After outlives a region that doesn't ask its source: the source's answers go, but its time stays till it
+  /// passes, so that Poltava, chosen again within POE's two hours, doesn't ask POE before then. Once the time has
+  /// passed, the next such change removes the file whole.
+  @Test
+  func aRetryAfterOutlivesARegionThatDoesNotAskTheSource() async throws {
+    let harness = Harness()
+    harness.answer(poe, 429, headers: ["Retry-After": "7200"])
+    harness.answer(svitlobot + "poltava/5.1.json", body: try fixture("svitlobot-poltava-1.1.json").replacingGroup())
+    await harness.start()
+    #expect(harness.requests(to: poe).count == 1)
+
+    await harness.store.send(.regionChosen("kyiv")).finish()
+    let kept = try JSONDecoder().decode(SavedAnswers.self, from: try #require(harness.files.value[Source.poe.savedFile]))
+    #expect(kept.answers.isEmpty && kept.notBefore == recorded + 7200)
+    await harness.store.send(.regionChosen("poltava")).finish()
+    await harness.store.send(.queueChosen("5.1"))
+    await harness.store.receive(\.lastGoodLoaded)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe).count == 1)
+    #expect(harness.store.state.schedule?.source == .svitlobot(region: "poltava"))
+
+    harness.now.setValue(recorded + 7200)
+    await harness.store.send(.regionChosen("kyiv")).finish()
+    #expect(harness.files.value[Source.poe.savedFile] == nil)
+    await harness.store.send(.stop)
+  }
+
   /// A Retry-After on a page the source can do without holds nothing back: POE's regimes ask for two hours, and the
   /// next round still shows POE's own table, its switching half-hours maybe, not Svitlobot's whole hours.
   @Test

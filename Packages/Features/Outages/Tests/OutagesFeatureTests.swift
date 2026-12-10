@@ -13,6 +13,9 @@ struct OutagesFeatureTests {
     let store = TestStore(initialState: OutagesFeature.State()) {
       OutagesFeature()
     } withDependencies: {
+      // No saved answers: a new region's removal finds no Retry-After to keep.
+      $0.date = .constant(recorded)
+      $0.fileClient.read = { _ in throw CocoaError(.fileReadNoSuchFile) }
       $0.fileClient.remove = { _ in }
     }
 
@@ -36,6 +39,7 @@ struct OutagesFeatureTests {
         $0.queue = nil
       }
     }
+    await store.finish()
   }
 
   @Test
@@ -43,6 +47,9 @@ struct OutagesFeatureTests {
     let store = TestStore(initialState: OutagesFeature.State()) {
       OutagesFeature()
     } withDependencies: {
+      // No saved answers: a new region's removal finds no Retry-After to keep.
+      $0.date = .constant(recorded)
+      $0.fileClient.read = { _ in throw CocoaError(.fileReadNoSuchFile) }
       $0.fileClient.remove = { _ in }
     }
     await store.send(.regionChosen("kyiv")) {
@@ -55,6 +62,7 @@ struct OutagesFeatureTests {
     await store.send(.queueChosen("5.2"))
     await store.send(.operatorChosen("cek"))
     await store.send(.regionChosen("volyn"))
+    await store.finish()
   }
 
   /// A new region or operator removes the saved answers of every source it doesn't ask, which no round would read or
@@ -146,6 +154,9 @@ struct OutagesFeatureTests {
       OutagesFeature()
     } withDependencies: {
       $0.fileClient.open = { url in opened.withValue { $0.append(url) } }
+      // No saved answers: a new region's removal finds no Retry-After to keep.
+      $0.date = .constant(recorded)
+      $0.fileClient.read = { _ in throw CocoaError(.fileReadNoSuchFile) }
       $0.fileClient.remove = { _ in }
     }
     await store.send(.regionChosen("chernivtsi")) {
@@ -158,6 +169,7 @@ struct OutagesFeatureTests {
     #expect(store.state.chosenOperator?.queueLookup == lookup)
     await store.send(.linkTapped(lookup))
     #expect(opened.value == [lookup])
+    await store.finish()
   }
 
   /// The clock ticks on each minute from the start, the tab shown or not: the countdown, the half-hours and the warnings

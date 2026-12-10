@@ -400,12 +400,13 @@ struct OutagesFeature: Sendable {
   }
 
   /// A new region or operator: the saved answers of every source it doesn't ask go, as no round would read or replace
-  /// them again, and the round it cancels removes what it saves on its way out (`refresh`); then as for a new queue.
+  /// them again, but not a Retry-After yet to pass, and the round it cancels removes what it saves on its way out
+  /// (`refresh`); then as for a new queue.
   private func operatorChanged(_ state: inout State) -> Effect<Action> {
     let unasked = Set(Region.all.flatMap(\.operators).flatMap(\.sources)).subtracting(state.chosenOperator?.sources ?? [])
     return .merge(
       .run { _ in
-        for source in unasked { await files.remove(source.savedFile) }
+        for source in unasked { await SavedAnswers.remove(source, now: now, files: files) }
       },
       queueChanged(&state)
     )
@@ -442,7 +443,7 @@ struct OutagesFeature: Sendable {
         // change's removal: POE's table once the request for its regimes fails, or a save under way. So, once over, the
         // round removes the answers of its sources the choice no longer asks.
         let asked = settings.wrappedValue.chosenOperator?.sources ?? []
-        for source in sources where !asked.contains(source) { await files.remove(source.savedFile) }
+        for source in sources where !asked.contains(source) { await SavedAnswers.remove(source, now: now, files: files) }
         await send(.roundEnded(queue: queue, result, wake: wake))
       }
       .cancellable(id: CancelID.round, cancelInFlight: true)
