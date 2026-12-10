@@ -115,7 +115,7 @@ A utility does one clear thing and needs no screen of its own, as Screen Text (t
 ## Make a widget for Home
 A widget shows a feature on Home: in the row next to the notch, or on the grid of 4×2 cells under it.
 - A feature offers at most two.
-- On a fresh install, Home's first layout places the widgets of the features chosen during setup. After that the user places them: "Add to Home" on the feature's page in Features puts its first widget on Home, and Home's editor adds, moves, resizes and removes widgets.
+- On a fresh install, Home's first layout places the widgets of the features chosen during setup where `Features/Registry/Sources/HomeLayouts.swift` says: a default layout, and one per country where needed. A widget it doesn't name stays off a new user's Home. After that the user places them: "Add to Home" on the feature's page in Features puts its first widget on Home, and Home's editor adds, moves, resizes and removes widgets.
 - Home draws the card, owns the grid and the editor, and decides where each widget goes. Your widget draws only its content.
 
 `Packages/Features/_Template` is the full working example: a widget in two sizes, its previews, its test and its docs. Home's own rules, such as the first layout and the editor, are in `Packages/Features/Home/docs/behavior.md`.
@@ -131,7 +131,7 @@ The grid's cells are 143×182 pt, 12 pt apart (`HomeGrid`). The window is the sa
 | Large | 2×2 | 298×376 | 266×348 |
 | Full | 4×2 | 608×376 | 576×348 |
 
-- A widget on the grid lists one to three sizes, in the order it prefers. The first is its default: Home's first layout and "Add to Home" place it at that size, or at the next one when the first fits nowhere, and the editor's panel adds it at that size unless the user picks another.
+- A widget on the grid lists one to three sizes, in the order it prefers. The first is its default: "Add to Home" places it at that size, or at the next one when the first fits nowhere, and the editor's panel adds it at that size unless the user picks another.
 - A widget can take the row next to the notch instead. The row holds one widget, Timer's by default. There it has no card and gets the whole row, 624×52 pt; `homeWidgetSize` is nil, and `@Environment(\.notchCutout)` says where the notch cuts in, nil where there is none.
 
 ### Step 1: declare it
