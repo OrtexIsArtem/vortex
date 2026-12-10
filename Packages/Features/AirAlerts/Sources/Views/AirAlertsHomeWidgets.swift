@@ -67,22 +67,13 @@ private struct WidgetHeader: View {
   /// Only the age, from 2 min: over the area's status, which already says Delayed or No data.
   var saysAgeOnly = false
   @Environment(\.homeWidgetSize) private var size
-  @Environment(\.isWindowOpen) private var isWindowOpen
 
   var body: some View {
-    Group {
-      if isWindowOpen {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          line(at: context.date)
-        }
-      } else {
-        line(at: store.now)
-      }
-    }
-    .font(.system(size: 12))
-    .foregroundStyle(VortexColor.secondaryText)
-    // Never squeezed by the status under it, which gives up its own lines instead.
-    .fixedSize(horizontal: false, vertical: true)
+    Ticking(now: store.now) { line(at: $0) }
+      .font(.system(size: 12))
+      .foregroundStyle(VortexColor.secondaryText)
+      // Never squeezed by the status under it, which gives up its own lines instead.
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   @ViewBuilder

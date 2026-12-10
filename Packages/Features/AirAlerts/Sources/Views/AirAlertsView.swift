@@ -157,18 +157,10 @@ private struct AlertRow: View {
 /// fresh its data is; that this isn't an official warning system; and the map's credit.
 private struct AboutTheData: View {
   let store: StoreOf<AirAlertsFeature>
-  @Environment(\.isWindowOpen) private var isWindowOpen
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      // The ages tick only while the window shows them.
-      if isWindowOpen {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          freshness(at: context.date)
-        }
-      } else {
-        freshness(at: store.now)
-      }
+      Ticking(now: store.now) { freshness(at: $0) }
       Text("This is not an official warning system. Follow the sirens and the official Air Alert app.", bundle: .module)
       Text("Map: COD-AB Ukraine by Kartographia and OCHA, CC BY 3.0 IGO", bundle: .module)
     }
@@ -210,6 +202,24 @@ extension View {
   /// something does (`AirAlertsFeature.State.isShown`).
   func showsAlerts(_ store: StoreOf<AirAlertsFeature>) -> some View {
     modifier(ShowsAlerts(store: store))
+  }
+}
+
+/// What tells an age, drawn at each second while the window is open, as only then can anyone see it tick; else at the
+/// feature's last tick, `store.now`.
+struct Ticking<Content: View>: View {
+  let now: Date
+  @ViewBuilder let content: (Date) -> Content
+  @Environment(\.isWindowOpen) private var isWindowOpen
+
+  var body: some View {
+    if isWindowOpen {
+      TimelineView(.periodic(from: .now, by: 1)) { context in
+        content(context.date)
+      }
+    } else {
+      content(now)
+    }
   }
 }
 
