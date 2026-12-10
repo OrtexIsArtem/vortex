@@ -502,17 +502,6 @@
         }
       }
     },
-    "No power" : {
-      "comment" : "A half-hour or period of the schedule",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Світла немає"
-          }
-        }
-      }
-    },
     "no power" : {
       "comment" : "The snail's middle when no change is known ahead: the power is off",
       "localizations" : {
@@ -520,6 +509,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "світла немає"
+          }
+        }
+      }
+    },
+    "No power" : {
+      "comment" : "A half-hour or period of the schedule",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світла немає"
           }
         }
       }
@@ -733,17 +733,6 @@
         }
       }
     },
-    "Outage in %@" : {
-      "comment" : "Home widget's header on Small, which has no room for the queue: until the next outage, 0:50",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вимкнуть через %@"
-          }
-        }
-      }
-    },
     "outage in %@" : {
       "comment" : "Home widget's header, after the queue: hours and minutes until the next outage, 3:50",
       "localizations" : {
@@ -751,6 +740,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "відключення через %@"
+          }
+        }
+      }
+    },
+    "Outage in %@" : {
+      "comment" : "Home widget's header on Small, which has no room for the queue: until the next outage, 0:50",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вимкнуть через %@"
           }
         }
       }
@@ -830,17 +830,6 @@
         }
       }
     },
-    "Power back in %@" : {
-      "comment" : "Home widget's header on Small, which has no room for the queue: until the power comes back, 0:59",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Світло через %@"
-          }
-        }
-      }
-    },
     "power back in %@" : {
       "comment" : "Home widget's header, after the queue: hours and minutes until the power comes back, 0:59",
       "localizations" : {
@@ -848,6 +837,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "світло через %@"
+          }
+        }
+      }
+    },
+    "Power back in %@" : {
+      "comment" : "Home widget's header on Small, which has no room for the queue: until the power comes back, 0:59",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світло через %@"
           }
         }
       }
@@ -874,17 +874,6 @@
         }
       }
     },
-    "Power on" : {
-      "comment" : "A half-hour or period of the schedule",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Світло є"
-          }
-        }
-      }
-    },
     "power on" : {
       "comment" : "The snail's middle when no change is known ahead: the power is on",
       "localizations" : {
@@ -892,6 +881,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "світло є"
+          }
+        }
+      }
+    },
+    "Power on" : {
+      "comment" : "A half-hour or period of the schedule",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Світло є"
           }
         }
       }
