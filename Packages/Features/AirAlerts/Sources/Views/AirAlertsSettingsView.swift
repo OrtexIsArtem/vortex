@@ -26,13 +26,13 @@ struct AirAlertsSettingsView: View {
       SettingsRow(
         title: Text("In the notch", bundle: .module),
         caption: Text("Shows an alert over your area next to the notch, and how long it has run.", bundle: .module),
-        isOn: Binding(get: { store.settings.showsInNotch }, set: { store.send(.notchSwitched($0)) })
+        isOn: Binding(get: { store.settings.showsInNotch }, set: { store.send(.notchToggled($0)) })
       )
 
       SettingsRow(
         title: Text("Notifications", bundle: .module),
         caption: Text("When an alert over your area starts, and when it ends.", bundle: .module),
-        isOn: Binding(get: { store.settings.notifies }, set: { store.send(.notificationsSwitched($0)) })
+        isOn: Binding(get: { store.settings.notifies }, set: { store.send(.notificationsToggled($0)) })
       )
 
       if store.settings.notifies {
@@ -47,7 +47,7 @@ struct AirAlertsSettingsView: View {
       SettingsRow(
         title: Text("City names on the map", bundle: .module),
         caption: Text("Kyiv and the oblast centres, on the map in the tab and in the Map widget at 4×2.", bundle: .module),
-        isOn: Binding(get: { store.settings.showsCityNames }, set: { store.send(.cityNamesSwitched($0)) })
+        isOn: Binding(get: { store.settings.showsCityNames }, set: { store.send(.cityNamesToggled($0)) })
       )
 
       SettingsRow(

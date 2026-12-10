@@ -51,13 +51,13 @@ struct PollingTests {
     #expect(harness.times(Harness.alerts) == [60, 71, 82])
 
     // The notch switch shows them without a window: asked at once. Notifications too, once the notch is off.
-    await store.send(.notchSwitched(true))
+    await store.send(.notchToggled(true))
     await harness.pass(1)
-    await store.send(.notificationsSwitched(true))
-    await store.send(.notchSwitched(false))
+    await store.send(.notificationsToggled(true))
+    await store.send(.notchToggled(false))
     await harness.pass(30)
     #expect(harness.times(Harness.alerts) == [60, 71, 82, 143, 154, 165])
-    await store.send(.notificationsSwitched(false))
+    await store.send(.notificationsToggled(false))
     await harness.pass(60)
     #expect(harness.times(Harness.alerts).count == 6)
     await store.send(.stop)
@@ -128,10 +128,10 @@ struct PollingTests {
     for _ in 0..<3 {
       await harness.pass(95)
       harness.power(.willSleep)
-      await store.receive(\.power)
+      await store.receive(\.powerChanged)
       await harness.pass(5)
       harness.power(.didWake)
-      await store.receive(\.power)
+      await store.receive(\.powerChanged)
     }
     await harness.pass(20 * 60)
     #expect(harness.times(Harness.regions) == [0])
@@ -160,12 +160,12 @@ struct PollingTests {
     await store.receive(\.answered)
 
     harness.power(.willSleep)
-    await store.receive(\.power)
+    await store.receive(\.powerChanged)
     await harness.pass(600)
     #expect(harness.times(Harness.alerts) == [0])
 
     harness.power(.didWake)
-    await store.receive(\.power)
+    await store.receive(\.powerChanged)
     // The last answer is ten minutes old, the sleep counted: nothing is known until the next one.
     #expect(store.state.reading == .noData)
     await harness.pass(2)
@@ -185,10 +185,10 @@ struct PollingTests {
     await store.send(.start)
     await store.receive(\.answered)
     harness.power(.willSleep)
-    await store.receive(\.power)
+    await store.receive(\.powerChanged)
     await harness.pass(5)
     harness.power(.didWake)
-    await store.receive(\.power)
+    await store.receive(\.powerChanged)
     #expect(store.state.reading == .delayed)
     await harness.pass(3)
     #expect(store.state.reading == .live)
@@ -276,7 +276,7 @@ struct PollingTests {
   @Test
   func aRegionListIsReadAfterItsAnswer() async {
     let harness = Harness()
-    let store = harness.makeStore { $0.isRunning = true }
+    let store = harness.makeStore { $0.isEnabled = true }
     let list = Data(#"{"states": [{"regionId": "19", "regionName": "Полтавська область", "regionType": "State"}]}"#.utf8)
     await store.send(.regionsAnswered(.answer(InternetResponse(status: 200, body: list))))
     #expect(store.state.regions == Fixture.regions)

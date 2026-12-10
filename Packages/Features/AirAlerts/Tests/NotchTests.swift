@@ -19,7 +19,7 @@ struct NotchTests {
     await store.receive(\.answered)
     #expect(indicators[AirAlertsFeature.id] == nil)
 
-    await store.send(.notchSwitched(true))
+    await store.send(.notchToggled(true))
     let indicator = indicators[AirAlertsFeature.id]
     #expect(indicator?.priority == 25)
     #expect(indicator?.leading == [.symbol("megaphone.fill")])
@@ -27,7 +27,7 @@ struct NotchTests {
     // Poltava raion's alert began at 10:15:22; it is 10:16: under a minute.
     #expect(indicator?.trailing.count == 1)
 
-    await store.send(.notchSwitched(false))
+    await store.send(.notchToggled(false))
     #expect(indicators[AirAlertsFeature.id] == nil)
     await store.send(.stop)
   }
@@ -47,17 +47,17 @@ struct NotchTests {
     #expect(indicators[AirAlertsFeature.id] == nil)
 
     for (notch, notify) in [(true, false), (false, true)] {
-      await store.send(.notchSwitched(notch))
-      await store.send(.notificationsSwitched(notify))
+      await store.send(.notchToggled(notch))
+      await store.send(.notificationsToggled(notify))
       #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone")])
       #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
       #expect(indicators[AirAlertsFeature.id]?.tint == nil)
     }
-    await store.send(.notificationsSwitched(false))
+    await store.send(.notificationsToggled(false))
     #expect(indicators[AirAlertsFeature.id] == nil)
 
     // Chosen again, with the notch on: the area's own indicator, calm in live data, with no ears.
-    await store.send(.notchSwitched(true))
+    await store.send(.notchToggled(true))
     await store.send(.areaChosen("1060"))
     #expect(!store.state.areaIsGone)
     #expect(indicators[AirAlertsFeature.id]?.leading == [])
@@ -105,16 +105,16 @@ struct NotchTests {
     await store.receive(\.answered)
     #expect(harness.pages.value.isEmpty)
 
-    await store.send(.notificationsSwitched(true))
-    await store.send(.notificationsSwitched(false))
+    await store.send(.notificationsToggled(true))
+    await store.send(.notificationsToggled(false))
     await harness.pass(1)
     #expect(harness.pages.value == [.notifications])
 
     // Allowed already, now or from the next launch, as the row's switch shows: turning it on asks nothing.
     for status in [PermissionStatus.granted, .grantedAfterRestart] {
       $statuses.withLock { $0[.notifications] = status }
-      await store.send(.notificationsSwitched(false))
-      await store.send(.notificationsSwitched(true))
+      await store.send(.notificationsToggled(false))
+      await store.send(.notificationsToggled(true))
     }
     await harness.pass(1)
     #expect(harness.pages.value == [.notifications])

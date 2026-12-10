@@ -89,10 +89,10 @@ struct OutageTests {
     await store.send(.start)
     await store.receive(\.answered)
     harness.power(.willSleep)
-    await store.receive(\.power)
+    await store.receive(\.powerChanged)
     await harness.pass(600)
     harness.power(.didWake)
-    await store.receive(\.power)
+    await store.receive(\.powerChanged)
     #expect(store.state.reading == .noData)
 
     await harness.pass(4)

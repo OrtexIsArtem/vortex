@@ -34,7 +34,8 @@ struct AirAlertsFeature: Sendable {
     /// The official region tree and the map, read once off the main thread.
     var regions: RegionTree?
     var map: UkraineMap?
-    var isRunning = false
+    /// The feature runs, see `FeatureModule.setEnabled`.
+    var isEnabled = false
     /// The feature's views on screen: the tab, the widgets on Home, the settings.
     var viewsOnScreen = 0
     /// The requests whose time came while nothing showed the alerts: they go once something does, and no other moves.
@@ -131,7 +132,7 @@ struct AirAlertsFeature: Sendable {
     /// data adds a question mark; late data without one shows a grey question mark, never "no alert". So does a saved
     /// area the tree no longer has, while the notch or notifications would tell about it.
     var indicator: NotchIndicator? {
-      guard isRunning else { return nil }
+      guard isEnabled else { return nil }
       if areaIsGone {
         guard settings.showsInNotch || settings.notifies else { return nil }
         // The flash keeps its number, so the notch doesn't flash when the area's indicator comes back.
@@ -178,8 +179,9 @@ struct AirAlertsFeature: Sendable {
     case regionsRead(RegionTree?, InternetResponse)
     /// The data has aged past an edge of its freshness.
     case reread
-    case minute
-    case power(PowerEvent)
+    /// The clock moved on: at each minute.
+    case tick
+    case powerChanged(PowerEvent)
     /// One of the feature's views came on screen, or left it.
     case viewShown
     case viewHidden
@@ -187,9 +189,9 @@ struct AirAlertsFeature: Sendable {
     /// The picker closed, a place picked or not: its search starts empty the next time it opens.
     case pickerClosed
     case areaChosen(RegionID)
-    case notchSwitched(Bool)
-    case notificationsSwitched(Bool)
-    case cityNamesSwitched(Bool)
+    case notchToggled(Bool)
+    case notificationsToggled(Bool)
+    case cityNamesToggled(Bool)
     case linkTapped(URL)
     case settingsShown
     /// "Turn on" in the Notifications row: the shell's page.
@@ -209,7 +211,7 @@ struct AirAlertsFeature: Sendable {
   @Dependency(\.withRandomNumberGenerator) var random
 
   private enum CancelID: CaseIterable {
-    case load, poll, regions, reread, minute, power
+    case load, poll, regions, reread, ticks, power
   }
 
   init() {}
@@ -218,8 +220,8 @@ struct AirAlertsFeature: Sendable {
     Reduce { state, action in
       switch action {
       case .start:
-        guard !state.isRunning else { return .none }
-        state.isRunning = true
+        guard !state.isEnabled else { return .none }
+        state.isEnabled = true
         state.now = now
         askedAgain(&state)
         return .merge(
@@ -228,8 +230,8 @@ struct AirAlertsFeature: Sendable {
           // A siren.pp.ua that never answers is silent 30 s after the start, as after its last good answer.
           after(Polling.silentAfter + .milliseconds(1), .reread, id: .reread),
           after(regionsDue(state), .refreshRegions, id: .regions),
-          listenToPower(),
-          minuteTicks()
+          powerEvents(),
+          ticks()
         )
 
       case .stop:
@@ -252,7 +254,7 @@ struct AirAlertsFeature: Sendable {
         return .send(.poll)
 
       case .poll:
-        guard state.isRunning else { return .none }
+        guard state.isEnabled else { return .none }
         guard state.isShown else { return whenShown(.poll, &state) }
         let headers = state.answer?.validator.map { ["If-None-Match": $0] } ?? [:]
         return fetch(InternetRequest(url: Self.alertsURL, headers: headers, maxBytes: 1_000_000), id: .poll) {
@@ -260,11 +262,11 @@ struct AirAlertsFeature: Sendable {
         }
 
       case let .answered(outcome):
-        guard state.isRunning else { return .none }
+        guard state.isEnabled else { return .none }
         return answered(outcome, &state)
 
       case .refreshRegions:
-        guard state.isRunning else { return .none }
+        guard state.isEnabled else { return .none }
         guard state.isShown else { return whenShown(.refreshRegions, &state) }
         state.regionsAskedAt = elapsedTime()
         let headers = state.regionsCheck?.etag.map { ["If-None-Match": $0] } ?? [:]
@@ -273,11 +275,11 @@ struct AirAlertsFeature: Sendable {
         }
 
       case let .regionsAnswered(outcome):
-        guard state.isRunning else { return .none }
+        guard state.isEnabled else { return .none }
         return regionsAnswered(outcome, &state)
 
       case let .regionsRead(tree, response):
-        guard state.isRunning else { return .none }
+        guard state.isEnabled else { return .none }
         guard let tree else { return after(Polling.regionsRetry, .refreshRegions, id: .regions) }
         state.regions = tree
         state.$regionsCheck.withLock { $0 = RegionsCheck(etag: response.header("ETag"), checkedAt: now) }
@@ -289,21 +291,21 @@ struct AirAlertsFeature: Sendable {
         )
 
       case .reread:
-        guard state.isRunning else { return .none }
+        guard state.isEnabled else { return .none }
         state.now = now
         return reread(at: elapsedTime(), &state)
 
-      case .minute:
+      case .tick:
         state.now = now
         return .none
 
-      case .power(.willSleep):
+      case .powerChanged(.willSleep):
         // Asleep, nothing is asked. siren.pp.ua's loop stops until the wake; the region list's check keeps its time, as
         // the data ages on, on the clock that counts sleep.
         return .cancel(id: CancelID.poll)
 
-      case .power(.didWake):
-        guard state.isRunning else { return .none }
+      case .powerChanged(.didWake):
+        guard state.isEnabled else { return .none }
         state.freshness.woke()
         state.now = now
         askedAgain(&state)
@@ -332,16 +334,16 @@ struct AirAlertsFeature: Sendable {
         state.news = News()
         return postNews(&state)
 
-      case let .notchSwitched(isOn):
+      case let .notchToggled(isOn):
         state.$settings.withLock { $0.showsInNotch = isOn }
         return .none
 
-      case let .notificationsSwitched(isOn):
+      case let .notificationsToggled(isOn):
         state.$settings.withLock { $0.notifies = isOn }
         guard isOn, state.permissionStatuses[.notifications]?.isOn != true else { return .none }
         return .run { _ in await permissionPage.open(.notifications) }
 
-      case let .cityNamesSwitched(isOn):
+      case let .cityNamesToggled(isOn):
         state.$settings.withLock { $0.showsCityNames = isOn }
         return .none
 
@@ -597,23 +599,23 @@ struct AirAlertsFeature: Sendable {
     return .seconds(max(left, 0))
   }
 
-  private func listenToPower() -> Effect<Action> {
+  private func powerEvents() -> Effect<Action> {
     .run { send in
       for await event in system.powerEvents() {
-        await send(.power(event))
+        await send(.powerChanged(event))
       }
     }
     .cancellable(id: CancelID.power, cancelInFlight: true)
   }
 
   /// Durations and the notch's elapsed time move on every minute.
-  private func minuteTicks() -> Effect<Action> {
+  private func ticks() -> Effect<Action> {
     .run { send in
       for await _ in clock.timer(interval: .seconds(60)) {
-        await send(.minute)
+        await send(.tick)
       }
     }
-    .cancellable(id: CancelID.minute, cancelInFlight: true)
+    .cancellable(id: CancelID.ticks, cancelInFlight: true)
   }
 }
 

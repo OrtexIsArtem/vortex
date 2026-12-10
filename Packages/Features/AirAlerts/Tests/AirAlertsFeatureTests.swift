@@ -118,10 +118,10 @@ struct AirAlertsFeatureTests {
     } operation: {
       let store = Harness().makeStore()
       #expect(store.state.settings.showsCityNames)
-      await store.send(.cityNamesSwitched(false))
+      await store.send(.cityNamesToggled(false))
       #expect(!store.state.settings.showsCityNames)
       #expect(saved()?.showsCityNames == false)
-      await store.send(.cityNamesSwitched(true))
+      await store.send(.cityNamesToggled(true))
       #expect(store.state.settings.showsCityNames)
       #expect(saved()?.showsCityNames == true)
     }

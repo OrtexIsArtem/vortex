@@ -56,15 +56,15 @@
         let cities = try QA.onOff("cities", in: arguments)
         if let area { store.send(.areaChosen(area)) }
         if let query = arguments["query"] { store.send(.queryChanged(query)) }
-        if let notch { store.send(.notchSwitched(notch)) }
-        if let notify { store.send(.notificationsSwitched(notify)) }
-        if let cities { store.send(.cityNamesSwitched(cities)) }
+        if let notch { store.send(.notchToggled(notch)) }
+        if let notify { store.send(.notificationsToggled(notify)) }
+        if let cities { store.send(.cityNamesToggled(cities)) }
       }
     }
 
     /// Air Alerts in the state dump, as plain words.
     struct QAState: Encodable {
-      var isRunning: Bool
+      var isEnabled: Bool
       /// live, delayed or noData.
       var reading: String
       var area: String?
@@ -86,7 +86,7 @@
 
       @MainActor
       init(_ state: AirAlertsFeature.State) {
-        isRunning = state.isRunning
+        isEnabled = state.isEnabled
         reading = "\(state.reading)"
         area = state.area?.name
         status = state.areaStatus.map { "\($0.air)" + ($0.others.isEmpty ? "" : " · \($0.others)") }
