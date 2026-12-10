@@ -30,3 +30,15 @@
   be-svitlo.oe.if.ua, www.ztoe.com.ua, www.roe.vsei.ua, oblenergo.cv.ua, off.energy.mk.ua (`RegistryTests`).
 - Only Prykarpattiaoblenergo, Zhytomyroblenergo and Svitlobot are told the queue; the rest send every queue.
 - Poltava, Chernivtsi and Mykolaiv take two answers each: the regimes, tomorrow's page, the queues' ids.
+
+## Formats (Parsers/, ParserTests on the answers in Fixtures/)
+- YASNO: Definite off, NotPlanned on, a half-hour neither covers unknown.
+- DTEK's format: first/second off and mfirst/msecond maybe for that half; maybe both.
+- In OE_OUTAGE_DATA's files an m-word is maybe all hour, never on: it writes "off, then switching" as msecond.
+- POE's switching half-hour is maybe.
+- POE's empty page means no schedule today.
+- Chernivtsi's "можливо заживлені" is maybe.
+- Mykolaiv: OFF and SURE_OFF off, PROBABLY_OFF maybe.
+- Mykolaiv: a day without the queue's rows is unknown.
+- Mykolaiv: a row of another queue's id rejects the answer.
+- Svitlobot per hour: 0 on, 1 off, 2 off then on, 3 on then off.
