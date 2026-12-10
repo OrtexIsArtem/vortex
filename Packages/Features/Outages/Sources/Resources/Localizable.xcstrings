@@ -1,17 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ h" : {
-      "comment" : "Beside the snail: today's hours in one state, 12.5 h",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ год"
-          }
-        }
-      }
-    },
     "%@ tomorrow" : {
       "comment" : "The end of a period on the next day, as in \"until 04:00 tomorrow\": the time, then the day.",
       "localizations" : {
@@ -354,7 +343,14 @@
     },
     "Group %@, number first" : {
       "comment" : "The snail's middle, where room is short: Chernivtsi's group, number first, «7 група». English reads its default value, Group 7",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Group %@"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -737,17 +733,6 @@
         }
       }
     },
-    "outage in %@" : {
-      "comment" : "Home widget's header, after the queue: hours and minutes until the next outage, 3:50",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "відключення через %@"
-          }
-        }
-      }
-    },
     "Outage in %@" : {
       "comment" : "Home widget's header on Small, which has no room for the queue: until the next outage, 0:50",
       "localizations" : {
@@ -755,6 +740,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вимкнуть через %@"
+          }
+        }
+      }
+    },
+    "outage in %@" : {
+      "comment" : "Home widget's header, after the queue: hours and minutes until the next outage, 3:50",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "відключення через %@"
           }
         }
       }
@@ -834,17 +830,6 @@
         }
       }
     },
-    "power back in %@" : {
-      "comment" : "Home widget's header, after the queue: hours and minutes until the power comes back, 0:59",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "світло через %@"
-          }
-        }
-      }
-    },
     "Power back in %@" : {
       "comment" : "Home widget's header on Small, which has no room for the queue: until the power comes back, 0:59",
       "localizations" : {
@@ -852,6 +837,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Світло через %@"
+          }
+        }
+      }
+    },
+    "power back in %@" : {
+      "comment" : "Home widget's header, after the queue: hours and minutes until the power comes back, 0:59",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "світло через %@"
           }
         }
       }
@@ -975,7 +971,14 @@
     },
     "Queue %@, number first" : {
       "comment" : "The snail's middle, where room is short: the queue's number first, «5.1 черга». English reads its default value, Queue 5.1",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Queue %@"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
