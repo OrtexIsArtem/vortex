@@ -140,13 +140,29 @@ public enum QuitRequest {
   /// in `applicationShouldTerminate`, while the event is the current one.
   @MainActor
   public static func currentSenderBundleID() -> String? {
-    guard let event = NSAppleEventManager.shared().currentAppleEvent,
-          event.eventClass == AEEventClass(kCoreEventClass),
-          event.eventID == AEEventID(kAEQuitApplication),
+    guard let event = currentQuitEvent(),
           let pid = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value,
           pid > 0
     else { return nil }
     return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+  }
+
+  /// Whether the quit under way is a Quit Apple event, whose sender waits for the answer: System Settings', logout's or
+  /// shutdown's, a newer Vortex's. False for Vortex's own Quit, Restart and ⌘Q. Read in `applicationShouldTerminate`,
+  /// while the event is the current one.
+  @MainActor
+  public static func isAppleEvent() -> Bool {
+    currentQuitEvent() != nil
+  }
+
+  /// The Quit Apple event Vortex is handling now; nil when the quit came another way.
+  @MainActor
+  private static func currentQuitEvent() -> NSAppleEventDescriptor? {
+    guard let event = NSAppleEventManager.shared().currentAppleEvent,
+          event.eventClass == AEEventClass(kCoreEventClass),
+          event.eventID == AEEventID(kAEQuitApplication)
+    else { return nil }
+    return event
   }
 }
 

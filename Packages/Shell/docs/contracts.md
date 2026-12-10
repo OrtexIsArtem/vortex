@@ -1,7 +1,7 @@
 # Contracts
 
 ## Provides
-- `ShellController` — created by App at launch: `start()`, `receiveFiles(_:)` for files opened with Vortex, `prepareToTerminate()` when the app is asked to quit (a quit System Settings asked for reopens Vortex: `QuitRequest`, `SystemClient.reopenAfterQuit`), and `saveSettings()` when it quits.
+- `ShellController` — created by App at launch: `start()`, `receiveFiles(_:)` for files opened with Vortex, `shouldTerminate()`, the answer when the app is asked to quit (it waits for a feature's settings write, data.md; a quit System Settings asked for reopens Vortex: `QuitRequest`, `SystemClient.reopenAfterQuit`), and `saveSettings()` when it quits.
 - `ShellController.moveToApplicationsIfAccepted()`, which App calls before creating the shell: in a release build it may offer the move to /Applications (App/docs/README.md); true when Vortex moved and quits, so App starts nothing.
 - To feature tabs: `notchCutout` and `isWindowOpen` in the SwiftUI environment.
 - Puts the Home widgets of running features, in sidebar order, into the environment of the tab content (`homeWidgets`).
