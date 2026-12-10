@@ -27,28 +27,28 @@
 - Errors double the wait, from 10 s up to a minute.
 - A 429 waits the longer of that and its Retry-After (seconds or a date, a day at most), else a minute.
 - A refusal stops the polling.
-- Asleep, nothing is asked; 3 s after a wake, siren.pp.ua is, and no other check moves.
-- The region list: weekly with its ETag, an hour after a failed try, and at once, at most hourly, for an alert on an unknown id.
+- Asleep, nothing is asked.
+- 3 s after a wake, siren.pp.ua is asked, and no other check moves.
 - An answer with a missing or malformed field, or of the wrong shape, is an error.
 
 ## The map, the tab and the widgets
 - A raion is filled with the strongest air alert on it or its oblast, and hatched with a hromada's, Kharkiv's or Zaporizhzhia's inside it.
-- Raions the official tree lacks take their oblast's alerts, as Sevastopol Crimea's and the Chornobyl zone Kyiv oblast's.
-- A shape whose region the tree no longer knows, a raion renumbered since the map was made, is unknown, never calm.
 - The area's oblast is outlined in white, an oblast itself, as `UkraineMap.oblast(of:in:)` tells.
 - No map zooms or pans.
-- The tab: the map; the area with the places above it, and its status: "Alert in part of the oblast" (or raion) while partly, level, duration and badges; the active alerts, newest first, those of a day last and uncounted.
+- The tab: the map; the area with the places above it, and its status: "Alert in part of the oblast" (or raion) while partly, level, duration and badges.
+- Under the area, the active alerts, newest first, those of a day last and uncounted.
 - Always at the bottom: the source and its data's age, which ticks each second while the window is open, that this isn't an official warning system, and the map's credit.
 - After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long; or "No internet", when its last request found no connection.
 - Before an area is chosen, the tab and the status widget ask to choose one.
 - The picker (`PlacePicker`, whose doc comment tells its search) offers every oblast, raion and hromada of the tree, each with the places above it, never the test region.
 - `airalerts.status`: the area's icon, name and status; Small stacks them, without badges, as `AreaStatusView` tells.
-- `airalerts.map`: the map; Wide adds the area's status, Full raions, and city names while their setting is on.
+- `airalerts.map`: the map; Wide adds the area's status, Full raions, and city names while their setting is on, as `AlertMapView` tells.
 - Both widgets head "Air Alerts" and, while the data isn't live, say how fresh it is, as `WidgetHeader` tells.
 
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run, as the area's status reads them.
-- Late data never says "no alert" nor clears one: No data puts "?" in a known alert's time, and without one Delayed and No data show a grey megaphone and "?".
+- Late data never clears a known alert: at No data, "?" takes its time.
+- Without one, Delayed and No data show a grey megaphone and "?", never "no alert".
 - So does a saved area the region list no longer has, while the notch or notifications are on.
 - A start (`News`, whose doc comment tells the whole rule): an air alert under a day old newly over the area or a part of it, or a red one where its level wasn't red; or one of a day back after its all clear.
 - The all clear: no alert under a day old is left over the area or inside it, and one has ended, or the alerts of a day its status showed have.
@@ -56,4 +56,5 @@
 - The all clear, from live data only, flashes the notch green.
 - `airalerts.start`: "Air alert" with the level and the area; over a part, "Alert in part of the oblast" (or raion) with the strongest level that started and where, a part at that level first, then in the picker's order, "and 2 more".
 - `airalerts.end`: "All clear" with the area.
-- `airalerts.nodata`, once the data turns to No data while siren.pp.ua isn't answering and something shows the alerts, not again until live data: "No internet" with no connection, else that siren.pp.ua isn't answering.
+- `airalerts.nodata`, once the data turns to No data while siren.pp.ua isn't answering and something shows the alerts, and not again until live data.
+- It says "No internet" with no connection, else that siren.pp.ua isn't answering.
