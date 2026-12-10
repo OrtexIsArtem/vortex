@@ -37,12 +37,45 @@ struct HomeFeatureTests {
   var shelf: HomeWidgetInfo { info("shelf.files", .grid([.medium, .wide]), name: "Files", featureName: "Shelf") }
   var tasks: HomeWidgetInfo { info("tasks.list", .grid([.medium]), name: "List", featureName: "Tasks") }
   var pinned: HomeWidgetInfo { info("clipboard.pinned", .grid([.small, .medium]), name: "Pinned", featureName: "Clipboard") }
+  var map: HomeWidgetInfo { info("airalerts.map", .grid([.medium, .wide, .full]), name: "Map", featureName: "Air Alerts") }
+
+  /// Clipboard's history Large at (0,0) and Shelf Medium at (2,0).
+  let history = Placement(widget: "clipboard.history", size: .large, column: 0, row: 0)
+  let files = Placement(widget: "shelf.files", size: .medium, column: 2, row: 0)
+
+  /// Home as the tests start it: Timer in the notch row, Clipboard's history Large at (0,0), Shelf Medium at (2,0).
+  var home: HomeLayout { HomeLayout(notchRow: "timer.timer", placed: [history, files]) }
+
+  /// The same Home as the first layout the shell tells.
+  var homeFirst: HomeFirstLayout {
+    HomeFirstLayout(
+      notchRow: "timer.timer",
+      grid: [
+        .init(id: "clipboard.history", size: .large, column: 0, row: 0),
+        .init(id: "shelf.files", size: .medium, column: 2, row: 0),
+      ]
+    )
+  }
+
+  /// A first layout with a widget of every row, as Ukraine's: Timer in the notch row; the alerts' map and Tasks' list on
+  /// top, Clipboard's history and the shelf under them, Medium each.
+  var ukraine: HomeFirstLayout {
+    HomeFirstLayout(
+      notchRow: "timer.timer",
+      grid: [
+        .init(id: "airalerts.map", size: .medium, column: 0, row: 0),
+        .init(id: "tasks.list", size: .medium, column: 2, row: 0),
+        .init(id: "clipboard.history", size: .medium, column: 0, row: 1),
+        .init(id: "shelf.files", size: .medium, column: 2, row: 1),
+      ]
+    )
+  }
 
   /// Home as an update from stage 1 lays it out, in the editor: Timer in the notch row, Clipboard's history large at
   /// (0,0), Shelf medium at (2,0); Clipboard's pinned widget is off Home.
   func editingStore(saved: HomeLayout? = nil) async -> TestStoreOf<HomeFeature> {
     let widgets = [timer, clipboard, pinned, shelf]
-    let layout = saved ?? HomeLayout.initial([timer, clipboard, shelf])
+    let layout = saved ?? home
     let store = makeStore(saved: layout)
     let shown = [layout.notchRow].compactMap { $0 } + layout.placed.map(\.widget)
     await store.send(.widgetsChanged(widgets)) {
@@ -61,33 +94,160 @@ struct HomeFeatureTests {
     HomeLayout(notchRow: "timer.timer", placed: [Placement(widget: "shelf.files", size: .full, column: 0, row: 0)])
   }
 
-  func makeStore(saved: HomeLayout? = nil, addRequests: [FeatureID] = []) -> TestStoreOf<HomeFeature> {
+  /// `first`: the first layout the shell tells for this Mac.
+  func makeStore(
+    saved: HomeLayout? = nil,
+    addRequests: [FeatureID] = [],
+    first: HomeFirstLayout = HomeFirstLayout()
+  ) -> TestStoreOf<HomeFeature> {
     @Shared(.homeLayout) var layout
     $layout.withLock { $0 = saved }
     @Shared(.homeAddRequests) var requests
     $requests.withLock { $0 = addRequests }
+    @Shared(.homeFirstLayout) var firstLayout
+    $firstLayout.withLock { $0 = first }
     return TestStore(initialState: HomeFeature.State()) { HomeFeature() }
   }
 
-  /// A fresh install has no widget until the user chooses features: nothing is written until there is one.
+  /// A fresh install has no widget until the user chooses features: nothing is written until there is one. Then Home
+  /// lays itself out by the first layout the shell tells, each widget in its place.
   @Test
   func theFirstLayoutWaitsForWidgetsThenIsSaved() async {
-    let store = makeStore()
+    let store = makeStore(first: homeFirst)
     await store.send(.widgetsChanged([]))
     #expect(store.state.saved == nil)
     await store.send(.widgetsChanged([timer, clipboard, shelf])) {
       $0.widgets = [self.timer, self.clipboard, self.shelf]
-      $0.$saved.withLock { $0 = HomeLayout.initial([self.timer, self.clipboard, self.shelf]) }
+      $0.$saved.withLock { $0 = self.home }
       $0.$featuresOnHome.withLock { $0 = ["timer", "clipboard", "shelf"] }
     }
     #expect(store.state.notchRowWidget == "timer.timer")
     #expect(store.state.visible.map(\.widget) == ["clipboard.history", "shelf.files"])
   }
 
+  /// A running feature the first layout doesn't name stays off Home, and nothing takes the place of a widget whose
+  /// feature doesn't run: Clipboard's pinned widget doesn't fill the empty top left cell.
+  @Test
+  func theFirstLayoutPutsOnlyTheWidgetsItNames() async {
+    let store = makeStore(first: ukraine)
+    let widgets = [timer, clipboard, pinned, tasks, shelf]
+    await store.send(.widgetsChanged(widgets)) {
+      $0.widgets = widgets
+      $0.$saved.withLock { $0 = HomeLayout.first(self.ukraine, available: Set(widgets.map(\.id))) }
+      $0.$featuresOnHome.withLock { $0 = ["timer", "clipboard", "tasks", "shelf"] }
+    }
+    #expect(store.state.visible == [
+      Placement(widget: "tasks.list", size: .medium, column: 2, row: 0),
+      Placement(widget: "clipboard.history", size: .medium, column: 0, row: 1),
+      Placement(widget: "shelf.files", size: .medium, column: 2, row: 1),
+    ])
+    #expect(store.state.saved?.waiting == ["airalerts.map"])
+  }
+
+  /// Air Alerts unchecked in the onboarding: its cells stay empty, and its map lands there once the feature starts,
+  /// however late, as when the onboarding's Features page shows again and the person checks it there.
+  @Test
+  func anUncheckedFeaturesWidgetLandsInItsPlaceOnceItStarts() async {
+    let store = await firstLayoutWithoutTheMap()
+    await store.send(.widgetsChanged([timer, map, tasks, clipboard, shelf])) {
+      $0.widgets = [self.timer, self.map, self.tasks, self.clipboard, self.shelf]
+      $0.$saved.withLock {
+        $0?.placed[0].away = nil
+        $0?.waiting = nil
+      }
+      $0.$featuresOnHome.withLock { $0 = ["timer", "airalerts", "tasks", "clipboard", "shelf"] }
+    }
+    #expect(store.state.visible.first == Placement(widget: "airalerts.map", size: .medium, column: 0, row: 0))
+  }
+
+  /// The editor opened and left without an edit, by Done or Cancel, isn't a change: the map still lands.
+  @Test
+  func theEditorLeftWithoutAnEditKeepsTheWidgetWaiting() async {
+    let store = await firstLayoutWithoutTheMap()
+    let saved = store.state.saved
+    for wayOut in [HomeFeature.Action.doneTapped, .cancelTapped] {
+      await store.send(.editTapped) {
+        $0.isEditing = true
+        $0.draft = saved
+      }
+      await store.send(wayOut) {
+        $0.isEditing = false
+        $0.draft = nil
+      }
+    }
+    #expect(store.state.saved?.waiting == ["airalerts.map"])
+  }
+
+  /// Once the person changes Home in the editor, the widget still waiting leaves the layout, and its feature starting
+  /// later puts nothing on Home by itself.
+  @Test
+  func afterAnEditTheWaitingWidgetLeavesHome() async {
+    let store = await firstLayoutWithoutTheMap()
+    let saved = store.state.saved
+    await store.send(.editTapped) {
+      $0.isEditing = true
+      $0.draft = saved
+    }
+    await store.send(.removeTapped("tasks.list")) { $0.draft?.placed.remove(at: 1) }
+    await store.send(.doneTapped) {
+      $0.isEditing = false
+      $0.draft = nil
+      $0.$saved.withLock {
+        $0?.placed.removeAll { ["airalerts.map", "tasks.list"].contains($0.widget) }
+        $0?.waiting = nil
+      }
+      $0.$featuresOnHome.withLock { $0 = ["timer", "clipboard", "shelf"] }
+    }
+    await store.send(.widgetsChanged([timer, map, tasks, clipboard, shelf])) {
+      $0.widgets = [self.timer, self.map, self.tasks, self.clipboard, self.shelf]
+    }
+    #expect(store.state.visible.map(\.widget) == ["clipboard.history", "shelf.files"])
+  }
+
+  /// So does an "Add to Home": a feature the layout doesn't name puts its widget in the free top left cell, and the
+  /// map never lands.
+  @Test
+  func afterAnAddToHomeTheWaitingWidgetLeavesHome() async {
+    let notes = info("notes.card", .grid([.small]), name: "Card", featureName: "Notes")
+    let store = await firstLayoutWithoutTheMap(addRequests: ["notes"], also: [notes])
+    await store.send(.addRequestsChanged(["notes"])) {
+      $0.$saved.withLock {
+        $0?.placed.removeFirst()
+        $0?.placed.append(Placement(widget: "notes.card", size: .small, column: 0, row: 0))
+        $0?.waiting = nil
+      }
+      $0.$addRequests.withLock { $0 = [] }
+      $0.$featuresOnHome.withLock { $0 = ["timer", "tasks", "clipboard", "shelf", "notes"] }
+    }
+    let saved = store.state.saved
+    await store.send(.widgetsChanged([timer, map, tasks, clipboard, shelf, notes])) {
+      $0.widgets = [self.timer, self.map, self.tasks, self.clipboard, self.shelf, notes]
+    }
+    #expect(store.state.saved == saved)
+  }
+
+  /// Home's first layout, every widget's feature running but Air Alerts', and the features of `also`: its top left cell
+  /// is empty.
+  func firstLayoutWithoutTheMap(
+    addRequests: [FeatureID] = [],
+    also: [HomeWidgetInfo] = []
+  ) async -> TestStoreOf<HomeFeature> {
+    let store = makeStore(addRequests: addRequests, first: ukraine)
+    let widgets = [timer, tasks, clipboard, shelf] + also
+    await store.send(.widgetsChanged(widgets)) {
+      $0.widgets = widgets
+      $0.$saved.withLock { $0 = HomeLayout.first(self.ukraine, available: Set(widgets.map(\.id))) }
+      $0.$featuresOnHome.withLock { $0 = ["timer", "tasks", "clipboard", "shelf"] }
+    }
+    #expect(store.state.visible.map(\.widget) == ["tasks.list", "clipboard.history", "shelf.files"])
+    #expect(store.state.saved?.waiting == ["airalerts.map"])
+    return store
+  }
+
   /// A feature that goes takes its widget off Home, but the widget keeps its place in home.json.
   @Test
   func aRemovedFeaturesWidgetDisappearsButKeepsItsPlace() async {
-    let saved = HomeLayout.initial([timer, clipboard, shelf])
+    let saved = home
     let store = makeStore(saved: saved)
     await store.send(.widgetsChanged([timer, shelf])) {
       $0.widgets = [self.timer, self.shelf]
@@ -150,7 +310,7 @@ struct HomeFeatureTests {
   /// The row next to the notch shows its widget only while the widget's feature runs, and keeps it meanwhile.
   @Test
   func theNotchRowWidgetHidesWhileItsFeatureIsAway() async {
-    let store = makeStore(saved: HomeLayout.initial([timer, clipboard]))
+    let store = makeStore(saved: HomeLayout(notchRow: "timer.timer", placed: [history]))
     await store.send(.widgetsChanged([clipboard])) {
       $0.widgets = [self.clipboard]
       $0.$featuresOnHome.withLock { $0 = ["clipboard"] }
@@ -192,7 +352,7 @@ struct HomeFeatureTests {
   /// A feature added later doesn't put its widget on Home by itself.
   @Test
   func aFeatureAddedLaterDoesntGoOnHomeByItself() async {
-    let store = makeStore(saved: HomeLayout.initial([timer, clipboard]))
+    let store = makeStore(saved: HomeLayout(notchRow: "timer.timer", placed: [history]))
     await store.send(.widgetsChanged([timer, clipboard, tasks])) {
       $0.widgets = [self.timer, self.clipboard, self.tasks]
       $0.$featuresOnHome.withLock { $0 = ["timer", "clipboard"] }
@@ -206,7 +366,7 @@ struct HomeFeatureTests {
   /// and clears the search.
   @Test
   func editingStartsWithTheFeatureListAndDoneEndsIt() async {
-    let saved = HomeLayout.initial([timer, clipboard, shelf])
+    let saved = home
     let store = makeStore(saved: saved)
     await store.send(.editTapped) {
       $0.isEditing = true
@@ -226,7 +386,7 @@ struct HomeFeatureTests {
   /// Closing the window, however it closes, ends the editor.
   @Test
   func closingTheWindowEndsEditing() async {
-    let saved = HomeLayout.initial([timer, clipboard, shelf])
+    let saved = home
     let store = makeStore(saved: saved)
     await store.send(.editTapped) {
       $0.isEditing = true
@@ -241,7 +401,7 @@ struct HomeFeatureTests {
   /// Removing a widget in the editor frees its cells at once; the others don't move.
   @Test
   func removingAWidgetFreesItsCells() async {
-    let saved = HomeLayout.initial([timer, clipboard, shelf])
+    let saved = home
     let store = makeStore(saved: saved)
     await store.send(.widgetsChanged([timer, clipboard, shelf])) {
       $0.widgets = [self.timer, self.clipboard, self.shelf]
@@ -263,7 +423,7 @@ struct HomeFeatureTests {
   /// Removing the widget in the row next to the notch leaves the row to Home's title.
   @Test
   func removingTheNotchRowWidgetEmptiesTheRow() async {
-    let saved = HomeLayout.initial([timer, clipboard])
+    let saved = HomeLayout(notchRow: "timer.timer", placed: [history])
     let store = makeStore(saved: saved)
     await store.send(.widgetsChanged([timer, clipboard])) {
       $0.widgets = [self.timer, self.clipboard]
@@ -283,7 +443,7 @@ struct HomeFeatureTests {
   @Test
   func thePanelListsFeaturesOnHomeFirstThenTheRest() {
     var state = HomeFeature.State()
-    state.$saved.withLock { $0 = HomeLayout.initial([timer, clipboard, shelf]) }
+    state.$saved.withLock { $0 = home }
     state.widgets = [clipboard, shelf, timer, tasks]
     #expect(state.panelSections.onHome == ["clipboard", "shelf", "timer"])
     #expect(state.panelSections.more == ["tasks"])
@@ -293,7 +453,7 @@ struct HomeFeatureTests {
   @Test
   func searchFindsFeaturesAndWidgetsByName() {
     var state = HomeFeature.State()
-    state.$saved.withLock { $0 = HomeLayout.initial([timer, clipboard, shelf]) }
+    state.$saved.withLock { $0 = home }
     state.widgets = [clipboard, shelf, timer, tasks]
     state.search = "HIST"
     #expect(state.panelSections.onHome == ["clipboard"] && state.panelSections.more.isEmpty)
@@ -329,7 +489,7 @@ struct HomeFeatureTests {
   /// While a widget's feature is away its place is free: another widget can take it, and the away one doesn't move.
   @Test
   func aWidgetCanTakeThePlaceOfOneWhoseFeatureWent() async {
-    let store = makeStore(saved: HomeLayout.initial([timer, clipboard, shelf]))
+    let store = makeStore(saved: home)
     await store.send(.widgetsChanged([timer, tasks])) {
       $0.widgets = [self.timer, self.tasks]
       $0.$saved.withLock { layout in
@@ -353,7 +513,7 @@ struct HomeFeatureTests {
   /// Outside the editor nothing changes Home's layout.
   @Test
   func editsNeedTheEditor() async {
-    let store = makeStore(saved: HomeLayout.initial([timer, clipboard, shelf]))
+    let store = makeStore(saved: home)
     await store.send(.widgetsChanged([timer, clipboard, pinned, shelf])) {
       $0.widgets = [self.timer, self.clipboard, self.pinned, self.shelf]
       $0.$featuresOnHome.withLock { $0 = ["timer", "clipboard", "shelf"] }
@@ -845,7 +1005,7 @@ struct HomeFeatureTests {
 
   /// Tasks' page asks for its widget while the editor is open, with Shelf removed in the draft: nothing happens yet.
   func addRequestWhileEditing() async -> TestStoreOf<HomeFeature> {
-    let saved = HomeLayout.initial([timer, clipboard, shelf])
+    let saved = home
     let store = makeStore(saved: saved, addRequests: ["tasks"])
     await store.send(.widgetsChanged([timer, clipboard, shelf, tasks])) {
       $0.widgets = [self.timer, self.clipboard, self.shelf, self.tasks]
@@ -868,7 +1028,7 @@ struct HomeFeatureTests {
   /// in the first free place. A request goes once taken.
   @Test
   func anAddRequestPutsTheFeaturesFirstWidget() async {
-    let store = makeStore(saved: HomeLayout.initial([clipboard]), addRequests: ["shelf", "timer"])
+    let store = makeStore(saved: HomeLayout(notchRow: nil, placed: [history]), addRequests: ["shelf", "timer"])
     await store.send(.widgetsChanged([timer, clipboard, pinned, shelf])) {
       $0.widgets = [self.timer, self.clipboard, self.pinned, self.shelf]
       $0.$featuresOnHome.withLock { $0 = ["clipboard"] }
@@ -1029,7 +1189,7 @@ struct HomeFeatureTests {
   /// once Done keeps it.
   @Test
   func featuresOnHomeFollowWhatIsKept() async {
-    let saved = HomeLayout.initial([timer, clipboard, shelf])
+    let saved = home
     let store = makeStore(saved: saved)
     await store.send(.widgetsChanged([timer, clipboard, shelf])) {
       $0.widgets = [self.timer, self.clipboard, self.shelf]
@@ -1084,7 +1244,7 @@ struct HomeFeatureTests {
   func homeFollowsTheShellFromItsStart() async {
     @Shared(.runningHomeWidgets) var running
     $running.withLock { $0 = [timer, clipboard] }
-    let store = makeStore(saved: HomeLayout.initial([timer, clipboard]))
+    let store = makeStore(saved: HomeLayout(notchRow: "timer.timer", placed: [history]))
     let start = await store.send(.started)
     await store.receive(\.widgetsChanged) {
       $0.widgets = [self.timer, self.clipboard]

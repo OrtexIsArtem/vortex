@@ -6,24 +6,74 @@ import VortexCore
 
 /// Where widgets go on the 4×2 grid.
 struct HomeLayoutTests {
-  func info(_ id: String, _ place: HomeWidgetPlace) -> HomeWidgetInfo {
-    let feature = String(id.split(separator: ".")[0])
-    return HomeWidgetInfo(id: id, feature: feature, place: place, name: id, featureName: feature, featureSymbol: "square")
-  }
+  /// A first layout as the shell tells it, Ukraine's: Timer in the notch row; the alerts' map and the outages' spiral
+  /// on top, Clipboard's history and the shelf under them, Medium each.
+  let ukraine = HomeFirstLayout(
+    notchRow: "timer.timer",
+    grid: [
+      .init(id: "airalerts.map", size: .medium, column: 0, row: 0),
+      .init(id: "outages.spiral", size: .medium, column: 2, row: 0),
+      .init(id: "clipboard.history", size: .medium, column: 0, row: 1),
+      .init(id: "shelf.files", size: .medium, column: 2, row: 1),
+    ]
+  )
 
-  /// Widgets in sidebar order, each at its first size that fits, in the first free place: today's Home.
+  /// Every widget Ukraine's layout names, all of their features running.
+  let everyWidget: Set = ["timer.timer", "airalerts.map", "outages.spiral", "clipboard.history", "shelf.files"]
+
+  /// Each widget the first layout names goes in its place, at its size, as the layout says; with every feature running
+  /// none waits.
   @Test
-  func theFirstLayoutPutsEachWidgetAtItsFirstSizeThatFits() {
-    let layout = HomeLayout.initial([
-      info("timer.timer", .notchRow),
-      info("clipboard.history", .grid([.large, .medium])),
-      info("shelf.files", .grid([.medium, .wide])),
-    ])
+  func theFirstLayoutPutsEachWidgetInItsPlace() {
+    let layout = HomeLayout.first(ukraine, available: everyWidget)
     #expect(layout.notchRow == "timer.timer")
     #expect(layout.placed == [
-      Placement(widget: "clipboard.history", size: .large, column: 0, row: 0),
-      Placement(widget: "shelf.files", size: .medium, column: 2, row: 0),
+      Placement(widget: "airalerts.map", size: .medium, column: 0, row: 0),
+      Placement(widget: "outages.spiral", size: .medium, column: 2, row: 0),
+      Placement(widget: "clipboard.history", size: .medium, column: 0, row: 1),
+      Placement(widget: "shelf.files", size: .medium, column: 2, row: 1),
     ])
+    #expect(layout.waiting == nil)
+  }
+
+  /// A widget whose feature doesn't run, unchecked in the onboarding or not in the build, waits in its place, away: its
+  /// cells stay empty and nothing else moves. One in the notch row waits there, the row showing Home's title meanwhile.
+  @Test
+  func aWidgetWhoseFeatureDoesntRunLeavesItsCellsEmpty() {
+    let running: Set = ["outages.spiral", "clipboard.history", "shelf.files"]
+    let layout = HomeLayout.first(ukraine, available: running)
+    #expect(layout.visible(running) == Array(HomeLayout.first(ukraine, available: everyWidget).placed.dropFirst()))
+    #expect(HomeLayout(notchRow: nil, placed: layout.visible(running)).fits(.medium, column: 0, row: 0, ignoring: []))
+    #expect(layout.placed.first?.widget == "airalerts.map" && layout.placed.first?.isAway == true)
+    #expect(layout.notchRowWidget(running) == nil)
+    #expect(layout.waiting == ["timer.timer", "airalerts.map"])
+  }
+
+  /// A waiting widget shows in its place as its feature starts, and no longer waits.
+  @Test
+  func aWaitingWidgetShowsInItsPlaceAsItsFeatureStarts() {
+    let layout = HomeLayout.first(ukraine, available: ["outages.spiral", "clipboard.history", "shelf.files"])
+    let later = layout.reconciled(available: everyWidget.subtracting(["timer.timer"]))
+    #expect(later.placed == HomeLayout.first(ukraine, available: everyWidget).placed)
+    #expect(later.waiting == ["timer.timer"])
+    let all = later.reconciled(available: everyWidget)
+    #expect(all.notchRowWidget(everyWidget) == "timer.timer")
+    #expect(all.waiting == nil)
+  }
+
+  /// Once the person changes Home, the widgets still waiting leave the layout, the notch row's too: a feature that
+  /// starts after that puts nothing on Home by itself. The others stay where they are.
+  @Test
+  func theWidgetsStillWaitingLeaveOnceThePersonChangesHome() {
+    let running: Set = ["outages.spiral", "clipboard.history", "shelf.files"]
+    let changed = HomeLayout.first(ukraine, available: running).withoutWaiting()
+    #expect(changed.notchRow == nil)
+    #expect(changed.placed == HomeLayout.first(ukraine, available: running).visible(running))
+    #expect(changed.waiting == nil)
+    #expect(changed.reconciled(available: everyWidget) == changed)
+    // Nothing waiting, nothing leaves.
+    let full = HomeLayout.first(ukraine, available: everyWidget)
+    #expect(full.withoutWaiting() == full)
   }
 
   @Test
@@ -52,8 +102,6 @@ struct HomeLayoutTests {
   func aWidgetThatFitsNowhereStaysOff() {
     let full = HomeLayout(notchRow: nil, placed: [Placement(widget: "player", size: .full, column: 0, row: 0)])
     #expect(full.firstFit([.medium, .small], ignoring: []) == nil)
-    let twoRows = HomeLayout.initial([info("timer.timer", .notchRow), info("clock.row", .notchRow)])
-    #expect(twoRows.notchRow == "timer.timer" && twoRows.placed.isEmpty)
   }
 
   /// A dragged widget lands on the cell nearest to its top left corner, wherever it was grabbed.
@@ -302,5 +350,16 @@ struct HomeLayoutTests {
     let data = try JSONEncoder().encode(layout)
     #expect(String(decoding: data, as: UTF8.self).contains(#""button":[-120,200]"#))
     #expect(try JSONDecoder().decode(HomeLayout.self, from: data) == layout)
+  }
+
+  /// The widgets still waiting go to home.json and back, so a relaunch keeps them waiting; with none waiting nothing is
+  /// written for them, and an older file reads as none waiting (above).
+  @Test
+  func theWaitingWidgetsMakeARoundTrip() throws {
+    let layout = HomeLayout.first(ukraine, available: ["clipboard.history", "shelf.files"])
+    let data = try JSONEncoder().encode(layout)
+    #expect(String(decoding: data, as: UTF8.self).contains(#""waiting":["timer.timer","airalerts.map","outages.spiral"]"#))
+    #expect(try JSONDecoder().decode(HomeLayout.self, from: data) == layout)
+    #expect(!String(decoding: try JSONEncoder().encode(ownersHome), as: UTF8.self).contains("waiting"))
   }
 }

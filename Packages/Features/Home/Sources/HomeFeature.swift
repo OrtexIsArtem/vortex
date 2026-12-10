@@ -16,6 +16,8 @@ struct HomeFeature: Sendable {
   @ObservableState
   struct State: Equatable {
     @Shared(.homeLayout) var saved
+    /// The first layout the shell tells for this Mac, which Home lays itself out by once, while `saved` is nil.
+    @SharedReader(.homeFirstLayout) var firstLayout
     /// The editor's copy of the layout, taken as it opens: every edit changes only this, and only Done keeps it in
     /// `saved`. Nil outside the editor.
     var draft: HomeLayout?
@@ -235,7 +237,8 @@ struct HomeFeature: Sendable {
         // While the editor is open a request waits: it goes on Home as the editor ends, into the layout kept.
         guard !features.isEmpty, !state.isEditing else { return .none }
         let after = adding(features, to: state.saved, state)
-        if after != state.saved { state.$saved.withLock { $0 = after } }
+        // A widget put on Home is the person's change: the first layout's widgets still waiting leave.
+        if after != state.saved { state.$saved.withLock { $0 = after?.withoutWaiting() } }
         // Each request goes once taken, with or without room; the shell hears of those without.
         state.$addRequests.withLock { $0.removeAll { features.contains($0) } }
         tellNoRoom(features, on: after, &state)
@@ -249,8 +252,9 @@ struct HomeFeature: Sendable {
           if reconciled != saved { state.$saved.withLock { $0 = reconciled } }
         } else if !widgets.isEmpty {
           // The first layout waits for a widget: before the user chooses features there is none, and an empty layout
-          // saved then would leave the chosen ones off as if added later.
-          state.$saved.withLock { $0 = HomeLayout.initial(widgets) }
+          // saved then would leave the chosen ones off as if added later. Its widgets whose feature doesn't run wait in
+          // their places.
+          state.$saved.withLock { $0 = HomeLayout.first(state.firstLayout, available: available) }
         }
         // The draft follows the same rules on its own, so whichever layout the editor leaves has followed them: Done's
         // or the one from before. A draft taken before there was a layout is the first one.
@@ -395,7 +399,8 @@ struct HomeFeature: Sendable {
     guard wasEditing else { return .none }
     let requests = state.addRequests
     let kept = adding(requests, to: keepingDraft ? draft : state.saved, state)
-    if kept != state.saved { state.$saved.withLock { $0 = kept } }
+    // Whatever changed is the person's change, an edit or a request: the first layout's widgets still waiting leave.
+    if kept != state.saved { state.$saved.withLock { $0 = kept?.withoutWaiting() } }
     if !requests.isEmpty { state.$addRequests.withLock { $0.removeAll { requests.contains($0) } } }
     tellNoRoom(requests, on: kept, &state)
     return .none

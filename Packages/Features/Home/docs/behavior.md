@@ -8,8 +8,8 @@
 - With no widget on the grid, outside the editor, the grid says so in its middle, with an Edit Home button: "No widgets on Home", or "No widgets on Home's grid" while a widget is in the notch row.
 
 ## The first layout
-- Home lays itself out once the running features offer a widget, so not before the user chooses features: the first notch row widget in sidebar order goes to the row; each other widget, in sidebar order, at its first size that fits, in the first free place, left to right, then top to bottom; one that fits nowhere stays off.
-- A feature added later doesn't put its widget on Home by itself; its page offers "Add to Home".
+- Home lays itself out once the running features offer a widget, so not before the user chooses features, by the first layout the shell tells for this Mac, its country's or else the default (Features/Registry): each widget it names in its place, at its size, and no other; a feature added later puts no widget on Home by itself, and its page offers "Add to Home".
+- A widget of that layout whose feature doesn't run, unchecked or not in the build, waits in its place, away: its cells stay empty and nothing else moves; it shows there once its feature starts, until the person changes Home by Done with an edit or by "Add to Home", and then the waiting ones leave the layout.
 
 ## Features that go and come back
 - A feature that stops or is removed takes its widget off Home; the widget stays in the layout, away, and its place is free.

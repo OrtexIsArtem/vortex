@@ -57,6 +57,10 @@ struct HomeLayout: Codable, Equatable, Sendable {
   /// Home's column and from its top, so it keeps its spot over the grid and its side of the notch on every notch width.
   /// Nil in its slot at the notch row's right end, as a home.json without it reads.
   var button: CGPoint?
+  /// The first layout's widgets whose feature hasn't run yet: each waits in its place, away, and shows there once its
+  /// feature starts, until the person changes Home (`withoutWaiting`). Nil once none waits, as a home.json without it
+  /// reads.
+  var waiting: [String]?
 
   /// Whether a widget of `size` fits with its top left cell at `column`, `row`: inside the grid and on no other widget's
   /// cells, those in `ignoring` left out.
@@ -112,7 +116,8 @@ struct HomeLayout: Codable, Equatable, Sendable {
 
   /// The layout once the widgets that exist change: a widget whose feature went stays in the layout, away, and its place
   /// is free. One that comes back shows again only where no widget that shows now is; among those coming back, the one
-  /// that went last, so showed last, goes first. One that finds no room leaves the layout.
+  /// that went last, so showed last, goes first. One that finds no room leaves the layout. A widget that waited, once
+  /// its feature runs, no longer waits.
   func reconciled(available: Set<String>) -> HomeLayout {
     var showing = HomeLayout(notchRow: notchRow, placed: placed.filter { available.contains($0.widget) && !$0.isAway })
     // Widgets that go now went later than every widget away before them.
@@ -134,8 +139,12 @@ struct HomeLayout: Codable, Equatable, Sendable {
         leaving.insert(index)
       }
     }
+    let stillWaiting = waiting?.filter { !available.contains($0) } ?? []
     return HomeLayout(
-      notchRow: notchRow, placed: result.indices.filter { !leaving.contains($0) }.map { result[$0] }, button: button
+      notchRow: notchRow,
+      placed: result.indices.filter { !leaving.contains($0) }.map { result[$0] },
+      button: button,
+      waiting: stillWaiting.isEmpty ? nil : stillWaiting
     )
   }
 
@@ -185,21 +194,26 @@ struct HomeLayout: Codable, Equatable, Sendable {
     return layout
   }
 
-  /// The first layout, for a new user and after the update to the grid: the first notch row widget goes there; the
-  /// others, in sidebar order, each at its first size that fits, in the first free place. One that fits nowhere stays
-  /// off.
-  static func initial(_ widgets: [HomeWidgetInfo]) -> HomeLayout {
-    var layout = HomeLayout()
-    for widget in widgets {
-      switch widget.place {
-      case .notchRow:
-        if layout.notchRow == nil { layout.notchRow = widget.id }
-      case let .grid(sizes):
-        if let fit = layout.firstFit(sizes, ignoring: []) {
-          layout.placed.append(Placement(widget: widget.id, size: fit.size, column: fit.column, row: fit.row))
-        }
-      }
-    }
+  /// Home's first layout, for a new user and after the update to the grid, by the one the shell tells for this Mac: each
+  /// widget it names in its place, at its size. One whose feature doesn't run waits there, away, its cells empty and
+  /// nothing else moved, until its feature starts or the person changes Home.
+  static func first(_ layout: HomeFirstLayout, available: Set<String>) -> HomeLayout {
+    HomeLayout(
+      notchRow: layout.notchRow,
+      placed: layout.grid.map { Placement(widget: $0.id, size: $0.size, column: $0.column, row: $0.row) },
+      waiting: [layout.notchRow].compactMap { $0 } + layout.grid.map(\.id)
+    )
+    .reconciled(available: available)
+  }
+
+  /// The layout once the person changes Home, in the editor or with "Add to Home": the widgets still waiting leave it,
+  /// so from then on a feature that starts puts nothing on Home by itself.
+  func withoutWaiting() -> HomeLayout {
+    guard let waiting else { return self }
+    var layout = self
+    layout.placed.removeAll { waiting.contains($0.widget) }
+    if let notchRow, waiting.contains(notchRow) { layout.notchRow = nil }
+    layout.waiting = nil
     return layout
   }
 }

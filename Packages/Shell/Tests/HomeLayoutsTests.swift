@@ -6,6 +6,12 @@ import VortexCore
 
 @testable import VortexShell
 
+// Home lays itself out by a first layout (`HomeLayout.first`), read here with the shipped layouts and the shipped
+// features' widgets; a build without Home, as any feature can be removed, leaves those checks out.
+#if canImport(FeatureHome)
+  @testable import FeatureHome
+#endif
+
 /// Home's first layouts, Features/Registry's HomeLayouts.swift: the default and one per country where needed. Each names
 /// only widgets the shipped features offer, at sizes they offer, inside the grid and apart, and a widget of the notch row
 /// in the notch row. A Mac gets its country's, found as the onboarding's Features page finds it, else the default, and
@@ -156,4 +162,44 @@ struct HomeLayoutsTests {
     @SharedReader(.homeFirstLayout) var first
     #expect(first == layout)
   }
+
+  // MARK: - Home by them
+
+  #if canImport(FeatureHome)
+    /// Every widget the shipped features offer, all of them running.
+    var everyWidget: Set<String> { Set(places.keys) }
+
+    /// Anywhere else Home is as it was: the timer in the row next to the notch, Clipboard's history and the shelf side by
+    /// side, 2×2 each.
+    @Test
+    func elsewhereHomeIsAsItWas() {
+      let home = HomeLayout.first(FeatureRegistry.defaultHomeLayout, available: everyWidget)
+      #expect(home.notchRowWidget(everyWidget) == "timer.timer")
+      #expect(home.visible(everyWidget) == [
+        Placement(widget: "clipboard.history", size: .large, column: 0, row: 0),
+        Placement(widget: "shelf.files", size: .large, column: 2, row: 0),
+      ])
+    }
+
+    /// In Ukraine, everything checked, Home is the owner's own: the timer in the notch row; the alerts' map and the
+    /// outages' spiral on top, Clipboard's history and the shelf under them, Medium each. With Air Alerts unchecked, the
+    /// same with the top left cell empty.
+    @Test
+    func inUkraineHomeIsTheOwnersOwn() throws {
+      let ukraine = try #require(FeatureRegistry.countryHomeLayouts["UA"])
+      let grid = [
+        Placement(widget: "airalerts.map", size: .medium, column: 0, row: 0),
+        Placement(widget: "outages.spiral", size: .medium, column: 2, row: 0),
+        Placement(widget: "clipboard.history", size: .medium, column: 0, row: 1),
+        Placement(widget: "shelf.files", size: .medium, column: 2, row: 1),
+      ]
+      let everything = HomeLayout.first(ukraine, available: everyWidget)
+      #expect(everything.notchRowWidget(everyWidget) == "timer.timer")
+      #expect(everything.visible(everyWidget) == grid)
+      let noAlerts = everyWidget.filter { !$0.hasPrefix("airalerts.") }
+      let withoutAlerts = HomeLayout.first(ukraine, available: noAlerts)
+      #expect(withoutAlerts.notchRowWidget(noAlerts) == "timer.timer")
+      #expect(withoutAlerts.visible(noAlerts) == Array(grid.dropFirst()))
+    }
+  #endif
 }
