@@ -8,7 +8,8 @@ import VortexPlatform
 /// - Each half-hour is in its colour, as the tab's grid draws it; those passed are dimmed.
 /// - A hand crosses the turn that holds now, blinking each second while the window is open, steady with Reduce Motion.
 /// - In the middle, the queue over what `State.spiralCentre` says: the time to the change "Now"'s header counts down
-///   to; with none known ahead, whether the power is on; or why not, in "Now"'s words.
+///   to; with none known ahead, the state now, as "Now"'s current period names it; or why there are no periods, in
+///   "Now"'s words.
 /// - Beside it, Now over Next, as "Now" shows them.
 /// - Without a queue, or with a gone one, it shows what "Now" shows.
 struct OutagesSpiralWidget: View {
@@ -99,8 +100,13 @@ private struct Snail: View {
           .font(.system(size: 19, weight: .medium).monospacedDigit())
           .foregroundStyle(VortexColor.primaryText)
           .baseline(22)
+      case .state(.on):
+        label(Text("power on", bundle: .module))
+      case .state(.off):
+        label(Text("no power", bundle: .module))
       case let .state(state):
-        label(state == .on ? Text("power on", bundle: .module) : Text("no power", bundle: .module))
+        // Now without a schedule, as "Now"'s current period says it.
+        label(state.label, wraps: true)
       case let .why(headline):
         label(headline.text, wraps: true)
       }

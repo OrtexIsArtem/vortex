@@ -290,6 +290,40 @@ struct OutagesFeatureTests {
     stale.lastRound = .failed
     stale.now = recorded + OutagesFeature.staleAge + 60
     #expect(stale.spiralCentre == .why(.couldNotUpdate))
+    // A day with a schedule, but none for now, 12:20: no schedule now, as "Now"'s current period says, not none today.
+    let noneTillOne = [SlotState](pattern: String(repeating: "?", count: 26) + String(repeating: "X", count: 22))
+    #expect(try state(days: [ScheduleDay(today, .published, slots: noneTillOne)]).spiralCentre == .state(.unknown))
+  }
+
+  /// "Now" draws today's periods while today has a schedule, a stale one too, whose header says it couldn't update;
+  /// otherwise it says why in the tab's words, "No schedule for today" too, as the snail's centre does.
+  @Test
+  func nowSaysWhyTodayHasNoPeriodsAsTheSnailsCentreDoes() throws {
+    let today = KyivDay(recorded)
+    let published = [ScheduleDay(today, .published, slots: [SlotState](pattern: "............XXXXX~......XXXXXXX~....XXXXXX~....."))]
+    #expect(try state(days: published).whyNoPeriods == nil)
+    #expect(try state(days: [ScheduleDay(today, .noOutages)]).whyNoPeriods == nil)
+    var stale = try state(days: published)
+    stale.lastRound = .failed
+    stale.now = recorded + OutagesFeature.staleAge + 60
+    #expect(stale.whyNoPeriods == nil)
+
+    var updating = try state(days: nil)
+    var failed = updating
+    failed.lastRound = .failed
+    let withoutToday = [
+      try state(days: [ScheduleDay(today, .waiting)]), try state(days: [ScheduleDay(today, .unknown)]),
+      try state(days: [ScheduleDay(today, .emergency)]), updating, failed,
+    ]
+    #expect(withoutToday.map(\.whyNoPeriods) == [.noSchedule, .noSchedule, .emergency, .updating, .couldNotUpdate])
+    for state in withoutToday {
+      #expect(state.spiralCentre == .why(try #require(state.whyNoPeriods)))
+    }
+    // Past midnight, a schedule without the new day, after a round that went well: none for today.
+    updating.schedule = try OutageSchedule(Reading(days: published), queue: "5.1", source: .poe, fetched: recorded)
+    updating.lastRound = .updated
+    updating.now = try #require(today.next.time(10))
+    #expect(updating.whyNoPeriods == .noSchedule && updating.spiralCentre == .why(.noSchedule))
   }
 
   /// A day the schedule lacks says how the latest round ended: under way, failed, or, after one that went well, that

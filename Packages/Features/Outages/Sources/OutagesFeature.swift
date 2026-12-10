@@ -139,16 +139,21 @@ struct OutagesFeature: Sendable {
       return change
     }
 
-    /// What the snail's middle says under the queue: the time to the change the widget's header counts down to; with no
-    /// change known ahead, whether the power is on; or why not, as "Now" says it.
-    var spiralCentre: SpiralCentre {
+    /// Why "Now" has no periods to draw, in the tab's words: today's headline while today has no schedule, "No schedule
+    /// for today" too, as the snail's middle says it; nil with today's schedule, a stale one too, as its header says.
+    var whyNoPeriods: Headline? {
       let headline = headline(KyivDay(now))
-      guard headline == .schedule else { return .why(headline) }
+      return headline == .schedule ? nil : headline
+    }
+
+    /// What the snail's middle says under the queue: the time to the change the widget's header counts down to; with no
+    /// change known ahead, the state now, as "Now"'s current period names it; or why there are none, as "Now" says it.
+    var spiralCentre: SpiralCentre {
+      if let whyNoPeriods { return .why(whyNoPeriods) }
       // As the header says by a stale schedule.
       if keepsStaleSchedule { return .why(.couldNotUpdate) }
       if let headerChange { return .countdown(headerChange) }
-      guard let state = schedule?.periods(from: now).first?.state, state != .unknown else { return .why(.noSchedule) }
-      return .state(state)
+      return .state(schedule?.periods(from: now).first?.state ?? .unknown)
     }
 
     /// A half-hour as the grid draws it: the yellow as on while possible outages are hidden.
@@ -214,10 +219,10 @@ struct OutagesFeature: Sendable {
   enum SpiralCentre: Equatable, Sendable {
     /// "power back in" or "outage in", then the time to the change.
     case countdown(Change)
-    /// No change known ahead: the power is on, or off.
+    /// No change known ahead: the power is on, or off, or now has no schedule on a day that has one.
     case state(SlotState)
     /// Nothing to count on, and why, in "Now"'s words: today's headline; by today's schedule, "Couldn't update" while
-    /// it's stale, as the header says, or "No schedule for today" while now's state is unknown.
+    /// it's stale, as the header says.
     case why(Headline)
   }
 

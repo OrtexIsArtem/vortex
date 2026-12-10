@@ -47,7 +47,7 @@
 - On a Mac that reads another time, the date line, "Now" and the notch say the times are Kyiv's.
 - The clock ticks each minute, the tab shown or not.
 - Home's "Now": Small, the current period and the next; Medium, Now and Next side by side; Wide, also 12 hour bars.
-- Without periods "Now" says why, in the tab's words.
+- Without today's schedule "Now" says why instead of periods, in the tab's words, "No schedule for today" too, as the snail's centre.
 - "Now"'s header counts down to the next change, "Queue 5.1 · outage in 3:50"; without one to count to, it names the feature.
 - An on period notes its yellow yet to end: "possibly from 17:00", "possibly until 12:30", both, or "possible outage 14:00–14:30".
 - Home's "Spiral", 2×1, shows today only, never tomorrow; `OutagesSpiralWidget`'s doc comment tells what it draws, and when.

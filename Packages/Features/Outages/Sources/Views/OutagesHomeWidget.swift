@@ -72,8 +72,8 @@ struct OutagesHomeWidget: View {
 }
 
 /// The current period and the next, each with the yellow in it while possible outages show, or why there are none, in
-/// the tab's words: under "Now"'s header, on Small one over the other, on Medium and Wide side by side, Wide with the
-/// next 12 hours under them; beside the snail, one over the other in smaller type.
+/// the tab's words (`State.whyNoPeriods`): under "Now"'s header, on Small one over the other, on Medium and Wide side by
+/// side, Wide with the next 12 hours under them; beside the snail, one over the other in smaller type.
 struct CurrentAndNext: View {
   let store: StoreOf<OutagesFeature>
   /// Beside the snail: Now over Next, in smaller type.
@@ -81,14 +81,10 @@ struct CurrentAndNext: View {
   @Environment(\.homeWidgetSize) private var widgetSize
 
   var body: some View {
-    let headline = store.state.headline(KyivDay(store.now))
-    switch headline {
-    case .schedule, .noSchedule:
+    if let why = store.state.whyNoPeriods {
+      status(why.text, why == .emergency ? VortexColor.primaryText : VortexColor.secondaryText)
+    } else {
       periods
-    case .emergency:
-      status(headline.text, VortexColor.primaryText)
-    case .updating, .couldNotUpdate:
-      status(headline.text, VortexColor.secondaryText)
     }
   }
 
