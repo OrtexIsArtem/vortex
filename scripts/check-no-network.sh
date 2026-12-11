@@ -25,7 +25,10 @@ network="$network"'|NetService|SCNetworkReachability|WebSocket|AsyncImage|LinkPr
 network="$network"'|MapKit|CLGeocoder|contentsOf: *(URL(\.init)?|\.init)\(string:|do shell script'
 # By exact path: the internet client and its test, Keys' MCP server and its test.
 allowed='^Packages/(Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)|Features/Secrets/(Sources/MCP/MCPServer|Tests/MCPServerTests))\.swift:'
-matches=$({ search "$network"; search -i 'urlsession'; } | grep -vE "$allowed" || true)
+# AppleScript's shell starts a process, so it may run where processes start, in SystemClient (below): there it runs as
+# root after macOS's administrator prompt, the one way an app shows that prompt (Stay Awake's sleep rule).
+shell='^Packages/Platform/Sources/Clients/SystemClient\.swift:[0-9]+:.*do shell script'
+matches=$({ search "$network"; search -i 'urlsession'; } | grep -vE "$allowed" | grep -vE "$shell" || true)
 
 if [ -n "$matches" ]; then
   echo "error: network APIs are allowed only in Platform's InternetClient and Keys' MCP server; a feature goes online through InternetClient:" >&2

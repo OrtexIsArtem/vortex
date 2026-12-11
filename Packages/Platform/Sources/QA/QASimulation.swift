@@ -43,6 +43,16 @@
     /// Answers to requests on the internet, by how their URL starts: `sim internet`. Without one a request fails as
     /// offline.
     var internetScripts: [InternetScript] = []
+    /// The battery's level, 0 to 100, and whether the Mac runs on it.
+    var batteryLevel = 100
+    var onBattery = false
+    var lidClosed = false
+    /// The thermal state is critical.
+    var overheating = false
+    /// The rule that lets Vortex turn SleepDisabled on and off without a password is in place.
+    var sleepRule = false
+    /// How the administrator's prompt is answered: allow, cancel or fail.
+    var adminPrompt = "allow"
 
     struct InternetScript: Codable, Equatable, Sendable {
       /// The start of the URLs it answers; of several that fit, the longest answers.
@@ -111,6 +121,12 @@
       readDelay = value(.readDelay, defaults.readDelay)
       commandRules = value(.commandRules, defaults.commandRules)
       internetScripts = value(.internetScripts, defaults.internetScripts)
+      batteryLevel = value(.batteryLevel, defaults.batteryLevel)
+      onBattery = value(.onBattery, defaults.onBattery)
+      lidClosed = value(.lidClosed, defaults.lidClosed)
+      overheating = value(.overheating, defaults.overheating)
+      sleepRule = value(.sleepRule, defaults.sleepRule)
+      adminPrompt = value(.adminPrompt, defaults.adminPrompt)
     }
 
     /// Sets the values `sim set` names; an unknown key or a bad value is an error and changes nothing.
@@ -148,10 +164,25 @@
             throw QAError("readDelay takes seconds, not \"\(value)\"")
           }
           copy.readDelay = seconds
+        case "batteryLevel":
+          guard let level = Int(value), (0...100).contains(level) else {
+            throw QAError("batteryLevel takes 0 to 100, not \"\(value)\"")
+          }
+          copy.batteryLevel = level
+        case "onBattery": copy.onBattery = try flag()
+        case "lidClosed": copy.lidClosed = try flag()
+        case "overheating": copy.overheating = try flag()
+        case "sleepRule": copy.sleepRule = try flag()
+        case "adminPrompt":
+          guard ["allow", "cancel", "fail"].contains(value) else {
+            throw QAError("adminPrompt takes allow, cancel or fail, not \"\(value)\"")
+          }
+          copy.adminPrompt = value
         default:
           throw QAError(
             "sim set knows keyboardLockRefuses, keyboardLayout, launchAtLogin, frontApp, frontTitle, frontURL, "
-              + "chooseFolder, chooseApp, recognizedText, qrCode and readDelay, not \(key)"
+              + "chooseFolder, chooseApp, recognizedText, qrCode, readDelay, batteryLevel, onBattery, lidClosed, "
+              + "overheating, sleepRule and adminPrompt, not \(key)"
           )
         }
       }

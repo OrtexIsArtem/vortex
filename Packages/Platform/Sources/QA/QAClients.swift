@@ -26,6 +26,7 @@
       notificationClient = .qa
       pasteboardClient = .qa
       permissionsClient = QAPermissions.client
+      powerClient = .qa
       quickLookClient = .qa
       screenCaptureClient = .qa
       soundClient = .qa
@@ -386,6 +387,19 @@
     }()
   }
 
+  extension PowerClient {
+    /// Never IOKit: the assertion is only logged; the battery, the lid and the heat are `sim set batteryLevel=
+    /// onBattery= lidClosed= overheating=`, told at once and at each change.
+    static let qa: PowerClient = {
+      var client = PowerClient()
+      client.preventIdleSleep = { isOn in QALog.record("power", "preventIdleSleep", ["on": "\(isOn)"]) }
+      client.battery = { QASystem.shared.simulated { Battery(level: $0.batteryLevel, isOnBattery: $0.onBattery) } }
+      client.lidClosed = { QASystem.shared.simulated { $0.lidClosed } }
+      client.isOverheating = { QASystem.shared.simulated { $0.overheating } }
+      return client
+    }()
+  }
+
   extension QuickLookClient {
     /// The Quick Look panel never shows.
     static let qa: QuickLookClient = {
@@ -442,7 +456,9 @@
   extension SystemClient {
     /// The theme as in the app, which touches only this process; the language from the launch arguments, a new one
     /// kept for the next relaunch; relaunch and quit through QA, after the reply; sleep and wake only by `sim sleep` and
-    /// `sim wake`.
+    /// `sim wake`. `pmset`, `sudo` and the administrator's prompt never run: the rule is `sleepRule`, the prompt answers
+    /// `adminPrompt` and puts the rule in or takes it out when it allows, SleepDisabled works only with the rule, and
+    /// every call is logged.
     static let qa: SystemClient = {
       let live = SystemClient.liveValue
       var client = SystemClient()
@@ -462,6 +478,25 @@
       // Logged, never run: no helper outlives a run to open Vortex.
       client.reopenAfterQuit = { QALog.record("system", "reopenAfterQuit") }
       client.powerEvents = { QASystem.shared.powerEvents() }
+      client.hasSleepRule = { simulation.sleepRule }
+      client.setSleepRule = { isInstalled, prompt in
+        let answer = simulation.adminPrompt
+        let change: AdminChange = switch answer {
+        case "cancel": .cancelled
+        case "fail": .failed
+        default: .done
+        }
+        if change == .done { QASimulation.update { $0.sleepRule = isInstalled } }
+        QALog.record("system", isInstalled ? "installSleepRule" : "removeSleepRule", ["prompt": prompt, "answer": answer])
+        return change
+      }
+      client.setSleepDisabled = { isDisabled in
+        let isDone = simulation.sleepRule
+        QALog.record("system", "setSleepDisabled", ["disabled": "\(isDisabled)", "done": "\(isDone)"])
+        return isDone
+      }
+      client.sleepNow = { QALog.record("system", "sleepNow") }
+      client.darkenBuiltInDisplay = { QALog.record("system", "darkenBuiltInDisplay") }
       return client
     }()
   }

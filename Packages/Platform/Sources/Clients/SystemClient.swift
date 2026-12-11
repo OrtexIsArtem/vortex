@@ -7,7 +7,17 @@ public enum PowerEvent: Equatable, Sendable {
   case willSleep, didWake
 }
 
-/// App-wide system settings: appearance, interface language, relaunch and quit; the Mac's sleep and wake.
+/// How a change made with an administrator's password ended.
+public enum AdminChange: Equatable, Sendable {
+  case done
+  /// The user cancelled macOS's administrator prompt.
+  case cancelled
+  /// It didn't work, or couldn't start.
+  case failed
+}
+
+/// App-wide system settings: appearance, interface language, relaunch and quit; the Mac's sleep and wake, and its sleep
+/// held off, through `pmset`.
 @DependencyClient
 public struct SystemClient: Sendable {
   public var applyTheme: @Sendable (_ theme: AppTheme) async -> Void
@@ -29,6 +39,21 @@ public struct SystemClient: Sendable {
   public var reopenAfterQuit: @Sendable () -> Void
   /// Each time the Mac goes to sleep or wakes, from now on: what stops a feature's polling, and refreshes it after.
   public var powerEvents: @Sendable () -> AsyncStream<PowerEvent> = { .finished }
+  /// Whether the rule is in place that lets this user turn SleepDisabled on and off without a password (`SleepRule`).
+  public var hasSleepRule: @Sendable () -> Bool = { false }
+  /// Installs the rule, or removes it, after macOS's own administrator prompt, which shows `prompt`; removing it turns
+  /// SleepDisabled off first. While the prompt shows, it counts as `OutsideActivity`.
+  public var setSleepRule: @Sendable (_ isInstalled: Bool, _ prompt: String) async -> AdminChange = { _, _ in .failed }
+  /// Turns SleepDisabled (`pmset -a disablesleep`), under which neither the lid nor idleness sleeps the Mac, on or off
+  /// through the rule, with `sudo -n`, never asking: false when it didn't work, as without the rule. Once on, it outlives
+  /// Vortex unless turned off, so Vortex's quit turns it off (`SleepDisabledAtQuit`).
+  public var setSleepDisabled: @Sendable (_ isDisabled: Bool) async -> Bool = { _ in false }
+  /// The Mac sleeps now (`pmset sleepnow`).
+  public var sleepNow: @Sendable () async -> Void
+  /// The built-in display goes dark, as behind a closed lid it should: while no other display is on, every display
+  /// sleeps now (`pmset displaysleepnow`), as none sleeps alone; with another on, macOS has the built-in one dark
+  /// already, and nothing happens.
+  public var darkenBuiltInDisplay: @Sendable () async -> Void
 }
 
 extension SystemClient: DependencyKey {
@@ -91,10 +116,194 @@ extension SystemClient: DependencyKey {
           }
         }
       }
+    },
+    hasSleepRule: {
+      FileManager.default.fileExists(atPath: SleepRule.path)
+    },
+    setSleepRule: { isInstalled, prompt in
+      let script: String
+      if isInstalled {
+        guard let line = SleepRule.line(user: NSUserName()) else { return .failed }
+        script = SleepRule.installScript(line: line)
+      } else {
+        script = SleepRule.removeScript
+      }
+      await MainActor.run { OutsideActivity.shared.begin() }
+      let result = await Tool.run(SleepRule.osascript, SleepRule.adminArguments(script: script, prompt: prompt))
+      await MainActor.run { OutsideActivity.shared.end() }
+      if result.exitCode == 0 {
+        // The rule went, and SleepDisabled with it: nothing is left for the quit to turn off.
+        if !isInstalled { SleepDisabledAtQuit.shared.watch(false) }
+        return .done
+      }
+      return SleepRule.isCancel(result.errors) ? .cancelled : .failed
+    },
+    setSleepDisabled: { isDisabled in
+      let isDone = await Tool.run(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: isDisabled)).exitCode == 0
+      if isDone { SleepDisabledAtQuit.shared.watch(isDisabled) }
+      return isDone
+    },
+    sleepNow: {
+      _ = await Tool.run(SleepRule.pmset, ["sleepnow"])
+    },
+    darkenBuiltInDisplay: {
+      guard !Displays.isAnotherOn() else { return }
+      _ = await Tool.run(SleepRule.pmset, ["displaysleepnow"])
     }
   )
 
   public static let testValue = SystemClient()
+}
+
+/// The sudoers rule that lets this user turn SleepDisabled on and off without a password, and nothing else: a file in
+/// /etc/sudoers.d for this user only, the two exact commands, owned by root:wheel with mode 0440, checked by visudo
+/// before it is moved in place. macOS's administrator prompt installs it and removes it, through AppleScript's shell
+/// with administrator privileges, the one way an app shows that prompt without a helper of its own.
+enum SleepRule {
+  /// Without a dot, as sudo skips such names in sudoers.d.
+  static let path = "/private/etc/sudoers.d/vortex-stay-awake"
+  static let pmset = "/usr/bin/pmset"
+  static let sudo = "/usr/bin/sudo"
+  static let osascript = "/usr/bin/osascript"
+
+  /// The rule for `user`: the two commands as root, without a password. Nil for a name sudoers could read otherwise,
+  /// as a short name of macOS never is.
+  static func line(user: String) -> String? {
+    guard user.range(of: "^[A-Za-z_][A-Za-z0-9_.-]*$", options: .regularExpression) != nil, user != "ALL" else {
+      return nil
+    }
+    return "\(user) ALL=(root) NOPASSWD: \(pmset) -a disablesleep 1, \(pmset) -a disablesleep 0"
+  }
+
+  /// The script the prompt runs as root to install `line`: written to a file of its own beside the rule, checked, then
+  /// moved in place; a check that fails leaves nothing.
+  static func installScript(line: String) -> String {
+    """
+    set -e
+    t=$(/usr/bin/mktemp /private/etc/sudoers.d/.vortex-stay-awake.XXXXXX)
+    trap '/bin/rm -f "$t"' EXIT
+    /usr/bin/printf '%s\\n' '# Added by Vortex (Stay Awake): this user turns sleep off and back on without a password. Vortex removes it on the Stay Awake page in Settings.' '\(line)' > "$t"
+    /usr/sbin/chown root:wheel "$t"
+    /bin/chmod 0440 "$t"
+    /usr/sbin/visudo -cf "$t" > /dev/null
+    /bin/mv -f "$t" \(path)
+    """
+  }
+
+  /// The script the prompt runs as root to remove the rule: SleepDisabled off first, as nothing could turn it off after.
+  static let removeScript = "\(pmset) -a disablesleep 0; /bin/rm -f \(path)"
+
+  /// `sudo -n pmset -a disablesleep 1` or `0`: exactly one of the rule's two commands, never asking for a password.
+  static func sudoArguments(isDisabled: Bool) -> [String] {
+    ["-n", pmset, "-a", "disablesleep", isDisabled ? "1" : "0"]
+  }
+
+  /// osascript's arguments that run `script` as root after the administrator prompt showing `prompt`. Both go in as the
+  /// run handler's arguments, never into the AppleScript, so no text can break it.
+  static func adminArguments(script: String, prompt: String) -> [String] {
+    [
+      "-e", "on run argv",
+      "-e", "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges",
+      "-e", "end run",
+      script, prompt,
+    ]
+  }
+
+  /// Whether osascript's error says the user cancelled the prompt: AppleScript's error -128.
+  static func isCancel(_ errors: String) -> Bool {
+    errors.contains("(-128)")
+  }
+}
+
+/// SleepDisabled outlives Vortex unless something turns it off. So while Vortex has it on, Vortex's quit turns it off:
+/// at once, in the quit's own turn, as nothing started then would run before the app ends. A crash or a force quit
+/// leaves it on until the next launch turns it off.
+final class SleepDisabledAtQuit: Sendable {
+  static let shared = SleepDisabledAtQuit(center: .default) {
+    _ = Tool.runNow(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: false))
+  }
+
+  private let center: NotificationCenter
+  private let turnOff: @Sendable () -> Void
+  private let observer = LockIsolated<UncheckedSendable<any NSObjectProtocol>?>(nil)
+
+  init(center: NotificationCenter, turnOff: @escaping @Sendable () -> Void) {
+    self.center = center
+    self.turnOff = turnOff
+  }
+
+  /// Whether the quit turns it off: while Vortex has it on.
+  func watch(_ isOn: Bool) {
+    observer.withValue { observer in
+      if isOn, observer == nil {
+        let token = center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) {
+          [turnOff] _ in turnOff()
+        }
+        observer = UncheckedSendable(token)
+      } else if !isOn, let token = observer {
+        center.removeObserver(token.value)
+        observer = nil
+      }
+    }
+  }
+}
+
+/// A tool run to its end, its output dropped: its exit status, and what it wrote to stderr.
+enum Tool {
+  struct Result: Sendable {
+    var exitCode: Int32
+    var errors: String
+  }
+
+  /// Off the main thread: the caller waits without blocking it.
+  static func run(_ path: String, _ arguments: [String]) async -> Result {
+    await withCheckedContinuation { continuation in
+      start(path, arguments) { continuation.resume(returning: $0) }
+    }
+  }
+
+  /// Waiting here, at most `timeout`, for a quit that ends the app as soon as this returns.
+  static func runNow(_ path: String, _ arguments: [String], timeout: TimeInterval = 5) -> Result? {
+    let finished = DispatchSemaphore(value: 0)
+    let result = LockIsolated<Result?>(nil)
+    start(path, arguments) { value in
+      result.setValue(value)
+      finished.signal()
+    }
+    return finished.wait(timeout: .now() + timeout) == .success ? result.value : nil
+  }
+
+  private static func start(_ path: String, _ arguments: [String], ended: @escaping @Sendable (Result) -> Void) {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: path)
+    process.arguments = arguments
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = FileHandle.nullDevice
+    let errors = Pipe()
+    process.standardError = errors
+    let reading = errors.fileHandleForReading
+    process.terminationHandler = { process in
+      let text = String(decoding: reading.readDataToEndOfFile(), as: UTF8.self)
+      ended(Result(exitCode: process.terminationStatus, errors: text))
+    }
+    do {
+      try process.run()
+    } catch {
+      ended(Result(exitCode: -1, errors: "\(error)"))
+    }
+  }
+}
+
+/// The displays macOS has on now.
+enum Displays {
+  /// Whether one of them is not the built-in display.
+  static func isAnotherOn() -> Bool {
+    var count: UInt32 = 0
+    guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return false }
+    var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+    guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return false }
+    return ids.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) == 0 }
+  }
 }
 
 /// The helper shell behind `relaunch`: it waits until this process exits, then opens the app again. It gives up after

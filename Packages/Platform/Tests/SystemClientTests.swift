@@ -1,4 +1,5 @@
 import AppKit
+import ComposableArchitecture
 import Foundation
 import Testing
 
@@ -135,7 +136,125 @@ struct OwnQuitTests {
   }
 }
 
+/// The rule that lets Vortex turn SleepDisabled on and off: as narrow as sudoers allows, checked before it is in place,
+/// and run without ever asking for a password.
+struct SleepRuleTests {
+  /// The rule names this user alone and exactly the two commands, as root, without a password.
+  @Test
+  func theRuleIsTheTwoCommandsForThisUserOnly() {
+    #expect(
+      SleepRule.line(user: "artem")
+        == "artem ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 1, /usr/bin/pmset -a disablesleep 0"
+    )
+    #expect(SleepRule.line(user: "j.doe-2_x") != nil)
+  }
+
+  /// A name sudoers could read as more than a user, or that would break the script, gets no rule.
+  @Test(arguments: ["", "ALL", "%admin", "#501", "a b", "a'b", "a,b", "a\nb", "-a", "a:b"])
+  func aNameSudoersCouldMisreadGetsNoRule(user: String) {
+    #expect(SleepRule.line(user: user) == nil)
+  }
+
+  /// Installing writes the rule to a file of its own in sudoers.d, which sudo skips while its name has a dot, owned by
+  /// root:wheel with mode 0440; visudo checks it before it is moved in place, and a check that fails stops the script,
+  /// which then deletes the file.
+  @Test
+  func theRuleIsCheckedBeforeItIsMovedInPlace() throws {
+    let line = try #require(SleepRule.line(user: "artem"))
+    let script = SleepRule.installScript(line: line)
+    #expect(script.hasPrefix("set -e\n"))
+    #expect(script.contains("mktemp /private/etc/sudoers.d/.vortex-stay-awake.XXXXXX"))
+    #expect(script.contains("trap '/bin/rm -f \"$t\"' EXIT"))
+    #expect(script.contains("'\(line)' > \"$t\""))
+    let steps = ["chown root:wheel \"$t\"", "chmod 0440 \"$t\"", "visudo -cf \"$t\"", "mv -f \"$t\" /private/etc/sudoers.d/vortex-stay-awake"]
+    let places = try steps.map { try #require(script.range(of: $0)).lowerBound }
+    #expect(places == places.sorted())
+    #expect(!SleepRule.path.split(separator: "/").last!.contains("."))
+  }
+
+  /// Removing it turns SleepDisabled off first, as nothing could turn it off without the rule.
+  @Test
+  func removingTheRuleTurnsSleepDisabledOffFirst() throws {
+    let script = SleepRule.removeScript
+    let off = try #require(script.range(of: "/usr/bin/pmset -a disablesleep 0"))
+    let remove = try #require(script.range(of: "/bin/rm -f /private/etc/sudoers.d/vortex-stay-awake"))
+    #expect(off.lowerBound < remove.lowerBound)
+  }
+
+  /// SleepDisabled goes through sudo without ever asking (`-n`), as exactly one of the rule's commands.
+  @Test
+  func sleepDisabledRunsTheRulesCommandsWithoutAsking() {
+    #expect(SleepRule.sudoArguments(isDisabled: true) == ["-n", "/usr/bin/pmset", "-a", "disablesleep", "1"])
+    #expect(SleepRule.sudoArguments(isDisabled: false) == ["-n", "/usr/bin/pmset", "-a", "disablesleep", "0"])
+  }
+
+  /// The script and the prompt's words go to osascript as the run handler's arguments, never into the AppleScript.
+  @Test
+  func theScriptAndThePromptNeverGoIntoTheAppleScript() {
+    let script = "echo \"x\" 'y' $(z)"
+    let prompt = "Vortex \"wants\" it"
+    let arguments = SleepRule.adminArguments(script: script, prompt: prompt)
+    #expect(Array(arguments.suffix(2)) == [script, prompt])
+    let source = arguments.dropLast(2)
+    #expect(!source.contains { $0.contains(script) || $0.contains(prompt) })
+    #expect(source.contains { $0.contains("with administrator privileges") })
+  }
+
+  /// osascript says -128 when the user cancels the prompt; any other error is a failure.
+  @Test
+  func aCancelIsToldFromAFailure() {
+    #expect(SleepRule.isCancel("0:120: execution error: User canceled. (-128)\n"))
+    #expect(!SleepRule.isCancel("0:120: execution error: visudo: syntax error (1)\n"))
+  }
+}
+
+/// Once on, SleepDisabled outlives Vortex unless turned off: Vortex's quit turns it off, at once, in its own turn.
+struct SleepDisabledAtQuitTests {
+  @Test
+  func theQuitTurnsItOffOnlyWhileVortexHasItOn() {
+    let center = NotificationCenter()
+    let turnedOff = LockIsolated(0)
+    let quit = SleepDisabledAtQuit(center: center) { turnedOff.withValue { $0 += 1 } }
+    center.post(name: NSApplication.willTerminateNotification, object: nil)
+    #expect(turnedOff.value == 0)
+    quit.watch(true)
+    quit.watch(true)
+    center.post(name: NSApplication.willTerminateNotification, object: nil)
+    #expect(turnedOff.value == 1)
+    quit.watch(false)
+    center.post(name: NSApplication.willTerminateNotification, object: nil)
+    #expect(turnedOff.value == 1)
+  }
+}
+
 #if DEBUG
+  /// In the simulated clients' suite, which changes the simulation one test at a time.
+  extension QAClientsTests {
+    /// In a QA run `pmset`, `sudo` and the administrator's prompt never run: the prompt answers as the simulation says,
+    /// and SleepDisabled works only with the rule in place.
+    @Test
+    func theAdministratorsPromptAnswersAsTheSimulationSays() async throws {
+      defer {
+        QASimulation.update {
+          $0.sleepRule = QASimulation().sleepRule
+          $0.adminPrompt = QASimulation().adminPrompt
+        }
+      }
+      let system = SystemClient.qa
+      try QASimulation.update { try $0.set(["sleepRule": "false", "adminPrompt": "cancel"]) }
+      #expect(await system.setSleepRule(true, "prompt") == .cancelled)
+      #expect(!system.hasSleepRule())
+      #expect(await !system.setSleepDisabled(true))
+      try QASimulation.update { try $0.set(["adminPrompt": "allow"]) }
+      #expect(await system.setSleepRule(true, "prompt") == .done)
+      #expect(system.hasSleepRule())
+      #expect(await system.setSleepDisabled(true))
+      try QASimulation.update { try $0.set(["adminPrompt": "fail"]) }
+      #expect(await system.setSleepRule(false, "prompt") == .failed)
+      #expect(system.hasSleepRule())
+    }
+  }
+
   /// In a QA run the reopen after System Settings' quit is logged and never run: no helper outlives the run.
   struct QASystemClientTests {
     @Test

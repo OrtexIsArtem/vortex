@@ -180,6 +180,36 @@
       return listeners.count
     }
 
+    // MARK: - The battery, the lid and the heat
+
+    private let simulationListeners = LockIsolated<[UUID: @Sendable (QASimulation) -> Void]>([:])
+
+    /// What `read` takes from the simulation: now, then each change `sim set` makes to it.
+    func simulated<Value: Equatable & Sendable>(_ read: @escaping @Sendable (QASimulation) -> Value) -> AsyncStream<Value> {
+      AsyncStream { continuation in
+        let id = UUID()
+        let last = LockIsolated(read(QASimulation.current.value))
+        continuation.yield(last.value)
+        simulationListeners.withValue {
+          $0[id] = { simulation in
+            let value = read(simulation)
+            let isNew = last.withValue { last in
+              defer { last = value }
+              return last != value
+            }
+            if isNew { continuation.yield(value) }
+          }
+        }
+        continuation.onTermination = { _ in QASystem.shared.simulationListeners.withValue { $0[id] = nil } }
+      }
+    }
+
+    /// `sim set` changed the simulation: whoever listens to a value of it hears it, if it changed.
+    func simulationChanged() {
+      let simulation = QASimulation.current.value
+      simulationListeners.value.values.forEach { $0(simulation) }
+    }
+
     // MARK: - The `sim` command
 
     /// `sim` shows the simulation; `sim set key=value…` changes it; `sim copy text=|link=|file=|image= [concealed=true]
@@ -223,6 +253,7 @@
         let changes = values
         try QASimulation.update { try $0.set(changes) }
         QALog.record("qa", "sim set", changes)
+        simulationChanged()
         return QAState.json(QASimulation.current.value)
 
       case "copy":
