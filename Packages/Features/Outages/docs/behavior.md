@@ -36,14 +36,15 @@
 - Yellow by a change adds a possible time at its far end: on 16:30, possibly 17:00.
 
 ## The tab and Home
-- Today's headline (`OutagesView` tells the tab's order): the current half-hour's dot and the time to the next change, "Power on in 0:59".
+- Today's headline (`OutagesView` tells the tab's order, `ScheduleGrid` its hours): the current half-hour's dot and the time to the next change, "Power on in 0:59".
 - While possible outages show, a quieter countdown to that change's possible time, if still ahead, follows: "or 1:29".
 - Without a schedule the headline says why: none for today, tomorrow's not out yet, emergency outages, updating, failed.
-- Then the notice, one line when it means emergency outages: "Emergency outages are on. The schedule may not hold. (ГАВ)", the source's words gray; then 24 hour rows in three columns, split into half-hours, the current hour outlined.
-- Under them, «Оновлено N тому» goes by the operator's stamp, or by the fetch if earlier or alone.
+- Then the notice, one line when it means emergency outages: "Emergency outages are on. The schedule may not hold. (ГАВ)", the source's words gray.
+- Under the day's hours, «Оновлено N тому» goes by the operator's stamp, or by the fetch if earlier or alone.
 - Then the source, with its credit: outage-data-ua «графік не підтверджує наявності світла», OE_OUTAGE_DATA t.me/OUTAGE_CHAT, Svitlobot CC BY 4.0.
 - Last, the disclaimer, with the operator's schedule page, unless the schedule shown is the operator's own, from YASNO or its site.
-- Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow"; on a Mac that reads another time, the date line, "Now" and the notch say the times are Kyiv's.
+- Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow".
+- On a Mac that reads another time, the date line, "Now" and the notch say the times are Kyiv's.
 - The clock ticks each minute, the tab shown or not.
 - Home's "Now": Small, the current period and the next; Medium, Now and Next side by side; Wide, also 12 hour bars.
 - Without today's schedule "Now" says why instead of periods, in the tab's words, "No schedule for today" too, as the snail's centre.
@@ -51,7 +52,6 @@
 - An on period notes its yellow yet to end: "possibly from 17:00", "possibly until 12:30", both, or "possible outage 14:00–14:30".
 - Home's "Spiral", 2×1, shows today only, never tomorrow; `OutagesSpiralWidget`'s doc comment tells what it draws, and when.
 - Without a queue both widgets say what to choose in the tab (`State.prompt`): the region and the queue before a region, then the queue, or another for a gone one.
-- Home's editor shows both widgets on a sample, Kyiv's queue 3.1 at 12:20 with an outage at 13:00, on settings of its own: no round, no clock.
 
 ## Warnings, both off at first
 - The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00".
