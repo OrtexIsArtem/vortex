@@ -2,6 +2,15 @@ import SwiftUI
 import VortexCore
 import VortexPlatform
 
+extension View {
+  /// A tile's preview on the thumbnail's ground: as wide as the tile, 72 pt high on Home, 100 in the tab.
+  func tilePreview(isCompact: Bool) -> some View {
+    frame(maxWidth: .infinity, minHeight: isCompact ? 72 : 100, maxHeight: isCompact ? 72 : 100)
+      .background(VortexColor.thumbnail)
+      .clipShape(RoundedRectangle(cornerRadius: isCompact ? 12 : 14, style: .continuous))
+  }
+}
+
 /// One thing on the shelf: a preview, its name, its size and age.
 struct ShelfTile: View {
   let item: ShelfItem
@@ -19,9 +28,7 @@ struct ShelfTile: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       preview
-        .frame(maxWidth: .infinity, minHeight: isCompact ? 72 : 100, maxHeight: isCompact ? 72 : 100)
-        .background(VortexColor.thumbnail)
-        .clipShape(RoundedRectangle(cornerRadius: isCompact ? 12 : 14, style: .continuous))
+        .tilePreview(isCompact: isCompact)
         .overlay {
           // Around the preview, not over it, so it shows on white images too.
           if isSelected {
@@ -37,12 +44,7 @@ struct ShelfTile: View {
               .accessibilityHidden(true)
           }
         }
-      Text(verbatim: title)
-        .font(.system(size: isCompact ? 11 : 12, weight: isCompact ? .regular : .medium))
-        .foregroundStyle(isCompact ? VortexColor.secondaryText : VortexColor.primaryText)
-        .lineLimit(1)
-        .truncationMode(.middle)
-        .padding(.top, isCompact ? 6 : 8)
+      Self.title(title, isCompact: isCompact)
       if !isCompact {
         details
           .font(.system(size: 11))
@@ -123,32 +125,15 @@ struct ShelfTile: View {
               FileIcon(url: url)
                 .frame(width: 48, height: 48)
             } else {
-              Text(verbatim: "." + url.pathExtension.lowercased())
-                .font(.system(size: 18, weight: .light, design: .monospaced))
-                .foregroundStyle(VortexColor.secondaryText)
-                .lineLimit(1)
-                .padding(.horizontal, 8)
+              Self.extensionLabel(url.pathExtension)
             }
           }
         }
       }
     case let .text(text):
-      Text(verbatim: String(text.prefix(400)).trimmingCharacters(in: .whitespacesAndNewlines))
-        .font(.system(size: 10.5, design: .monospaced))
-        .foregroundStyle(VortexColor.secondaryText)
-        .lineLimit(5)
-        .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      Self.textPreview(text)
     case let .link(url):
-      VStack(spacing: 8) {
-        Image(systemName: "link")
-          .font(.system(size: 16))
-        Text(verbatim: url.host() ?? url.absoluteString)
-          .font(.system(size: 11, weight: .medium))
-          .lineLimit(1)
-          .padding(.horizontal, 10)
-      }
-      .foregroundStyle(VortexColor.secondaryText)
+      Self.linkPreview(url.host() ?? url.absoluteString)
     }
   }
 
@@ -157,10 +142,59 @@ struct ShelfTile: View {
     case .file, .copy:
       item.fileURL.map(FileName.shown) ?? ""
     case let .text(text):
-      text.prefix(200).split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+      Self.firstLine(of: text)
     case let .link(url):
       url.host() ?? url.absoluteString
     }
+  }
+
+  // MARK: - The look, which the sample on Home shares
+
+  /// A file's extension where Quick Look has no picture of it: ".pdf".
+  static func extensionLabel(_ pathExtension: String) -> some View {
+    Text(verbatim: "." + pathExtension.lowercased())
+      .font(.system(size: 18, weight: .light, design: .monospaced))
+      .foregroundStyle(VortexColor.secondaryText)
+      .lineLimit(1)
+      .padding(.horizontal, 8)
+  }
+
+  /// A text's first lines.
+  static func textPreview(_ text: String) -> some View {
+    Text(verbatim: String(text.prefix(400)).trimmingCharacters(in: .whitespacesAndNewlines))
+      .font(.system(size: 10.5, design: .monospaced))
+      .foregroundStyle(VortexColor.secondaryText)
+      .lineLimit(5)
+      .padding(10)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  /// A link's site under the link's symbol.
+  static func linkPreview(_ site: String) -> some View {
+    VStack(spacing: 8) {
+      Image(systemName: "link")
+        .font(.system(size: 16))
+      Text(verbatim: site)
+        .font(.system(size: 11, weight: .medium))
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+    }
+    .foregroundStyle(VortexColor.secondaryText)
+  }
+
+  /// A text's name: its first line.
+  static func firstLine(of text: String) -> String {
+    text.prefix(200).split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+  }
+
+  /// The name under the preview: smaller and quieter on Home.
+  static func title(_ title: String, isCompact: Bool) -> some View {
+    Text(verbatim: title)
+      .font(.system(size: isCompact ? 11 : 12, weight: isCompact ? .regular : .medium))
+      .foregroundStyle(isCompact ? VortexColor.secondaryText : VortexColor.primaryText)
+      .lineLimit(1)
+      .truncationMode(.middle)
+      .padding(.top, isCompact ? 6 : 8)
   }
 
   /// "48.2 MB · now", "Folder · 2 h", "Not found".

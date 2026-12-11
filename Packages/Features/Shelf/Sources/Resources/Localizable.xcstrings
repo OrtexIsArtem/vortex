@@ -158,6 +158,17 @@
         }
       }
     },
+    "Ideas for the weekend:\n– the farmers' market\n– a bike ride along the river\n– call grandma" : {
+      "comment" : "A sample note on the Files widget's preview in Home's editor: its first line names its tile, the others show in the tile.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ідеї на вихідні:\n– фермерський ринок\n– велопрогулянка вздовж річки\n– зателефонувати бабусі"
+          }
+        }
+      }
+    },
     "Image %@ at %@" : {
       "comment" : "File name of an image dropped without a file: the date and the time",
       "localizations" : {
@@ -307,6 +318,17 @@
         }
       }
     },
+    "Q3 report.pdf" : {
+      "comment" : "A sample file on the Files widget's preview in Home's editor: its name, the extension kept.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Звіт за III квартал.pdf"
+          }
+        }
+      }
+    },
     "Quick Look" : {
       "localizations" : {
         "uk" : {
@@ -354,6 +376,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скинути"
+          }
+        }
+      }
+    },
+    "Screenshot 2026-12-11 at 14.03.12.png" : {
+      "comment" : "A sample file on the Files widget's preview in Home's editor: a screenshot, named as macOS names one in the reader's language.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Знімок екрана 2026-12-11 о 14.03.12.png"
           }
         }
       }

@@ -40,10 +40,11 @@ public enum ShelfModule: FeatureModule {
         id: "shelf.files",
         feature: id,
         title: LocalizedStringResource("Files", bundle: .atURL(Bundle.module.bundleURL)),
-        // Large first, the size Home's first layout gives it: the shelf as Home had it before its grid, half the width
-        // and the full height.
+        // Large first, the size Add to Home takes and Home's default first layout gives it: the shelf as Home had it
+        // before its grid, half the width and the full height.
         place: .grid([.large, .medium, .wide]),
-        view: ShelfHomeWidget(store: store)
+        view: ShelfHomeWidget(store: store),
+        sample: ShelfHomeWidgetSample()
       ),
     ]
   }

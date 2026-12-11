@@ -47,3 +47,4 @@
 ## On Home
 - The Files widget shows the shelf as small tiles with their names: three across at Large 2×2 and Medium 2×1, six at Wide 4×1; the last tile takes drops.
 - Tiles drag out, open on double-click and have the same menu as in the tab; the whole widget takes drops.
+- Home's editor shows the widget with sample files, a note and a link, named in the app's language, never the shelf.
