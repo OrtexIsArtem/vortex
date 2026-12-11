@@ -17,9 +17,11 @@ final class VortexPanel: NSPanel {
   /// is, and sheets.
   var attachedWindows: Int { (childWindows?.count ?? 0) + sheetCount }
 
-  /// A panel showing SwiftUI `content` inside the AppKit `root` view.
-  convenience init(acceptsKey: Bool, root: NSView, content: some View) {
-    let hosting = NSHostingView(rootView: content)
+  /// A panel showing SwiftUI `content` inside the AppKit `root` view. With `takesFirstClick`, as the main window has it,
+  /// a click acts wherever it lands while the panel hasn't the keyboard yet, as after opening by hover; SwiftUI's own
+  /// hosting view takes such a click only over a button.
+  convenience init<Content: View>(acceptsKey: Bool, takesFirstClick: Bool = false, root: NSView, content: Content) {
+    let hosting = takesFirstClick ? FirstClickHostingView(rootView: content) : NSHostingView(rootView: content)
     hosting.sizingOptions = []
     hosting.autoresizingMask = [.width, .height]
     root.addSubview(hosting)
@@ -133,6 +135,13 @@ final class VortexPanel: NSPanel {
     }
     return super.performKeyEquivalent(with: event)
   }
+}
+
+/// SwiftUI's hosting view, taking the first click in a window without the keyboard wherever it lands, as a button there
+/// takes it: a click or a hold on a widget on Home, a tap on a row. Views made in AppKit inside, as a Clipboard row or
+/// the Timer's drum, answer for themselves.
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// Reports when the pointer enters or leaves the view; clicks reach the views inside it.

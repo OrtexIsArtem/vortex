@@ -15,7 +15,7 @@
 - The window opens on the Space in front, full-screen apps' Spaces included. When macOS keeps it on another full-screen Space, a new window takes its content and opens here.
 - The window opens on the last tab the user chose; if that feature is gone or doesn't run, on the first feature, then on Settings. Never on the catalog (catalog.md); opening for dragged files does not change the remembered tab.
 - Files dropped on the menu bar icon, or opened with Vortex (`vortex shelf add`, `open -a Vortex`), go to the first running feature that accepts files and the window stays as it is; without one the icon refuses the drop, and opened files open the page of the feature that would take them (catalog.md). On macOS 26 a drop on the icon never reaches Vortex: Control Center draws the icon.
-- A window opened by hover or by dragging files does not take keyboard focus; the first click inside gives it focus. With focus, ⌘X ⌘C ⌘V ⌘A ⌘Z ⌘⇧Z work in its text fields and ⌘Q quits.
+- A window opened by hover or by dragging files does not take keyboard focus; the first click inside gives it focus and does what it does there too, on a widget on Home as on a button (`FirstClickHostingView`). With focus, ⌘X ⌘C ⌘V ⌘A ⌘Z ⌘⇧Z work in its text fields and ⌘Q quits.
 
 ## Closing
 - Esc closes a window that has keyboard focus; with the utilities dock out it puts the dock away first, and on a feature's page, in the catalog or in Settings › Features it goes back to the list first.

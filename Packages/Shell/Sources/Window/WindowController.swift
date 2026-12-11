@@ -417,7 +417,10 @@ final class WindowController: NSObject {
     root.onHoverChanged = { [weak self] isInside in
       self?.pointerHoverChanged(isInside)
     }
-    let panel = VortexPanel(acceptsKey: true, root: root, content: WindowChromeView(model: presentation, content: content))
+    // Opened by hover it hasn't the keyboard: its first click acts anyway, wherever it lands.
+    let panel = VortexPanel(
+      acceptsKey: true, takesFirstClick: true, root: root, content: WindowChromeView(model: presentation, content: content)
+    )
     panel.onEscape = { [weak self] in self?.emit(.escapePressed) }
     panel.onAttachedWindowsChanged = { [weak self] in self?.attachedWindowsChanged() }
     // A visible QA run shows the window, but the user's pointer passes through it.

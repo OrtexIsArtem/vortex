@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import VortexShell
 
@@ -41,6 +42,47 @@ struct VortexPanelTests {
     #expect(escapes == 1)
     NotificationCenter.default.post(name: NSWindow.willBeginSheetNotification, object: new)
     #expect(attachedChanges == 1)
+  }
+
+  /// The main window takes the first click wherever it lands, as a window opened by hover hasn't the keyboard: SwiftUI's
+  /// own hosting view takes it only over a button, so a click or a hold on a widget on Home only gave the window the
+  /// keyboard. What AppKit asks before it hands a first click over: whether the view under the pointer takes it. A
+  /// sidebar icon, a button, takes it as before; a Clipboard row or a Shelf tile (`DragSourceArea`) and the Timer's drum
+  /// (`ScrollDragArea`) answer for themselves, yes, in either panel. The other panels keep SwiftUI's own answer.
+  @Test func theMainWindowTakesTheFirstClickWhereverItLands() async throws {
+    let content = HStack(spacing: 0) {
+      Button {} label: { Color.gray.frame(width: 100, height: 100) }.buttonStyle(.plain)
+      Color.blue.frame(width: 100, height: 100).onTapGesture {}
+      DragSourceArea(items: { [] }).frame(width: 100, height: 100)
+      ScrollDragArea { _ in }.frame(width: 100, height: 100)
+    }
+    func panel(takesFirstClick: Bool) -> VortexPanel {
+      let root = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 100))
+      let panel = VortexPanel(acceptsKey: true, takesFirstClick: takesFirstClick, root: root, content: content)
+      panel.setFrame(CGRect(x: -20_000, y: -20_000, width: 400, height: 100), display: false)
+      panel.orderFrontRegardless()
+      return panel
+    }
+    let main = panel(takesFirstClick: true)
+    let other = panel(takesFirstClick: false)
+    defer {
+      main.orderOut(nil)
+      other.orderOut(nil)
+    }
+    try await Task.sleep(for: .milliseconds(300))
+    /// Whether the view under a press `x` points from the left takes it as the first click.
+    func takesFirstClick(_ panel: VortexPanel, at x: CGFloat) throws -> Bool {
+      let point = CGPoint(x: x, y: 50)
+      let event = try #require(NSEvent.mouseEvent(
+        with: .leftMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+      ))
+      let hit = try #require(panel.contentView?.hitTest(point))
+      return hit.acceptsFirstMouse(for: event)
+    }
+    // A sidebar icon, a widget's spot, a Clipboard row or a Shelf tile, the Timer's drum.
+    #expect(try [50, 150, 250, 350].map { try takesFirstClick(main, at: $0) } == [true, true, true, true])
+    #expect(try [50, 150, 250, 350].map { try takesFirstClick(other, at: $0) } == [true, false, true, true])
   }
 
   /// A popover's window, which AppKit attaches as a child window, and a sheet are attached to the panel while they show,

@@ -69,8 +69,7 @@ struct HomeView: View {
       FloatingButton(store: store, dock: dock, center: button)
     }
     .overlay(alignment: .leading) {
-      // A click anywhere on Home outside the strip puts it away, the utilities button included. A button, as the first
-      // click in a window opened by hover reaches buttons only.
+      // A click anywhere on Home outside the strip puts it away, the utilities button included: a button over all of it.
       if isDockOpen, let dock {
         Button {
           dock.close()
