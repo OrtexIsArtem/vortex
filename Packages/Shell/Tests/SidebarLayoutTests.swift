@@ -31,4 +31,13 @@ struct SidebarLayoutTests {
     #expect(SidebarLayout.extraWidth(columns: 1) == 0)
     #expect(SidebarLayout.extraWidth(columns: 2) == VortexMetrics.hitTarget + 2)
   }
+
+  /// The arrow at the sidebar's top is an expand control: two chevrons pointing out, ‹ ›, in one column, and in, › ‹, in
+  /// two.
+  @MainActor
+  @Test
+  func theArrowsChevronsPointOutInOneColumnAndInInTwo() {
+    #expect(SidebarArrow.chevrons(columns: 1) == ["chevron.left", "chevron.right"])
+    #expect(SidebarArrow.chevrons(columns: 2) == ["chevron.right", "chevron.left"])
+  }
 }

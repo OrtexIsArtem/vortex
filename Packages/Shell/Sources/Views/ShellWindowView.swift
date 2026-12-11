@@ -136,8 +136,8 @@ private struct TabContent: View {
 
 /// Feature icons in the user's order, then the catalog and settings, kept at the bottom. Icons are reordered by
 /// dragging one onto another, and scroll when there are more than fit. While they don't fit one column, the arrow at the
-/// top switches to two (`SidebarLayout`): the icons go left to right, then down, and the catalog and Settings sit side
-/// by side.
+/// top, ‹ ›, switches to two (`SidebarLayout`): the icons go left to right, then down, and the catalog and Settings sit
+/// side by side.
 private struct SidebarView: View {
   let store: StoreOf<ShellFeature>
   /// As the window has them, which grows by the second column, half at each side.
@@ -216,21 +216,28 @@ private struct SidebarView: View {
   }
 }
 
-/// The arrow at the sidebar's top while its icons don't fit one column: two columns, or one again. It points where the
-/// sidebar's edge goes, left as the second column comes and right as it goes. Small, in a 44 pt target.
-private struct SidebarArrow: View {
+/// The arrow at the sidebar's top while its icons don't fit one column, an expand control: two chevrons pointing out,
+/// ‹ ›, for two columns, and in, › ‹, for one again. Small, in a 44 pt target.
+struct SidebarArrow: View {
   let columns: Int
   let action: () -> Void
   @State private var isHovered = false
 
+  /// Its chevrons, left to right: pointing out in one column, ‹ ›, and in, › ‹, in two.
+  static func chevrons(columns: Int) -> [String] {
+    columns > 1 ? ["chevron.right", "chevron.left"] : ["chevron.left", "chevron.right"]
+  }
+
   var body: some View {
     let isTwo = columns > 1
     Button(action: action) {
-      Image(systemName: isTwo ? "chevron.right" : "chevron.left")
-        .font(.system(size: 10, weight: .semibold))
-        .foregroundStyle(isHovered ? VortexColor.secondaryText : VortexColor.tertiaryText)
-        .frame(width: VortexMetrics.hitTarget, height: VortexMetrics.hitTarget)
-        .contentShape(Rectangle())
+      HStack(spacing: 2) {
+        ForEach(Self.chevrons(columns: columns), id: \.self) { Image(systemName: $0) }
+      }
+      .font(.system(size: 10, weight: .semibold))
+      .foregroundStyle(isHovered ? VortexColor.secondaryText : VortexColor.tertiaryText)
+      .frame(width: VortexMetrics.hitTarget, height: VortexMetrics.hitTarget)
+      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
