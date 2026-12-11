@@ -394,7 +394,7 @@
       var settingsFeature: FeatureID?
       /// Enabled features, in sidebar order.
       var sidebar: [FeatureID]
-      /// The sidebar's columns, which the window is wider by at its left past the first.
+      /// The sidebar's columns, which the window is wider by past the first, half at each side.
       var sidebarColumns: Int
       /// The arrow at the sidebar's top shows: the feature icons don't fit one column.
       var sidebarArrow: Bool

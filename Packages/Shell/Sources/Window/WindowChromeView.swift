@@ -12,7 +12,8 @@ final class WindowPresentationModel {
   var isExpanded = false
   /// The size the content is laid out at.
   var size: WindowSize = .regular
-  /// The sidebar's columns (`SidebarLayout`): the second widens the content at its left.
+  /// The sidebar's columns (`SidebarLayout`): the second widens the sidebar, at the content's left, and the window by as
+  /// much, half at each side.
   var sidebarColumns = 1
   /// The width the window is drawn at, its shoulders not counted. It follows `size` with an animation, while the
   /// content already has its new size.
@@ -21,7 +22,7 @@ final class WindowPresentationModel {
 
   nonisolated init() {}
 
-  /// What the sidebar's second column adds to the window at its left.
+  /// What the sidebar's second column adds to the window, half at each side.
   var sidebarExtra: CGFloat { SidebarLayout.extraWidth(columns: sidebarColumns) }
 
   /// `size` in points on the notch the window grows out of, wider on a wide one; without a notch, the plain size. Wider

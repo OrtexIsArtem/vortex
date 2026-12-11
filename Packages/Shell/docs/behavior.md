@@ -38,7 +38,7 @@
 
 ## Sidebar, features and permissions
 - The sidebar shows running features with a tab in the user's order; the catalog and Settings stay at the bottom, and the feature icons scroll when there are more than fit. While they don't fit one column (more than 6), the arrow at its top switches to two columns and back, saved (settings.md); with all of them fitting, one column and no arrow.
-- In two columns the icons go left to right, then down, and the catalog and Settings sit side by side; the window is wider by a column at its left, at every size, so the tab keeps its size and place. The arrow sits over the column that stays, so it keeps its place too, and points where the sidebar's edge goes: left for two, right for one.
+- In two columns the icons go left to right, then down, and the catalog and Settings sit side by side; the window is wider by a column, half at each side, at every size, so the tab keeps its size, the regular window stays centered on the notch or under the menu bar icon, and the arrow, centered over the columns, keeps its place; where the visible area stops one side, the other takes the whole column. The arrow points where the window's left edge goes: left for two, right for one.
 - A yellow dot on a feature's icon while a permission it needs reads `notGranted`: decoration with the tooltip "<Permission> is off"; a click on it, as on the icon, opens the tab. None before the first read, for ↻, for an optional need (`isOptional`), or on Home and Settings.
 - Dropping a feature's icon onto another moves it to that place; other drags are refused.
 - Which features run, and how they are added and removed: catalog.md. At launch only running features start; nothing of the others runs, not even a stop.

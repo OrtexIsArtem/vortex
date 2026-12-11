@@ -2,8 +2,8 @@ import SwiftUI
 import VortexCore
 
 /// The sidebar's icons in one column, or in two while the feature icons don't fit one and the user chose two with the
-/// arrow at its top (`ShellSettings.twoColumnSidebar`). The second column widens the window at its left, so the tab keeps
-/// its size and its place on screen.
+/// arrow at its top (`ShellSettings.twoColumnSidebar`). The second column widens the window by half a column at each
+/// side, so the tab keeps its size and the regular window stays centered on the notch or under the menu bar icon.
 enum SidebarLayout {
   /// The room between two icons, down and across.
   static let spacing: CGFloat = 2
@@ -33,7 +33,7 @@ enum SidebarLayout {
     VortexMetrics.sidebarWidth + extraWidth(columns: columns)
   }
 
-  /// What the columns past the first add to the sidebar and to the window, at its left.
+  /// What the columns past the first add to the sidebar, and to the window, half at each side.
   static func extraWidth(columns: Int) -> CGFloat {
     CGFloat(max(columns - 1, 0)) * (VortexMetrics.hitTarget + spacing)
   }

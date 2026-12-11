@@ -329,9 +329,9 @@ final class WindowController: NSObject {
     panel.contentView?.updateTrackingAreas()
   }
 
-  /// Widens or narrows the open window at its left by the sidebar's second column (`SidebarLayout`), at once: the tab
-  /// keeps its size and its place on screen, and so does the sidebar's arrow, over the column that stays. A closed window
-  /// takes it at its next open.
+  /// Widens or narrows the open window by the sidebar's second column (`SidebarLayout`), half at each side, at once: the
+  /// regular window stays centered on the notch or under the menu bar icon, the tab keeps its size, and the sidebar's
+  /// arrow, centered over its columns, keeps its place on screen. A closed window takes it at its next open.
   func setSidebarColumns(_ columns: Int) {
     guard columns != presentation.sidebarColumns else { return }
     let narrows = columns < presentation.sidebarColumns
@@ -345,7 +345,8 @@ final class WindowController: NSObject {
     } else {
       return
     }
-    // Narrowed at its left, as `setSize` shrinks it, the window may leave a still pointer outside: that is no leave.
+    // Narrowed at both edges, as `setSize` shrinks it, the window may leave a still pointer outside at either one: that
+    // is no leave.
     if narrows { lastResize = (.shrink, NSEvent.mouseLocation) }
     withoutAnimation {
       presentation.notch = placement.notch
@@ -507,13 +508,8 @@ final class WindowController: NSObject {
       let size = size ?? presentation.size
       let extra = presentation.sidebarExtra
       if screen == .notch {
-        let notch = qaNotchSize
-        let content = size.size(notchWidth: notch.width)
-        let frame = CGRect(x: 0, y: 0, width: content.width + extra + VortexMetrics.shoulder * 2, height: content.height)
-        // The notch stays in the middle of the regular window, which the large one keeps the left edge of; the
-        // sidebar's second column is left of both.
-        let x = (WindowSize.regular.size(notchWidth: notch.width).width - notch.width) / 2 + extra
-        return Placement(frame: QA.offscreen(frame), notch: CGRect(x: x, y: 0, width: notch.width, height: notch.height))
+        let window = ScreenGeometry.qaNotchWindow(notchSize: qaNotchSize, size: size, sidebarExtra: extra)
+        return Placement(frame: QA.offscreen(window.frame), notch: window.cutout)
       }
       let frame = CGRect(x: 0, y: 0, width: size.size.width + extra, height: size.size.height)
       return Placement(frame: QA.offscreen(frame), notch: nil)

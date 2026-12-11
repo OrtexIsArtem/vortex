@@ -811,7 +811,7 @@ struct ShellFeatureTests {
     FeatureDescriptor(id: "outages", title: "Outages", symbol: "bolt"),
   ]
 
-  /// The window hears each change of the sidebar's columns, to grow or shrink by one at its left.
+  /// The window hears each change of the sidebar's columns, to grow or shrink by one, half at each side.
   func recordColumns(_ store: TestStoreOf<ShellFeature>) -> LockIsolated<[Int]> {
     let columns = LockIsolated<[Int]>([])
     store.dependencies.windowClient.setSidebarColumns = { count in columns.withValue { $0.append(count) } }

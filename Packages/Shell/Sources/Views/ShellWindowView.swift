@@ -140,7 +140,7 @@ private struct TabContent: View {
 /// by side.
 private struct SidebarView: View {
   let store: StoreOf<ShellFeature>
-  /// As the window has them, which grows by the second column at its left.
+  /// As the window has them, which grows by the second column, half at each side.
   @Environment(\.sidebarColumns) private var columns
 
   var body: some View {
@@ -203,12 +203,12 @@ private struct SidebarView: View {
     .padding(.top, VortexMetrics.headerHeight)
     .padding(.bottom, SidebarLayout.bottomMargin)
     .frame(width: SidebarLayout.width(columns: columns))
-    // In the header's corner, over the column that stays, so it keeps its place under the pointer as the window grows
-    // or shrinks at its left.
-    .overlay(alignment: .topTrailing) {
+    // In the header, centered over the columns: the window grows or shrinks by half a column at each side, so the arrow
+    // keeps its place under the pointer.
+    .overlay(alignment: .top) {
       if store.showsSidebarArrow {
         SidebarArrow(columns: columns) { store.send(.sidebarArrowTapped) }
-          .frame(width: VortexMetrics.sidebarWidth, height: VortexMetrics.headerHeight)
+          .frame(height: VortexMetrics.headerHeight)
       }
     }
     .accessibilityElement(children: .contain)

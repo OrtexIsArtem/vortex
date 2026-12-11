@@ -10,8 +10,8 @@ struct WindowClient: Sendable {
   var dismiss: @Sendable () async -> Void
   /// Grows or shrinks the window, keeping its left edge; a closed window takes the size at its next open.
   var setSize: @Sendable (_ size: WindowSize) async -> Void
-  /// Widens or narrows the window at its left by the sidebar's second column (`SidebarLayout`), keeping the tab where it
-  /// is; a closed window takes it at its next open.
+  /// Widens or narrows the window by the sidebar's second column (`SidebarLayout`), half at each side, keeping the tab's
+  /// size; a closed window takes it at its next open.
   var setSidebarColumns: @Sendable (_ columns: Int) async -> Void
   var setMenuBarIconVisible: @Sendable (_ isVisible: Bool) async -> Void
   /// Whether files may be dropped on the menu bar icon: only while some feature takes them.

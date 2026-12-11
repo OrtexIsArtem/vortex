@@ -20,7 +20,8 @@ enum ScreenGeometry {
   /// The window hanging from the notch, its top edge at the top of the screen, wide enough for the concave shoulders
   /// on both sides, at its size for this notch's width (wider on a wide notch). The regular window is centered on the
   /// notch; the large one keeps its left edge and grows right, moving left only as far as the visible area needs. The
-  /// sidebar's second column (`sidebarExtra`) widens either at its left.
+  /// sidebar's second column (`sidebarExtra`) widens either by half a column at each side, so the regular one stays
+  /// centered on the notch.
   static func notchWindowFrame(
     notch: CGRect,
     screenFrame: CGRect,
@@ -29,7 +30,8 @@ enum ScreenGeometry {
     sidebarExtra: CGFloat = 0,
     shoulder: CGFloat
   ) -> CGRect {
-    let regularX = notch.midX - (WindowSize.regular.size(notchWidth: notch.width).width + shoulder * 2) / 2 - sidebarExtra
+    let regular = WindowSize.regular.size(notchWidth: notch.width).width + sidebarExtra
+    let regularX = notch.midX - (regular + shoulder * 2) / 2
     let content = size.size(notchWidth: notch.width)
     let width = content.width + sidebarExtra + shoulder * 2
     let x = size == .regular ? regularX : max(min(regularX, visibleFrame.maxX - width), visibleFrame.minX)
@@ -38,7 +40,8 @@ enum ScreenGeometry {
 
   /// The window under the menu bar icon on screens without a notch, kept inside the visible area: the regular window
   /// is centered under the icon, the large one keeps its left edge and grows right as far as there is room. The
-  /// sidebar's second column (`sidebarExtra`) widens either at its left.
+  /// sidebar's second column (`sidebarExtra`) widens either by half a column at each side, so the regular one stays
+  /// centered under the icon; where the visible area stops one side, the other takes the whole column.
   static func menuBarWindowFrame(
     anchor: CGRect,
     visibleFrame: CGRect,
@@ -47,9 +50,8 @@ enum ScreenGeometry {
     gap: CGFloat = 6,
     margin: CGFloat = 8
   ) -> CGRect {
-    let regular = WindowSize.regular.size.width
+    let regular = WindowSize.regular.size.width + sidebarExtra
     let regularX = min(max(anchor.midX - regular / 2, visibleFrame.minX + margin), visibleFrame.maxX - margin - regular)
-      - sidebarExtra
     let content = size.size
     let width = content.width + sidebarExtra
     let x = max(min(regularX, visibleFrame.maxX - margin - width), visibleFrame.minX + margin)
@@ -68,6 +70,34 @@ enum ScreenGeometry {
     return notch.insetBy(dx: -(earWidth + shoulder), dy: 0)
   }
 }
+
+#if DEBUG
+  extension ScreenGeometry {
+    /// QA's window out of a notch `notchSize` big, which opens off the displays: placed as `notchWindowFrame` places it
+    /// on a display with room for it at either side of the notch, so no clamp applies. Its frame from the origin, and
+    /// where the notch cuts into its content.
+    static func qaNotchWindow(
+      notchSize: CGSize,
+      size: WindowSize,
+      sidebarExtra: CGFloat
+    ) -> (frame: CGRect, cutout: CGRect) {
+      let shoulder = VortexMetrics.shoulder
+      let room = size.size(notchWidth: notchSize.width).width + sidebarExtra + shoulder * 2
+      // The notch at the top of the display, the window's whole width free at either side of it.
+      let notch = CGRect(origin: CGPoint(x: room, y: 0), size: notchSize)
+      let display = CGRect(x: 0, y: 0, width: room * 2 + notchSize.width, height: notchSize.height)
+      let frame = notchWindowFrame(
+        notch: notch,
+        screenFrame: display,
+        visibleFrame: display,
+        size: size,
+        sidebarExtra: sidebarExtra,
+        shoulder: shoulder
+      )
+      return (CGRect(origin: .zero, size: frame.size), notchCutout(notch: notch, windowFrame: frame, shoulder: shoulder))
+    }
+  }
+#endif
 
 extension NSScreen {
   var displayID: CGDirectDisplayID {
