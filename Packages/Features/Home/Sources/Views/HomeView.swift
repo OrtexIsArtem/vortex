@@ -81,6 +81,8 @@ struct HomeView: View {
         .frame(width: width)
       }
     }
+    // A strip's button's caption, left of the strip, over the widgets and the utilities button.
+    .overlayPreferenceValue(StripCaption.Key.self) { StripCaption.overlay($0) }
     // While the window grows, the panel waits past its right edge.
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .onChange(of: cutout, initial: true) { _, cutout in

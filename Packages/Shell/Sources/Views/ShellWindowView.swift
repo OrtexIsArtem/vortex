@@ -105,7 +105,7 @@ private struct TabContent: View {
   }
 
   /// Home's utilities dock: the running utility actions in catalog order, with their words from their features, the
-  /// keys of their shortcuts and their warnings; a button runs its action as its shortcut does.
+  /// keys of their shortcuts, their warnings and the states they switch; a button runs its action as its shortcut does.
   private var utilitiesDock: UtilitiesDock {
     let state = store.state
     let buttons = state.dockActions.compactMap { info -> UtilitiesDockButton? in
@@ -114,7 +114,7 @@ private struct TabContent: View {
       }
       return UtilitiesDockButton(
         id: info.id, symbol: action.symbol, label: action.label, keys: state.dockKeys[info.id],
-        warning: state.dockWarning(info)
+        warning: state.dockWarning(info), state: state.utilityButtons[info.id]
       )
     }
     return UtilitiesDock(

@@ -225,6 +225,37 @@ struct UtilitiesDockTests {
     #expect(log.value.sorted() == ["perform keyboard.lock", "size regular"])
   }
 
+  /// A button that shows the state its action switches, as Stay Awake's cup, leaves the strip out as it runs: the new
+  /// state shows where the user clicked. Its state goes to Home with the button.
+  @Test
+  func aButtonThatShowsAStateLeavesTheStripOut() async {
+    let store = makeStore()
+    await openDock(store, [Self.toggle])
+    @Shared(.utilityButtons) var buttons
+    let state = UtilityButtonState(look: .ring, title: "On", line: "It is on.", showsCaption: true)
+    $buttons.withLock { $0[Self.toggle.id] = state }
+    log.setValue([])
+    await store.send(.utilityActionPressed("timer.toggle"))
+    #expect(store.state.isDockOpen && store.state.isOpen)
+    #expect(store.state.utilityButtons[Self.toggle.id] == state)
+    await store.finish()
+    #expect(log.value == ["perform timer.toggle"])
+  }
+
+  /// While something of Vortex's is in use outside the window, as macOS's administrator prompt a button asked for, a
+  /// click there leaves the strip out; once it ends, a click outside puts the strip away again.
+  @Test
+  func aClickOnWhatVortexHasInUseOutsideLeavesTheStripOut() async {
+    let store = makeStore()
+    await openDock(store)
+    await store.send(.window(.outsideActivityChanged(isActive: true)))
+    await store.send(.window(.clickedOutside))
+    #expect(store.state.isDockOpen && store.state.isOpen)
+    await store.send(.window(.outsideActivityChanged(isActive: false)))
+    await store.send(.window(.clickedOutside))
+    #expect(!store.state.isDockOpen)
+  }
+
   /// One that doesn't care runs with the window as it is, the strip put away.
   @Test
   func aButtonThatDoesntCareRunsWithTheWindowAsItIs() async {

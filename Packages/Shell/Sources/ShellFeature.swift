@@ -41,6 +41,9 @@ struct ShellFeature {
     var isDockOpen = false
     /// The keys of the dock's actions' shortcuts, by action id, read as it comes out: its tooltips name them.
     var dockKeys: [String: String] = [:]
+    /// The states the dock's actions switch, by action id, as their features show them on their buttons: a click on such
+    /// a button leaves the strip out.
+    @SharedReader(.utilityButtons) var utilityButtons
     /// "Add to Home" on features' pages, until Home takes each request.
     @Shared(.homeAddRequests) var homeAddRequests
     /// What Home tells back: the features with a widget on it.
@@ -935,8 +938,9 @@ struct ShellFeature {
         case let .utilityActionPressed(id):
           // Only a running feature's action: one that stopped, or never ran, does nothing.
           guard let action = state.utilityActions.first(where: { $0.id == id }) else { return .none }
-          // Chosen in the dock or by its shortcut, the strip goes first.
-          state.isDockOpen = false
+          // Chosen in the dock or by its shortcut, the strip goes first; a button that switches a state stays, as its
+          // new state shows on it.
+          if state.utilityButtons[id] == nil { state.isDockOpen = false }
           if let permission = action.permission, state.permissionStatuses[permission] == .notGranted {
             // It can't work without its permission: that permission's page opens at once instead, as the warning on its
             // button says, and the window doesn't open for it first, so nothing flashes; an open one closes for the
@@ -1529,9 +1533,11 @@ struct ShellFeature {
       return isActive ? .cancel(id: CancelID.pointerLeaveClose) : .none
 
     case .clickedOutside:
-      // The dock's strip goes with any click outside it, even where the window stays.
+      // A click in what Vortex has in use outside the window, as macOS's administrator prompt, puts nothing away.
+      guard !state.isHeldOpen else { return .none }
+      // The dock's strip goes with any other click outside it, even where the window stays.
       state.isDockOpen = false
-      guard state.isOpen, state.settings.closeOnClickOutside, !state.isHeldOpen else { return .none }
+      guard state.isOpen, state.settings.closeOnClickOutside else { return .none }
       return close(&state)
 
     case .escapePressed:

@@ -135,8 +135,8 @@
     }
 
     /// `utilities open|close`: Home's utilities button, in the open window on Home; `utilities press id=<action id>`: a
-    /// button of the strip that is out, which puts it away and runs the action as its shortcut does. The strip's pencil
-    /// is Home's: `home edit`.
+    /// button of the strip that is out, which puts it away, unless it shows a state, and runs the action as its shortcut
+    /// does. The strip's pencil is Home's: `home edit`.
     static func utilities(_ arguments: [String: String], store: StoreOf<ShellFeature>) throws {
       if arguments["open"] != nil {
         guard store.isOpen, case let .feature(id) = store.selectedTab,
@@ -176,7 +176,8 @@
       var isOpen: Bool
       /// The open window's size: regular, large or dock; "closed" while it is.
       var windowSize: String
-      /// Its buttons in order: "<action id> <window need>", then " keys=<keys>" and " warning=<permission>" when set.
+      /// Its buttons in order: "<action id> <window need>", then " keys=<keys>" and " warning=<permission>" when set,
+      /// and for one that shows a state " look=<plain|ring|filled>", with " caption" while its caption shows.
       var buttons: [String]
 
       init(_ state: ShellFeature.State) {
@@ -187,6 +188,7 @@
           "\(action.id) \(action.window)"
             + (state.dockKeys[action.id].map { " keys=\($0)" } ?? "")
             + (state.dockWarning(action).map { " warning=\($0.rawValue)" } ?? "")
+            + (state.utilityButtons[action.id].map { " look=\($0.look.rawValue)" + ($0.showsCaption ? " caption" : "") } ?? "")
         }
       }
     }

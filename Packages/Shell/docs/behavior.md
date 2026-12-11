@@ -28,8 +28,8 @@
 ## The utilities dock
 - Home's utilities button, at the right end of its notch row, brings out a strip at the window's right, 56 pt wide (`WindowSize.dock`); growing so, the window no longer closes when the pointer leaves it.
 - The strip holds the running utility actions in catalog order, a feature's own first, then the utilities', each with its shortcut's keys, read as the strip comes out, and its yellow mark while its permission reads `notGranted`; Home draws them and the pencil after them.
-- The button again, Esc, a click outside the strip (on Home, in the sidebar or in another app), another tab, another window size (Home's editor) or the window closing puts the strip away; with no action left running it goes too.
-- A button of the strip puts it away, then runs its action as its shortcut does.
+- The button again, Esc, a click outside the strip (on Home, in the sidebar or in another app), another tab, another window size (Home's editor) or the window closing puts the strip away; with no action left running it goes too. A click in what Vortex has in use outside the window, as the administrator prompt Stay Awake opens, puts neither away.
+- A button of the strip puts it away, then runs its action as its shortcut does; a button that shows the state its action switches (`UtilityButtonState`, as Stay Awake's cup) leaves the strip out, its new state and caption beside it.
 
 ## A utility's cover
 - While a utility's cover shows (`WindowCover`, keyboard cleaning's lock screen), nothing closes the window: not the pointer leaving, a click outside, Esc, the notch, the menu bar icon or a shortcut; new displays move it there, and a cover that comes while it is closed opens it.
