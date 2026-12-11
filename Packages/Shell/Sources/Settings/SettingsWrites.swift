@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import VortexCore
 
 /// When Vortex can quit without losing a feature's settings change.
@@ -28,5 +28,38 @@ enum SettingsWrites {
         .contentModificationDate
     }
     .max()
+  }
+}
+
+/// A quit within the hold waits until it is over, whichever quits come meanwhile and in whatever order: Vortex's answers
+/// to AppKit until then (`ShellController.shouldTerminate`).
+///
+/// - Vortex's own quit is asked for from the main queue, where the held change is written: AppKit would keep it waiting
+///   while it waits for a later answer, so the quit is cancelled, and asked for again when the wait is over.
+/// - Another app's quit, whose sender waits for the answer, is answered then. AppKit asks for no other quit meanwhile,
+///   and a terminate would end Vortex at once, before the write: Vortex's own quits leave the quit to it
+///   (`holdsOwnQuits`, which the shell gives Platform's `OwnQuit`).
+struct HeldQuit {
+  /// Another app's quit waits for the answer, which comes when the wait is over.
+  private(set) var answersLater = false
+  /// The wait is over: every quit goes ahead.
+  private(set) var isOver = false
+
+  /// Vortex's own quits leave the quit to another app's, which waits for its answer.
+  var holdsOwnQuits: Bool {
+    answersLater && !isOver
+  }
+
+  /// The answer to a quit asked for now.
+  mutating func answer(isAppleEvent: Bool) -> NSApplication.TerminateReply {
+    if isOver { return .terminateNow }
+    guard isAppleEvent else { return .terminateCancel }
+    answersLater = true
+    return .terminateLater
+  }
+
+  /// The wait is over: another app's quit is answered, or else Vortex's own is asked for again.
+  mutating func end() {
+    isOver = true
   }
 }

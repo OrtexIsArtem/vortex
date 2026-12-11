@@ -186,7 +186,7 @@
     /// Quits; after the reply when a command asked for it.
     @MainActor
     public static func quit() {
-      QACommands.afterReply { NSApp.terminate(nil) }
+      QACommands.afterReply { OwnQuit.terminate() }
     }
 
     // MARK: - Lifecycle

@@ -11,9 +11,9 @@ import Testing
 /// never activate the test process; each test sets the main menu and puts the one before back.
 @MainActor
 struct MainMenuTests {
-  /// What a press sent, by name: an editing action, Quit, or "unhandled", a key no one took, where AppKit would beep.
-  /// It takes the actions as Quick Look's text does, from the responder chain; it takes Quit too, so a test never
-  /// quits.
+  /// What a press sent, by name: an editing action, Vortex's own quit, AppKit's terminate, or "unhandled", a key no one
+  /// took, where AppKit would beep. It takes the actions as Quick Look's text does, from the responder chain; it takes
+  /// both quits too, so a test never quits.
   final class Selection: NSView, NSMenuItemValidation {
     var sent: [String] = []
     /// Actions it says it can't do now, as a text with nothing selected can't copy.
@@ -27,6 +27,7 @@ struct MainMenuTests {
     @objc(selectAll:) func selectAllAction(_ sender: Any?) { sent.append("selectAll") }
     @objc(undo:) func undoAction(_ sender: Any?) { sent.append("undo") }
     @objc(redo:) func redoAction(_ sender: Any?) { sent.append("redo") }
+    @objc(quitVortex:) func quitAction(_ sender: Any?) { sent.append("quit") }
     @objc(terminate:) func terminateAction(_ sender: Any?) { sent.append("terminate") }
     override func keyDown(with event: NSEvent) { sent.append("unhandled") }
 
@@ -130,8 +131,8 @@ struct MainMenuTests {
     #expect(try press("c", code: 8, in: panel, selection, menu: MainMenu()) == ["copy"])
   }
 
-  /// ⌘Q is as before the menu: Vortex's panels quit, through their own shortcuts; a system panel such as Quick Look's
-  /// takes no ⌘Q.
+  /// ⌘Q is as before the menu: Vortex's panels quit, through their own shortcuts, by Vortex's own quit (`OwnQuit`); a
+  /// system panel such as Quick Look's takes no ⌘Q.
   @Test
   func commandQIsAsItWas() throws {
     _ = NSApplication.shared
@@ -146,8 +147,8 @@ struct MainMenuTests {
     let panel = VortexPanel(acceptsKey: true, root: root, content: Color.clear)
     show(panel, inVortex)
     defer { panel.orderOut(nil) }
-    #expect(try press("q", code: 12, in: panel, inVortex, menu: MainMenu()) == ["terminate"])
-    #expect(try press("й", code: 12, in: panel, inVortex, menu: MainMenu()) == ["terminate"])
+    #expect(try press("q", code: 12, in: panel, inVortex, menu: MainMenu()) == ["quit"])
+    #expect(try press("й", code: 12, in: panel, inVortex, menu: MainMenu()) == ["quit"])
   }
 
   /// Vortex's own panels send the shortcuts themselves, first: with the menu there too, each press does its action
@@ -178,6 +179,7 @@ struct MainMenuTests {
     #expect(items.map(\.1) == ["z", "Z", "x", "c", "v", "a"])
     #expect(items.allSatisfy { $0.2 == .command })
     // No Quit: ⌘Q stays the panels'.
-    #expect(!menu.items.flatMap { $0.submenu?.items ?? [] }.contains { $0.action == #selector(NSApplication.terminate(_:)) })
+    let quits = [#selector(NSApplication.terminate(_:)), #selector(NSApplication.quitVortex(_:))]
+    #expect(!menu.items.flatMap { $0.submenu?.items ?? [] }.contains { $0.action.map(quits.contains) == true })
   }
 }

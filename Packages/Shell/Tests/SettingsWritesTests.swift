@@ -5,7 +5,8 @@ import VortexCore
 
 @testable import VortexShell
 
-/// A quit waits for the features' settings changes swift-sharing still holds (`SettingsWrites`).
+/// A quit waits for the features' settings changes swift-sharing still holds (`SettingsWrites`), whichever quits come
+/// meanwhile (`HeldQuit`).
 @MainActor
 struct SettingsWritesTests {
   let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
@@ -59,6 +60,50 @@ struct SettingsWritesTests {
       try await Task.sleep(for: .seconds(wait))
       #expect(try read(url) == 2)
     }
+  }
+
+  /// Each order of Vortex's own quit and another app's within the hold: neither ends Vortex before the wait is over.
+  /// Vortex's own is cancelled, and asked for again when the wait is over; another app's is answered then. While another
+  /// app's waits for its answer, AppKit asks for no other quit and would end Vortex at once at a terminate: Vortex's own
+  /// leave the quit to it (`holdsOwnQuits`, the shell's `OwnQuit.isHeld`). The bug: another app's quit, then Vortex's
+  /// own, ended Vortex before the held write.
+  @Test
+  func everyOrderOfTwoQuitsWaitsOutTheHold() {
+    // Vortex's own: cancelled, then asked for again, and let go.
+    var own = HeldQuit()
+    #expect(own.answer(isAppleEvent: false) == .terminateCancel)
+    #expect(!own.holdsOwnQuits)
+    own.end()
+    #expect(!own.answersLater)
+    #expect(own.answer(isAppleEvent: false) == .terminateNow)
+
+    // Vortex's own twice: both cancelled, and asked for again once the wait is over.
+    var ownTwice = HeldQuit()
+    #expect(ownTwice.answer(isAppleEvent: false) == .terminateCancel)
+    #expect(ownTwice.answer(isAppleEvent: false) == .terminateCancel)
+    ownTwice.end()
+    #expect(!ownTwice.answersLater)
+    #expect(ownTwice.answer(isAppleEvent: false) == .terminateNow)
+
+    // Another app's, then Vortex's own, which AppKit doesn't ask about: until the wait is over, Vortex's own leave the
+    // quit to the other, which is answered then.
+    var otherThenOwn = HeldQuit()
+    #expect(otherThenOwn.answer(isAppleEvent: true) == .terminateLater)
+    #expect(otherThenOwn.holdsOwnQuits)
+    otherThenOwn.end()
+    #expect(otherThenOwn.answersLater)
+    #expect(!otherThenOwn.holdsOwnQuits)
+
+    // Vortex's own, then another app's: the other is answered once the wait is over, and Vortex's own isn't asked for
+    // again; meanwhile Vortex's own leave the quit to the other.
+    var ownThenOther = HeldQuit()
+    #expect(ownThenOther.answer(isAppleEvent: false) == .terminateCancel)
+    #expect(!ownThenOther.holdsOwnQuits)
+    #expect(ownThenOther.answer(isAppleEvent: true) == .terminateLater)
+    #expect(ownThenOther.holdsOwnQuits)
+    ownThenOther.end()
+    #expect(ownThenOther.answersLater)
+    #expect(!ownThenOther.holdsOwnQuits)
   }
 
   private func makeFolder() throws -> URL {

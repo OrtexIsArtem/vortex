@@ -15,12 +15,13 @@ public struct SystemClient: Sendable {
   public var language: @Sendable () -> AppLanguage = { .system }
   /// Takes effect after a relaunch: macOS reads the language when the app starts.
   public var setLanguage: @Sendable (_ language: AppLanguage) -> Void
-  /// Quits and opens the app again once this process is gone. If it is still there after about 10 s, as when the quit
-  /// was cancelled, the app is not opened.
+  /// Quits (`OwnQuit`) and opens the app again once this process is gone. If it is still there after about 10 s, as when
+  /// the quit was cancelled, the app is not opened.
   public var relaunch: @Sendable () async -> Void
-  /// Quits and opens the app at `app` once this process is gone, by the relaunch's helper with its 10 s limit: after
-  /// Vortex moved itself to /Applications.
+  /// Quits (`OwnQuit`) and opens the app at `app` once this process is gone, by the relaunch's helper with its 10 s
+  /// limit: after Vortex moved itself to /Applications.
   public var relaunchFrom: @Sendable (_ app: URL) async -> Void
+  /// Vortex's own quit (`OwnQuit`).
   public var quit: @Sendable () async -> Void
   /// Opens the app again once this process is gone, for a quit already under way, without quitting: the helper of
   /// `relaunch`, with its 10 s limit. `open` without `-n`, so a Vortex that someone else opened meanwhile is not
@@ -57,17 +58,17 @@ extension SystemClient: DependencyKey {
     relaunch: {
       await MainActor.run {
         Relaunch.startHelper()
-        NSApp.terminate(nil)
+        OwnQuit.terminate()
       }
     },
     relaunchFrom: { app in
       await MainActor.run {
         Relaunch.startHelper(bundlePath: app.path)
-        NSApp.terminate(nil)
+        OwnQuit.terminate()
       }
     },
     quit: {
-      await MainActor.run { NSApp.terminate(nil) }
+      await MainActor.run { OwnQuit.terminate() }
     },
     reopenAfterQuit: {
       Relaunch.startHelper()
@@ -163,6 +164,25 @@ public enum QuitRequest {
           event.eventID == AEEventID(kAEQuitApplication)
     else { return nil }
     return event
+  }
+}
+
+/// Vortex's own quits all end in `terminate()`: Quit, Restart, ⌘Q (`EditingShortcuts`), the move to /Applications, and
+/// QA's quit and relaunch.
+///
+/// The shell answers another app's quit later while a feature's settings write is still held (`isHeld`). AppKit waits
+/// for that answer and asks for no other quit meanwhile: a terminate then would end Vortex at once, before the write.
+/// So while that quit is held, Vortex's own leaves the quit to it, which ends Vortex once the write is on disk; a
+/// relaunch's helper, started first, opens Vortex again then.
+@MainActor
+public enum OwnQuit {
+  /// Another app's quit waits for the shell's later answer. Only the shell sets it.
+  public static var isHeld = false
+
+  /// Quits, or, while another app's quit is held, leaves the quit to that one.
+  public static func terminate() {
+    guard !isHeld else { return }
+    NSApp.terminate(nil)
   }
 }
 

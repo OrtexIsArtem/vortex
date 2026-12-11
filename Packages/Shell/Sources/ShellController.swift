@@ -8,7 +8,7 @@ import VortexPlatform
 @MainActor
 public final class ShellController: NSObject {
   private let store: StoreOf<ShellFeature>
-  /// A quit waiting for the features' settings writes (`shouldTerminate`), until it is let go.
+  /// The quits waiting for the features' settings writes (`shouldTerminate`), until the wait is over.
   private var heldQuit: HeldQuit?
   private var continueSetupItem: NSMenuItem?
   private var continueSetupObservation: ObserveToken?
@@ -165,51 +165,37 @@ public final class ShellController: NSObject {
   /// Vortex's own Quit, ⌘Q, logout and every other sender just quit (`QuitRequest`).
   ///
   /// A quit within a second of a feature's settings write first waits for the change swift-sharing may still hold
-  /// (`SettingsWrites`), whose write runs on the main queue meanwhile. Another app's quit, whose sender waits for the
-  /// answer, is answered later. Vortex's own is asked for from the main queue, which AppKit keeps waiting while it waits
-  /// for a later answer: it is cancelled and asked for again.
+  /// (`SettingsWrites`), whose write runs on the main queue meanwhile, whichever quits come and in whatever order
+  /// (`HeldQuit`): another app's is answered later, Vortex's own is cancelled and asked for again, and while another
+  /// app's waits for its answer, Vortex's own leave the quit to it (`OwnQuit`).
   public func shouldTerminate() -> NSApplication.TerminateReply {
     @Dependency(\.systemClient) var system
     let isAppleEvent = QuitRequest.isAppleEvent()
     if QuitRequest.reopens(senderBundleID: QuitRequest.currentSenderBundleID()) { system.reopenAfterQuit() }
-    switch heldQuit {
-    case .letGo:
-      return .terminateNow
-    case .answeredLater:
-      return .terminateLater
-    case .askedAgain:
-      // Another app's quit that comes meanwhile is answered when the wait is over.
-      guard isAppleEvent else { return .terminateCancel }
-      heldQuit = .answeredLater
-      return .terminateLater
-    case nil:
+    if heldQuit == nil {
       let lastWrite = SettingsWrites.lastWrite(features: store.features.map(\.id), in: DataFolder.url)
       guard let wait = SettingsWrites.wait(lastWrite: lastWrite, now: .now) else { return .terminateNow }
-      heldQuit = isAppleEvent ? .answeredLater : .askedAgain
+      heldQuit = HeldQuit()
       let timer = Timer(timeInterval: wait, repeats: false) { [weak self] _ in
         MainActor.assumeIsolated { self?.letQuitGo() }
       }
       // In the common modes, which hold the modal panel mode AppKit runs while it waits for a later answer.
       RunLoop.main.add(timer, forMode: .common)
-      return isAppleEvent ? .terminateLater : .terminateCancel
     }
+    let reply = heldQuit?.answer(isAppleEvent: isAppleEvent) ?? .terminateNow
+    OwnQuit.isHeld = heldQuit?.holdsOwnQuits ?? false
+    return reply
   }
 
   /// The held quit's wait is over, and with it the settings writes it waited for: it goes ahead.
   private func letQuitGo() {
-    let held = heldQuit
-    heldQuit = .letGo
-    if held == .answeredLater {
+    heldQuit?.end()
+    OwnQuit.isHeld = heldQuit?.holdsOwnQuits ?? false
+    if heldQuit?.answersLater == true {
       NSApp.reply(toApplicationShouldTerminate: true)
     } else {
       NSApp.terminate(nil)
     }
-  }
-
-  /// A quit that waits: answered when the wait is over (another app asked, and waits for the answer), asked for again
-  /// then (Vortex asked itself), or let go, its wait over.
-  private enum HeldQuit {
-    case answeredLater, askedAgain, letGo
   }
 
   /// The onboarding's window and guide panel, driven by the shell's store.

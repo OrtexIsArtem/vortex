@@ -99,6 +99,42 @@ struct QuitRequestTests {
   }
 }
 
+/// Vortex's own quits, ⌘Q's among them, end in `OwnQuit.terminate()`: AppKit's terminate, except while another app's
+/// quit is held, whose later answer AppKit waits for: a terminate then would end Vortex at once, before the settings
+/// write the shell waits for.
+@MainActor
+struct OwnQuitTests {
+  /// Cancels every quit AppKit asks it about, and counts them: without a delegate, a terminate ends the test process.
+  final class CancellingDelegate: NSObject, NSApplicationDelegate {
+    var asked = 0
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+      asked += 1
+      return .terminateCancel
+    }
+  }
+
+  @Test
+  func anOwnQuitLeavesAHeldQuitToEndVortex() {
+    let app = NSApplication.shared
+    let delegate = CancellingDelegate()
+    let before = app.delegate
+    app.delegate = delegate
+    defer {
+      app.delegate = before
+      OwnQuit.isHeld = false
+    }
+    OwnQuit.isHeld = true
+    OwnQuit.terminate()
+    app.quitVortex(nil)
+    #expect(delegate.asked == 0)
+    OwnQuit.isHeld = false
+    OwnQuit.terminate()
+    app.quitVortex(nil)
+    #expect(delegate.asked == 2)
+  }
+}
+
 #if DEBUG
   /// In a QA run the reopen after System Settings' quit is logged and never run: no helper outlives the run.
   struct QASystemClientTests {

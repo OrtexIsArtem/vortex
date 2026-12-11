@@ -29,6 +29,13 @@ struct EditingShortcutsTests {
     #expect(EditingShortcuts.action(for: key("v", code: 9, [])) == nil)
   }
 
+  /// ⌘Q is Vortex's own quit (`OwnQuit`), which a panel sends along the responder chain to the app.
+  @Test
+  func commandQIsVortexsOwnQuit() {
+    #expect(EditingShortcuts.action(for: key("q", code: 12)) == #selector(NSApplication.quitVortex(_:)))
+    #expect(NSApplication.shared.responds(to: #selector(NSApplication.quitVortex(_:))))
+  }
+
   @Test
   func capsLockChangesNothing() {
     #expect(EditingShortcuts.action(for: key("v", code: 9, [.command, .capsLock])) == #selector(NSText.paste(_:)))

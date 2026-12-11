@@ -4,8 +4,8 @@ import Carbon.HIToolbox
 /// The standard editing shortcuts. Vortex's panels send them themselves, before AppKit asks the shell's main menu, which
 /// never shows and maps them the same way for windows Vortex doesn't make, such as Quick Look's.
 public enum EditingShortcuts {
-  /// The action for ⌘X, ⌘C, ⌘V, ⌘A, ⌘Z, ⇧⌘Z and ⌘Q; nil for any other key. Under a Cyrillic or other non-Latin
-  /// layout the keys count as in the Latin one, as in every Mac app.
+  /// The action for ⌘X, ⌘C, ⌘V, ⌘A, ⌘Z, ⇧⌘Z and ⌘Q, Vortex's own quit (`OwnQuit`); nil for any other key. Under a
+  /// Cyrillic or other non-Latin layout the keys count as in the Latin one, as in every Mac app.
   public static func action(for event: NSEvent) -> Selector? {
     // Caps Lock, the keypad and fn don't change a shortcut.
     let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
@@ -18,7 +18,7 @@ public enum EditingShortcuts {
     case ("a", false): return #selector(NSText.selectAll(_:))
     case ("z", false): return Selector(("undo:"))
     case ("z", true): return Selector(("redo:"))
-    case ("q", false): return #selector(NSApplication.terminate(_:))
+    case ("q", false): return #selector(NSApplication.quitVortex(_:))
     default: return nil
     }
   }
@@ -56,5 +56,13 @@ public enum EditingShortcuts {
     }
     guard status == noErr, length > 0 else { return nil }
     return String(utf16CodeUnits: characters, count: length).lowercased()
+  }
+}
+
+extension NSApplication {
+  /// ⌘Q in Vortex's panels, sent along the responder chain to the app: Vortex's own quit, as its Quit button's
+  /// (`OwnQuit`).
+  @objc func quitVortex(_ sender: Any?) {
+    OwnQuit.terminate()
   }
 }

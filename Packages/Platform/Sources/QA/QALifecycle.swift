@@ -86,7 +86,7 @@
           if let error {
             QALog.violation("system", "relaunch failed", ["error": String(describing: error)])
           } else {
-            NSApp.terminate(nil)
+            OwnQuit.terminate()
           }
         }
       }
