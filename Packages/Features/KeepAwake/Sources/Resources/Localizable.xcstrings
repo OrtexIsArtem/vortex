@@ -188,6 +188,17 @@
         }
       }
     },
+    "Vortex wants to let your Mac sleep again." : {
+      "comment" : "macOS's administrator password prompt, when sleep couldn't be turned back on",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortex хоче знову дозволити Mac засинати."
+          }
+        }
+      }
+    },
     "Vortex wants to remove its permission to keep your Mac awake with the lid closed." : {
       "comment" : "macOS's administrator password prompt, for Remove permission",
       "localizations" : {
@@ -250,6 +261,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac засне через %lld с"
+          }
+        }
+      }
+    },
+    "Your Mac still won't sleep. Click again, and macOS asks for an administrator password to let it sleep." : {
+      "comment" : "Under mode 3's name: Vortex couldn't turn sleep back on",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac і далі не засне. Клацніть ще раз, і macOS попросить пароль адміністратора, щоб він знову засинав."
           }
         }
       }

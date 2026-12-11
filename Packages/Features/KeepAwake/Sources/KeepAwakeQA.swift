@@ -33,7 +33,8 @@
     /// Stay Awake in the state dump.
     struct QAState: Encodable {
       var mode: String
-      /// What the caption says now, shown or under the pointer: "mode:<mode>", "passwordOnce", "cancelled" or "failed".
+      /// What the caption says now, shown or under the pointer: "mode:<mode>", "passwordOnce", "cancelled", "failed" or
+      /// "stillAwake".
       var caption: String
       var showsCaption: Bool
       var isSwitching: Bool
@@ -49,6 +50,7 @@
         case .passwordOnce: "passwordOnce"
         case .cancelled: "cancelled"
         case .failed: "failed"
+        case .stillAwake: "stillAwake"
         }
         showsCaption = state.showsCaption
         isSwitching = state.isSwitching

@@ -185,7 +185,7 @@ struct KeepAwakeFeatureTests {
   /// mode didn't turn on. Their English keys, as tests never read translations.
   @Test
   func theCaptionsSayEachModesNameAndLine() {
-    let words = [Feature.Caption.mode(.standard), .mode(.awake), .mode(.lidClosed), .passwordOnce, .cancelled, .failed]
+    let words = [Feature.Caption.mode(.standard), .mode(.awake), .mode(.lidClosed), .passwordOnce, .cancelled, .failed, .stillAwake]
       .map { [$0.title.key, $0.line.key] }
     #expect(
       words == [
@@ -195,6 +195,10 @@ struct KeepAwakeFeatureTests {
         ["Stay awake, lid closed", "To keep your Mac awake with the lid closed, macOS asks for an administrator password once."],
         ["Stay awake", "The password wasn't entered, so your Mac still sleeps when the lid closes."],
         ["Stay awake", "It couldn't be turned on, so your Mac still sleeps when the lid closes."],
+        [
+          "Stay awake, lid closed",
+          "Your Mac still won't sleep. Click again, and macOS asks for an administrator password to let it sleep.",
+        ],
       ]
     )
   }
@@ -316,6 +320,66 @@ struct KeepAwakeFeatureTests {
     #expect(!store.state.hasRule && store.state.mode == .awake && cup(store)?.look == .ring)
     await stop(store)
     await expectCalls(["assertion off"])
+  }
+
+  /// When `sudo -n` can't turn SleepDisabled off, the cup stays filled, as the Mac does stay awake, and the caption says
+  /// it still won't sleep; the next click turns it off through macOS's prompt, which removes the rule too. Cancelled,
+  /// it still won't, and the caption says so again.
+  @Test
+  func anUndoThatFailsKeepsTheCupFilledAndOffersThePrompt() async {
+    let store = await startLidClosed()
+    sudoWorks.setValue(false)
+    await store.send(.buttonTapped)
+    await store.receive(\.stillAwake)
+    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    #expect(store.state.mode == .lidClosed && store.state.isStillAwake)
+    #expect(cup(store) == Self.cup(.filled, .stillAwake, shows: true))
+    await clock.advance(by: .seconds(3))
+    await store.receive(\.captionEnded)
+    #expect(cup(store) == Self.cup(.filled, .stillAwake, shows: false))
+
+    prompt.setValue(.cancelled)
+    await store.send(.buttonTapped)
+    await store.receive(\.ruleRemoved)
+    #expect(store.state.isStillAwake && cup(store) == Self.cup(.filled, .stillAwake, shows: true))
+    prompt.setValue(.done)
+    await store.send(.buttonTapped)
+    await store.receive(\.ruleRemoved)
+    await expectCalls(["prompt: remove rule", "prompt: remove rule", "assertion off"])
+    #expect(store.state.mode == .standard && !store.state.isStillAwake && !store.state.hasRule)
+    #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: true))
+    await stop(store)
+  }
+
+  /// At a countdown's end an undo that fails lets nothing sleep: `sleepnow` can't while SleepDisabled is on, so the cup
+  /// stays filled and says so instead.
+  @Test
+  func aCountdownWhoseUndoFailsDoesntSleep() async {
+    let store = await startLidClosed()
+    sudoWorks.setValue(false)
+    battery.send(Battery(level: 5, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    for _ in 1...10 {
+      await clock.advance(by: .seconds(1))
+      await store.receive(\.tick)
+    }
+    await store.receive(\.stillAwake)
+    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    #expect(store.state.mode == .lidClosed && store.state.isStillAwake && store.state.cover == nil)
+    #expect(cup(store) == Self.cup(.filled, .stillAwake, shows: true))
+    await stop(store)
+  }
+
+  /// SleepDisabled that Vortex left on and still can't turn off as the utility starts shows as the filled cup.
+  @Test
+  func whatVortexLeftOnAndCantUndoShowsAsTheFilledCup() async {
+    leftOn.setValue(true)
+    let store = makeStore()
+    await store.send(.started)
+    await store.receive(\.stillAwake)
+    await expectCalls(["sudo -n disablesleep 0, left on"])
+    #expect(store.state.mode == .lidClosed && store.state.isStillAwake && cup(store)?.look == .filled)
+    await stop(store)
   }
 
   // MARK: - Low battery and heat

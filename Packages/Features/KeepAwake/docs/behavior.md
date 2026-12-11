@@ -26,6 +26,7 @@
 - macOS's own administrator prompt then installs the rule (data.md); SleepDisabled then goes on and off with `sudo -n`, and nothing asks again.
 - A cancelled prompt keeps Stay awake, and the caption says the password wasn't entered.
 - A prompt that fails, or `sudo -n` that fails, keeps Stay awake, and the caption says it couldn't be turned on.
+- When `sudo -n` can't turn SleepDisabled off again, the cup stays filled, as the Mac does stay awake, and the caption says it still won't sleep; the next click turns it off through macOS's prompt, which removes the rule too. At a countdown's end the Mac then doesn't sleep.
 - While the prompt shows, a click there puts neither the strip nor the window away.
 
 ## Low battery

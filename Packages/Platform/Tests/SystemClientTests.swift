@@ -161,23 +161,33 @@ struct SleepRuleTests {
   @Test
   func theRuleIsCheckedBeforeItIsMovedInPlace() throws {
     let line = try #require(SleepRule.line(user: "artem"))
-    let script = SleepRule.installScript(line: line)
+    let script = SleepRule.installScript(line: line, uid: 501)
     #expect(script.hasPrefix("set -e\n"))
-    #expect(script.contains("mktemp /private/etc/sudoers.d/.vortex-stay-awake.XXXXXX"))
+    #expect(script.contains("mktemp /private/etc/sudoers.d/.vortex-stay-awake-501.XXXXXX"))
     #expect(script.contains("trap '/bin/rm -f \"$t\"' EXIT"))
     #expect(script.contains("'\(line)' > \"$t\""))
-    let steps = ["chown root:wheel \"$t\"", "chmod 0440 \"$t\"", "visudo -cf \"$t\"", "mv -f \"$t\" /private/etc/sudoers.d/vortex-stay-awake"]
+    let steps = [
+      "chown root:wheel \"$t\"", "chmod 0440 \"$t\"", "visudo -cf \"$t\"",
+      "mv -f \"$t\" /private/etc/sudoers.d/vortex-stay-awake-501",
+    ]
     let places = try steps.map { try #require(script.range(of: $0)).lowerBound }
     #expect(places == places.sorted())
-    #expect(!SleepRule.path.split(separator: "/").last!.contains("."))
+  }
+
+  /// Each macOS user has a rule file of their own, without a dot, so another user's install never replaces it.
+  @Test
+  func eachUserHasARuleOfTheirOwn() {
+    #expect(SleepRule.path(uid: 501) == "/private/etc/sudoers.d/vortex-stay-awake-501")
+    #expect(SleepRule.path(uid: 502) != SleepRule.path(uid: 501))
+    #expect(!SleepRule.path(uid: 501).split(separator: "/").last!.contains("."))
   }
 
   /// Removing it turns SleepDisabled off first, as nothing could turn it off without the rule.
   @Test
   func removingTheRuleTurnsSleepDisabledOffFirst() throws {
-    let script = SleepRule.removeScript
+    let script = SleepRule.removeScript(uid: 501)
     let off = try #require(script.range(of: "/usr/bin/pmset -a disablesleep 0"))
-    let remove = try #require(script.range(of: "/bin/rm -f /private/etc/sudoers.d/vortex-stay-awake"))
+    let remove = try #require(script.range(of: "/bin/rm -f /private/etc/sudoers.d/vortex-stay-awake-501"))
     #expect(off.lowerBound < remove.lowerBound)
   }
 

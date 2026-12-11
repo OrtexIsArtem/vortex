@@ -49,6 +49,8 @@ struct KeepAwakeFeature: Sendable {
     case cancelled
     /// The rule didn't go in, or SleepDisabled didn't turn on: the mode stays Stay awake.
     case failed
+    /// SleepDisabled stays on, as `sudo -n` couldn't turn it off: the next click asks macOS's prompt.
+    case stillAwake
   }
 
   /// Why the Mac sleeps in a moment.
@@ -69,7 +71,11 @@ struct KeepAwakeFeature: Sendable {
     /// The utility runs: started at launch or as it is added, until it stops.
     var isRunning = false
     var mode = Mode.standard
-    /// A switch to lid-closed mode is under way: macOS's prompt, or the first `sudo -n`. Clicks wait for it.
+    /// SleepDisabled stays on as Vortex turned it on, as `sudo -n` couldn't turn it off: the cup stays filled, and the
+    /// next click turns it off through macOS's prompt, which removes the rule too.
+    var isStillAwake = false
+    /// A switch is under way: to lid-closed mode, macOS's prompt or the first `sudo -n`; or out of a Mac still awake,
+    /// macOS's prompt. Clicks wait for it.
     var isSwitching = false
     /// What the caption says while it shows by itself; under the pointer otherwise, the mode's own words (`words`).
     var caption = Caption.mode(.standard)
@@ -98,7 +104,7 @@ struct KeepAwakeFeature: Sendable {
 
     /// What the caption beside the cup says now: the caption while it shows by itself, else the mode's own words.
     var words: Caption {
-      showsCaption ? caption : .mode(mode)
+      showsCaption ? caption : isStillAwake ? .stillAwake : .mode(mode)
     }
   }
 
@@ -114,6 +120,8 @@ struct KeepAwakeFeature: Sendable {
     case ruleInstalled(AdminChange)
     /// SleepDisabled turned on through the rule, or didn't.
     case sleepDisabled(Bool)
+    /// SleepDisabled stays on: `sudo -n` couldn't turn it off, as the mode went back to Standard or as the utility started.
+    case stillAwake
     case batteryChanged(Battery)
     case lidChanged(isClosed: Bool)
     case heatChanged(isHot: Bool)
@@ -148,14 +156,17 @@ struct KeepAwakeFeature: Sendable {
         guard !state.isRunning else { return .none }
         state.isRunning = true
         // What a crash or a force quit left on, as Vortex turned it on; the shell's launch tried already, before any
-        // feature started. One set outside Vortex stays.
-        return .run { _ in _ = await system.undoSleepDisabledLeftOn() }
+        // feature started. One set outside Vortex stays. Still on, the cup says so.
+        return .run { send in
+          if await system.undoSleepDisabledLeftOn() { await send(.stillAwake) }
+        }
 
       case .stopped:
         guard state.isRunning else { return .none }
         state.isRunning = false
         state.showsCaption = false
-        // A switch under way ends here; one that still turns SleepDisabled on turns it off as it lands.
+        // A switch under way ends here; one that still turns SleepDisabled on turns it off as it lands. An undo that
+        // fails leaves Vortex's record for the next launch.
         state.isSwitching = false
         return .merge(.cancel(id: CancelID.caption), standard(&state, undoSleepDisabled: state.mode == .lidClosed))
 
@@ -183,7 +194,18 @@ struct KeepAwakeFeature: Sendable {
           }
           return turnSleepDisabledOn()
         case .lidClosed:
-          return .merge(showCaption(.mode(.standard), &state), standard(&state, undoSleepDisabled: true))
+          guard state.isStillAwake else {
+            return .merge(showCaption(.mode(.standard), &state), standard(&state, undoSleepDisabled: true))
+          }
+          // Only root can turn it off now: macOS's prompt runs the rule's remove script, SleepDisabled off first.
+          state.isSwitching = true
+          state.caption = .stillAwake
+          state.showsCaption = true
+          let prompt = String(localized: "Vortex wants to let your Mac sleep again.", bundle: .module)
+          return .merge(
+            .cancel(id: CancelID.caption),
+            .run { send in await send(.ruleRemoved(await system.setSleepRule(false, prompt))) }
+          )
         }
 
       case .captionEnded:
@@ -212,6 +234,13 @@ struct KeepAwakeFeature: Sendable {
         state.isHeatSeen = false
         state.isLidClosed = nil
         return .merge(showCaption(.mode(.lidClosed), &state), watchLidAndHeat(), countdownIfDue(&state))
+
+      case .stillAwake:
+        guard state.isRunning else { return .none }
+        // The cup stays filled, as the Mac does stay awake; the next click asks for the password.
+        state.mode = .lidClosed
+        state.isStillAwake = true
+        return showCaption(.stillAwake, &state)
 
       case let .batteryChanged(battery):
         guard state.mode != .standard else { return .none }
@@ -244,11 +273,9 @@ struct KeepAwakeFeature: Sendable {
           state.countdown = countdown
           return .none
         }
-        // Nobody cancelled: back to Standard, and the Mac sleeps once SleepDisabled is off, as it can't before.
-        return .concatenate(
-          standard(&state, undoSleepDisabled: state.mode == .lidClosed),
-          .run { _ in await system.sleepNow() }
-        )
+        // Nobody cancelled: back to Standard, and the Mac sleeps once SleepDisabled is off, as it can't before; still on,
+        // it doesn't sleep, and the cup says so.
+        return standard(&state, undoSleepDisabled: state.mode == .lidClosed, thenSleep: true)
 
       case .cancelTapped:
         guard let countdown = state.countdown else { return .none }
@@ -272,8 +299,19 @@ struct KeepAwakeFeature: Sendable {
 
       case let .ruleRemoved(change):
         state.isRemovingRule = false
+        let wasStillAwake = state.isStillAwake
+        if wasStillAwake, state.isSwitching {
+          // From the cup: done, the Mac sleeps as usual again; else it still won't, and the caption says so again.
+          state.isSwitching = false
+          guard change == .done else { return showCaption(.stillAwake, &state) }
+        }
         guard change == .done else { return .none }
         state.hasRule = false
+        // SleepDisabled went off with it, as root.
+        if wasStillAwake {
+          state.isStillAwake = false
+          return .merge(showCaption(.mode(.standard), &state), standard(&state, undoSleepDisabled: false))
+        }
         guard state.mode == .lidClosed else { return .none }
         // SleepDisabled went with the rule: what is left is the assertion, Stay awake, which heat doesn't end.
         state.mode = .awake
@@ -315,10 +353,12 @@ struct KeepAwakeFeature: Sendable {
     return .run { _ in _ = await system.setSleepDisabled(false) }
   }
 
-  /// Back to Standard: the Mac sleeps as macOS decides. The assertion goes, and SleepDisabled with `undoSleepDisabled`;
-  /// the watches go, and the countdown with its cover.
-  private func standard(_ state: inout State, undoSleepDisabled undo: Bool) -> Effect<Action> {
+  /// Back to Standard: the Mac sleeps as macOS decides. The assertion goes, and SleepDisabled with `undoSleepDisabled`,
+  /// then with `thenSleep` the Mac sleeps; the watches go, and the countdown with its cover. An undo that fails tells
+  /// `stillAwake`, and the Mac doesn't sleep.
+  private func standard(_ state: inout State, undoSleepDisabled undo: Bool, thenSleep: Bool = false) -> Effect<Action> {
     state.mode = .standard
+    state.isStillAwake = false
     state.battery = nil
     state.batteryAlarm = Self.batteryAlarms.first
     state.isHot = false
@@ -329,9 +369,14 @@ struct KeepAwakeFeature: Sendable {
       .cancel(id: CancelID.battery),
       .cancel(id: CancelID.lid),
       .cancel(id: CancelID.heat),
-      .run { _ in
-        if undo { _ = await system.setSleepDisabled(false) }
+      .run { send in
+        let isOff = undo ? await system.setSleepDisabled(false) : true
         await power.preventIdleSleep(false)
+        guard isOff else {
+          await send(.stillAwake)
+          return
+        }
+        if thenSleep { await system.sleepNow() }
       }
     )
   }
@@ -431,7 +476,7 @@ extension KeepAwakeFeature.Caption {
   var title: LocalizedStringResource {
     switch self {
     case let .mode(mode): mode.name
-    case .passwordOnce: KeepAwakeFeature.Mode.lidClosed.name
+    case .passwordOnce, .stillAwake: KeepAwakeFeature.Mode.lidClosed.name
     case .cancelled, .failed: KeepAwakeFeature.Mode.awake.name
     }
   }
@@ -453,6 +498,11 @@ extension KeepAwakeFeature.Caption {
     case .failed:
       LocalizedStringResource(
         "It couldn't be turned on, so your Mac still sleeps when the lid closes.", bundle: .atURL(Bundle.module.bundleURL)
+      )
+    case .stillAwake:
+      LocalizedStringResource(
+        "Your Mac still won't sleep. Click again, and macOS asks for an administrator password to let it sleep.",
+        bundle: .atURL(Bundle.module.bundleURL)
       )
     }
   }

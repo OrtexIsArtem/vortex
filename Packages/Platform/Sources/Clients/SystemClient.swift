@@ -121,15 +121,15 @@ extension SystemClient: DependencyKey {
       }
     },
     hasSleepRule: {
-      FileManager.default.fileExists(atPath: SleepRule.path)
+      FileManager.default.fileExists(atPath: SleepRule.path(uid: getuid()))
     },
     setSleepRule: { isInstalled, prompt in
       let script: String
       if isInstalled {
         guard let line = SleepRule.line(user: NSUserName()) else { return .failed }
-        script = SleepRule.installScript(line: line)
+        script = SleepRule.installScript(line: line, uid: getuid())
       } else {
-        script = SleepRule.removeScript
+        script = SleepRule.removeScript(uid: getuid())
       }
       await MainActor.run { OutsideActivity.shared.begin() }
       let result = await Tool.run(SleepRule.osascript, SleepRule.adminArguments(script: script, prompt: prompt))
@@ -169,11 +169,15 @@ extension SystemClient: DependencyKey {
 /// before it is moved in place. macOS's administrator prompt installs it and removes it, through AppleScript's shell
 /// with administrator privileges, the one way an app shows that prompt without a helper of its own.
 enum SleepRule {
-  /// Without a dot, as sudo skips such names in sudoers.d.
-  static let path = "/private/etc/sudoers.d/vortex-stay-awake"
   static let pmset = "/usr/bin/pmset"
   static let sudo = "/usr/bin/sudo"
   static let osascript = "/usr/bin/osascript"
+
+  /// The rule's file for the user with this id: one per user, as another user's install would otherwise replace it.
+  /// Without a dot, as sudo skips such names in sudoers.d.
+  static func path(uid: uid_t) -> String {
+    "/private/etc/sudoers.d/vortex-stay-awake-\(uid)"
+  }
 
   /// The rule for `user`: the two commands as root, without a password. Nil for a name sudoers could read otherwise,
   /// as a short name of macOS never is.
@@ -184,23 +188,26 @@ enum SleepRule {
     return "\(user) ALL=(root) NOPASSWD: \(pmset) -a disablesleep 1, \(pmset) -a disablesleep 0"
   }
 
-  /// The script the prompt runs as root to install `line`: written to a file of its own beside the rule, checked, then
-  /// moved in place; a check that fails leaves nothing.
-  static func installScript(line: String) -> String {
+  /// The script the prompt runs as root to install `line` for the user with this id: written to a file of its own
+  /// beside the rule, checked, then moved in place; a check that fails leaves nothing.
+  static func installScript(line: String, uid: uid_t) -> String {
     """
     set -e
-    t=$(/usr/bin/mktemp /private/etc/sudoers.d/.vortex-stay-awake.XXXXXX)
+    t=$(/usr/bin/mktemp /private/etc/sudoers.d/.vortex-stay-awake-\(uid).XXXXXX)
     trap '/bin/rm -f "$t"' EXIT
     /usr/bin/printf '%s\\n' '# Added by Vortex (Stay Awake): this user turns sleep off and back on without a password. Vortex removes it on the Stay Awake page in Settings.' '\(line)' > "$t"
     /usr/sbin/chown root:wheel "$t"
     /bin/chmod 0440 "$t"
     /usr/sbin/visudo -cf "$t" > /dev/null
-    /bin/mv -f "$t" \(path)
+    /bin/mv -f "$t" \(path(uid: uid))
     """
   }
 
-  /// The script the prompt runs as root to remove the rule: SleepDisabled off first, as nothing could turn it off after.
-  static let removeScript = "\(pmset) -a disablesleep 0; /bin/rm -f \(path)"
+  /// The script the prompt runs as root to remove the user's rule: SleepDisabled off first, as nothing could turn it off
+  /// after; the way out, too, of a SleepDisabled that `sudo -n` couldn't turn off.
+  static func removeScript(uid: uid_t) -> String {
+    "\(pmset) -a disablesleep 0; /bin/rm -f \(path(uid: uid))"
+  }
 
   /// `sudo -n pmset -a disablesleep 1` or `0`: exactly one of the rule's two commands, never asking for a password.
   static func sudoArguments(isDisabled: Bool) -> [String] {
