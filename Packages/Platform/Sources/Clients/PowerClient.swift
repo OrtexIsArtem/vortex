@@ -40,7 +40,7 @@ extension PowerClient: DependencyKey {
     lidClosed: { Clamshell.states() },
     isOverheating: {
       AsyncStream { continuation in
-        let yield = { continuation.yield(ProcessInfo.processInfo.thermalState == .critical) }
+        let yield: @Sendable () -> Void = { continuation.yield(ProcessInfo.processInfo.thermalState == .critical) }
         yield()
         let observer = NotificationCenter.default.addObserver(
           forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: nil
