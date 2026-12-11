@@ -730,15 +730,22 @@ struct HomeFeatureTests {
 
   // MARK: - What Done keeps, and every other way out
 
-  /// The editor's five kinds of edit, each changing only its draft: Clipboard dragged onto Shelf, Shelf removed,
-  /// Clipboard made medium, Clipboard's pinned widget added at medium, and the utilities button dropped over Clipboard.
+  /// The editor's five kinds of edit, each changing only its draft: Clipboard dragged onto Shelf, Shelf selected and
+  /// removed with «Прибрати», Clipboard made medium, Clipboard's pinned widget added at medium, and the utilities button
+  /// dropped over Clipboard; then Clipboard selected.
   func edit(_ store: TestStoreOf<HomeFeature>) async {
     await store.send(.dropped("clipboard.history", column: 2, row: 0)) {
       $0.draft?.placed[0].column = 2
       $0.draft?.placed[1].column = 0
     }
+    // Shelf removed by «Прибрати» in its card, which a click on it opened.
+    await store.send(.widgetTapped("shelf.files")) {
+      $0.selected = "shelf.files"
+      $0.panel = .feature("shelf")
+    }
     await store.send(.removeTapped("shelf.files")) {
       $0.draft?.placed.remove(at: 1)
+      $0.selected = nil
     }
     await store.send(.sizeTapped("clipboard.history", .medium)) {
       $0.draft?.placed[0].size = .medium
@@ -752,10 +759,15 @@ struct HomeFeatureTests {
     await store.send(.buttonDropped(CGPoint(x: 460, y: 150))) {
       $0.draft?.button = CGPoint(x: 148, y: 150)
     }
+    // And the editor ends with Clipboard's history selected.
+    await store.send(.widgetTapped("clipboard.history")) {
+      $0.selected = "clipboard.history"
+      $0.panel = .feature("clipboard")
+    }
   }
 
-  /// Cancel puts Home back as it was when the editor opened: a drop, a remove, a size, an Add and the button's place
-  /// all go.
+  /// Cancel puts Home back as it was when the editor opened: a drop, a removal by «Прибрати», a size, an Add and the
+  /// button's place all go, and nothing stays selected.
   @Test
   func cancelPutsHomeBack() async {
     await editsGo(by: .cancelTapped)
@@ -777,6 +789,8 @@ struct HomeFeatureTests {
     await store.send(wayOut) {
       $0.isEditing = false
       $0.draft = nil
+      $0.panel = .features
+      $0.selected = nil
       $0.chosenSizes = [:]
     }
     #expect(store.state.saved == saved)
@@ -804,6 +818,7 @@ struct HomeFeatureTests {
       store.exhaustivity = .on
       #expect(store.state.saved == draft)
       #expect(!store.state.isEditing && store.state.draft == nil)
+      #expect(store.state.selected == nil && store.state.panel == .features)
       #expect(store.state.featuresOnHome == ["timer", "clipboard"])
       #expect(file.writes.value == writes + 1)
       #expect(file.layout == draft)
