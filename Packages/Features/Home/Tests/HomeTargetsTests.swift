@@ -313,6 +313,20 @@ struct HomeTargetsTests {
     #expect(targets["add clipboard.history"] == nil)
   }
 
+  /// A size that doesn't fit where the widget is, dimmed, takes no click; one that fits does (`HomeFeatureTests` has
+  /// its "No room").
+  @Test
+  func aSizeThatDoesntFitTakesNoClick() async throws {
+    var layout = self.layout
+    // Shelf Medium at the top right: Wide would leave the grid, Large fits.
+    layout.placed.append(Placement(widget: "shelf.files", size: .medium, column: 2, row: 0))
+    let panel = try await showEditor(.feature("shelf"), layout: layout)
+    defer { panel.orderOut(nil) }
+    let targets = await targets(in: panel, CGRect(x: HomeView.gridWidth, y: 200, width: HomeView.panelWidth, height: 140))
+    #expect(targets["size shelf.files large"] != nil, "\(targets.keys.sorted())")
+    #expect(targets["size shelf.files wide"] == nil, "\(targets.keys.sorted())")
+  }
+
   /// Without room the card says so under the chips, and the chips' targets reach over its words all the same.
   @Test
   func aWidgetWithoutRoomKeepsItsChips44PtTall() async throws {

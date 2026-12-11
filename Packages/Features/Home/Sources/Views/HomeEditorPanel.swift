@@ -297,11 +297,7 @@ private struct PanelWidget: View {
         HStack(spacing: 6) {
           ForEach(sizes, id: \.self) { option in
             // On Home a size applies in place, so one that doesn't fit there is dimmed.
-            let fitsInPlace = placement.map { placement in
-              HomeLayout(notchRow: nil, placed: store.visible)
-                .fits(option, column: placement.column, row: placement.row, ignoring: [info.id])
-            }
-            SizeChip(size: option, isChosen: option == size, isEnabled: fitsInPlace ?? true) {
+            SizeChip(size: option, isChosen: option == size, isEnabled: store.state.fitsInPlace(option, of: info.id)) {
               store.send(.sizeTapped(info.id, option), animation: .snappy(duration: 0.25))
             }
           }
@@ -364,8 +360,9 @@ struct WidgetThumbnail: View {
   }
 }
 
-/// A size in a widget's switcher: "2×1"; the chosen one filled, one that doesn't fit where the widget is dimmed.
-private struct SizeChip: View {
+/// A size in a widget's switcher: "2×1"; the chosen one filled, one that doesn't fit where the widget is dimmed, its
+/// tooltip "No room".
+struct SizeChip: View {
   let size: HomeWidgetSize
   let isChosen: Bool
   let isEnabled: Bool
@@ -373,6 +370,11 @@ private struct SizeChip: View {
   /// Past its 24 pt: up half the 8 pt gap to Add's row, down over the card's padding into the room under the card,
   /// and half the 6 pt gaps beside it.
   static let outset = EdgeInsets(top: 4, leading: 3, bottom: 16, trailing: 3)
+
+  /// Its tooltip: why it is dimmed, or none.
+  static func help(isEnabled: Bool) -> LocalizedStringResource? {
+    isEnabled ? nil : LocalizedStringResource("No room", bundle: .atURL(Bundle.module.bundleURL))
+  }
 
   var body: some View {
     Button(action: action) {
@@ -389,6 +391,7 @@ private struct SizeChip: View {
     // The chosen size stays enabled, or macOS would dim it like one that doesn't fit; choosing it again changes nothing.
     .disabled(!isEnabled)
     .opacity(isEnabled || isChosen ? 1 : 0.35)
+    .help(Self.help(isEnabled: isEnabled).map { Text($0) } ?? Text(verbatim: ""))
     .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 }

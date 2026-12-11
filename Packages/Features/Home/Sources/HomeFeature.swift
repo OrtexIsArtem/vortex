@@ -128,6 +128,13 @@ struct HomeFeature: Sendable {
       }
     }
 
+    /// Whether widget `id` takes `size` where it is on Home: inside the grid with its top left corner kept, on no other
+    /// widget's cells. Any size of a widget off Home, which waits for Add, does.
+    func fitsInPlace(_ size: HomeWidgetSize, of id: String) -> Bool {
+      guard let placement = visible.first(where: { $0.widget == id }) else { return true }
+      return HomeLayout(notchRow: nil, placed: visible).fits(size, column: placement.column, row: placement.row, ignoring: [id])
+    }
+
     /// Home once the widget on the grid is dragged so its top left corner lands on `column`, `row`, the widgets in its
     /// way moved aside (`HomeLayout.moving`). Nil outside the editor, or where it can't land: it goes back. The drop and
     /// the grid while dragging both read this, so the drop keeps what showed.
@@ -341,10 +348,7 @@ struct HomeFeature: Sendable {
           return .none
         }
         // On Home: the new size keeps the top left corner, and only if it fits there.
-        guard let placement = state.draft?.placed[index],
-              HomeLayout(notchRow: nil, placed: state.visible)
-                .fits(size, column: placement.column, row: placement.row, ignoring: [id])
-        else { return .none }
+        guard state.fitsInPlace(size, of: id) else { return .none }
         state.draft?.placed[index].size = size
         return .none
 

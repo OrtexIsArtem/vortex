@@ -689,6 +689,19 @@ struct HomeFeatureTests {
     await store.send(.sizeTapped("clipboard.history", .small))
   }
 
+  /// A size that doesn't fit where the widget is shows dimmed, its tooltip "No room"; one that fits, and any size of a
+  /// widget off Home, which waits for Add, has none.
+  @Test
+  func aSizeThatDoesntFitInPlaceSaysNoRoom() async {
+    let store = await editingStore()
+    // Shelf Medium at (2,0): Wide would leave the grid.
+    #expect(!store.state.fitsInPlace(.wide, of: "shelf.files"))
+    #expect(store.state.fitsInPlace(.medium, of: "shelf.files"))
+    #expect(store.state.fitsInPlace(.medium, of: "clipboard.pinned"))
+    #expect(SizeChip.help(isEnabled: false)?.key == "No room")
+    #expect(SizeChip.help(isEnabled: true) == nil)
+  }
+
   /// A dragged widget lands with its top left corner on a cell, and the widgets in its way move aside: first to the
   /// place it left. Where they can't all fit, it goes back and nothing moves.
   @Test
