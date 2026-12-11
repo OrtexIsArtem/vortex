@@ -39,4 +39,42 @@ struct HomeWidgetTests {
     #expect(!HomeWidget.problems([widget("timer.a", .grid([.small]))], feature: "clock").isEmpty)
     #expect(!HomeWidget.problems([widget("clock.a", .grid([.small])), widget("clock.a", .notchRow)], feature: "clock").isEmpty)
   }
+
+  /// A widget may bring a sample of itself, for Home's editor; it has none unless it does.
+  @Test
+  func aWidgetMayBringASample() {
+    let plain = HomeWidget(id: "clock.face", feature: "clock", title: "Clock", place: .grid([.small]), view: EmptyView())
+    #expect(plain.sample == nil)
+    let sampled = HomeWidget(
+      id: "clock.face", feature: "clock", title: "Clock", place: .grid([.small]), view: EmptyView(), sample: Text("12:00")
+    )
+    #expect(sampled.sample != nil)
+  }
+
+  /// `sampleProblems` draws the sample at each size the widget offers, or in the notch row: a widget without one, or
+  /// with one that draws nothing at one of its sizes, has a problem.
+  @Test
+  func aSampleDrawsAtEverySizeItsWidgetOffers() {
+    func widget(_ place: HomeWidgetPlace, sample: (any View)?) -> HomeWidget {
+      HomeWidget(id: "clock.face", feature: "clock", title: "Clock", place: place, view: EmptyView(), sample: sample)
+    }
+    #expect(widget(.grid([.small, .medium]), sample: Text("12:00")).sampleProblems().isEmpty)
+    #expect(widget(.notchRow, sample: Text("12:00")).sampleProblems().isEmpty)
+    #expect(widget(.grid([.small]), sample: nil).sampleProblems() == ["clock.face has no sample"])
+    #expect(widget(.grid([.small]), sample: Color.clear).sampleProblems() == ["clock.face draws nothing at 1×1"])
+    // Drawn only where the widget is Wide: nothing at 1×1.
+    let wideOnly = SizeProbe { $0 == .wide ? Text("12:00") : nil }
+    #expect(widget(.grid([.small, .wide]), sample: wideOnly).sampleProblems() == ["clock.face draws nothing at 1×1"])
+    #expect(widget(.notchRow, sample: wideOnly).sampleProblems() == ["clock.face draws nothing in the notch row"])
+  }
+
+  /// Draws what `content` gives for the size it is laid out at.
+  struct SizeProbe: View {
+    let content: (HomeWidgetSize?) -> Text?
+    @Environment(\.homeWidgetSize) private var size
+
+    var body: some View {
+      content(size)
+    }
+  }
 }

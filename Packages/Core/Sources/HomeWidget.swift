@@ -79,17 +79,29 @@ public struct HomeWidget: Identifiable {
   public let title: LocalizedStringResource
   public let place: HomeWidgetPlace
   public let view: AnyView
+  /// The widget drawn from sample data, which Home's editor shows in its panel and in the copy where Add would put it,
+  /// so a widget that is empty until it is set up still shows what it does; nil shows `view` there. It never reads the
+  /// person's data or calls a client, and sends nothing; it reads its size from `homeWidgetSize`, as `view` does.
+  public let sample: AnyView?
   /// The feature's name and symbol for the editor; the shell fills them from the feature's description.
   public var featureTitle: LocalizedStringResource
   public var featureSymbol: String
 
   @MainActor
-  public init(id: String, feature: FeatureID, title: LocalizedStringResource, place: HomeWidgetPlace, view: some View) {
+  public init(
+    id: String,
+    feature: FeatureID,
+    title: LocalizedStringResource,
+    place: HomeWidgetPlace,
+    view: some View,
+    sample: (any View)? = nil
+  ) {
     self.id = id
     self.feature = feature
     self.title = title
     self.place = place
     self.view = AnyView(view)
+    self.sample = sample.map { AnyView($0) }
     featureTitle = title
     featureSymbol = "square.grid.2x2"
   }
@@ -111,6 +123,31 @@ public struct HomeWidget: Identifiable {
       }
     }
     return problems
+  }
+
+  /// What's wrong with the widget's sample, empty when nothing is: there is none, or it draws nothing at a size the
+  /// widget offers, or in the notch row. For a feature's test: there every client fails the test when it is called, so a
+  /// sample drawn there touched none.
+  @MainActor
+  public func sampleProblems() -> [String] {
+    guard let sample else { return ["\(id) has no sample"] }
+    let sizes: [HomeWidgetSize?] = if case let .grid(sizes) = place { sizes } else { [nil] }
+    return sizes.compactMap { size in
+      // The notch row spans Home's column on a notch of the usual width.
+      let room = size?.points
+        ?? CGSize(width: WindowSize.regular.size.width - VortexMetrics.sidebarWidth, height: VortexMetrics.headerHeight)
+      let drawn = ImageRenderer(content: sample.environment(\.homeWidgetSize, size).frame(width: room.width, height: room.height))
+      guard drawn.cgImage?.hasInk != true else { return nil }
+      return "\(id) draws nothing " + (size.map { "at \($0.label)" } ?? "in the notch row")
+    }
+  }
+}
+
+extension CGImage {
+  /// Some pixel isn't transparent: in the premultiplied pixels a renderer makes, a clear one is all zeros.
+  fileprivate var hasInk: Bool {
+    guard let data = dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
+    return (0..<CFDataGetLength(data)).contains { bytes[$0] != 0 }
   }
 }
 
