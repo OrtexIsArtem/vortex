@@ -334,6 +334,7 @@ final class WindowController: NSObject {
   /// takes it at its next open.
   func setSidebarColumns(_ columns: Int) {
     guard columns != presentation.sidebarColumns else { return }
+    let narrows = columns < presentation.sidebarColumns
     withoutAnimation { presentation.sidebarColumns = columns }
     guard let panel = mainPanel, panel.isVisible else { return }
     let placement: Placement
@@ -344,6 +345,8 @@ final class WindowController: NSObject {
     } else {
       return
     }
+    // Narrowed at its left, as `setSize` shrinks it, the window may leave a still pointer outside: that is no leave.
+    if narrows { lastResize = (.shrink, NSEvent.mouseLocation) }
     withoutAnimation {
       presentation.notch = placement.notch
       presentation.shownWidth = presentation.contentSize.width

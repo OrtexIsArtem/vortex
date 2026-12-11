@@ -47,7 +47,7 @@
 - The content takes a new size at once; the outline follows with the opening's spring, or at once with Reduce Motion.
 - Every open starts at the regular size on an ordinary tab: the catalog is never restored.
 - Going to the catalog is a deliberate open, like a click on the notch: the pointer leaving no longer closes the window. Closing the window leaves the catalog.
-- A leave right after the window shrank away from a still pointer isn't one.
+- A leave right after the window shrank away from a still pointer, to a smaller size or the sidebar back to one column, isn't one.
 - Right-clicking a feature's icon offers "About <Name>" (its page) and "Remove <Name>"; Home has no menu. While a menu shows, the window stays open.
 
 ## Crashes and safe mode
