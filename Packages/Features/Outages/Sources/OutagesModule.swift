@@ -64,6 +64,7 @@ public enum OutagesModule: FeatureModule {
     AnyView(OutagesSettingsView(store: store))
   }
 
+  /// "Now" and "Spiral". Neither has a control of its own, so a click on either opens the tab.
   public static func makeHomeWidgets() -> [HomeWidget] {
     // The samples' own store: the sample's state, and a reducer that does nothing.
     let sample: StoreOf<OutagesFeature> = Store(initialState: .sample) { EmptyReducer() }
@@ -73,6 +74,7 @@ public enum OutagesModule: FeatureModule {
         feature: id,
         title: LocalizedStringResource("Now", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.small, .medium, .wide]),
+        opensTab: true,
         view: OutagesHomeWidget(store: store),
         sample: OutagesHomeWidget(store: sample)
       ),
@@ -81,6 +83,7 @@ public enum OutagesModule: FeatureModule {
         feature: id,
         title: LocalizedStringResource("Spiral", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.medium]),
+        opensTab: true,
         view: OutagesSpiralWidget(store: store),
         sample: OutagesSpiralWidget(store: sample)
       ),

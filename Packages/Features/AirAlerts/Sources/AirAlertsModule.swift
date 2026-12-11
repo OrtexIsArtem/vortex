@@ -62,7 +62,8 @@ public enum AirAlertsModule: FeatureModule {
     store.send(isEnabled ? .start : .stop)
   }
 
-  /// The place's status first, Small or Medium, then the map, Medium, Wide or Full.
+  /// The place's status first, Small or Medium, then the map, Medium, Wide or Full. Neither has a control of its own, so
+  /// a click on either opens the tab.
   static func homeWidgets(_ store: StoreOf<AirAlertsFeature>) -> [HomeWidget] {
     [
       HomeWidget(
@@ -70,6 +71,7 @@ public enum AirAlertsModule: FeatureModule {
         feature: id,
         title: LocalizedStringResource("Your area", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.small, .medium]),
+        opensTab: true,
         view: AreaWidget(store: store),
         sample: AreaWidgetSample()
       ),
@@ -78,6 +80,7 @@ public enum AirAlertsModule: FeatureModule {
         feature: id,
         title: LocalizedStringResource("Map", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.medium, .wide, .full]),
+        opensTab: true,
         view: MapWidget(store: store),
         sample: MapWidgetSample(store: store)
       ),

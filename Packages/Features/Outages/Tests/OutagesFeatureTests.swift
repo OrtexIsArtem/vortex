@@ -456,4 +456,10 @@ struct OutagesFeatureTests {
     #expect(widgets.map(\.id) == ["outages.now", "outages.spiral"])
     #expect(HomeWidget.problems(widgets, feature: OutagesModule.id).isEmpty)
   }
+
+  /// A click on either widget on Home opens the tab: neither has a control of its own.
+  @Test
+  func aClickOnEitherWidgetOpensTheTab() {
+    #expect(OutagesModule.makeHomeWidgets().map(\.opensTab) == [true, true])
+  }
 }

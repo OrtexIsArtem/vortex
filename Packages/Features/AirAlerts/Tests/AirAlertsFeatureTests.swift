@@ -162,6 +162,12 @@ struct AirAlertsFeatureTests {
     #expect(HomeWidget.problems(widgets, feature: AirAlertsModule.id).isEmpty)
   }
 
+  /// A click on either widget on Home opens the tab: neither has a control of its own.
+  @Test
+  func aClickOnEitherWidgetOpensTheTab() {
+    #expect(AirAlertsModule.makeHomeWidgets().map(\.opensTab) == [true, true])
+  }
+
   /// Home's editor shows each widget's sample, Kyiv under a red alert on a map of a heavy day, at each of its sizes:
   /// drawn from the sample's own alerts on the map the feature has read, it calls no client, as every client fails this
   /// test when it is called, sends the feature nothing, and never reads the area or the alerts.
