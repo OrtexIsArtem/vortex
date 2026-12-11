@@ -100,7 +100,7 @@ struct ShelfHomeWidgetSample: View {
   private static var things: [Thing] {
     [
       .file(String(localized: "Q3 report.pdf", bundle: .module)),
-      .text(String(localized: "Ideas for the weekend:\n– the farmers' market\n– a bike ride along the river\n– call grandma", bundle: .module)),
+      .text(String(localized: "Weekend:\nmarket\nbike ride\ncinema\ngrandma", bundle: .module)),
       .file("app-release.aab"),
       .link("developer.apple.com"),
       .file(String(localized: "Screenshot 2026-12-11 at 14.03.12.png", bundle: .module)),

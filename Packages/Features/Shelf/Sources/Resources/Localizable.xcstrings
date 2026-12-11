@@ -158,17 +158,6 @@
         }
       }
     },
-    "Ideas for the weekend:\n– the farmers' market\n– a bike ride along the river\n– call grandma" : {
-      "comment" : "A sample note on the Files widget's preview in Home's editor: its first line names its tile, the others show in the tile.",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ідеї на вихідні:\n– фермерський ринок\n– велопрогулянка вздовж річки\n– зателефонувати бабусі"
-          }
-        }
-      }
-    },
     "Image %@ at %@" : {
       "comment" : "File name of an image dropped without a file: the date and the time",
       "localizations" : {
@@ -493,6 +482,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відстежувані папки"
+          }
+        }
+      }
+    },
+    "Weekend:\nmarket\nbike ride\ncinema\ngrandma" : {
+      "comment" : "A sample note on the Files widget's preview in Home's editor: its first line names its tile, the others show in the tile. Keep each line under about 10 letters: the tile is narrow.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вихідні:\nринок\nвелосипед\nкіно\nбабуся"
           }
         }
       }
