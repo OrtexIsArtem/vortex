@@ -109,6 +109,7 @@ struct HomeTargetsTests {
         .environment(\.isWindowOpen, true)
         .environment(\.windowRequest) { _ in }
         .environment(\.showCatalog) { sent.names.append("catalog") }
+        .environment(\.showFeature) { sent.names.append("show \($0)") }
         .environment(\.utilitiesDock, dock)
         .environment(\.notchCutout, cutout)
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -601,6 +602,34 @@ struct HomeTargetsTests {
     // Their widgets' own spots beside them open the editor.
     #expect(press(panel, at: cardSpot, holding: 0.6) == "editTapped")
     #expect(press(panel, at: CGPoint(x: 400, y: 30), holding: 0.6) == "editTapped")
+  }
+
+  /// Let go before 0.5 s, a press on a widget that opts in, as Air Alerts' map, asks the shell for its feature's tab;
+  /// one that moved 6 pt first doesn't, and held 0.5 s it opens the editor instead. A click on a widget that doesn't opt
+  /// in, as Clipboard's history, does nothing.
+  @Test
+  func aClickOpensTheTabOfAWidgetThatOptsIn() async throws {
+    let map = HomeWidget(
+      id: "airalerts.map", feature: "airalerts", title: "Map", place: .grid([.medium, .wide, .full]), opensTab: true,
+      view: Color.gray
+    )
+    var state = home
+    state.$saved.withLock { $0?.placed.append(Placement(widget: map.id, size: .medium, column: 2, row: 0)) }
+    state.widgets = infos + [
+      HomeWidgetInfo(id: map.id, feature: map.feature, place: map.place, name: "Map", featureName: "Air Alerts", featureSymbol: "map"),
+    ]
+    let panel = try await show(state, width: HomeView.gridWidth, dock: dock(isOpen: false), widgets: widgets + [map])
+    defer { panel.orderOut(nil) }
+    // Over the map, Medium at the top of the third and fourth columns.
+    let mapSpot = CGPoint(x: 460, y: 140)
+    panel.makeKey()
+    #expect(click(panel, at: mapSpot) == "show airalerts")
+    #expect(press(panel, at: mapSpot, holding: 0.3) == "show airalerts")
+    #expect(press(panel, at: mapSpot, holding: 0.3, moving: 8) == nil)
+    #expect(press(panel, at: mapSpot, holding: 0.6) == "editTapped")
+    panel.makeKey()
+    #expect(click(panel, at: cardSpot) == nil)
+    #expect(press(panel, at: cardTitle, holding: 0.3) == nil)
   }
 
   // MARK: - No capsule

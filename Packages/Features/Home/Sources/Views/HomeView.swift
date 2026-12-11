@@ -107,6 +107,7 @@ private struct NotchRow: View {
   let store: StoreOf<HomeFeature>
   let widget: HomeWidget?
   let byID: [String: HomeWidget]
+  @Environment(\.showFeature) private var showFeature
 
   var body: some View {
     HStack(spacing: 0) {
@@ -130,7 +131,7 @@ private struct NotchRow: View {
           .modifier(EditorChrome(isEditing: store.isEditing, cornerRadius: 14, inset: 8, widget: widget) {
             store.send(.removeTapped(widget.id))
           })
-          .press(isEnabled: !store.isEditing, click: nil) { store.send(.editTapped) }
+          .press(isEnabled: !store.isEditing, click: widget.open(showFeature)) { store.send(.editTapped) }
       } else {
         Text("Home", bundle: .module)
           .font(.system(size: 13, weight: .semibold))
@@ -215,6 +216,7 @@ private struct FloatingButton: View {
 private struct GridArea: View {
   let store: StoreOf<HomeFeature>
   let byID: [String: HomeWidget]
+  @Environment(\.showFeature) private var showFeature
   @State private var drag: Drag?
 
   /// A widget being dragged, and how far.
@@ -273,6 +275,7 @@ private struct GridArea: View {
                   drag = nil
                 }
               },
+              open: widget.open(showFeature),
               edit: { store.send(.editTapped) },
               remove: { store.send(.removeTapped(placement.widget)) }
             )

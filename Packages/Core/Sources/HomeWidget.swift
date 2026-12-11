@@ -79,6 +79,10 @@ public struct HomeWidget: Identifiable {
   /// The widget's name in the editor, such as "History".
   public let title: LocalizedStringResource
   public let place: HomeWidgetPlace
+  /// A click on the widget's own spots, outside Home's editor, opens its feature's tab: for a widget with nothing to
+  /// click in it, as Air Alerts' and Power Outages' are. Off by default: a widget without it does nothing on a click.
+  /// Its controls keep their clicks either way.
+  public let opensTab: Bool
   public let view: AnyView
   /// The widget drawn from sample data, which Home's editor shows in its panel and in the copy where Add would put it,
   /// so a widget that is empty until it is set up still shows what it does; nil shows `view` there. It reads its size
@@ -98,6 +102,7 @@ public struct HomeWidget: Identifiable {
     feature: FeatureID,
     title: LocalizedStringResource,
     place: HomeWidgetPlace,
+    opensTab: Bool = false,
     view: some View,
     sample: (any View)? = nil
   ) {
@@ -105,6 +110,7 @@ public struct HomeWidget: Identifiable {
     self.feature = feature
     self.title = title
     self.place = place
+    self.opensTab = opensTab
     self.view = AnyView(view)
     self.sample = sample.map { AnyView($0) }
     featureTitle = title

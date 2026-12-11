@@ -20,6 +20,7 @@
 ## The editor
 - The pencil, Home's right-click menu, the empty grid's button and a hold open the editor.
 - A hold is a press held 0.5 s, outside the editor, on a widget's own spot (its title, margins, empty space) or on the grid where no widget is (a free cell or a gap); it opens the editor as the pencil does, selecting nothing and starting no drag.
+- Let go there before 0.5 s, the press is a click: on a widget that opts in (`opensTab`), as Air Alerts' and Power Outages' do, it opens the feature's tab; anywhere else it does nothing.
 - A press that moves 6 pt or more before 0.5 s does nothing, and a widget's own controls keep their presses: its buttons, and its views made in AppKit, as Clipboard's rows, Shelf's tiles and the Timer's drum.
 - The editor asks for the large window with the focus: the window grows right by the panel's 200 pt, to 880 on most notches, and the sidebar dims and waits.
 - In the editor widgets don't answer the pointer, and free cells show dashed.
@@ -50,8 +51,7 @@
 
 ## The utilities button and its strip
 - The notch row ends in a 44 pt slot for the utilities button, kept while the button is elsewhere: a 28 pt circle 8 pt from the window's edge, after the row widget's controls (the timer's Start), so the notch stays in the window's middle; without a row widget it sits at the row's end, right of Home's title.
-- Out of its slot the button floats over the row and the widgets, a dragged widget included, with a soft shadow.
-- Wherever it is, its 44 pt target takes the clicks, and what it covers gets none there.
+- Out of its slot the button floats over the row and the widgets, a dragged widget included, with a soft shadow; wherever it is, its 44 pt target takes the clicks, and what it covers gets none there.
 - A drop within 20 pt of the slot's center puts the button back in its slot.
 - The circle stays 8 pt inside Home's column and 8 pt clear of the notch: a drop under the notch settles beside it or below it, whichever is nearest.
 - On another notch width the button keeps its spot over the grid and its side of the notch; where that doesn't fit, as in a narrower column, it shows at the nearest place that does, and its place stays saved.

@@ -51,6 +51,17 @@ struct HomeWidgetTests {
     #expect(sampled.sample != nil)
   }
 
+  /// A click on a widget opens its feature's tab only where the widget says so: off unless it opts in.
+  @Test
+  func aWidgetOpensItsTabOnAClickOnlyWhenItOptsIn() {
+    let plain = HomeWidget(id: "clock.face", feature: "clock", title: "Clock", place: .grid([.small]), view: EmptyView())
+    #expect(!plain.opensTab)
+    let opening = HomeWidget(
+      id: "clock.face", feature: "clock", title: "Clock", place: .grid([.small]), opensTab: true, view: EmptyView()
+    )
+    #expect(opening.opensTab)
+  }
+
   /// `sampleProblems` draws the sample at each size the widget offers, or in the notch row: a widget without one, or
   /// with one that draws nothing at one of its sizes, has a problem.
   @Test

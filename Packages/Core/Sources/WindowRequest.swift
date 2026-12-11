@@ -21,4 +21,7 @@ extension EnvironmentValues {
   @Entry public var windowRequest: (@MainActor (WindowRequest) -> Void)? = nil
   /// Leaves the feature's tab for the catalog, giving the focus back first; nil outside a feature's tab.
   @Entry public var showCatalog: (@MainActor () -> Void)? = nil
+  /// Leaves the feature's tab for another feature's, giving the focus back first, as Home does for a widget that opens
+  /// its tab (`HomeWidget.opensTab`); nil outside a feature's tab.
+  @Entry public var showFeature: (@MainActor (FeatureID) -> Void)? = nil
 }

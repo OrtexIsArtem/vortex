@@ -154,6 +154,7 @@ public static func makeHomeWidgets() -> [HomeWidget] {
 - `id` is `<feature id>.<name>`. Home's saved layout finds the widget by it, so don't change it once the widget ships.
 - `title` is the widget's name in the editor, translated like any UI string.
 - `place` is `.grid` with its sizes in order, or `.notchRow`.
+- `opensTab`, off unless you set it: a click on the widget's own spots, outside Home's editor, opens your feature's tab. Set it for a widget with no control of its own, as Air Alerts' and Power Outages' widgets do; Clipboard's, Shelf's and the Timer's, mostly controls, leave it off. Either way a hold on the widget's own spots opens Home's editor, and its controls keep their clicks: SwiftUI's buttons, and views you make in AppKit, as `DragSourceArea` and `ScrollDragArea`.
 - `view` takes the feature's store, the same one its tab uses.
 - `sample`, which may be left out, is the widget drawn from sample data: Home's editor shows it in its panel and in the copy where Add would put the widget, so a widget that is empty until it is set up still shows what it does. Keep it static: a sample shows no personal data. It may read only data that ships with the app, as Air Alerts' map sample reads the bundled map from its feature's store; it calls no client and sends no action. Without one, the editor shows `view`; Home itself always shows `view`.
 

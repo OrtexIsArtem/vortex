@@ -81,6 +81,11 @@ private struct TabContent: View {
               store.send(.windowRequested(id, .regular))
               store.send(.tabSelected(.catalog))
             }
+            // So does another feature's tab, as a click on its widget on Home opens it.
+            .environment(\.showFeature) { feature in
+              store.send(.windowRequested(id, .regular))
+              store.send(.tabSelected(.feature(feature)))
+            }
             .overlay(alignment: .top) {
               // Safe mode explains itself over Home, which shows no widgets meanwhile.
               if store.isSafeMode, store.features.contains(where: { $0.id == id && $0.isBuiltIn }) {

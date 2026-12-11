@@ -1,8 +1,9 @@
 import SwiftUI
 import VortexCore
 
-/// A widget on the grid: its card at its cells, the widget laid out inside at its size. Outside the editor a hold on
-/// the card's own spots opens the editor; in the editor it can be dragged to other cells.
+/// A widget on the grid: its card at its cells, the widget laid out inside at its size. Outside the editor a click on
+/// the card's own spots opens its feature's tab where the widget opts in, and a hold the editor; in the editor it can be
+/// dragged to other cells.
 struct HomeWidgetCard: View {
   let widget: HomeWidget
   let placement: Placement
@@ -11,6 +12,8 @@ struct HomeWidgetCard: View {
   var dragOffset: CGSize = .zero
   var onDrag: (CGSize) -> Void = { _ in }
   var onDrop: (CGSize) -> Void = { _ in }
+  /// A click on the card's own spots, outside the editor: the widget's feature's tab, where it opts in.
+  var open: (@MainActor () -> Void)?
   /// A hold on the card's own spots, outside the editor: it opens.
   var edit: () -> Void = {}
   let remove: () -> Void
@@ -19,7 +22,7 @@ struct HomeWidgetCard: View {
     let frame = HomeGrid.frame(column: placement.column, row: placement.row, size: placement.size)
     WidgetFace(view: widget.view, size: placement.size)
       .modifier(EditorChrome(isEditing: isEditing, cornerRadius: 18, inset: 0, widget: widget, remove: remove))
-      .press(isEnabled: !isEditing, click: nil, hold: edit)
+      .press(isEnabled: !isEditing, click: open, hold: edit)
       .offset(x: frame.minX + dragOffset.width, y: frame.minY + dragOffset.height)
       .gesture(
         DragGesture(minimumDistance: 3, coordinateSpace: .global)
@@ -45,6 +48,14 @@ extension HomeWidget {
   /// What the editor's panel and the copy where Add would put the widget show: its sample, else the widget itself.
   var editorView: AnyView {
     sample ?? view
+  }
+
+  /// What a click on the widget's own spots does outside the editor: shows its feature's tab where the widget opts in
+  /// (`opensTab`) and the shell can; nothing otherwise.
+  @MainActor
+  func open(_ showFeature: (@MainActor (FeatureID) -> Void)?) -> (@MainActor () -> Void)? {
+    guard opensTab, let showFeature else { return nil }
+    return { showFeature(feature) }
   }
 }
 

@@ -6,15 +6,15 @@ extension View {
   /// (`hold`), as `PressRecognizer` tells them. A control inside keeps its press: a SwiftUI button by itself, as this
   /// gesture comes after the gestures of the views inside; one made in AppKit, as Clipboard's rows, Shelf's tiles and
   /// the Timer's drum are, by what AppKit hits under the pointer.
-  func press(isEnabled: Bool, click: (() -> Void)?, hold: @escaping () -> Void) -> some View {
+  func press(isEnabled: Bool, click: (@MainActor () -> Void)?, hold: @escaping @MainActor () -> Void) -> some View {
     modifier(PressArea(isEnabled: isEnabled, click: click, hold: hold))
   }
 }
 
 private struct PressArea: ViewModifier {
   let isEnabled: Bool
-  let click: (() -> Void)?
-  let hold: () -> Void
+  let click: (@MainActor () -> Void)?
+  let hold: @MainActor () -> Void
   @State private var recognizer = PressRecognizer()
   /// When the press the recognizer follows went down.
   @State private var followed: Date?
