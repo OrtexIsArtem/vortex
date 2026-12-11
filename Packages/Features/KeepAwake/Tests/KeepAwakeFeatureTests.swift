@@ -419,6 +419,58 @@ struct KeepAwakeFeatureTests {
     await stop(store)
   }
 
+  /// The countdown never takes the place of another feature's cover, as keyboard cleaning's lock screen, whose only way
+  /// to unlock it would hide; the next battery notification tries again once that cover is down.
+  @Test
+  func theCountdownNeverTakesAnotherFeaturesCover() async {
+    let store = await startAwake()
+    let lock = WindowCover(feature: "keyboard", holdsKeyboard: true)
+    @Shared(.windowCover) var cover
+    $cover.withLock { $0 = lock }
+    battery.send(Battery(level: 15, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown == nil && store.state.cover == lock)
+    $cover.withLock { $0 = nil }
+    battery.send(Battery(level: 15, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .battery(15) && store.state.cover == WindowCover(feature: "keepawake"))
+    await stop(store)
+  }
+
+  /// A hot spell counts as seen only once its countdown starts: one that comes while another cover is up, or during a
+  /// battery's countdown, counts down at the next notification instead of being lost.
+  @Test
+  func aHotSpellThatCouldntCountDownYetIsntLost() async {
+    let store = await startLidClosed()
+    heat.send(false)
+    await store.receive(\.heatChanged)
+    battery.send(Battery(level: 15, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .battery(15))
+    heat.send(true)
+    await store.receive(\.heatChanged)
+    #expect(store.state.countdown?.reason == .battery(15))
+    await store.send(.cancelTapped)
+    battery.send(Battery(level: 14, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .heat)
+    await store.send(.cancelTapped)
+
+    // Cooled, then hot again under another feature's cover: the countdown waits for the cover to go.
+    heat.send(false)
+    await store.receive(\.heatChanged)
+    @Shared(.windowCover) var cover
+    $cover.withLock { $0 = WindowCover(feature: "keyboard", holdsKeyboard: true) }
+    heat.send(true)
+    await store.receive(\.heatChanged)
+    #expect(store.state.countdown == nil)
+    $cover.withLock { $0 = nil }
+    battery.send(Battery(level: 13, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .heat)
+    await stop(store)
+  }
+
   // MARK: - Always back to Standard
 
   /// At launch the mode is Standard, and SleepDisabled goes off only if Vortex turned it on and a crash left it on: one

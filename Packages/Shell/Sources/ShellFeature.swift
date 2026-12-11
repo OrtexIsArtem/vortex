@@ -965,6 +965,9 @@ struct ShellFeature {
             // The window goes first: what the action shows on the screen never sits over or behind it.
             return .concatenate(close(&state), perform)
           case .open:
+            // Its screen would take the place of another feature's cover, as keyboard cleaning's lock over Stay Awake's
+            // countdown or the reverse, with that one's only way out: it doesn't run.
+            if let cover = state.windowCover, cover.feature != action.feature { return .none }
             guard !state.isOpen else { return perform }
             let opening = open(.hotkey, &state)
             // Blocked, or waiting for the first status read, the window doesn't open, and the action doesn't run.

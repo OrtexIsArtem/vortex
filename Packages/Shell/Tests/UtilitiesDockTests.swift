@@ -213,6 +213,23 @@ struct UtilitiesDockTests {
     #expect(log.value == ["dismiss", "perform screentext.copy"])
   }
 
+  /// One whose own screen covers the window never runs over another feature's cover, which it would replace with that
+  /// one's only way out, as keyboard cleaning's lock over Stay Awake's countdown.
+  @Test
+  func anActionThatCoversTheWindowNeverRunsOverAnotherFeaturesCover() async {
+    let store = makeStore()
+    await store.send(.utilityActionsLoaded([Self.copy, Self.lock]))
+    let countdown = WindowCover(feature: "keepawake")
+    @Shared(.windowCover) var cover
+    $cover.withLock { $0 = countdown }
+    await store.send(.windowCoverChanged(countdown))
+    #expect(store.state.isOpen)
+    log.setValue([])
+    await store.send(.utilityActionPressed("keyboard.lock"))
+    await store.finish()
+    #expect(log.value.isEmpty && store.state.windowCover == countdown)
+  }
+
   /// One whose own screen covers the window runs with the window open, at the regular size.
   @Test
   func aButtonThatNeedsTheWindowOpenRunsInIt() async {

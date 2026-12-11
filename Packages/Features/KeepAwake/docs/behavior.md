@@ -30,6 +30,7 @@
 
 ## Low battery
 - On battery at 15% or less, in Stay awake or with the lid closed, the countdown covers the window; the shell opens the window for it.
+- It never takes the place of another feature's cover, as keyboard cleaning's lock screen: it waits, and the next battery or heat notification tries again.
 - It says "Battery below 15%" and "Your Mac sleeps in 10 s", counting down each second, with «Cancel».
 - No Cancel within 10 s: the mode goes back to Standard, SleepDisabled and the assertion go, then the Mac sleeps (`pmset sleepnow`).
 - Cancel: the mode stays, the window closes, and the countdown comes again at 10% ("Battery below 10%") and at 5%, then no more.
@@ -38,6 +39,7 @@
 
 ## Heat
 - With the lid closed mode on, as the thermal state turns critical, the same countdown comes, titled "Your Mac is running hot".
+- A hot spell counts as seen only once its countdown starts: one that comes during a battery's countdown, or under another cover, counts down at the next notification.
 - After Cancel it comes again only once the Mac cools and turns critical again.
 - In Stay awake heat brings no countdown.
 

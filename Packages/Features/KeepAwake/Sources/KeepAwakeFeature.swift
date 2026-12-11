@@ -79,10 +79,14 @@ struct KeepAwakeFeature: Sendable {
     var hasRule = false
     /// macOS's prompt to remove the rule shows.
     var isRemovingRule = false
+    /// The battery as last told while the Mac is kept awake.
+    var battery: Battery?
     /// The level the next countdown comes at, on battery; nil once the last was cancelled. Plugging in starts over.
     var batteryAlarm: Int? = KeepAwakeFeature.batteryAlarms.first
     /// The Mac runs hot, as last told in lid-closed mode.
     var isHot = false
+    /// The countdown for this hot spell has started: after Cancel only a new one counts down again.
+    var isHeatSeen = false
     /// Whether the lid is closed, as last told in lid-closed mode; nil before the first word.
     var isLidClosed: Bool?
     /// The countdown before the Mac sleeps, while its cover shows.
@@ -205,21 +209,20 @@ struct KeepAwakeFeature: Sendable {
         guard isDone else { return showCaption(.failed, &state) }
         state.mode = .lidClosed
         state.isHot = false
+        state.isHeatSeen = false
         state.isLidClosed = nil
-        return .merge(showCaption(.mode(.lidClosed), &state), watchLidAndHeat())
+        return .merge(showCaption(.mode(.lidClosed), &state), watchLidAndHeat(), countdownIfDue(&state))
 
       case let .batteryChanged(battery):
         guard state.mode != .standard else { return .none }
-        guard battery.isOnBattery else {
-          // Plugged in: the alarms start over, and a battery's countdown ends.
+        state.battery = battery
+        // Plugged in: the alarms start over, and a battery's countdown ends.
+        var ended = Effect<Action>.none
+        if !battery.isOnBattery {
           state.batteryAlarm = Self.batteryAlarms.first
-          guard case .battery = state.countdown?.reason else { return .none }
-          return endCountdown(&state)
+          if case .battery = state.countdown?.reason { ended = endCountdown(&state) }
         }
-        guard let alarm = state.batteryAlarm, battery.level <= alarm,
-              let threshold = Self.batteryAlarms.last(where: { $0 >= battery.level })
-        else { return .none }
-        return startCountdown(.battery(threshold), &state)
+        return .merge(ended, countdownIfDue(&state))
 
       case let .lidChanged(isClosed):
         let wasClosed = state.isLidClosed
@@ -229,11 +232,10 @@ struct KeepAwakeFeature: Sendable {
         return .run { _ in await system.darkenBuiltInDisplay() }
 
       case let .heatChanged(isHot):
-        let wasHot = state.isHot
         state.isHot = isHot
-        // As it turns critical, once: after Cancel only a new turn asks again.
-        guard state.mode == .lidClosed, isHot, !wasHot else { return .none }
-        return startCountdown(.heat, &state)
+        // Cooled: the next critical spell counts down again.
+        if !isHot { state.isHeatSeen = false }
+        return countdownIfDue(&state)
 
       case .tick:
         guard var countdown = state.countdown else { return .none }
@@ -317,8 +319,10 @@ struct KeepAwakeFeature: Sendable {
   /// the watches go, and the countdown with its cover.
   private func standard(_ state: inout State, undoSleepDisabled undo: Bool) -> Effect<Action> {
     state.mode = .standard
+    state.battery = nil
     state.batteryAlarm = Self.batteryAlarms.first
     state.isHot = false
+    state.isHeatSeen = false
     state.isLidClosed = nil
     return .merge(
       endCountdown(&state),
@@ -332,9 +336,26 @@ struct KeepAwakeFeature: Sendable {
     )
   }
 
-  /// The countdown over the window, which the shell opens for it, unless one runs already or a switch is under way.
+  /// The countdown, when one is due: on battery at the next alarm's level, in either mode; in lid-closed mode, in a hot
+  /// spell not counted down yet. Never over another feature's cover, which it would take the place of, as keyboard
+  /// cleaning's lock screen and its only way to unlock; nor while a switch is under way or one runs already. The next
+  /// battery or heat notification tries again.
+  private func countdownIfDue(_ state: inout State) -> Effect<Action> {
+    guard state.countdown == nil, !state.isSwitching, state.cover == nil else { return .none }
+    if state.mode != .standard, let battery = state.battery, battery.isOnBattery,
+       let alarm = state.batteryAlarm, battery.level <= alarm,
+       let threshold = Self.batteryAlarms.last(where: { $0 >= battery.level }) {
+      return startCountdown(.battery(threshold), &state)
+    }
+    if state.mode == .lidClosed, state.isHot, !state.isHeatSeen {
+      state.isHeatSeen = true
+      return startCountdown(.heat, &state)
+    }
+    return .none
+  }
+
+  /// The countdown over the window, which the shell opens for it.
   private func startCountdown(_ reason: Reason, _ state: inout State) -> Effect<Action> {
-    guard state.countdown == nil, !state.isSwitching else { return .none }
     state.countdown = Countdown(reason: reason, secondsLeft: Self.countdownSeconds)
     state.$cover.withLock { $0 = WindowCover(feature: Self.id) }
     return .run { send in
