@@ -15,7 +15,7 @@ struct HomeWidgetCard: View {
   /// A click on the card's own spots, outside the editor: the widget's feature's tab, where it opts in.
   var open: (@MainActor () -> Void)?
   /// A hold on the card's own spots, outside the editor: it opens.
-  var edit: () -> Void = {}
+  var edit: @MainActor () -> Void = {}
   /// In the editor: whether the widget is selected, its ring kept, and a click that selects it.
   var isSelected = false
   var select: () -> Void = {}
