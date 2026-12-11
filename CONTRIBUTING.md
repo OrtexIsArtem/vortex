@@ -155,6 +155,7 @@ public static func makeHomeWidgets() -> [HomeWidget] {
 - `title` is the widget's name in the editor, translated like any UI string.
 - `place` is `.grid` with its sizes in order, or `.notchRow`.
 - `view` takes the feature's store, the same one its tab uses.
+- `sample`, which may be left out, is the widget drawn from sample data: Home's editor shows it in its panel and in the copy where Add would put the widget, so a widget that is empty until it is set up still shows what it does. Keep it static: it never reads the person's data, calls a client or sends an action. Without one, the editor shows `view`; Home itself always shows `view`.
 
 ### Step 2: the view
 - Read the size from `@Environment(\.homeWidgetSize)` and fit each size you list. `_Template`'s widget adds its Increment button at Medium; Shelf's lays its files out six across at Wide and three across at the others.
@@ -190,10 +191,16 @@ func templateWidgetsFollowTheRules() {
 
 Once the feature is in `Features/Registry`, the shell's `FeatureRegistryTests` runs the same check on it.
 
+A widget with a sample checks it too: `sampleProblems()` draws it at each size the widget lists, and in a test every client fails when it is called, so a sample that draws there touches none.
+
+```swift
+#expect(widget.sampleProblems().isEmpty)
+```
+
 ### Step 5: docs
 Add a line about the widget to two of the feature's docs:
 - `behavior.md`: what it shows at each size, as `_Template`'s "The widget on Home shows the counter; at Medium it has Increment too."
-- `contracts.md`: its id, name and sizes in order, as Clipboard's "Home widget `clipboard.history` ("History") on the grid: Large 2×2 first, the size Home's first layout gives it, then Medium 2×1."
+- `contracts.md`: its id, name and sizes in order, as Clipboard's "Home widget `clipboard.history` ("History") on the grid: Large 2×2 first, which Add to Home takes and Home's first layout gives it outside Ukraine (Ukraine's gives Medium), then Medium 2×1; its `sample`, copies of every kind, for Home's editor."
 
 ## Code
 - Swift 6 language mode, strict concurrency. Declare public reducers `Sendable` explicitly.
