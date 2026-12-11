@@ -114,9 +114,10 @@ struct RegionTree: Equatable, Sendable {
   }
 
   /// The places whose Ukrainian or English name holds `query`, in any case and with any apostrophe («камʼянське» and
-  /// "kamianske" both find «Кам’янське»): first those where it starts a word, as «Київ» in «м. Київ»; then those where
-  /// it starts one less the vowels it ends in, as a city's name starts its oblast's and raion's, «Полтавська» for
-  /// «полтава» and "Poltavska" for "poltava"; then those where it is inside a word; each in the picker's order.
+  /// "kamianske" both find «Кам’янське»): first those where it starts a word, as «Київ» in «м. Київ»; then the oblasts
+  /// and raions where it starts one less the vowels it ends in, as a city's name starts its oblast's and raion's,
+  /// «Полтавська» for «полтава» and "Poltavska" for "poltava", never a hromada, as «стр» for «стрий» would bring
+  /// «Стрижавська»; then those where it is inside a word; each in the picker's order.
   func places(matching query: String) -> [Region] {
     let query = Self.searchable(query.trimmingCharacters(in: .whitespaces))
     guard !query.isEmpty else { return places }
@@ -126,7 +127,7 @@ struct RegionTree: Equatable, Sendable {
     for (place, names) in zip(places, names) where names.contains(where: { $0.contains(stem ?? query) }) {
       if names.contains(where: { Self.word(in: $0, startsWith: query) }) {
         startingAWord.append(place)
-      } else if let stem, names.contains(where: { Self.word(in: $0, startsWith: stem) }) {
+      } else if let stem, place.kind != .hromada, names.contains(where: { Self.word(in: $0, startsWith: stem) }) {
         startingItsStem.append(place)
       } else if names.contains(where: { $0.contains(query) }) {
         inside.append(place)

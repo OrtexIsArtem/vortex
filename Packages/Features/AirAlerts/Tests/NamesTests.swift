@@ -24,11 +24,9 @@ struct NamesTests {
 
   @Test
   func searchMatchesBothLanguagesIgnoringCaseAndApostrophes() {
-    // Kamianske's hromada, then the raion and the hromadas «кам'янськ» starts, as a city's name finds.
-    let found = Fixture.regions.places(matching: "kamianske").map(\.id)
-    #expect(found.first == "300" && found.contains("42"))
-    for query in ["камʼянське", "КАМ'ЯНСЬКЕ", "Кам’янське", " KamiAnske "] {
-      #expect(Fixture.regions.places(matching: query).map(\.id) == found, "\(query)")
+    // Kamianske's hromada, then the raion named after it, and no hromada «кам'янськ» starts.
+    for query in ["kamianske", "камʼянське", "КАМ'ЯНСЬКЕ", "Кам’янське", " KamiAnske "] {
+      #expect(Fixture.regions.places(matching: query).map(\.id) == ["300", "42"], "\(query)")
     }
     #expect(Fixture.regions.places(matching: "полтав").map(\.id) == ["19", "109", "1060"])
   }
@@ -71,17 +69,18 @@ struct NamesTests {
 
   /// A city's name finds the oblast and the raion named after it, «Полтавська», whose words start with it less the
   /// vowels it ends in, after the places it starts a word of itself: Poltava's hromada, then the oblast and the raion,
-  /// in Latin as in Cyrillic. A short word keeps its vowels: «Киї» finds what it found.
-  @Test
-  func aCitysNameFindsTheOblastAndRaionNamedAfterIt() {
-    let tree = Fixture.regions
-    for query in ["poltava", "Полтава", " POLTAVA "] {
-      #expect(tree.places(matching: query).map(\.id) == ["1060", "19", "109"], "\(query)")
-    }
-    #expect(tree.places(matching: "vinnytsia").map(\.id) == ["155", "4", "36"])
-    #expect(tree.places(matching: "суми").map(\.id) == ["1187", "20", "114"])
-    #expect(tree.places(matching: "хмельницький").map(\.id) == ["134", "1400", "3"])
-    #expect(tree.places(matching: "Киї").map(\.id) == ["14", "31", "1578"])
+  /// in Latin as in Cyrillic. That stem finds no hromada: «стр», «стрий»'s, starts «Стрижавська» and «Стрілківська».
+  /// A short word keeps its vowels: «Киї» finds what it found. Each query finds these places and no others; "stryi"
+  /// starts a word of "Stryivska" too, «Стриївська», whose «ї» inside a word is "i" in Latin.
+  @Test(arguments: [
+    ("poltava", ["1060", "19", "109"]), ("Полтава", ["1060", "19", "109"]), (" POLTAVA ", ["1060", "19", "109"]),
+    ("vinnytsia", ["155", "4", "36"]), ("суми", ["1187", "20", "114"]), ("хмельницький", ["134", "1400", "3"]),
+    ("Киї", ["14", "31", "1578"]),
+    ("stryi", ["89", "890", "473"]), ("стрий", ["89", "890"]),
+    ("kamianske", ["300", "42"]), ("кам’янське", ["300", "42"]),
+  ])
+  func aCitysNameFindsTheOblastAndRaionNamedAfterIt(query: String, found: [RegionID]) {
+    #expect(Fixture.regions.places(matching: query).map(\.id) == found)
   }
 
   /// The tree reads each name for the search once, not at every letter typed: what the search finds stays what its rule
@@ -102,7 +101,7 @@ struct NamesTests {
       for end in word.indices {
         let typed = String(word[...end])
         let query = searchable(typed.trimmingCharacters(in: .whitespaces))
-        // Less the vowels it ends in, while its last word keeps three letters.
+        // Less the vowels it ends in, while its last word keeps three letters: it finds oblasts and raions alone.
         var stem = query
         while let last = stem.last, "аеєиіїоуюяйaeiouy".contains(last) { stem.removeLast() }
         let hasStem = stem != query && stem.reversed().prefix(while: \.isLetter).count >= 3
@@ -111,7 +110,7 @@ struct NamesTests {
           let names = [place.name, place.englishName].map(searchable)
           if names.contains(where: { startsAWord(query, in: $0) }) {
             starting.append(place)
-          } else if hasStem, names.contains(where: { startsAWord(stem, in: $0) }) {
+          } else if hasStem, place.kind != .hromada, names.contains(where: { startsAWord(stem, in: $0) }) {
             stemmed.append(place)
           } else if names.contains(where: { $0.contains(query) }) {
             inside.append(place)
