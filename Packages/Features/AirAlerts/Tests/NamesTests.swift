@@ -67,20 +67,49 @@ struct NamesTests {
     #expect(tree.places(matching: "франківськ").first?.name == "Івано-Франківська область")
   }
 
-  /// A city's name finds the oblast and the raion named after it, «Полтавська», whose words start with it less the
-  /// vowels it ends in, after the places it starts a word of itself: Poltava's hromada, then the oblast and the raion,
-  /// in Latin as in Cyrillic. That stem finds no hromada: «стр», «стрий»'s, starts «Стрижавська» and «Стрілківська».
-  /// A short word keeps its vowels: «Киї» finds what it found. Each query finds these places and no others; "stryi"
-  /// starts a word of "Stryivska" too, «Стриївська», whose «ї» inside a word is "i" in Latin.
-  @Test(arguments: [
+  /// A city's name finds the oblast and the raion named after it, in Latin as in Cyrillic, after the places it starts a
+  /// word of itself: Poltava's hromada, then «Полтавська область» and «Полтавський район», whose words start with it less
+  /// the vowels it ends in; Chernivtsi's, then «Чернівецька область» and «Чернівецький район», whose words start with the
+  /// adjective the tree names the city with, «м. Чернівці та Чернівецька територіальна громада». A final «ь» counts as
+  /// absent, as the Latin name has none: «умань» finds what "uman" does, Uman's raion and hromada, then «Цуманська»,
+  /// which holds both. No stem finds a hromada: «стр», «стрий»'s, starts «Стрижавська» and «Стрілківська». A short word
+  /// keeps its vowels: «Киї» finds what it found. Each query finds these places and no others; "stryi" starts a word of
+  /// "Stryivska" too, «Стриївська», whose «ї» inside a word is "i" in Latin.
+  @Test(arguments: [(String, [RegionID])]([
     ("poltava", ["1060", "19", "109"]), ("Полтава", ["1060", "19", "109"]), (" POLTAVA ", ["1060", "19", "109"]),
     ("vinnytsia", ["155", "4", "36"]), ("суми", ["1187", "20", "114"]), ("хмельницький", ["134", "1400", "3"]),
     ("Киї", ["14", "31", "1578"]),
+    ("uman", ["151", "1447", "231"]), ("умань", ["151", "1447", "231"]),
+    ("korosten", ["58", "480"]), ("коростень", ["58", "480"]),
+    ("chernivtsi", ["1542", "26", "137"]), ("чернівці", ["1542", "26", "137"]),
+    ("zaporizhzhia", ["564", "12", "149"]), ("запоріжжя", ["564", "12", "149"]),
+    ("kremenchuk", ["1088", "107"]), ("кременчук", ["1088", "107"]),
+    ("bila tserkva", ["711", "73"]), ("біла церква", ["711", "73"]),
     ("stryi", ["89", "890", "473"]), ("стрий", ["89", "890"]),
     ("kamianske", ["300", "42"]), ("кам’янське", ["300", "42"]),
-  ])
+  ]))
   func aCitysNameFindsTheOblastAndRaionNamedAfterIt(query: String, found: [RegionID]) {
     #expect(Fixture.regions.places(matching: query).map(\.id) == found)
+  }
+
+  /// Every city the tree names with its adjective, «м. Чернівці та Чернівецька територіальна громада», finds the oblasts
+  /// and raions a word of whose that adjective less its «а» starts, «Чернівецька область» and «Чернівецький район», by
+  /// its Ukrainian name and by its English one, "Chernivtsi": 87 cities in each language have one.
+  @Test
+  func everyCityFindsTheOblastsAndRaionsNamedWithItsAdjective() {
+    let tree = Fixture.regions
+    var tied = 0
+    for city in cityAdjectives(in: tree) {
+      let named = tree.places.filter { place in
+        place.kind != .hromada && [place.name, place.englishName].contains { startsAWord(city.stem, in: searchable($0)) }
+      }
+      let found = Set(tree.places(matching: city.name).map(\.id))
+      for place in named {
+        #expect(found.contains(place.id), "\(city.name): \(place.name)")
+      }
+      if !named.isEmpty { tied += 1 }
+    }
+    #expect(tied == 2 * 87)
   }
 
   /// The tree reads each name for the search once, not at every letter typed: what the search finds stays what its rule
@@ -88,29 +117,23 @@ struct NamesTests {
   @Test
   func theSearchFindsWhatItsRuleSaysAtEveryLetter() {
     let tree = Fixture.regions
-    func searchable(_ text: String) -> String {
-      String(text.lowercased().map { $0 == "’" || $0 == "ʼ" ? "'" : $0 })
-    }
-    func startsAWord(_ query: String, in name: String) -> Bool {
-      name.indices.contains { index in
-        let previous = index == name.startIndex ? nil : name[name.index(before: index)]
-        return (previous.map { !$0.isLetter && $0 != "'" } ?? true) && name[index...].hasPrefix(query)
-      }
-    }
-    for word in ["Полтава", "м. Київ", "Кам’янське", "KYIV", "zaporizh", "Vinnytsia"] {
+    let cities = cityAdjectives(in: tree)
+    for word in ["Полтава", "м. Київ", "Кам’янське", "KYIV", "zaporizh", "Vinnytsia", "Коростень", "Chernivtsi"] {
       for end in word.indices {
         let typed = String(word[...end])
-        let query = searchable(typed.trimmingCharacters(in: .whitespaces))
-        // Less the vowels it ends in, while its last word keeps three letters: it finds oblasts and raions alone.
+        let query = lessAFinalSoftSign(searchable(typed.trimmingCharacters(in: .whitespaces)))
+        // Its stems, which find oblasts and raions alone: the query less the vowels it ends in, while its last word
+        // keeps three letters, and the adjective of a city it names.
         var stem = query
         while let last = stem.last, "аеєиіїоуюяйaeiouy".contains(last) { stem.removeLast() }
-        let hasStem = stem != query && stem.reversed().prefix(while: \.isLetter).count >= 3
+        var stems = stem != query && stem.reversed().prefix(while: \.isLetter).count >= 3 ? [stem] : []
+        stems += cities.filter { lessAFinalSoftSign(searchable($0.name)) == query }.map(\.stem)
         var starting: [Region] = [], stemmed: [Region] = [], inside: [Region] = []
         for place in tree.places {
           let names = [place.name, place.englishName].map(searchable)
           if names.contains(where: { startsAWord(query, in: $0) }) {
             starting.append(place)
-          } else if hasStem, place.kind != .hromada, names.contains(where: { startsAWord(stem, in: $0) }) {
+          } else if place.kind != .hromada, names.contains(where: { name in stems.contains { startsAWord($0, in: name) } }) {
             stemmed.append(place)
           } else if names.contains(where: { $0.contains(query) }) {
             inside.append(place)
@@ -157,5 +180,33 @@ struct NamesTests {
     #expect(tree.places.filter { $0.id == "75" }.shownNames == name("75"))
     #expect(tree.alerted(by: [air("nowhere", .red)], at: Fixture.now)?.places.shownNames == nil)
     #expect(tree.alerted(by: [], at: Fixture.now) == nil)
+  }
+}
+
+/// A name as the search reads it, the slow way: in lower case, with ’ and ʼ as '.
+private func searchable(_ text: String) -> String {
+  String(text.lowercased().map { $0 == "’" || $0 == "ʼ" ? "'" : $0 })
+}
+
+/// A query less a final «ь», which counts as absent.
+private func lessAFinalSoftSign(_ query: String) -> String {
+  query.last == "ь" ? String(query.dropLast()) : query
+}
+
+/// Whether `query` starts a word of `name`, the slow way: at its start, or after anything but a letter or an apostrophe.
+private func startsAWord(_ query: String, in name: String) -> Bool {
+  name.indices.contains { index in
+    let previous = index == name.startIndex ? nil : name[name.index(before: index)]
+    return (previous.map { !$0.isLetter && $0 != "'" } ?? true) && name[index...].hasPrefix(query)
+  }
+}
+
+/// Each city the tree names with its adjective, read anew from «м. Чернівці та Чернівецька територіальна громада» and
+/// from its English name, "m. Chernivtsi ta Chernivetska terytorialna hromada": the city's name as written, and the
+/// adjective less its «а» as the search reads it.
+private func cityAdjectives(in tree: RegionTree) -> [(name: String, stem: String)] {
+  tree.places.flatMap { place in
+    [place.name.prefixMatch(of: /м\. (.+?) та (\S+)/), place.englishName.prefixMatch(of: /m\. (.+?) ta (\S+)/)]
+      .compactMap { match in match.map { (name: String($0.1), stem: searchable(String($0.2.dropLast()))) } }
   }
 }

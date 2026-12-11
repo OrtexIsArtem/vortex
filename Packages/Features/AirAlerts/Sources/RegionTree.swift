@@ -31,6 +31,10 @@ struct RegionTree: Equatable, Sendable {
   let places: [Region]
   /// Each place's Ukrainian and English names as the search reads them, in `places`' order: read once, with the tree.
   private let names: [[String]]
+  /// The stem of the adjective that names a city's oblast and raion, by the city's name as the search reads a query, in
+  /// Ukrainian and in English: «чернівецьк» for «чернівці» and "chernivetsk" for "chernivtsi", as the tree's
+  /// «м. Чернівці та Чернівецька територіальна громада» gives them. Read once, with the tree.
+  private let adjectives: [String: [String]]
   /// Each oblast's raions and each raion's hromadas.
   private let children: [RegionID: [RegionID]]
 
@@ -69,6 +73,15 @@ struct RegionTree: Equatable, Sendable {
       }
     }
     names = places.map { [Self.searchable($0.name), Self.searchable($0.englishName)] }
+    var adjectives: [String: [String]] = [:]
+    for place in places {
+      guard let match = place.name.prefixMatch(of: /м\. (.+?) та (\S+)/) else { continue }
+      let (city, adjective) = (String(match.1), String(match.2))
+      for (name, word) in [(city, adjective), (Transliteration.latin(city), Transliteration.latin(adjective))] {
+        if let stem = Self.stem(of: Self.searchable(word)) { adjectives[Self.query(name), default: []].append(stem) }
+      }
+    }
+    self.adjectives = adjectives
   }
 
   /// The tree the feature ships.
@@ -113,27 +126,31 @@ struct RegionTree: Equatable, Sendable {
     return lineage(of: area).contains(where: alerted.contains) || covered(area)
   }
 
-  /// The places whose Ukrainian or English name holds `query`, in any case and with any apostrophe («камʼянське» and
-  /// "kamianske" both find «Кам’янське»): first those where it starts a word, as «Київ» in «м. Київ»; then the oblasts
-  /// and raions where it starts one less the vowels it ends in, as a city's name starts its oblast's and raion's,
-  /// «Полтавська» for «полтава» and "Poltavska" for "poltava", never a hromada, as «стр» for «стрий» would bring
-  /// «Стрижавська»; then those where it is inside a word; each in the picker's order.
+  /// The places whose Ukrainian or English name holds `query`, in any case, with any apostrophe and with or without a
+  /// final «ь», which the Latin name lacks («камʼянське» and "kamianske" both find «Кам’янське», «умань» finds what
+  /// "uman" does): first those where it starts a word, as «Київ» in «м. Київ»; then the oblasts and raions where a word
+  /// starts with one of its stems, so a city's name finds those named after it: the query less the vowels it ends in,
+  /// «Полтавська» for «полтава», and the stem of a city's adjective, by the tree's «м. Чернівці та Чернівецька
+  /// територіальна громада», «Чернівецька» for «чернівці» and "Chernivetska" for "chernivtsi"; never a hromada, as «стр»
+  /// for «стрий» would bring «Стрижавська»; then those where it is inside a word; each in the picker's order.
   func places(matching query: String) -> [Region] {
-    let query = Self.searchable(query.trimmingCharacters(in: .whitespaces))
+    let query = Self.query(query)
     guard !query.isEmpty else { return places }
-    let stem = Self.stem(of: query)
-    var startingAWord: [Region] = [], startingItsStem: [Region] = [], inside: [Region] = []
-    // Only the places whose names hold the query, or its stem, are read for a word it starts.
-    for (place, names) in zip(places, names) where names.contains(where: { $0.contains(stem ?? query) }) {
+    let stems = [Self.stem(of: query)].compactMap { $0 } + (adjectives[query] ?? [])
+    var startingAWord: [Region] = [], startingAStem: [Region] = [], inside: [Region] = []
+    for (place, names) in zip(places, names) {
+      let stems = place.kind == .hromada ? [] : stems
+      // Only the names that hold the query, or a stem, are read for a word it starts.
+      guard names.contains(where: { name in name.contains(query) || stems.contains { name.contains($0) } }) else { continue }
       if names.contains(where: { Self.word(in: $0, startsWith: query) }) {
         startingAWord.append(place)
-      } else if let stem, place.kind != .hromada, names.contains(where: { Self.word(in: $0, startsWith: stem) }) {
-        startingItsStem.append(place)
+      } else if names.contains(where: { name in stems.contains { Self.word(in: name, startsWith: $0) } }) {
+        startingAStem.append(place)
       } else if names.contains(where: { $0.contains(query) }) {
         inside.append(place)
       }
     }
-    return startingAWord + startingItsStem + inside
+    return startingAWord + startingAStem + inside
   }
 
   /// Kharkiv and Zaporizhzhia, which the tree keeps at the top, by the raion each lies in: MapTools' CITIES, which the
@@ -148,11 +165,18 @@ struct RegionTree: Equatable, Sendable {
     String(text.lowercased().map { $0 == "\u{2019}" || $0 == "\u{02BC}" ? "'" : $0 })
   }
 
-  /// The query less the vowels it ends in, «полтав» for «полтава», "vinnyts" for "vinnytsia", while its last word keeps
-  /// three letters; nil when it ends in no vowel, or for a short word, as «ки» in «м. ки».
-  private static func stem(of query: String) -> String? {
-    let stem = query.dropLast(query.reversed().prefix(while: vowels.contains).count)
-    guard stem.count < query.count, stem.reversed().prefix(while: \.isLetter).count >= 3 else { return nil }
+  /// A query as the search reads it: trimmed, searchable, and less a final «ь», as the Latin name has none.
+  private static func query(_ text: String) -> String {
+    let query = searchable(text.trimmingCharacters(in: .whitespaces))
+    return query.last == "ь" ? String(query.dropLast()) : query
+  }
+
+  /// The text less the vowels it ends in, while its last word keeps three letters: a query's, «полтав» for «полтава»,
+  /// "vinnyts" for "vinnytsia", or an adjective's, «чернівецьк» for «чернівецька»; nil when it ends in no vowel, or for
+  /// a short word, as «ки» in «м. ки».
+  private static func stem(of text: String) -> String? {
+    let stem = text.dropLast(text.reversed().prefix(while: vowels.contains).count)
+    guard stem.count < text.count, stem.reversed().prefix(while: \.isLetter).count >= 3 else { return nil }
     return String(stem)
   }
 
