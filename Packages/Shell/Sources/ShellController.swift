@@ -63,6 +63,7 @@ public final class ShellController: NSObject {
       stepFeatures: Set(descriptors.filter(\.hasOnboardingStep).map(\.id)),
       askedBefore: permissions.requested(),
       isSafeMode: verdict == .safeMode,
+      isFreshInstall: isFreshInstall,
       locale: locale,
       timeZone: timeZone,
       defaultHomeLayout: FeatureRegistry.defaultHomeLayout,

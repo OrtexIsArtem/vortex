@@ -14,8 +14,8 @@ import VortexCore
 
 /// Home's first layouts, Features/Registry's HomeLayouts.swift: the default and one per country where needed. Each names
 /// only widgets the shipped features offer, at sizes they offer, inside the grid and apart, and a widget of the notch row
-/// in the notch row. A Mac gets its country's, found as the onboarding's Features page finds it, else the default, and
-/// the launch tells Home that one before any feature starts.
+/// in the notch row. On a first run a Mac gets its country's, found as the onboarding's Features page finds it, else
+/// the default, and the launch tells Home that one before any feature starts.
 @MainActor
 struct HomeLayoutsTests {
   /// Every layout of the file, named for the messages: the default, then each country's by its code.
@@ -113,15 +113,44 @@ struct HomeLayoutsTests {
   // MARK: - The one a Mac gets
 
   /// The first layout the shell picks at launch on a Mac with this region and time zone, from the shipped features and
-  /// layouts.
-  func homeLayout(_ locale: Locale, _ timeZone: TimeZone) -> HomeFirstLayout {
-    ShellFeature.State(
+  /// layouts. By default a fresh install's launch, its features not chosen yet, as `ShellSettings.prepareLaunch` leaves
+  /// them.
+  func homeLayout(
+    _ locale: Locale,
+    _ timeZone: TimeZone,
+    isFreshInstall: Bool = true,
+    featuresChosen: Bool = false
+  ) -> HomeFirstLayout {
+    var settings = ShellSettings()
+    settings.featuresChosen = featuresChosen
+    return ShellFeature.State(
+      settings: settings,
       features: FeatureRegistry.all.map { $0.descriptor },
+      isFreshInstall: isFreshInstall,
       locale: locale,
       timeZone: timeZone,
       defaultHomeLayout: FeatureRegistry.defaultHomeLayout,
       countryHomeLayouts: FeatureRegistry.countryHomeLayouts
     ).homeLayout
+  }
+
+  /// A country's layout is for a first run, whose onboarding offers the country's features: a fresh install, its
+  /// features chosen at launch too (QA's `--qa-features`), or a later launch whose features aren't chosen yet, as after
+  /// a quit on the onboarding's first pages.
+  @Test
+  func aCountrysLayoutIsForAFirstRun() throws {
+    let ukraine = try #require(FeatureRegistry.countryHomeLayouts["UA"])
+    #expect(homeLayout(.ukUA, .kyiv, isFreshInstall: true, featuresChosen: false) == ukraine)
+    #expect(homeLayout(.ukUA, .kyiv, isFreshInstall: true, featuresChosen: true) == ukraine)
+    #expect(homeLayout(.ukUA, .kyiv, isFreshInstall: false, featuresChosen: false) == ukraine)
+  }
+
+  /// Any other launch gets the default, Home as it was, wherever the Mac is: an update from 0.1.x, which kept no Home
+  /// layout, so Home lays itself out by the one the shell tells, with Air Alerts and Power Outages not added.
+  @Test
+  func anUpdateGetsTheDefaultLayoutInUkraineToo() {
+    #expect(homeLayout(.ukUA, .kyiv, isFreshInstall: false, featuresChosen: true) == FeatureRegistry.defaultHomeLayout)
+    #expect(homeLayout(.enUS, .kyiv, isFreshInstall: false, featuresChosen: true) == FeatureRegistry.defaultHomeLayout)
   }
 
   /// A Mac in Ukraine by macOS's region, in any language and whatever its time zone, or by its time zone, the old name

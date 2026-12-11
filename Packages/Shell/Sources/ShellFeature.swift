@@ -114,11 +114,14 @@ struct ShellFeature {
     /// names, else one whose time zones hold the Mac's; nil for none. The onboarding's Features page offers its features
     /// first, those that go online too.
     let macCountry: Country?
-    /// Home's first layout on this Mac: its country's (`macCountry`), else the default. The launch tells Home
-    /// (`homeFirstLayout`) before any feature starts.
+    /// Home's first layout on this Mac: its country's (`macCountry`) on a first run, whose onboarding offers the
+    /// features, else the default, as for an update from a release that kept no layout, whose Home stays as it was. The
+    /// launch tells Home (`homeFirstLayout`) before any feature starts.
     let homeLayout: HomeFirstLayout
 
     /// `askedBefore`: what Vortex had asked macOS for, which a release that kept no grants yet counts as granted.
+    /// `isFreshInstall`: Vortex runs for the first time on this Mac (`InstallHistory`); with settings whose features
+    /// aren't chosen yet, a first run.
     /// `locale` and `timeZone`: macOS's, read at launch, which place the Mac in a country (`macCountry`).
     /// `defaultHomeLayout` and `countryHomeLayouts`: the app's first layouts for Home (Features/Registry), every Mac's
     /// and those of the countries that need their own, by code.
@@ -131,6 +134,7 @@ struct ShellFeature {
       appVersion: AppVersion = .current,
       askedBefore: Set<Permission> = [],
       isSafeMode: Bool = false,
+      isFreshInstall: Bool = false,
       locale: Locale = Locale(identifier: ""),
       timeZone: TimeZone = .gmt,
       defaultHomeLayout: HomeFirstLayout = HomeFirstLayout(),
@@ -152,7 +156,9 @@ struct ShellFeature {
       let macCountry = countries.first { $0.code == locale.region?.identifier }
         ?? countries.first { $0.timeZones.contains(timeZone.identifier) }
       self.macCountry = macCountry
-      self.homeLayout = macCountry.flatMap { countryHomeLayouts[$0.code] } ?? defaultHomeLayout
+      // A country's own layout is only for a first run, whose onboarding offers the country's features.
+      let isFirstRun = isFreshInstall || !settings.featuresChosen
+      self.homeLayout = (isFirstRun ? macCountry.flatMap { countryHomeLayouts[$0.code] } : nil) ?? defaultHomeLayout
       self.selectedTab = restoredTab
       self.onboarding.appliesLoginItem = OnboardingConfig.appliesLoginItem
       self.onboarding.appVersion = appVersion.full
