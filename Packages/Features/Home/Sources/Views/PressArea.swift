@@ -67,13 +67,15 @@ private struct PressArea: ViewModifier {
 private final class PressAnchor {
   weak var view: NSView?
 
-  /// AppKit hits a view of SwiftUI's own at `point`, from the top left of the press's view: the spot is the view's own,
-  /// or a SwiftUI control's, which keeps its press by itself. Any other view there is a control made in AppKit.
+  /// AppKit hits the hosting view the press's view sits in, of whatever class, as the main window's takes the first
+  /// click (the shell's FirstClickHostingView), or another view of SwiftUI's own, at `point`, from the top left of the
+  /// press's view: the spot is the view's own, or a SwiftUI control's, which keeps its press by itself. Any other view
+  /// there is a control made in AppKit.
   func isOwnSpot(_ point: CGPoint) -> Bool {
     guard let view, let content = view.window?.contentView else { return true }
     let location = view.convert(point, to: nil)
     guard let hit = content.hitTest(content.superview?.convert(location, from: nil) ?? location) else { return false }
-    return Bundle(for: type(of: hit)).bundleIdentifier?.hasPrefix("com.apple.SwiftUI") == true
+    return view.isDescendant(of: hit) || Bundle(for: type(of: hit)).bundleIdentifier?.hasPrefix("com.apple.SwiftUI") == true
   }
 }
 

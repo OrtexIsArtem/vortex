@@ -16,6 +16,13 @@ struct HomeTargetsTests {
     override var canBecomeKey: Bool { true }
   }
 
+  /// SwiftUI's hosting view of a class of our own that takes the first click wherever it lands, as the app's main
+  /// window's (the shell's FirstClickHostingView): AppKit hits it, not a view of SwiftUI's, over Home's plain spots,
+  /// and a click reaches Home in a panel without the keyboard, as on a locked screen.
+  final class Hosting<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  }
+
   /// What the clicks sent, by name.
   @MainActor
   final class Sent {
@@ -84,8 +91,9 @@ struct HomeTargetsTests {
     )
   }
 
-  /// Home as the window shows it, in a panel of its own: the store only notes what the controls send. Without a
-  /// `cutout`, as under the menu bar icon, the window is the regular 680 pt. `widgets` stand in for the usual ones.
+  /// Home as the window shows it, in a panel of its own, hosted as the main window hosts it (`Hosting`): the store only
+  /// notes what the controls send. Without a `cutout`, as under the menu bar icon, the window is the regular 680 pt.
+  /// `widgets` stand in for the usual ones.
   func show(
     _ state: HomeFeature.State, width: CGFloat, dock: UtilitiesDock? = nil, cutout: CGRect? = nil,
     widgets: [HomeWidget]? = nil
@@ -104,7 +112,7 @@ struct HomeTargetsTests {
       backing: .buffered,
       defer: false
     )
-    panel.contentView = NSHostingView(
+    panel.contentView = Hosting(
       rootView: HomeView(store: store)
         .environment(\.homeWidgets, widgets ?? self.widgets)
         .environment(\.isWindowOpen, true)
