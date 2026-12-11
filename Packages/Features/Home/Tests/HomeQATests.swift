@@ -27,6 +27,8 @@ struct HomeQATests {
     #expect(try actions("back") == [.backTapped])
     #expect(try actions("hover id=clipboard.pinned") == [.hovered("clipboard.pinned")])
     #expect(try actions("hover") == [.hovered(nil)])
+    #expect(try actions("select id=shelf.files") == [.widgetTapped("shelf.files")])
+    #expect(try actions("select") == [.gridTapped])
     #expect(try actions("resize id=shelf.files size=wide") == [.sizeTapped("shelf.files", .wide)])
     #expect(try actions("add id=clipboard.pinned") == [.addTapped("clipboard.pinned")])
     #expect(
@@ -82,6 +84,7 @@ struct HomeQATests {
       button: CGPoint(x: -100, y: 200)
     )
     state.panel = .feature("clipboard")
+    state.selected = "clipboard.history"
     state.preview = .noRoom("clipboard.pinned")
     let section = HomeModule.QAState(state)
     #expect(section.notchRow == "timer.timer")
@@ -95,6 +98,7 @@ struct HomeQATests {
     #expect(section.widgets == ["timer.timer", "clipboard.history"])
     #expect(section.isEditing)
     #expect(section.panel == "feature:clipboard")
+    #expect(section.selected == "clipboard.history")
     #expect(section.preview == "noRoom clipboard.pinned")
   }
 }

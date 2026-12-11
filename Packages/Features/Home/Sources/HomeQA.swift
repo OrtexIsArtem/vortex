@@ -12,6 +12,7 @@
     /// - `feature id=<feature>`, `back`: a feature's row in the panel, and back to the list;
     /// - `search [text=<query>]`: what the panel's search field holds, typed in, or emptied without `text=`;
     /// - `hover [id=<widget>]`: the pointer over a widget in the panel, or off it;
+    /// - `select [id=<widget>]`: a click on a widget on Home, or on the grid where no widget is;
     /// - `resize id=<widget> size=small|medium|wide|large|full`: a size in the widget's switcher;
     /// - `add id=<widget> [size=]`: Add, after choosing the size;
     /// - `remove id=<widget>`: its "−";
@@ -52,6 +53,8 @@
       var isEditing: Bool
       /// "features", or "feature:<id>" for one feature's widgets.
       var panel: String
+      /// The widget selected on Home, whose card the panel shows.
+      var selected: String?
       var search: String
       /// The copy of the widget under the pointer in the panel: "<widget> <size> (<column>,<row>)", "notchRow <widget>"
       /// or "noRoom <widget>".
@@ -90,6 +93,7 @@
         case .features: "features"
         case let .feature(id): "feature:\(id)"
         }
+        selected = state.selected
         search = state.search
         preview = state.preview.map { preview in
           switch preview {
@@ -108,7 +112,8 @@
     /// What the command sends; `notch` is where the notch cuts into Home's column, for the button's slot.
     static func qaActions(_ arguments: [String: String], notch: CGRect? = nil) throws -> [HomeFeature.Action] {
       let verbs = [
-        "edit", "done", "cancel", "feature", "back", "search", "hover", "resize", "add", "remove", "move", "button",
+        "edit", "done", "cancel", "feature", "back", "search", "hover", "select", "resize", "add", "remove", "move",
+        "button",
       ]
       let named = verbs.filter { arguments[$0] == "" }
       guard named.count == 1, let verb = named.first else {
@@ -141,6 +146,8 @@
         return [.searchChanged(arguments["text"] ?? "")]
       case "hover":
         return [.hovered(arguments["id"].flatMap { $0.isEmpty ? nil : $0 })]
+      case "select":
+        return [arguments["id"].flatMap { $0.isEmpty ? nil : .widgetTapped($0) } ?? .gridTapped]
       case "resize":
         guard let size = try size() else { throw QAError("resize takes size=") }
         return [.sizeTapped(try widget(), size)]

@@ -63,6 +63,7 @@ struct HomeTargetsTests {
     case let .sizeTapped(id, size): "size \(id) \(size.rawValue)"
     case let .addTapped(id): "add \(id)"
     case let .featureTapped(id): "feature \(id)"
+    case let .widgetTapped(id): "select \(id)"
     case let .searchChanged(text): "search \(text)"
     default: "\(action)"
     }
@@ -630,6 +631,25 @@ struct HomeTargetsTests {
     panel.makeKey()
     #expect(click(panel, at: cardSpot) == nil)
     #expect(press(panel, at: cardTitle, holding: 0.3) == nil)
+  }
+
+  // MARK: - A click in the editor
+
+  /// In the editor a click on a widget, on the grid or in the notch row, selects it; one on the grid where no widget is,
+  /// a free cell or a gap, selects nothing. A drag still moves a widget, and selects nothing.
+  @Test
+  func inTheEditorAClickSelectsAWidgetOrNothing() async throws {
+    let panel = try await showEditor(.features)
+    defer { panel.orderOut(nil) }
+    // SwiftUI tells a click on a later turn: a drag that goes nowhere waits for it.
+    for (point, name) in [
+      (cardTitle, "select clipboard.history"), (cardSpot, "select clipboard.history"), (rowSpot, "select timer.timer"),
+      (freeCell, "gridTapped"), (gap, "gridTapped"),
+    ] {
+      #expect(try await drag(panel, from: point, to: point) == name, "\(point)")
+    }
+    let dropped = try await drag(panel, from: cardSpot, to: CGPoint(x: cardSpot.x + 310, y: cardSpot.y))
+    #expect(dropped == "dropped(\"clipboard.history\", column: 2, row: 0)")
   }
 
   // MARK: - No capsule

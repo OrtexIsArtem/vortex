@@ -41,10 +41,12 @@ struct HomeView: View {
       VStack(spacing: 0) {
         NotchRow(store: store, widget: store.notchRowWidget.flatMap { byID[$0] }, byID: byID)
         GridArea(store: store, byID: byID)
-          // The grid where no widget is, a free cell or a gap: outside the editor a hold there opens it.
+          // The grid where no widget is, a free cell or a gap: outside the editor a hold there opens it; in the editor
+          // a click there selects nothing.
           .background {
             Color.clear
               .contentShape(Rectangle())
+              .gesture(TapGesture().onEnded { store.send(.gridTapped) }, including: store.isEditing ? .all : .subviews)
               .press(isEnabled: !store.isEditing, click: nil) { store.send(.editTapped) }
           }
           // On a wide notch the grid keeps its size in the column's middle: the extra room is equal margins.
@@ -128,9 +130,10 @@ private struct NotchRow: View {
           // Its empty spots are its own too: a hold there opens the editor.
           .contentShape(Rectangle())
           // The ring and "−" stay inside the row, clear of the window's top edge.
-          .modifier(EditorChrome(isEditing: store.isEditing, cornerRadius: 14, inset: 8, widget: widget) {
-            store.send(.removeTapped(widget.id))
-          })
+          .modifier(EditorChrome(
+            isEditing: store.isEditing, isSelected: store.selected == widget.id, cornerRadius: 14, inset: 8,
+            widget: widget, select: { store.send(.widgetTapped(widget.id)) }, remove: { store.send(.removeTapped(widget.id)) }
+          ))
           .press(isEnabled: !store.isEditing, click: widget.open(showFeature)) { store.send(.editTapped) }
       } else {
         Text("Home", bundle: .module)
@@ -240,6 +243,8 @@ private struct GridArea: View {
               .strokeBorder(VortexColor.dropOutline, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
               .frame(width: frame.width, height: frame.height)
               .offset(x: frame.minX, y: frame.minY)
+              // A click on its line is a click on the free cell.
+              .allowsHitTesting(false)
               .accessibilityHidden(true)
           }
           if case let .at(placement) = store.preview, let widget = byID[placement.widget] {
@@ -277,6 +282,8 @@ private struct GridArea: View {
               },
               open: widget.open(showFeature),
               edit: { store.send(.editTapped) },
+              isSelected: store.selected == placement.widget,
+              select: { store.send(.widgetTapped(placement.widget)) },
               remove: { store.send(.removeTapped(placement.widget)) }
             )
             .animation(.snappy(duration: 0.25), value: shown)

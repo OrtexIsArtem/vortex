@@ -16,12 +16,18 @@ struct HomeWidgetCard: View {
   var open: (@MainActor () -> Void)?
   /// A hold on the card's own spots, outside the editor: it opens.
   var edit: () -> Void = {}
+  /// In the editor: whether the widget is selected, its ring kept, and a click that selects it.
+  var isSelected = false
+  var select: () -> Void = {}
   let remove: () -> Void
 
   var body: some View {
     let frame = HomeGrid.frame(column: placement.column, row: placement.row, size: placement.size)
     WidgetFace(view: widget.view, size: placement.size)
-      .modifier(EditorChrome(isEditing: isEditing, cornerRadius: 18, inset: 0, widget: widget, remove: remove))
+      .modifier(EditorChrome(
+        isEditing: isEditing, isSelected: isSelected, cornerRadius: 18, inset: 0, widget: widget, select: select,
+        remove: remove
+      ))
       .press(isEnabled: !isEditing, click: open, hold: edit)
       .offset(x: frame.minX + dragOffset.width, y: frame.minY + dragOffset.height)
       .gesture(
@@ -100,14 +106,17 @@ struct NotchRowCopy: View {
   }
 }
 
-/// In the editor a widget doesn't answer the pointer. Under the pointer, or with the keyboard's focus (Tab), it shows a
-/// 1 pt ring and "−" at its top left corner; Delete removes it too.
+/// In the editor a widget doesn't answer the pointer: a click selects it. Under the pointer, or with the keyboard's focus
+/// (Tab), it shows a 1 pt ring and "−" at its top left corner, and the ring stays while it is selected; Delete removes
+/// it too.
 struct EditorChrome: ViewModifier {
   let isEditing: Bool
+  var isSelected = false
   let cornerRadius: CGFloat
   /// How far inside the widget's edges the ring is drawn.
   let inset: CGFloat
   let widget: HomeWidget
+  var select: () -> Void = {}
   let remove: () -> Void
   @State private var isHovered = false
   @FocusState private var isFocused: Bool
@@ -123,13 +132,15 @@ struct EditorChrome: ViewModifier {
           // Takes the pointer, and VoiceOver, instead of the widget.
           Color.clear
             .contentShape(shape)
+            .onTapGesture(perform: select)
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: "\(String(localized: widget.featureTitle)), \(String(localized: widget.title))"))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityAction(named: Text("Remove from Home", bundle: .module), remove)
         }
       }
       .overlay {
-        if showsChrome {
+        if showsChrome || isEditing && isSelected {
           shape.fill(VortexColor.primaryText.opacity(0.02))
             .overlay(shape.strokeBorder(VortexColor.primaryText.opacity(0.28), lineWidth: 1))
             .padding(inset)

@@ -439,6 +439,70 @@ struct HomeFeatureTests {
     #expect(store.state.notchRowWidget == nil)
   }
 
+  /// In the editor a click on a widget on Home, on the grid or in the notch row, selects it and opens its feature's
+  /// widgets, its card among them; a click on the grid where no widget is selects nothing and takes the panel back to
+  /// its list. A widget off Home, or a click outside the editor, selects nothing.
+  @Test
+  func aClickInTheEditorSelectsAWidgetAndOpensItsCard() async {
+    let store = await editingStore()
+    await store.send(.hovered("clipboard.pinned")) {
+      $0.preview = .at(Placement(widget: "clipboard.pinned", size: .small, column: 2, row: 1))
+    }
+    await store.send(.widgetTapped("shelf.files")) {
+      $0.selected = "shelf.files"
+      $0.panel = .feature("shelf")
+      $0.preview = nil
+    }
+    await store.send(.widgetTapped("timer.timer")) {
+      $0.selected = "timer.timer"
+      $0.panel = .feature("timer")
+    }
+    await store.send(.widgetTapped("clipboard.pinned"))
+    await store.send(.gridTapped) {
+      $0.selected = nil
+      $0.panel = .features
+    }
+    let outside = makeStore(saved: home)
+    await outside.send(.widgetsChanged([timer, clipboard, shelf])) {
+      $0.widgets = [self.timer, self.clipboard, self.shelf]
+      $0.$featuresOnHome.withLock { $0 = ["timer", "clipboard", "shelf"] }
+    }
+    await outside.send(.widgetTapped("shelf.files"))
+    await outside.send(.gridTapped)
+  }
+
+  /// The selection goes with its card: back to the list, another feature's widgets, its widget removed, or its feature
+  /// stopped.
+  @Test
+  func theSelectionGoesWithItsCard() async {
+    let store = await editingStore()
+    func select(_ id: String, _ feature: FeatureID) async {
+      await store.send(.widgetTapped(id)) {
+        $0.selected = id
+        $0.panel = .feature(feature)
+      }
+    }
+    await select("shelf.files", "shelf")
+    await store.send(.backTapped) {
+      $0.selected = nil
+      $0.panel = .features
+    }
+    await select("shelf.files", "shelf")
+    await store.send(.featureTapped("clipboard")) {
+      $0.selected = nil
+      $0.panel = .feature("clipboard")
+    }
+    await select("shelf.files", "shelf")
+    await store.send(.removeTapped("shelf.files")) {
+      $0.draft?.placed.removeAll { $0.widget == "shelf.files" }
+      $0.selected = nil
+    }
+    await select("clipboard.history", "clipboard")
+    store.exhaustivity = .off
+    await store.send(.widgetsChanged([timer, shelf]))
+    #expect(store.state.selected == nil)
+  }
+
   /// The panel lists the features with widgets in sidebar order: those with a widget on Home first, then the others.
   @Test
   func thePanelListsFeaturesOnHomeFirstThenTheRest() {

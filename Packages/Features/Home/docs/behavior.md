@@ -25,6 +25,7 @@
 - The editor asks for the large window with the focus: the window grows right by the panel's 200 pt, to 880 on most notches, and the sidebar dims and waits.
 - In the editor widgets don't answer the pointer, and free cells show dashed.
 - Under the pointer, or with the keyboard's focus (Tab), a widget has a 1 pt ring and "−" at its top left; "−" or Delete removes it.
+- A click on a widget selects it: its ring stays while it is selected, and the panel opens its feature's widgets, scrolled to its card; a click on a free cell or a gap selects nothing, and the panel goes back to its list.
 - Under the pointer, or with the keyboard's focus, the utilities button has the ring but no "−"; Delete and a click do nothing to it.
 - A drag moves the utilities button alone, the drop settling where its rules put it, with the widgets' snappy 0.25 s; while Home has no layout yet, it can't be dragged and has no ring: it stays in its slot.
 - A dragged widget lands with its top left corner on the nearest cell, and the widgets in its way move aside.
@@ -36,8 +37,7 @@
 - A feature's row says "N widgets · M on Home", "1 widget · on Home", "N widgets" or "In the notch row", and opens the feature's widgets; where one line is too narrow, as for «2 віджети · 1 на головній», "N widgets" and "M on Home" take a line each, never cut.
 - A widget in the panel: its preview, of its sample where it has one (sample data, so a widget empty until it is set up still shows what it does), else of the widget itself, laid out at its real size and scaled down (a notch row widget as wide as the row), its name, "On Home", "No room" (with "Remove a widget or choose a smaller size.") or Add, and its sizes as chips: "2×1".
 - On Home a size applies in place, keeping the top left corner, and only if it fits there; a size that doesn't is dimmed.
-- Off Home a size is chosen for Add, and under the pointer the widget's copy, of its sample as the preview is, shows at its real size, faint and dashed, where Add would put it, named "Files · 2×1".
-- A notch row widget's copy, of its sample too, shows in the row while it is free, and Add puts it there.
+- Off Home a size is chosen for Add, and under the pointer the widget's copy, of its sample as the preview is, shows at its real size, faint and dashed, where Add would put it, named "Files · 2×1"; a notch row widget's copy shows in the row while it is free, and Add puts it there.
 - The panel's size chips, Add, "‹ Widgets", "More widgets in Features" and the search's clear button take clicks past what they draw, toward 44 pt, into room no other control's target takes; nothing they draw moves (HomeTargetsTests).
 - Nothing the editor changes is kept until Done, which keeps every edit.
 - Cancel puts Home back as it was when the editor opened; so does every other way out: Esc, a click outside, a shortcut, the menu bar icon, the window closing any other way, leaving the tab (the menu bar's Settings), quitting.

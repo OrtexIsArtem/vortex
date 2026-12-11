@@ -103,6 +103,9 @@ struct HomeFeature: Sendable {
     /// Home is the editor: the window is wider, with the panel of widgets on the right.
     var isEditing = false
     var panel: Panel = .features
+    /// The widget on Home a click in the editor chose: it keeps its ring, and the panel shows its card. Nil once the
+    /// card goes, and outside the editor.
+    var selected: String?
     /// The panel's search; empty shows every feature with widgets.
     var search = ""
     /// The copy of the widget under the pointer in the panel: where it would go, or that it fits nowhere.
@@ -202,6 +205,11 @@ struct HomeFeature: Sendable {
     case windowClosed
     /// A widget's "−", or Delete on the focused widget.
     case removeTapped(String)
+    /// A click on a widget on Home in the editor: it is selected, and the panel opens its card.
+    case widgetTapped(String)
+    /// A click on the grid in the editor where no widget is, a free cell or a gap: nothing is selected, and the panel
+    /// goes back to its list.
+    case gridTapped
     case searchChanged(String)
     /// A feature's row in the panel: its widgets.
     case featureTapped(FeatureID)
@@ -261,12 +269,30 @@ struct HomeFeature: Sendable {
         if state.isEditing {
           state.draft = state.draft?.reconciled(available: available) ?? state.saved
         }
+        // A selected widget whose feature went is no longer on Home.
+        if let selected = state.selected, !state.shownWidgets.contains(selected) { state.selected = nil }
         return .none
 
       case .editTapped:
         guard !state.isEditing else { return .none }
         state.isEditing = true
         state.draft = state.saved
+        return .none
+
+      case let .widgetTapped(id):
+        guard state.isEditing, state.shownWidgets.contains(id),
+              let widget = state.widgets.first(where: { $0.id == id })
+        else { return .none }
+        state.selected = id
+        state.panel = .feature(widget.feature)
+        state.preview = nil
+        return .none
+
+      case .gridTapped:
+        guard state.isEditing else { return .none }
+        state.selected = nil
+        state.panel = .features
+        state.preview = nil
         return .none
 
       case .doneTapped:
@@ -280,6 +306,7 @@ struct HomeFeature: Sendable {
         // The other widgets stay where they are.
         state.draft?.placed.removeAll { $0.widget == id }
         if state.draft?.notchRow == id { state.draft?.notchRow = nil }
+        if state.selected == id { state.selected = nil }
         return .none
 
       case let .searchChanged(text):
@@ -288,11 +315,13 @@ struct HomeFeature: Sendable {
 
       case let .featureTapped(feature):
         state.panel = .feature(feature)
+        state.selected = nil
         state.preview = nil
         return .none
 
       case .backTapped:
         state.panel = .features
+        state.selected = nil
         state.preview = nil
         return .none
 
@@ -393,6 +422,7 @@ struct HomeFeature: Sendable {
     state.isEditing = false
     state.draft = nil
     state.panel = .features
+    state.selected = nil
     state.search = ""
     state.preview = nil
     state.chosenSizes = [:]

@@ -216,17 +216,23 @@ private struct FeatureWidgets: View {
       // "‹ Widgets" takes clicks over its top.
       .allowsHitTesting(false)
 
-    ScrollView {
-      VStack(spacing: 12) {
-        ForEach(own, id: \.id) { info in
-          PanelWidget(store: store, info: info, widget: byID[info.id])
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(spacing: 12) {
+          ForEach(own, id: \.id) { info in
+            PanelWidget(store: store, info: info, widget: byID[info.id])
+          }
         }
+        .padding(.vertical, 12)
+        // Room for the cards' rings, which a scroll view would clip.
+        .padding(.horizontal, 1)
       }
-      .padding(.vertical, 12)
-      // Room for the cards' rings, which a scroll view would clip.
-      .padding(.horizontal, 1)
+      .scrollIndicators(.never)
+      // The card of the widget selected on Home comes into view, the Map's below Your area's too.
+      .onChange(of: store.selected, initial: true) { _, selected in
+        if let selected { proxy.scrollTo(selected, anchor: .top) }
+      }
     }
-    .scrollIndicators(.never)
   }
 }
 
