@@ -118,7 +118,7 @@ A widget shows a feature on Home: in the row next to the notch, or on the grid o
 - On a fresh install, Home's first layout places the widgets of the features chosen during setup where `Features/Registry/Sources/HomeLayouts.swift` says: a default layout, and one per country where needed. A widget it doesn't name stays off a new user's Home. After that the user places them: "Add to Home" on the feature's page in Features puts its first widget on Home, and Home's editor adds, moves, resizes and removes widgets.
 - Home draws the card, owns the grid and the editor, and decides where each widget goes. Your widget draws only its content.
 
-`Packages/Features/_Template` is the full working example: a widget in two sizes, its previews, its test and its docs. Home's own rules, such as the first layout and the editor, are in `Packages/Features/Home/docs/behavior.md`.
+`Packages/Features/_Template` is the full working example: a widget in two sizes, its sample, its previews, its tests and its docs. Home's own rules, such as the first layout and the editor, are in `Packages/Features/Home/docs/behavior.md`.
 
 ### Sizes
 The grid's cells are 143×182 pt, 12 pt apart (`HomeGrid`). The window is the same size on every Mac, so every size is exact points. Home insets a widget 14 pt from the top and bottom of its card and 16 pt from its sides, which leaves this room inside:
@@ -135,17 +135,19 @@ The grid's cells are 143×182 pt, 12 pt apart (`HomeGrid`). The window is the sa
 - A widget can take the row next to the notch instead. The row holds one widget, Timer's by default. There it has no card and gets the whole row, 624×52 pt; `homeWidgetSize` is nil, and `@Environment(\.notchCutout)` says where the notch cuts in, nil where there is none.
 
 ### Step 1: declare it
-Return the widget from the module's `makeHomeWidgets()`. `_Template` offers one, Small or Medium:
+Return the widget from the module's `makeHomeWidgets()`. `_Template` offers one, Small or Medium, with its sample:
 
 ```swift
 public static func makeHomeWidgets() -> [HomeWidget] {
-  [
+  let sample: StoreOf<TemplateFeature> = Store(initialState: TemplateFeature.State(count: 3)) { EmptyReducer() }
+  return [
     HomeWidget(
       id: "template.count",
       feature: id,
       title: LocalizedStringResource("Count", bundle: .atURL(Bundle.module.bundleURL)),
       place: .grid([.small, .medium]),
-      view: TemplateHomeWidget(store: store)
+      view: TemplateHomeWidget(store: store),
+      sample: TemplateHomeWidget(store: sample)
     ),
   ]
 }

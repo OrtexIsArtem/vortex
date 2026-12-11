@@ -22,15 +22,21 @@ public enum TemplateModule: FeatureModule {
   }
 
   /// One widget, Small or Medium, which the user puts on Home from the editor or the feature's page. Its id starts with
-  /// the feature's; `TemplateFeatureTests` checks the rules, and the `#Preview`s below show each size on Home's grid.
+  /// the feature's; `TemplateFeatureTests` checks the rules and the sample, and the `#Preview`s below show each size on
+  /// Home's grid.
   public static func makeHomeWidgets() -> [HomeWidget] {
-    [
+    // The sample's own store: sample data, and a reducer that does nothing. Home's editor shows it.
+    let sample: StoreOf<TemplateFeature> = Store(initialState: TemplateFeature.State(count: 3)) { EmptyReducer() }
+    return [
       HomeWidget(
         id: "template.count",
         feature: id,
         title: LocalizedStringResource("Count", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.small, .medium]),
-        view: TemplateHomeWidget(store: store)
+        // opensTab: true, a click on the widget's own spots opens this feature's tab: for a widget with no control of
+        // its own. Off here, as Increment is one.
+        view: TemplateHomeWidget(store: store),
+        sample: TemplateHomeWidget(store: sample)
       ),
     ]
   }
@@ -40,9 +46,11 @@ public enum TemplateModule: FeatureModule {
 public struct TemplateFeature: Sendable {
   @ObservableState
   public struct State: Equatable {
-    public var count = 0
+    public var count: Int
 
-    public init() {}
+    public init(count: Int = 0) {
+      self.count = count
+    }
   }
 
   public enum Action: Equatable {

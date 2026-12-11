@@ -27,6 +27,13 @@ struct TemplateFeatureTests {
     #expect(HomeWidget.problems(widgets, feature: TemplateModule.id).isEmpty)
   }
 
+  /// Home's editor shows the widget's sample, a count of 3, at each of its sizes: it draws, and calls no client. A feature
+  /// of yours keeps this test for its widgets' samples.
+  @Test
+  func templateWidgetsSampleDraws() {
+    #expect(TemplateModule.makeHomeWidgets().flatMap { $0.sampleProblems() }.isEmpty)
+  }
+
   /// Once the feature keeps tables, prove they and their migrations carry its id, as Erase Data finds them by it:
   /// put the feature's own migrator here in place of this example.
   @Test
