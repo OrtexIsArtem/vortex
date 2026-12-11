@@ -24,7 +24,6 @@ struct AirAlertsView: View {
               ownOblast: store.ownOblast,
               showsCityNames: store.settings.showsCityNames
             )
-            .aspectRatio(map.bounds.width / map.bounds.height, contentMode: .fit)
           } else {
             Color.clear
           }
