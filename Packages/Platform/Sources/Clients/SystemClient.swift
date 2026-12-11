@@ -1,4 +1,5 @@
 import AppKit
+import IOKit
 import ComposableArchitecture
 import VortexCore
 
@@ -142,15 +143,10 @@ extension SystemClient: DependencyKey {
       return SleepRule.isCancel(result.errors) ? .cancelled : .failed
     },
     setSleepDisabled: { isDisabled in
-      let isDone = await Tool.run(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: isDisabled)).exitCode == 0
-      if isDone { OwnSleepDisabled.shared.set(isDisabled) }
-      return isDone
+      await SleepDisabledSwitch.live.set(isDisabled)
     },
     undoSleepDisabledLeftOn: {
-      guard OwnSleepDisabled.shared.isOn else { return false }
-      let isDone = await Tool.run(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: false)).exitCode == 0
-      if isDone { OwnSleepDisabled.shared.set(false) }
-      return !isDone
+      await !SleepDisabledSwitch.live.set(false)
     },
     sleepNow: {
       _ = await Tool.run(SleepRule.pmset, ["sleepnow"])
@@ -282,6 +278,46 @@ final class OwnSleepDisabled: Sendable {
   /// The quit turns it off; one that fails leaves the record for the next launch.
   private func quitting() {
     if turnOffNow() { set(false) }
+  }
+}
+
+/// SleepDisabled as Vortex turns it on and off, through the rule, with its record (`OwnSleepDisabled`), and only what
+/// Vortex turned on: one already on as Vortex comes to turn it on was set outside Vortex, which then runs nothing, writes
+/// no record, and never turns it off.
+struct SleepDisabledSwitch: Sendable {
+  static let live = SleepDisabledSwitch(own: .shared, isOnNow: { isOnNow() }) { isDisabled in
+    await Tool.run(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: isDisabled)).exitCode == 0
+  }
+
+  let own: OwnSleepDisabled
+  /// Whether SleepDisabled is on now.
+  let isOnNow: @Sendable () -> Bool
+  /// `sudo -n pmset -a disablesleep 1` or `0`: true when it worked.
+  let sudo: @Sendable (_ isDisabled: Bool) async -> Bool
+
+  /// On or off; true when it is as asked.
+  func set(_ isDisabled: Bool) async -> Bool {
+    // Off: only what Vortex turned on, as its record says.
+    guard isDisabled else {
+      guard own.isOn else { return true }
+      let isDone = await sudo(false)
+      if isDone { own.set(false) }
+      return isDone
+    }
+    // On already, and not by Vortex: it stays the outside setting it is.
+    if !own.isOn, isOnNow() { return true }
+    let isDone = await sudo(true)
+    if isDone { own.set(true) }
+    return isDone
+  }
+
+  /// SleepDisabled as the power manager's root says it is now, which reading needs no root for.
+  static func isOnNow() -> Bool {
+    let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+    guard root != 0 else { return false }
+    defer { IOObjectRelease(root) }
+    let value = IORegistryEntryCreateCFProperty(root, "SleepDisabled" as CFString, kCFAllocatorDefault, 0)
+    return value?.takeRetainedValue() as? Bool ?? false
   }
 }
 

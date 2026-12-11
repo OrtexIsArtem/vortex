@@ -240,6 +240,31 @@ struct OwnSleepDisabledTests {
     #expect(!own.isOn && !FileManager.default.fileExists(atPath: url.path))
   }
 
+  /// A SleepDisabled set outside Vortex stays: lid-closed mode finds it on, so Vortex runs nothing and writes no record,
+  /// and its Standard leaves it on. Off before, Vortex turns it on and off itself, with its record.
+  @Test
+  func aSleepDisabledSetOutsideVortexStaysThroughLidClosedModeAndStandard() async {
+    let url = record()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let isOnNow = LockIsolated(true)
+    let sudo = LockIsolated<[Bool]>([])
+    let own = OwnSleepDisabled(record: url, center: NotificationCenter()) { true }
+    let sleepDisabled = SleepDisabledSwitch(own: own, isOnNow: { isOnNow.value }) { isDisabled in
+      sudo.withValue { $0.append(isDisabled) }
+      isOnNow.setValue(isDisabled)
+      return true
+    }
+    #expect(await sleepDisabled.set(true))
+    #expect(await sleepDisabled.set(false))
+    #expect(sudo.value.isEmpty && isOnNow.value && !own.isOn)
+
+    isOnNow.setValue(false)
+    #expect(await sleepDisabled.set(true))
+    #expect(own.isOn && isOnNow.value)
+    #expect(await sleepDisabled.set(false))
+    #expect(sudo.value == [true, false] && !isOnNow.value && !own.isOn)
+  }
+
   /// The quit turns it off only while Vortex has it on; a quit whose undo fails leaves the record for the next launch.
   @Test
   func theQuitTurnsItOffAndLeavesTheRecordWhenItFails() {

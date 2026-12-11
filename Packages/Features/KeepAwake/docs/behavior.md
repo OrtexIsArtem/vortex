@@ -46,7 +46,7 @@
 
 ## Always back to Standard
 - At launch the mode is Standard. SleepDisabled that Vortex turned on and a crash or a force quit left on (its record, data.md) goes off before any feature starts, in safe mode and with Stay Awake stopped after a crash too; it starts again as it starts.
-- Only what Vortex turned on goes off: a SleepDisabled set outside Vortex has no record and stays, the rule in place or not.
+- Only what Vortex turned on goes off: a SleepDisabled set outside Vortex has no record and stays, the rule in place or not. Lid-closed mode that finds it on already writes no record and leaves it on at Standard.
 - When the utility stops (turned off, removed, paused) the mode goes back to Standard: SleepDisabled off if lid-closed mode was on, the assertion gone, a countdown ended without sleep.
 - At quit, while Vortex has SleepDisabled on, it goes off in the quit's own turn (Platform's `OwnSleepDisabled`); an undo that fails leaves the record for the next launch. The assertion ends with the process.
 - A switch that lands after the utility stopped turns SleepDisabled off again.
