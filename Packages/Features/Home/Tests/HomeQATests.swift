@@ -84,7 +84,6 @@ struct HomeQATests {
       button: CGPoint(x: -100, y: 200)
     )
     state.panel = .feature("clipboard")
-    state.selected = "clipboard.history"
     state.preview = .noRoom("clipboard.pinned")
     let section = HomeModule.QAState(state)
     #expect(section.notchRow == "timer.timer")
@@ -98,7 +97,11 @@ struct HomeQATests {
     #expect(section.widgets == ["timer.timer", "clipboard.history"])
     #expect(section.isEditing)
     #expect(section.panel == "feature:clipboard")
-    #expect(section.selected == "clipboard.history")
+    #expect(section.selected == nil)
     #expect(section.preview == "noRoom clipboard.pinned")
+    // A widget selected on Home: the panel shows its card alone.
+    state.panel = .widget("clipboard.history")
+    #expect(HomeModule.QAState(state).panel == "widget:clipboard.history")
+    #expect(HomeModule.QAState(state).selected == "clipboard.history")
   }
 }

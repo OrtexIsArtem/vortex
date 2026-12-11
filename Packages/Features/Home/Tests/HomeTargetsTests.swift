@@ -327,6 +327,35 @@ struct HomeTargetsTests {
     #expect(targets["size shelf.files wide"] == nil, "\(targets.keys.sorted())")
   }
 
+  /// A widget selected on Home shows its card alone under "‹ Widgets", without its feature's other widget, which the
+  /// feature's own page lists first.
+  @Test
+  func theSelectedWidgetsCardShowsAlone() async throws {
+    let pinned = HomeWidget(
+      id: "clipboard.pinned", feature: "clipboard", title: "Pinned", place: .grid([.small]), view: Color.gray
+    )
+    var state = HomeFeature.State()
+    state.$saved.withLock { $0 = layout }
+    state.widgets = [infos[0]] + [
+      HomeWidgetInfo(id: pinned.id, feature: pinned.feature, place: pinned.place, name: "Pinned", featureName: "Clipboard", featureSymbol: "square"),
+    ] + infos.dropFirst()
+    state.isEditing = true
+    state.draft = layout
+    let width = WindowSize.large.size.width - VortexMetrics.sidebarWidth
+    let area = CGRect(x: HomeView.gridWidth, y: 0, width: HomeView.panelWidth, height: 300)
+    func names(_ panel: HomeFeature.Panel) async throws -> [String] {
+      state.panel = panel
+      let window = try await show(state, width: width, widgets: widgets + [pinned])
+      defer { window.orderOut(nil) }
+      return await targets(in: window, area).keys.sorted()
+    }
+    let alone = try await names(.widget("clipboard.history"))
+    #expect(alone.contains("removeTapped(\"clipboard.history\")") && alone.contains("backTapped"), "\(alone)")
+    #expect(!alone.contains { $0.contains("clipboard.pinned") }, "\(alone)")
+    let page = try await names(.feature("clipboard"))
+    #expect(page.contains("add clipboard.pinned"), "\(page)")
+  }
+
   /// Without room the card says so under the chips, and the chips' targets reach over its words all the same.
   @Test
   func aWidgetWithoutRoomKeepsItsChips44PtTall() async throws {

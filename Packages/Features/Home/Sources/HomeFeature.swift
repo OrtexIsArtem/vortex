@@ -103,9 +103,11 @@ struct HomeFeature: Sendable {
     /// Home is the editor: the window is wider, with the panel of widgets on the right.
     var isEditing = false
     var panel: Panel = .features
-    /// The widget on Home a click in the editor chose: it keeps its ring, and the panel shows its card. Nil once the
-    /// card goes, and outside the editor.
-    var selected: String?
+    /// The widget a click on Home in the editor chose, whose card the panel shows alone: on Home it keeps its ring. Nil
+    /// once the panel shows anything else, and outside the editor.
+    var selected: String? {
+      if case let .widget(id) = panel { id } else { nil }
+    }
     /// The panel's search; empty shows every feature with widgets.
     var search = ""
     /// The copy of the widget under the pointer in the panel: where it would go, or that it fits nowhere.
@@ -166,10 +168,12 @@ struct HomeFeature: Sendable {
     }
   }
 
-  /// What the editor's panel shows: the features with widgets, or one feature's widgets.
+  /// What the editor's panel shows: the features with widgets, one feature's widgets, or the card of the widget a click
+  /// on Home selected, alone.
   enum Panel: Equatable, Sendable {
     case features
     case feature(FeatureID)
+    case widget(String)
   }
 
   /// Where a widget from the panel would go.
@@ -212,7 +216,7 @@ struct HomeFeature: Sendable {
     case windowClosed
     /// A widget's "−", Delete on the focused widget, or «Прибрати» in its card.
     case removeTapped(String)
-    /// A click on a widget on Home in the editor: it is selected, and the panel opens its card.
+    /// A click on a widget on Home in the editor: it is selected, and the panel shows its card alone.
     case widgetTapped(String)
     /// A click on the grid in the editor where no widget is, a free cell or a gap: nothing is selected, and the panel
     /// goes back to its list.
@@ -276,8 +280,8 @@ struct HomeFeature: Sendable {
         if state.isEditing {
           state.draft = state.draft?.reconciled(available: available) ?? state.saved
         }
-        // A selected widget whose feature went is no longer on Home.
-        if let selected = state.selected, !state.shownWidgets.contains(selected) { state.selected = nil }
+        // The card of a widget whose feature went has nothing to show: the panel goes back to its list.
+        if let selected = state.selected, !widgets.contains(where: { $0.id == selected }) { state.panel = .features }
         return .none
 
       case .editTapped:
@@ -287,17 +291,13 @@ struct HomeFeature: Sendable {
         return .none
 
       case let .widgetTapped(id):
-        guard state.isEditing, state.shownWidgets.contains(id),
-              let widget = state.widgets.first(where: { $0.id == id })
-        else { return .none }
-        state.selected = id
-        state.panel = .feature(widget.feature)
+        guard state.isEditing, state.shownWidgets.contains(id) else { return .none }
+        state.panel = .widget(id)
         state.preview = nil
         return .none
 
       case .gridTapped:
         guard state.isEditing else { return .none }
-        state.selected = nil
         state.panel = .features
         state.preview = nil
         return .none
@@ -313,7 +313,6 @@ struct HomeFeature: Sendable {
         // The other widgets stay where they are.
         state.draft?.placed.removeAll { $0.widget == id }
         if state.draft?.notchRow == id { state.draft?.notchRow = nil }
-        if state.selected == id { state.selected = nil }
         return .none
 
       case let .searchChanged(text):
@@ -322,13 +321,11 @@ struct HomeFeature: Sendable {
 
       case let .featureTapped(feature):
         state.panel = .feature(feature)
-        state.selected = nil
         state.preview = nil
         return .none
 
       case .backTapped:
         state.panel = .features
-        state.selected = nil
         state.preview = nil
         return .none
 
@@ -426,7 +423,6 @@ struct HomeFeature: Sendable {
     state.isEditing = false
     state.draft = nil
     state.panel = .features
-    state.selected = nil
     state.search = ""
     state.preview = nil
     state.chosenSizes = [:]

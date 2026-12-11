@@ -33,7 +33,10 @@ struct HomeEditorPanel: View {
       case .features:
         FeatureList(store: store, showCatalog: showCatalog)
       case let .feature(feature):
-        FeatureWidgets(store: store, feature: feature, byID: byID)
+        FeatureWidgets(store: store, widgets: store.widgets.filter { $0.feature == feature }, byID: byID)
+      case let .widget(id):
+        // The widget selected on Home: its card alone.
+        FeatureWidgets(store: store, widgets: store.widgets.filter { $0.id == id }, byID: byID)
       }
     }
     .padding(.top, 10)
@@ -182,16 +185,17 @@ private struct FeatureRow: View {
   }
 }
 
-/// One feature's widgets: back to the list, the feature's name, and a card for each widget.
+/// A feature's widgets, all of them or the one selected on Home: back to the list, the feature's name, and a card for
+/// each widget.
 private struct FeatureWidgets: View {
   let store: StoreOf<HomeFeature>
-  let feature: FeatureID
+  /// Of one feature, in its order.
+  let widgets: [HomeWidgetInfo]
   let byID: [String: HomeWidget]
   /// "‹ Widgets" past its 30 pt: up the 6 pt to the row of Cancel and Done, and down over the feature's name.
   static let backOutset = EdgeInsets(top: 6, leading: 0, bottom: 8, trailing: 0)
 
   var body: some View {
-    let own = store.widgets.filter { $0.feature == feature }
     Button {
       store.send(.backTapped, animation: .snappy(duration: 0.25))
     } label: {
@@ -209,30 +213,24 @@ private struct FeatureWidgets: View {
     .padding(Self.backOutset.inward)
     .padding(.top, 6)
 
-    Text(verbatim: own.first?.featureName ?? "")
+    Text(verbatim: widgets.first?.featureName ?? "")
       .font(.system(size: 13, weight: .semibold))
       .foregroundStyle(VortexColor.primaryText)
       .padding(.top, 2)
       // "‹ Widgets" takes clicks over its top.
       .allowsHitTesting(false)
 
-    ScrollViewReader { proxy in
-      ScrollView {
-        VStack(spacing: 12) {
-          ForEach(own, id: \.id) { info in
-            PanelWidget(store: store, info: info, widget: byID[info.id])
-          }
+    ScrollView {
+      VStack(spacing: 12) {
+        ForEach(widgets, id: \.id) { info in
+          PanelWidget(store: store, info: info, widget: byID[info.id])
         }
-        .padding(.vertical, 12)
-        // Room for the cards' rings, which a scroll view would clip.
-        .padding(.horizontal, 1)
       }
-      .scrollIndicators(.never)
-      // The card of the widget selected on Home comes into view, the Map's below Your area's too.
-      .onChange(of: store.selected, initial: true) { _, selected in
-        if let selected { proxy.scrollTo(selected, anchor: .top) }
-      }
+      .padding(.vertical, 12)
+      // Room for the cards' rings, which a scroll view would clip.
+      .padding(.horizontal, 1)
     }
+    .scrollIndicators(.never)
   }
 }
 

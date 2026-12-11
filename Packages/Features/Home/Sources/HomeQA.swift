@@ -51,7 +51,7 @@
       /// The running features' widgets, as the shell told them.
       var widgets: [String]
       var isEditing: Bool
-      /// "features", or "feature:<id>" for one feature's widgets.
+      /// "features", "feature:<id>" for one feature's widgets, or "widget:<id>" for the selected widget's card.
       var panel: String
       /// The widget selected on Home, whose card the panel shows.
       var selected: String?
@@ -92,6 +92,7 @@
         panel = switch state.panel {
         case .features: "features"
         case let .feature(id): "feature:\(id)"
+        case let .widget(id): "widget:\(id)"
         }
         selected = state.selected
         search = state.search
