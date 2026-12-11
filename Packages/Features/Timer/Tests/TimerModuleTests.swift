@@ -21,4 +21,11 @@ struct TimerModuleTests {
     #expect(widgets.first?.place == .notchRow)
   }
 
+  /// Home's editor shows the widget's sample, a run with 18:42 left of 25 minutes, drawn from its own numbers: every
+  /// client fails this test when it is called, and the sample calls none.
+  @Test
+  func theWidgetsSampleDrawsFromItsOwnNumbers() throws {
+    let widget = try #require(TimerModule.makeHomeWidgets().first)
+    #expect(widget.sampleProblems().isEmpty)
+  }
 }

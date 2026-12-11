@@ -52,20 +52,7 @@ struct DrumRuler: View {
           }
       }
     }
-    .frame(height: style.height)
-    .background {
-      // A faint sheen where the drum faces the viewer.
-      EllipticalGradient(colors: [VortexColor.primaryText.opacity(0.06), .clear], startRadiusFraction: 0, endRadiusFraction: 0.5)
-        .accessibilityHidden(true)
-    }
-    .overlay(alignment: .top) {
-      Capsule()
-        .fill(VortexColor.primaryText)
-        .frame(width: 2, height: style.markHeight)
-        .padding(.top, style.markTop)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
+    .drumChrome(style)
     // A tick: macOS plays it only to a finger on a Force Touch trackpad, with «Force Click and haptic feedback» on.
     .sensoryFeedback(.alignment, trigger: ticks)
   }
@@ -232,9 +219,29 @@ struct TickPacer {
   }
 }
 
+extension View {
+  /// The drum around its ticks: its height, a faint sheen where it faces the viewer, and the fixed mark over the minute
+  /// under it.
+  func drumChrome(_ style: DrumStyle) -> some View {
+    frame(height: style.height)
+      .background {
+        EllipticalGradient(colors: [VortexColor.primaryText.opacity(0.06), .clear], startRadiusFraction: 0, endRadiusFraction: 0.5)
+          .accessibilityHidden(true)
+      }
+      .overlay(alignment: .top) {
+        Capsule()
+          .fill(VortexColor.primaryText)
+          .frame(width: 2, height: style.markHeight)
+          .padding(.top, style.markTop)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+  }
+}
+
 /// The ticks, and in the Timer tab their numbers, drawn for `value` under the mark. Animatable, so the drum turns
 /// smoothly from one minute to the next.
-private struct DrumTicks: View, Animatable {
+struct DrumTicks: View, Animatable {
   var value: Double
   /// The last minute with a tick: the drum's end, or the total of the run going.
   let last: Int

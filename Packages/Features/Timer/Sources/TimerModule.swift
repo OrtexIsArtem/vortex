@@ -41,7 +41,16 @@ public enum TimerModule: FeatureModule {
   }
 
   public static func makeHomeWidgets() -> [HomeWidget] {
-    [HomeWidget(id: "timer.timer", feature: id, title: title, place: .notchRow, view: TimerHomeWidget(store: store))]
+    [
+      HomeWidget(
+        id: "timer.timer",
+        feature: id,
+        title: title,
+        place: .notchRow,
+        view: TimerHomeWidget(store: store),
+        sample: TimerHomeWidgetSample()
+      ),
+    ]
   }
 
   public static func setEnabled(_ isEnabled: Bool) {

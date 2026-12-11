@@ -3,7 +3,7 @@
 ## Provides
 - `TimerModule`: id `timer`, tab, settings; `setEnabled` resumes a saved run or ends the run.
 - The catalog's description: one line, details, author; Recommended; it keeps the running timer and its settings (`timer.json`, the folder Timer/), which Erase Data deletes (no own erase hook).
-- Home widget `timer.timer` in the notch row: the drum and its minutes left of `notchCutout`, «+5», «+10» and Start (or pause and stop) right of it.
+- Home widget `timer.timer` in the notch row: the drum and its minutes left of `notchCutout`, «+5», «+10» and Start (or pause and stop) right of it; its `sample`, the same row with a run of 18:42 left of 25 minutes, for Home's editor.
 - Indicator `timer` in `@Shared(.notchIndicators)`, priority 10:
   - a ring (or a pause sign) and the time left;
   - no ears without a run;

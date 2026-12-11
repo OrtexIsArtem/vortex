@@ -19,6 +19,7 @@
 - The Timer tab has quick starts under Start: 5, 10, 15, 30 and 60 minutes, each starting at once.
 - On Home the drum and its minutes stand left of the notch, «+5», «+10» and Start right of it.
 - Without a notch (window under the menu bar icon) they stand in one row; short of room left of the notch, the drum narrows.
+- Home's editor shows the widget with a sample run, 18:42 left of 25 minutes, which never moves; its buttons do nothing.
 
 ## While it runs
 - The drum shows the time left, turning towards zero, and takes no input; beside it the time, e.g. 8:42.
