@@ -238,6 +238,17 @@
         }
       }
     },
+    "Remove" : {
+      "comment" : "A button in the card of a widget on Home, in Home's editor: takes the widget off Home.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прибрати"
+          }
+        }
+      }
+    },
     "Remove a widget or choose a smaller size." : {
       "comment" : "The editor's panel, under No room",
       "localizations" : {

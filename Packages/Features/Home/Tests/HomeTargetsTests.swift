@@ -301,6 +301,18 @@ struct HomeTargetsTests {
     #expect(back.frame.minY >= done.frame.maxY, "‹ Widgets: \(back.frame), Done: \(done.frame)")
   }
 
+  /// A widget on Home has «Прибрати» where Add would be, a 44 pt tall target as Add is, which removes the widget as its
+  /// "−" does.
+  @Test
+  func aWidgetOnHomeHasRemoveWhereAddWouldBe() async throws {
+    let panel = try await showEditor(.feature("clipboard"))
+    defer { panel.orderOut(nil) }
+    let targets = await targets(in: panel, CGRect(x: HomeView.gridWidth, y: 0, width: HomeView.panelWidth, height: 300))
+    let remove = try #require(targets["removeTapped(\"clipboard.history\")"], "\(targets.keys.sorted())")
+    #expect(remove.frame.height >= 44 && remove.frame.width >= 44 && remove.isSolid, "\(remove.frame)")
+    #expect(targets["add clipboard.history"] == nil)
+  }
+
   /// Without room the card says so under the chips, and the chips' targets reach over its words all the same.
   @Test
   func aWidgetWithoutRoomKeepsItsChips44PtTall() async throws {

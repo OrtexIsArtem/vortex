@@ -236,15 +236,15 @@ private struct FeatureWidgets: View {
   }
 }
 
-/// A widget in the panel: its preview, its name and whether it is on Home, its sizes, and Add. Under the pointer its
-/// copy shows on Home where it would go.
+/// A widget in the panel: its preview, its name, «Прибрати» while it is on Home, else Add or that it has no room, and
+/// its sizes. Under the pointer its copy shows on Home where it would go.
 private struct PanelWidget: View {
   let store: StoreOf<HomeFeature>
   let info: HomeWidgetInfo
   let widget: HomeWidget?
   @State private var isHovered = false
-  /// Add past its 24 pt: up the 8 pt gap and over the preview above it, and down half the 8 pt gap to the size chips,
-  /// which take the other half.
+  /// Add and «Прибрати» past their 24 pt: up the 8 pt gap and over the preview above them, and down half the 8 pt gap
+  /// to the size chips, which take the other half.
   static let addOutset = EdgeInsets(top: 16, leading: 0, bottom: 4, trailing: 0)
 
   var body: some View {
@@ -263,7 +263,17 @@ private struct PanelWidget: View {
           .font(.system(size: 12.5))
           .foregroundStyle(VortexColor.primaryText)
         Spacer(minLength: 4)
-        if !isOnHome, !hasNoRoom {
+        if isOnHome {
+          // Takes the widget off Home, as its "−" does.
+          Button {
+            store.send(.removeTapped(info.id), animation: .snappy(duration: 0.25))
+          } label: {
+            Text("Remove", bundle: .module)
+              .foregroundStyle(VortexColor.destructive)
+          }
+          .buttonStyle(OutsetButtonStyle(style: QuietCapsuleButtonStyle(height: 24, fontSize: 11), outset: Self.addOutset))
+          .padding(Self.addOutset.inward)
+        } else if !hasNoRoom {
           Button {
             store.send(.addTapped(info.id), animation: .snappy(duration: 0.25))
           } label: {
@@ -272,7 +282,7 @@ private struct PanelWidget: View {
           .buttonStyle(OutsetButtonStyle(style: PrimaryCapsuleButtonStyle(height: 24, fontSize: 11), outset: Self.addOutset))
           .padding(Self.addOutset.inward)
         } else {
-          (isOnHome ? Text("On Home", bundle: .module) : Text("No room", bundle: .module))
+          Text("No room", bundle: .module)
             .font(.system(size: 11))
             .foregroundStyle(VortexColor.tertiaryText)
         }

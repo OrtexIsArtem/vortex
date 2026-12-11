@@ -203,7 +203,7 @@ struct HomeFeature: Sendable {
     case cancelTapped
     /// The window closed, however it did: the editor ends with it, as with Cancel.
     case windowClosed
-    /// A widget's "−", or Delete on the focused widget.
+    /// A widget's "−", Delete on the focused widget, or «Прибрати» in its card.
     case removeTapped(String)
     /// A click on a widget on Home in the editor: it is selected, and the panel opens its card.
     case widgetTapped(String)
