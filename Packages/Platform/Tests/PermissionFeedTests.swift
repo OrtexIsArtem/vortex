@@ -47,11 +47,61 @@ struct PermissionFeedTests {
     try await Task.sleep(for: .milliseconds(100))
   }
 
-  /// Waits until something sleeps on the clock, as the feed's timer does between reads. An advance before that passes
-  /// the sleep by, and a few yields don't make sure it came: on a busy CI runner the timer had not slept yet, and the
-  /// read the test waited for never started. (`checkSuspension()` throws while a sleep is pending.)
-  func untilSleeping(_ clock: TestClock<Duration>) async {
-    while (try? await clock.checkSuspension()) != nil {}
+  /// A clock that moves only when the test moves it and tells the test each sleep's deadline as the sleep starts, so
+  /// the test advances it only once the feed's timer, or a delayed wake-up, sleeps on it: an advance before that passes
+  /// the sleep by. Nothing in it waits, unlike TestClock: its `advance` and `checkSuspension` wait out
+  /// `Task.megaYield`, 20 hops through background-priority tasks, which macOS runs on the efficiency cores alone, so on
+  /// a Mac busy with builds one such wait took up to 28 s and a test went past its time limit, which can't stop it.
+  final class ManualClock: Clock, Sendable {
+    struct Instant: InstantProtocol {
+      var offset: Swift.Duration
+      func advanced(by duration: Swift.Duration) -> Self { Self(offset: offset + duration) }
+      func duration(to other: Self) -> Swift.Duration { other.offset - offset }
+      static func < (lhs: Self, rhs: Self) -> Bool { lhs.offset < rhs.offset }
+    }
+
+    /// Each sleep's deadline, as time since the clock started, when the sleep starts.
+    let sleeps: AsyncStream<Swift.Duration>
+    private let sleepStarted: AsyncStream<Swift.Duration>.Continuation
+    private let state = LockIsolated(
+      (now: Instant(offset: .zero), sleepers: [UUID: (deadline: Instant, wake: CheckedContinuation<Void, any Error>)]())
+    )
+
+    init() {
+      (sleeps, sleepStarted) = AsyncStream.makeStream()
+    }
+
+    var now: Instant { state.value.now }
+    var minimumResolution: Swift.Duration { .zero }
+
+    func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws {
+      let id = UUID()
+      try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { wake in
+          let isAsleep = state.withValue { state in
+            guard !Task.isCancelled, state.now < deadline else { return false }
+            state.sleepers[id] = (deadline, wake)
+            return true
+          }
+          if isAsleep { sleepStarted.yield(deadline.offset) } else { wake.resume() }
+        }
+      } onCancel: {
+        state.withValue { $0.sleepers.removeValue(forKey: id) }?.wake.resume(throwing: CancellationError())
+      }
+      try Task.checkCancellation()
+    }
+
+    /// Moves the clock on and wakes every sleep that is due.
+    func advance(by duration: Swift.Duration) {
+      let due = state.withValue { state in
+        state.now = state.now.advanced(by: duration)
+        let now = state.now
+        let due = state.sleepers.filter { $0.value.deadline <= now }
+        for id in due.keys { state.sleepers[id] = nil }
+        return due.values.map { $0.wake }
+      }
+      for wake in due { wake.resume() }
+    }
   }
 
   // MARK: Listeners never stay behind
@@ -156,7 +206,7 @@ struct PermissionFeedTests {
 
   @Test
   func itReadsEverySecondOnlyWhileFrequentChecksAreOn() async throws {
-    let clock = TestClock()
+    let clock = ManualClock()
     let reads = LockIsolated(0)
     let (started, didStart) = AsyncStream.makeStream(of: Int.self)
     let feed = PermissionFeed(clock: clock) {
@@ -164,22 +214,23 @@ struct PermissionFeedTests {
       return Self.off
     }
     var startedReads = started.makeAsyncIterator()
+    var sleeps = clock.sleeps.makeAsyncIterator()
 
-    await clock.advance(by: .seconds(5))
+    clock.advance(by: .seconds(5))
     try await settle()
     #expect(reads.value == 0)
 
     feed.setFrequentChecks(true)
     #expect(await startedReads.next() == 1)
-    await untilSleeping(clock)
-    await clock.advance(by: .seconds(1))
+    #expect(await sleeps.next() == .seconds(6))
+    clock.advance(by: .seconds(1))
     #expect(await startedReads.next() == 2)
-    await untilSleeping(clock)
-    await clock.advance(by: .seconds(1))
+    #expect(await sleeps.next() == .seconds(7))
+    clock.advance(by: .seconds(1))
     #expect(await startedReads.next() == 3)
 
     feed.setFrequentChecks(false)
-    await clock.advance(by: .seconds(5))
+    clock.advance(by: .seconds(5))
     try await settle()
     #expect(reads.value == 3)
   }
@@ -187,7 +238,7 @@ struct PermissionFeedTests {
   /// Accessibility's own signal comes before macOS has written the change: the read waits 250 ms.
   @Test
   func aDelayedWakeUpReadsOnlyAfterItsDelay() async throws {
-    let clock = TestClock()
+    let clock = ManualClock()
     let reads = LockIsolated(0)
     let (started, didStart) = AsyncStream.makeStream(of: Int.self)
     let feed = PermissionFeed(clock: clock) {
@@ -195,12 +246,13 @@ struct PermissionFeedTests {
       return Self.off
     }
     var startedReads = started.makeAsyncIterator()
+    var sleeps = clock.sleeps.makeAsyncIterator()
     feed.wakeUp(after: .milliseconds(250))
-    await untilSleeping(clock)
-    await clock.advance(by: .milliseconds(249))
+    #expect(await sleeps.next() == .milliseconds(250))
+    clock.advance(by: .milliseconds(249))
     try await settle()
     #expect(reads.value == 0)
-    await clock.advance(by: .milliseconds(1))
+    clock.advance(by: .milliseconds(1))
     #expect(await startedReads.next() == 1)
   }
 }
