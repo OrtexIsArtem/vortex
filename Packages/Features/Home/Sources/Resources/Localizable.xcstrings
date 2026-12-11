@@ -216,17 +216,6 @@
         }
       }
     },
-    "On Home" : {
-      "comment" : "The editor's panel: the features with a widget on Home",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На головній"
-          }
-        }
-      }
-    },
     "on Home" : {
       "comment" : "The editor's panel, after \"1 widget\": that one widget is on Home",
       "localizations" : {
@@ -234,6 +223,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "на головній"
+          }
+        }
+      }
+    },
+    "On Home" : {
+      "comment" : "The editor's panel: the features with a widget on Home",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На головній"
           }
         }
       }

@@ -312,7 +312,8 @@ private struct PanelWidget: View {
   }
 }
 
-/// A widget at its real size, scaled down to the panel's width and kept short.
+/// A widget's sample, or the widget itself without one, at its real size, scaled down to the panel's width and kept
+/// short.
 struct WidgetThumbnail: View {
   let widget: HomeWidget
   let size: HomeWidgetSize?
@@ -326,10 +327,10 @@ struct WidgetThumbnail: View {
     let scale = min(Self.box.width / real.width, Self.box.height / real.height)
     Group {
       if let size {
-        WidgetFace(widget: widget, size: size)
+        WidgetFace(view: widget.editorView, size: size)
       } else {
         // The notch row's widget, laid out as wide as its row.
-        widget.view
+        widget.editorView
           .frame(width: real.width, height: real.height)
           .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(VortexColor.dock))
       }

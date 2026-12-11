@@ -10,7 +10,7 @@
 
 ## Uses
 - VortexCore:
-  - `HomeWidget`, `HomeWidgetSize`, `HomeGrid`, `HomeWidgetPlace`, `HomeWidgetInfo`, `View.homeWidgetCard(size:)`;
+  - `HomeWidget`, `HomeWidgetSize`, `HomeGrid`, `HomeWidgetPlace`, `HomeWidgetInfo`, `View.homeWidgetCard(size:)`; a widget's `sample` in the editor's panel and its copies, its `view` without one, and its `view` on Home always;
   - `HomeFirstLayout` and the shared key `homeFirstLayout`: the first layout the shell tells for this Mac, which Home reads once, as it first has a widget to lay out;
   - the environment values `homeWidgets` (the views of the running features' widgets), `windowRequest` (the editor's large window with the focus), `showCatalog` ("More widgets in Features"), `utilitiesDock` (the dock's buttons, whether its strip is out, and what the button, a click outside and a button do), `isWindowOpen` (closing ends the editor as Cancel does) and `notchCutout` (Home's width and the utilities button's place follow it, and the notch row widget reads it);
   - the design system (`VortexColor.dock`, `.panel`, `WarningMark` on the utilities button and the strip, the capsule button styles).

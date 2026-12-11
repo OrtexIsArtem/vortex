@@ -15,7 +15,7 @@ struct HomeWidgetCard: View {
 
   var body: some View {
     let frame = HomeGrid.frame(column: placement.column, row: placement.row, size: placement.size)
-    WidgetFace(widget: widget, size: placement.size)
+    WidgetFace(view: widget.view, size: placement.size)
       .modifier(EditorChrome(isEditing: isEditing, cornerRadius: 18, inset: 0, widget: widget, remove: remove))
       .offset(x: frame.minX + dragOffset.width, y: frame.minY + dragOffset.height)
       .gesture(
@@ -27,13 +27,21 @@ struct HomeWidgetCard: View {
   }
 }
 
-/// A widget as Home shows it: laid out at its size on its card, as `HomeWidgetPreview` shows it too.
+/// A widget's view, the widget itself or its sample, laid out at its size on its card, as `HomeWidgetPreview` shows it
+/// too.
 struct WidgetFace: View {
-  let widget: HomeWidget
+  let view: AnyView
   let size: HomeWidgetSize
 
   var body: some View {
-    widget.view.homeWidgetCard(size: size)
+    view.homeWidgetCard(size: size)
+  }
+}
+
+extension HomeWidget {
+  /// What the editor's panel and the copy where Add would put the widget show: its sample, else the widget itself.
+  var editorView: AnyView {
+    sample ?? view
   }
 }
 
@@ -44,7 +52,7 @@ struct WidgetCopy: View {
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-    WidgetFace(widget: widget, size: size)
+    WidgetFace(view: widget.editorView, size: size)
       .opacity(0.45)
       .overlay(shape.strokeBorder(VortexColor.secondaryText, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
       .overlay(alignment: .bottom) {
@@ -56,6 +64,23 @@ struct WidgetCopy: View {
           .background(Capsule().fill(VortexColor.windowBackground.opacity(0.85)))
           .padding(.bottom, 10)
       }
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+}
+
+/// The copy of a notch row widget from the panel, in the free row it would go to: faint, outlined.
+struct NotchRowCopy: View {
+  let widget: HomeWidget
+
+  var body: some View {
+    widget.editorView
+      .opacity(0.45)
+      .overlay(
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .strokeBorder(VortexColor.secondaryText, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+          .padding(8)
+      )
       .allowsHitTesting(false)
       .accessibilityHidden(true)
   }

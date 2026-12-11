@@ -115,16 +115,7 @@ private struct NotchRow: View {
   private var content: some View {
     Group {
       if widget == nil, case let .notchRow(id) = store.preview, let copy = byID[id] {
-        // The copy of a widget from the panel, in the row it would go to.
-        copy.view
-          .opacity(0.45)
-          .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-              .strokeBorder(VortexColor.secondaryText, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-              .padding(8)
-          )
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
+        NotchRowCopy(widget: copy)
       } else if let widget {
         widget.view
           // The ring and "−" stay inside the row, clear of the window's top edge.
