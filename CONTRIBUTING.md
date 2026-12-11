@@ -155,7 +155,7 @@ public static func makeHomeWidgets() -> [HomeWidget] {
 - `title` is the widget's name in the editor, translated like any UI string.
 - `place` is `.grid` with its sizes in order, or `.notchRow`.
 - `view` takes the feature's store, the same one its tab uses.
-- `sample`, which may be left out, is the widget drawn from sample data: Home's editor shows it in its panel and in the copy where Add would put the widget, so a widget that is empty until it is set up still shows what it does. Keep it static: it never reads the person's data, calls a client or sends an action. Without one, the editor shows `view`; Home itself always shows `view`.
+- `sample`, which may be left out, is the widget drawn from sample data: Home's editor shows it in its panel and in the copy where Add would put the widget, so a widget that is empty until it is set up still shows what it does. Keep it static: a sample shows no personal data. It may read only data that ships with the app, as Air Alerts' map sample reads the bundled map from its feature's store; it calls no client and sends no action. Without one, the editor shows `view`; Home itself always shows `view`.
 
 ### Step 2: the view
 - Read the size from `@Environment(\.homeWidgetSize)` and fit each size you list. `_Template`'s widget adds its Increment button at Medium; Shelf's lays its files out six across at Wide and three across at the others.
@@ -191,7 +191,7 @@ func templateWidgetsFollowTheRules() {
 
 Once the feature is in `Features/Registry`, the shell's `FeatureRegistryTests` runs the same check on it.
 
-A widget with a sample checks it too: `sampleProblems()` draws it at each size the widget lists, and in a test every client fails when it is called, so a sample that draws there touches none.
+A widget with a sample checks it too: `sampleProblems()` shows the sample as Home's editor does, in a window that is open, at each size the widget lists. As in a test every client fails when it is called, it proves the sample draws at each size, and that no client is called while it draws and appears.
 
 ```swift
 #expect(widget.sampleProblems().isEmpty)

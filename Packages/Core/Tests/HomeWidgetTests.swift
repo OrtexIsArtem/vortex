@@ -68,6 +68,34 @@ struct HomeWidgetTests {
     #expect(widget(.notchRow, sample: wideOnly).sampleProblems() == ["clock.face draws nothing in the notch row"])
   }
 
+  /// `sampleProblems` shows the sample as Home's editor does, in a window that is open: a sample that calls a client
+  /// as it appears there, as a widget's view may once the window opens, fails the feature's test, as every client does
+  /// when it is called in a test.
+  @Test
+  func aSampleIsCheckedInAWindowThatIsOpen() {
+    let widget = HomeWidget(
+      id: "clock.face", feature: "clock", title: "Clock", place: .grid([.small]), view: EmptyView(), sample: WindowOpenProbe()
+    )
+    var problems = ["not checked"]
+    withKnownIssue {
+      problems = widget.sampleProblems()
+    } matching: { issue in
+      issue.comments.contains("a client was called")
+    }
+    #expect(problems.isEmpty)
+  }
+
+  /// Draws a time and, once the window is open, calls a client, which fails the test.
+  struct WindowOpenProbe: View {
+    @Environment(\.isWindowOpen) private var isWindowOpen
+
+    var body: some View {
+      Text("12:00").task(id: isWindowOpen) {
+        if isWindowOpen { Issue.record("a client was called") }
+      }
+    }
+  }
+
   /// Draws what `content` gives for the size it is laid out at.
   struct SizeProbe: View {
     let content: (HomeWidgetSize?) -> Text?
