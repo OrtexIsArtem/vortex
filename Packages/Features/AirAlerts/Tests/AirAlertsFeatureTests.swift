@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import SwiftUI
 import Testing
 import VortexCore
 
@@ -159,5 +160,32 @@ struct AirAlertsFeatureTests {
     #expect(widgets.map(\.id) == ["airalerts.status", "airalerts.map"])
     #expect(widgets.map(\.place) == [.grid([.small, .medium]), .grid([.medium, .wide, .full])])
     #expect(HomeWidget.problems(widgets, feature: AirAlertsModule.id).isEmpty)
+  }
+
+  /// Home's editor shows each widget's sample, Kyiv under a red alert on a map of a heavy day, at each of its sizes:
+  /// drawn from the sample's own alerts on the map the feature has read, it calls no client, as every client fails this
+  /// test when it is called, sends the feature nothing, and never reads the area or the alerts.
+  @Test
+  func theWidgetsSamplesDrawFromTheirOwnAlerts() {
+    var state = AirAlertsFeature.State()
+    state.map = Fixture.map
+    let widgets = AirAlertsModule.homeWidgets(Store(initialState: state) { AirAlertsFeature() })
+    #expect(widgets.flatMap { $0.sampleProblems() }.isEmpty)
+  }
+
+  /// The map's sample draws the map, not only the header: there is more of it with the map read than without.
+  @Test
+  func theMapsSampleDrawsTheMap() throws {
+    func drawn(_ map: UkraineMap?) throws -> Int {
+      var state = AirAlertsFeature.State()
+      state.map = map
+      let sample = try #require(AirAlertsModule.homeWidgets(Store(initialState: state) { AirAlertsFeature() })[1].sample)
+      let renderer = ImageRenderer(content: sample.environment(\.homeWidgetSize, .medium).frame(width: 266, height: 154))
+      let image = try #require(renderer.cgImage)
+      let data = try #require(image.dataProvider?.data)
+      let bytes = try #require(CFDataGetBytePtr(data))
+      return (0..<CFDataGetLength(data)).count { bytes[$0] != 0 }
+    }
+    #expect(try drawn(Fixture.map) > 10 * drawn(nil))
   }
 }

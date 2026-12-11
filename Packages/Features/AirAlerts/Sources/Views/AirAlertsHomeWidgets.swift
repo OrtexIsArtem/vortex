@@ -70,11 +70,10 @@ struct WidgetHeader: View {
   @Environment(\.homeWidgetSize) private var size
 
   var body: some View {
-    Ticking(now: store.now) { line(at: $0) }
-      .font(.system(size: 12))
-      .foregroundStyle(VortexColor.secondaryText)
-      // Never squeezed by the status under it, which gives up its own lines instead.
-      .fixedSize(horizontal: false, vertical: true)
+    Ticking(now: store.now) { now in
+      let label = Freshness.label(store.reading, updatedAt: store.updatedAt, now: now)
+      HeaderLine(told: Self.told(label, isOverStatus: isOverStatus, isSmall: size == .small))
+    }
   }
 
   /// What the header tells of how fresh the data is: all of it over the map alone; over the area's status only the age,
@@ -87,22 +86,33 @@ struct WidgetHeader: View {
     }
   }
 
-  @ViewBuilder
-  private func line(at now: Date) -> some View {
-    let label = Freshness.label(store.reading, updatedAt: store.updatedAt, now: now)
-    let told = Self.told(label, isOverStatus: isOverStatus, isSmall: size == .small)
-    if size == .small {
-      (told.map(Self.text) ?? Text("Air Alerts", bundle: .module))
-        // «Оновлено 23 год тому» is a little wider than Small.
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-    } else {
-      HStack(spacing: 6) {
-        Text("Air Alerts", bundle: .module)
-        Spacer(minLength: 0)
-        if let told { Self.text(told) }
+}
+
+/// The header's line: "Air Alerts", and on its right what `told` says of how fresh the alerts are; on Small, whose title
+/// fills its line, that in the title's place. The samples' header, told nothing, is the title alone.
+struct HeaderLine: View {
+  let told: Freshness.Label?
+  @Environment(\.homeWidgetSize) private var size
+
+  var body: some View {
+    Group {
+      if size == .small {
+        (told.map(Self.text) ?? Text("Air Alerts", bundle: .module))
+          // «Оновлено 23 год тому» is a little wider than Small.
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+      } else {
+        HStack(spacing: 6) {
+          Text("Air Alerts", bundle: .module)
+          Spacer(minLength: 0)
+          if let told { Self.text(told) }
+        }
       }
     }
+    .font(.system(size: 12))
+    .foregroundStyle(VortexColor.secondaryText)
+    // Never squeezed by the status under it, which gives up its own lines instead.
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   private static func text(_ label: Freshness.Label) -> Text {
@@ -190,5 +200,82 @@ struct AreaStatusView: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// What the widgets' samples in Home's editor show, alike in both: Kyiv under a red air alert for 47 minutes, on a map
+/// of a heavy day, the north and the east red, the centre yellow, Crimea and Luhansk oblast under alerts of a day or
+/// more. Fixed: no request, no area, no settings; the samples read only the map the feature has read from its bundle.
+enum WidgetSample {
+  static let now = Date(timeIntervalSinceReferenceDate: 0)
+  static let area = Region(id: "31", kind: .oblast, parent: nil, name: "м. Київ", englishName: Transliteration.latin("м. Київ"))
+  static let status = PlaceStatus(air: .alert(.red), since: now.addingTimeInterval(-47 * 60), others: [])
+
+  /// The oblasts under an alert, by their COD-AB P-codes, which start each of their shapes' own; the rest are calm.
+  private static let oblasts: [String: AreaState] = [
+    // Kyiv and its oblast, Chernihiv, Sumy, Kharkiv, Donetsk, Dnipropetrovsk, Zaporizhzhia.
+    "UA80": .alert(.red), "UA32": .alert(.red), "UA74": .alert(.red), "UA59": .alert(.red),
+    "UA63": .alert(.red), "UA14": .alert(.red), "UA12": .alert(.red), "UA23": .alert(.red),
+    // Poltava, Cherkasy, Mykolaiv.
+    "UA53": .alert(.yellow), "UA71": .alert(.yellow), "UA48": .alert(.yellow),
+    // Crimea, Sevastopol, Luhansk.
+    "UA01": .alert(.longRunning), "UA85": .alert(.longRunning), "UA44": .alert(.longRunning),
+  ]
+
+  /// What each of the map's shapes shows.
+  static func areas(on map: UkraineMap) -> [String: AreaState] {
+    Dictionary(uniqueKeysWithValues: map.shapes.map { ($0.id, oblasts[String($0.id.prefix(4))] ?? .calm) })
+  }
+
+  /// Kyiv's shape, which the map outlines in white as the area's oblast.
+  static func ownOblast(on map: UkraineMap) -> Set<String> {
+    Set(map.shapes.map(\.id).filter { $0.hasPrefix("UA80") })
+  }
+}
+
+/// "Your area" with the sample's area and status, as `AreaWidget` draws them.
+struct AreaWidgetSample: View {
+  @Environment(\.homeWidgetSize) private var size
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HeaderLine(told: nil)
+      AreaStatusView(
+        place: WidgetSample.area, status: WidgetSample.status, reading: .live, now: WidgetSample.now, isStacked: size == .small
+      )
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+/// The map with the sample's alerts, as `MapWidget` draws it: raions and city names at Full, the area's status beside it
+/// at Wide. Of the feature's store it reads only the map, which the feature reads from its bundle as it starts.
+struct MapWidgetSample: View {
+  let store: StoreOf<AirAlertsFeature>
+  @Environment(\.homeWidgetSize) private var size
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HeaderLine(told: nil)
+      HStack(alignment: .top, spacing: 16) {
+        if let map = store.map {
+          AlertMapView(
+            map: map,
+            areas: WidgetSample.areas(on: map),
+            ownOblast: WidgetSample.ownOblast(on: map),
+            showsRaions: size == .full,
+            showsCityNames: size == .full,
+            background: VortexColor.dock
+          )
+        }
+        if size == .wide {
+          AreaStatusView(place: WidgetSample.area, status: WidgetSample.status, reading: .live, now: WidgetSample.now)
+            .frame(maxWidth: 280, alignment: .leading)
+          Spacer(minLength: 0)
+        }
+      }
+      .frame(maxWidth: .infinity)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }

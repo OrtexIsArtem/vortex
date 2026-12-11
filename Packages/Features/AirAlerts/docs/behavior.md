@@ -39,11 +39,11 @@
 - Under the area, the active alerts, newest first, those of a day last and uncounted.
 - Always at the bottom: the source and its data's age, which ticks each second while the window is open, that this isn't an official warning system, and the map's credit.
 - After 30 s without a good answer from siren.pp.ua, counted from its last one, a start, a wake or a reopening, a line above them says for how long; or "No internet", when its last request found no connection.
-- Before an area is chosen, the tab and the status widget ask to choose one.
 - The picker (`PlacePicker`, whose doc comment tells its search) offers every oblast, raion and hromada of the tree, each with the places above it, never the test region.
-- `airalerts.status`: the area's icon, name and status; Small stacks them, without badges, as `AreaStatusView` tells.
+- `airalerts.status`: the area's icon, name and status; Small stacks them, without badges, as `AreaStatusView` tells; before an area is chosen it asks to choose one, as the tab does.
 - `airalerts.map`: the map; Wide adds the area's status, Full raions, and city names while their setting is on, as `AlertMapView` tells.
 - Both widgets head "Air Alerts" and, while the data isn't live, say how fresh it is, as `WidgetHeader` tells.
+- Home's editor shows both widgets on a sample: Kyiv under a red alert for 47 min, on a map of a heavy day, drawn with no request, area or setting.
 
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run, as the area's status reads them.

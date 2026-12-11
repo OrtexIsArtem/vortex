@@ -70,14 +70,16 @@ public enum AirAlertsModule: FeatureModule {
         feature: id,
         title: LocalizedStringResource("Your area", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.small, .medium]),
-        view: AreaWidget(store: store)
+        view: AreaWidget(store: store),
+        sample: AreaWidgetSample()
       ),
       HomeWidget(
         id: "airalerts.map",
         feature: id,
         title: LocalizedStringResource("Map", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.medium, .wide, .full]),
-        view: MapWidget(store: store)
+        view: MapWidget(store: store),
+        sample: MapWidgetSample(store: store)
       ),
     ]
   }
