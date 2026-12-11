@@ -27,7 +27,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
    - add "<Name>" to `features` in Packages/Package.swift;
    - add its import and entry to Features/Registry.
 
-   Removing a feature means deleting its folder and those lines; everything else must still build.
+   Removing a feature means deleting its folder and those lines, and its widgets in Features/Registry's HomeLayouts.swift; everything else must still build.
 4. If nobody fulfils a contract, the caller hides the control.
 5. System APIs go only through clients in VortexPlatform, so every feature can be tested with substituted clients. That covers the pasteboard, screenshots, files, Keychain, hotkeys, permissions and the internet.
 6. The notch window and the menu bar icon belong to the shell; features never open or close the window. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)` from its reducer.

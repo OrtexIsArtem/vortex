@@ -3,7 +3,8 @@ import PackageDescription
 
 // Features shipped in the app, by folder name in Features/.
 // Adding one: copy Features/_Template to Features/<Name>, add "<Name>" here and register it in
-// Features/Registry. Removing one: delete its folder and those lines — everything else must still build.
+// Features/Registry. Removing one: delete its folder and those lines, and its widgets in Features/Registry's
+// HomeLayouts.swift — everything else must still build.
 let features: [String] = [
   "AirAlerts", "Clipboard", "Home", "KeyboardCleaning", "Outages", "ScreenText", "Secrets", "Shelf", "Tasks", "Timer",
 ]

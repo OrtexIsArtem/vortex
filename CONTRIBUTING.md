@@ -44,7 +44,7 @@ For daily use, run `make install` instead of a debug session. A debug session en
 | VortexShell | Packages/Shell | the notch window, menu bar icon, sidebar, settings, onboarding, the utilities dock and the window covers |
 | VortexCore | Packages/Core | contracts between the shell and features (including the permissions they need), notch indicators, the database, the design system |
 | VortexPlatform | Packages/Platform | system clients:<br>• hotkeys, pasteboard, files, Quick Look<br>• screen capture, text recognition<br>• keychain, commands in the user's shell<br>• the internet, sleep and wake<br>• permissions, login item, QA mode |
-| FeatureRegistry | Packages/Features/Registry | the features the app ships, in sidebar order |
+| FeatureRegistry | Packages/Features/Registry | the features the app ships, in sidebar order, and Home's first layouts |
 | FeatureHome | Packages/Features/Home | Home: lays out the widgets the features hand over |
 | FeatureTimer | Packages/Features/Timer | one timer at a time, with the countdown in the notch |
 | FeatureClipboard | Packages/Features/Clipboard | clipboard history: the last copies plus pinned ones |
@@ -66,7 +66,7 @@ Read the module's README first. When a change contradicts a line in these docs, 
 ## Architecture rules
 1. A feature never imports another feature. Features talk only through contracts in VortexCore, or through the shell.
 2. A feature brings everything of its own: its sidebar tab (a utility has none, see "Make a utility"), settings, Home widgets, utility actions, database tables (prefixed with its id), migrations and docs. Its settings (`makeSettings()`) show on its own page in Settings › Features, after the shortcut that opens its tab or those of its utility actions.
-3. To add a feature, copy `Features/_Template` (a utility: `Features/_UtilityTemplate`) to `Features/<Name>` and rename the module and its types. Then add `"<Name>"` to `features` in `Packages/Package.swift`, and its entry to `Features/Registry`. Removing a feature means deleting its folder and those lines; everything else must still build.
+3. To add a feature, copy `Features/_Template` (a utility: `Features/_UtilityTemplate`) to `Features/<Name>` and rename the module and its types. Then add `"<Name>"` to `features` in `Packages/Package.swift`, and its entry to `Features/Registry`. Removing a feature means deleting its folder and those lines, and its widgets in `Features/Registry/Sources/HomeLayouts.swift`; everything else must still build.
 4. If nobody provides a contract, the caller hides the control.
 5. System APIs (pasteboard, screenshots, files, keychain, hotkeys, permissions) are reached only through clients in VortexPlatform, so every feature can be tested with substituted clients.
 6. The notch window and the menu bar icon belong to the shell. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)`.
@@ -84,7 +84,7 @@ Users add features from the catalog; a feature that isn't added runs no code. De
 - `isRecommended` puts it on a fresh install and marks it "Recommended": only the maintainer sets it. `isBeta` marks it "Beta". `country`, for a feature made for one country: its code as macOS's region gives it ("UA"), its time zones, old names too ("Europe/Kyiv", "Europe/Kiev"), and a short label from its own bundle ("For Ukraine"), which the card and the page show beside Beta. On a Mac in that country, by its region or its time zone, the onboarding's Features page lists the feature first, under that label, checked on a first run.
 - `internetAccess`, for a feature that goes online: see "A feature that goes online".
 - Media: a 5–10 s HEVC video of the feature at work and a still, in `Sources/Resources/Catalog`, set in `preview`; the interface in them is in English. `make check` keeps each feature's media under 1.5 MB.
-- Pausing a feature for a release: set `suspension` with the reason the catalog shows; it stays in the build and in users' lists but doesn't run. A feature that doesn't compile is left out of the build instead: remove its name from `features` in `Packages/Package.swift` and its line from `Features/Registry`, and keep its folder.
+- Pausing a feature for a release: set `suspension` with the reason the catalog shows; it stays in the build and in users' lists but doesn't run. A feature that doesn't compile is left out of the build instead: remove its name from `features` in `Packages/Package.swift`, its line from `Features/Registry` and its widgets from `HomeLayouts.swift` there, and keep its folder.
 
 ## A feature that goes online
 Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys. A feature that needs the internet:
