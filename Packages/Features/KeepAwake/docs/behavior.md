@@ -4,7 +4,7 @@
 - Its one button in Home's utilities strip, a cup, cycles three modes: Standard → Stay awake → Stay awake, lid closed → Standard.
 - The cup is brighter with each: gray in Standard, ringed with the cup in the text's color in Stay awake, filled with the cup cut out with the lid closed.
 - A click leaves the strip out and the window as it is.
-- While a switch to lid-closed mode is under way, or the countdown runs, clicks do nothing.
+- While a switch to lid-closed mode is under way, while SleepDisabled goes off on the way out of it, or while the countdown runs, clicks do nothing.
 - No shortcut, as the mode would change unseen; no notch indicator.
 
 ## The caption

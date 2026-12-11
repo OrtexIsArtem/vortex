@@ -76,8 +76,8 @@ struct KeepAwakeFeature: Sendable {
     /// SleepDisabled stays on as Vortex turned it on, as `sudo -n` couldn't turn it off: the cup stays filled, and the
     /// next click turns it off through macOS's prompt, which removes the rule too.
     var isStillAwake = false
-    /// A switch is under way: to lid-closed mode, macOS's prompt or the first `sudo -n`; or out of a Mac still awake,
-    /// macOS's prompt. Clicks wait for it.
+    /// A switch is under way: to lid-closed mode, macOS's prompt or the first `sudo -n`; out of it, the `sudo -n` that
+    /// turns SleepDisabled off; or out of a Mac still awake, macOS's prompt. Clicks wait for it.
     var isSwitching = false
     /// What the caption says while it shows by itself; under the pointer otherwise, the mode's own words (`words`).
     var caption = Caption.mode(.standard)
@@ -122,7 +122,9 @@ struct KeepAwakeFeature: Sendable {
     case ruleInstalled(AdminChange)
     /// SleepDisabled turned on through the rule, or didn't.
     case sleepDisabled(Bool)
-    /// SleepDisabled stays on: `sudo -n` couldn't turn it off, as the mode went back to Standard or as the utility started.
+    /// SleepDisabled went off (true), or stayed on (false), as the mode went back to Standard.
+    case undone(Bool)
+    /// SleepDisabled that Vortex left on stays on as the utility starts: `sudo -n` couldn't turn it off.
     case stillAwake
     case batteryChanged(Battery)
     case lidChanged(isClosed: Bool)
@@ -248,12 +250,13 @@ struct KeepAwakeFeature: Sendable {
         state.isLidClosed = nil
         return .merge(showCaption(.mode(.lidClosed), &state), watchLidAndHeat(), countdownIfDue(&state))
 
+      case let .undone(isOff):
+        state.isSwitching = false
+        guard !isOff else { return .none }
+        return stillAwake(&state)
+
       case .stillAwake:
-        guard state.isRunning else { return .none }
-        // The cup stays filled, as the Mac does stay awake; the next click asks for the password.
-        state.mode = .lidClosed
-        state.isStillAwake = true
-        return showCaption(.stillAwake, &state)
+        return stillAwake(&state)
 
       case let .batteryChanged(battery):
         guard state.mode != .standard else { return .none }
@@ -367,11 +370,14 @@ struct KeepAwakeFeature: Sendable {
   }
 
   /// Back to Standard: the Mac sleeps as macOS decides. The assertion goes, and SleepDisabled with `undoSleepDisabled`,
-  /// then with `thenSleep` the Mac sleeps; the watches go, and the countdown with its cover. An undo that fails tells
-  /// `stillAwake`, and the Mac doesn't sleep.
+  /// then with `thenSleep` the Mac sleeps; the watches go, and the countdown with its cover. Clicks wait while
+  /// SleepDisabled goes off, which `undone` tells: one that fails leaves the Mac awake, which the cup says, and it doesn't
+  /// sleep.
   private func standard(_ state: inout State, undoSleepDisabled undo: Bool, thenSleep: Bool = false) -> Effect<Action> {
     state.mode = .standard
     state.isStillAwake = false
+    // A click meanwhile would ask for the assertion still held, which changes nothing, and lose it to the late release.
+    if undo { state.isSwitching = true }
     state.battery = nil
     state.batteryAlarm = Self.batteryAlarms.first
     state.isHot = false
@@ -385,13 +391,18 @@ struct KeepAwakeFeature: Sendable {
       .run { send in
         let isOff = undo ? await system.setSleepDisabled(false) : true
         await power.preventIdleSleep(false)
-        guard isOff else {
-          await send(.stillAwake)
-          return
-        }
-        if thenSleep { await system.sleepNow() }
+        if isOff, thenSleep { await system.sleepNow() }
+        if undo { await send(.undone(isOff)) }
       }
     )
+  }
+
+  /// SleepDisabled stays on: the cup stays filled, as the Mac does stay awake, and the next click asks for the password.
+  private func stillAwake(_ state: inout State) -> Effect<Action> {
+    guard state.isRunning else { return .none }
+    state.mode = .lidClosed
+    state.isStillAwake = true
+    return showCaption(.stillAwake, &state)
   }
 
   /// The countdown, when one is due: on battery at the next alarm's level, in either mode; in lid-closed mode, in a hot

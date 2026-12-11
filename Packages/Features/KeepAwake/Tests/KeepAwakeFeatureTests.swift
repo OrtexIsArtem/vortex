@@ -50,6 +50,10 @@ struct KeepAwakeFeatureTests {
   let sudoWorks = LockIsolated(true)
   /// SleepDisabled is on as Vortex turned it on: its record, which a crash leaves.
   let leftOn = LockIsolated(false)
+  /// How long `sudo -n` takes, on the test clock; nil: it answers at once.
+  let sudoTime = LockIsolated<Duration?>(nil)
+  /// The power assertion is held, as IOKit holds it: asking again while held changes nothing.
+  let assertionHeld = LockIsolated(false)
   let battery = Feed<Battery>()
   let lid = Feed<Bool>()
   let heat = Feed<Bool>()
@@ -57,9 +61,12 @@ struct KeepAwakeFeatureTests {
   func makeStore() -> TestStoreOf<Feature> {
     let store = TestStore(initialState: Feature.State()) {
       Feature()
-    } withDependencies: { [calls, clock, hasRule, prompt, promptTime, sudoWorks, leftOn, battery, lid, heat] in
+    } withDependencies: { [calls, clock, hasRule, prompt, promptTime, sudoWorks, leftOn, sudoTime, assertionHeld, battery, lid, heat] in
       $0.continuousClock = clock
-      $0.powerClient.preventIdleSleep = { isOn in calls.withValue { $0.append("assertion \(isOn ? "on" : "off")") } }
+      $0.powerClient.preventIdleSleep = { isOn in
+        calls.withValue { $0.append("assertion \(isOn ? "on" : "off")") }
+        assertionHeld.setValue(isOn)
+      }
       $0.powerClient.battery = { battery.stream() }
       $0.powerClient.lidClosed = { lid.stream() }
       $0.powerClient.isOverheating = { heat.stream() }
@@ -73,6 +80,7 @@ struct KeepAwakeFeatureTests {
       }
       $0.systemClient.setSleepDisabled = { isDisabled in
         calls.withValue { $0.append("sudo -n disablesleep \(isDisabled ? 1 : 0)") }
+        if let time = sudoTime.value { try? await clock.sleep(for: time) }
         let isDone = hasRule.value && sudoWorks.value
         if isDone { leftOn.setValue(isDisabled) }
         return isDone
@@ -340,6 +348,25 @@ struct KeepAwakeFeatureTests {
     await expectCalls(["assertion off"])
   }
 
+  /// Clicks wait while SleepDisabled goes off, as they wait for the switch on: a second quick click from lid-closed mode
+  /// would ask for an assertion still held, which changes nothing, and the late release would leave Stay awake without
+  /// it.
+  @Test
+  func clicksWaitWhileSleepDisabledGoesOff() async {
+    let store = await startLidClosed()
+    sudoTime.setValue(.seconds(1))
+    await store.send(.buttonTapped)
+    await store.send(.buttonTapped)
+    #expect(store.state.mode == .standard)
+    await clock.advance(by: .seconds(1))
+    await store.receive(\.undone)
+    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    await store.send(.buttonTapped)
+    await expectCalls(["assertion on"])
+    #expect(store.state.mode == .awake && assertionHeld.value)
+    await stop(store)
+  }
+
   /// When `sudo -n` can't turn SleepDisabled off, the cup stays filled, as the Mac does stay awake, and the caption says
   /// it still won't sleep; the next click turns it off through macOS's prompt, which removes the rule too. Cancelled,
   /// it still won't, and the caption says so again.
@@ -348,7 +375,7 @@ struct KeepAwakeFeatureTests {
     let store = await startLidClosed()
     sudoWorks.setValue(false)
     await store.send(.buttonTapped)
-    await store.receive(\.stillAwake)
+    await store.receive(\.undone)
     await expectCalls(["sudo -n disablesleep 0", "assertion off"])
     #expect(store.state.mode == .lidClosed && store.state.isStillAwake)
     #expect(cup(store) == Self.cup(.filled, .stillAwake, shows: true))
@@ -381,7 +408,7 @@ struct KeepAwakeFeatureTests {
       await clock.advance(by: .seconds(1))
       await store.receive(\.tick)
     }
-    await store.receive(\.stillAwake)
+    await store.receive(\.undone)
     await expectCalls(["sudo -n disablesleep 0", "assertion off"])
     #expect(store.state.mode == .lidClosed && store.state.isStillAwake && store.state.cover == nil)
     #expect(cup(store) == Self.cup(.filled, .stillAwake, shows: true))
