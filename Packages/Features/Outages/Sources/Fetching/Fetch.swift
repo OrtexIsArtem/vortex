@@ -69,7 +69,7 @@ enum Fetch {
     internet: InternetClient,
     files: FileClient
   ) async throws -> OutageSchedule {
-    var saved = await SavedAnswers.load(source, files: files) ?? SavedAnswers(fetched: .distantPast, answers: [])
+    var saved = await SavedAnswers.load(source, now: now, files: files) ?? SavedAnswers(fetched: .distantPast, answers: [])
     if let notBefore = saved.notBefore, now < notBefore { throw FetchError.waiting(until: notBefore) }
     var answers: [SavedAnswers.Answer] = []
     for url in source.requests(queue: queue) {

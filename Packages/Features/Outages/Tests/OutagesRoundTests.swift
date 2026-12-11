@@ -240,6 +240,37 @@ struct OutagesRoundTests {
     await harness.store.send(.stop)
   }
 
+  /// A Retry-After's saved time reads back as a day from now at most, as no Retry-After asks for more: one saved while
+  /// the Mac's clock ran ahead, here 400 days ahead of it, holds POE back a day, not 400, round after round, and a
+  /// region that doesn't ask POE keeps that day alone.
+  @Test
+  func aSavedRetryAfterHoldsItsSourceBackADayAtMost() async throws {
+    let day: TimeInterval = 24 * 3600
+    let saved = SavedAnswers(fetched: .distantPast, answers: [], notBefore: recorded + 400 * day)
+    let ahead = try JSONEncoder().encode(saved)
+    let harness = Harness()
+    try harness.answerPOE()
+    harness.answer(svitlobot + "poltava/5.1.json", body: try fixture("svitlobot-poltava-1.1.json").replacingGroup())
+    harness.files.setValue([Source.poe.savedFile: ahead])
+    await harness.start()
+    #expect(harness.requests(to: poe).isEmpty)
+    #expect(harness.store.state.schedule?.source == .svitlobot(region: "poltava"))
+    harness.now.setValue(recorded + day - 60)
+    await harness.store.send(.refresh)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe).isEmpty)
+    harness.now.setValue(recorded + day)
+    await harness.store.send(.refresh)
+    await harness.store.receive(\.roundEnded)
+    #expect(harness.requests(to: poe + "dynamicgpv").count == 1)
+
+    harness.files.withValue { $0[Source.poe.savedFile] = ahead }
+    await harness.store.send(.regionChosen("kyiv")).finish()
+    let kept = try JSONDecoder().decode(SavedAnswers.self, from: try #require(harness.files.value[Source.poe.savedFile]))
+    #expect(kept.notBefore == recorded + 2 * day)
+    await harness.store.send(.stop)
+  }
+
   /// A Retry-After on a page the source can do without holds nothing back: POE's regimes ask for two hours, and the
   /// next round still shows POE's own table, its switching half-hours maybe, not Svitlobot's whole hours.
   @Test

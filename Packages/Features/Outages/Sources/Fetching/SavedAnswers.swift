@@ -29,6 +29,21 @@ struct SavedAnswers: Codable, Equatable, Sendable {
     return try? JSONDecoder().decode(SavedAnswers.self, from: data)
   }
 
+  /// The longest a Retry-After holds a source back, as `InternetResponse.retryAfter(now:)` reads one: a day.
+  static let longestRetryAfter: TimeInterval = 24 * 3600
+
+  /// Loads them with their wait a day from `now` at most, as no Retry-After asks for more, and saves a wait so cut: one
+  /// saved while the Mac's clock ran ahead, then went back, holds the source back a day, not till then, and the cut
+  /// doesn't move on with the clock.
+  static func load(_ source: Source, now: Date, files: FileClient) async -> SavedAnswers? {
+    guard var saved = await load(source, files: files) else { return nil }
+    if let notBefore = saved.notBefore, notBefore > now + longestRetryAfter {
+      saved.notBefore = now + longestRetryAfter
+      await saved.save(source, files: files)
+    }
+    return saved
+  }
+
   func save(_ source: Source, files: FileClient) async {
     do {
       try await files.write(JSONEncoder().encode(self), source.savedFile)
@@ -40,7 +55,7 @@ struct SavedAnswers: Codable, Equatable, Sendable {
   /// Removes a source's answers, which no round reads any more, but keeps a Retry-After's time till it passes: the
   /// source, asked again by a region or operator chosen again, waits it out still.
   static func remove(_ source: Source, now: Date, files: FileClient) async {
-    if let notBefore = await load(source, files: files)?.notBefore, now < notBefore {
+    if let notBefore = await load(source, now: now, files: files)?.notBefore, now < notBefore {
       await SavedAnswers(fetched: .distantPast, answers: [], notBefore: notBefore).save(source, files: files)
     } else {
       await files.remove(source.savedFile)
