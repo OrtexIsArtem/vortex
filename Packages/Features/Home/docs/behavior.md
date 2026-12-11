@@ -19,7 +19,7 @@
 
 ## The editor
 - The pencil, Home's right-click menu, the empty grid's button and a hold open the editor.
-- A hold is a press held 0.5 s, outside the editor, on a widget's own spot (its title, margins, empty space) or on the grid where no widget is (a free cell or a gap); it opens the editor as the pencil does, selecting nothing and starting no drag.
+- A hold is a press held 0.5 s, outside the editor, on a widget's own spot (its title, margins, empty space) or on the grid where no widget is (a free cell or a gap); it opens the editor with that widget selected, as a click in the editor selects it, or from the grid with nothing selected, and starts no drag.
 - Let go there before 0.5 s, the press is a click: on a widget that opts in (`opensTab`), as Air Alerts' and Power Outages' do, it opens the feature's tab; anywhere else it does nothing.
 - A press that moves 6 pt or more before 0.5 s does nothing, and a widget's own controls keep their presses: its buttons, and its views made in AppKit, as Clipboard's rows, Shelf's tiles and the Timer's drum.
 - The editor asks for the large window with the focus: the window grows right by the panel's 200 pt, to 880 on most notches, and the sidebar dims and waits.

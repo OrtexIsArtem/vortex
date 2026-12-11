@@ -133,7 +133,7 @@ private struct NotchRow: View {
             isEditing: store.isEditing, isSelected: store.selected == widget.id, cornerRadius: 14, inset: 8,
             widget: widget, select: { store.send(.widgetTapped(widget.id)) }, remove: { store.send(.removeTapped(widget.id)) }
           ))
-          .press(isEnabled: !store.isEditing, click: widget.open(showFeature)) { store.send(.editTapped) }
+          .press(isEnabled: !store.isEditing, click: widget.open(showFeature)) { store.send(.widgetHeld(widget.id)) }
       } else {
         Text("Home", bundle: .module)
           .font(.system(size: 13, weight: .semibold))
@@ -280,7 +280,7 @@ private struct GridArea: View {
                 }
               },
               open: widget.open(showFeature),
-              edit: { store.send(.editTapped) },
+              edit: { store.send(.widgetHeld(placement.widget)) },
               isSelected: store.selected == placement.widget,
               select: { store.send(.widgetTapped(placement.widget)) },
               remove: { store.send(.removeTapped(placement.widget)) }

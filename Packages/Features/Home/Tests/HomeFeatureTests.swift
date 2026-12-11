@@ -481,6 +481,35 @@ struct HomeFeatureTests {
     await outside.send(.gridTapped)
   }
 
+  /// A hold on a widget on Home opens the editor with that widget selected, as a click in the editor selects it: the
+  /// panel opens its feature's widgets, its card ringed. Once the editor is open, a hold does nothing more.
+  @Test
+  func aHoldOnAWidgetOpensTheEditorWithItSelected() async {
+    let saved = home
+    let store = makeStore(saved: saved)
+    await store.send(.widgetsChanged([timer, clipboard, shelf])) {
+      $0.widgets = [self.timer, self.clipboard, self.shelf]
+      $0.$featuresOnHome.withLock { $0 = ["timer", "clipboard", "shelf"] }
+    }
+    await store.send(.widgetHeld("shelf.files")) {
+      $0.isEditing = true
+      $0.draft = saved
+      $0.panel = .feature("shelf", selected: "shelf.files")
+    }
+    await store.send(.widgetHeld("clipboard.history"))
+    // The timer in the notch row too.
+    await store.send(.cancelTapped) {
+      $0.isEditing = false
+      $0.draft = nil
+      $0.panel = .features
+    }
+    await store.send(.widgetHeld("timer.timer")) {
+      $0.isEditing = true
+      $0.draft = saved
+      $0.panel = .feature("timer", selected: "timer.timer")
+    }
+  }
+
   /// The selection goes with its widget and its page: back to the list or another feature's widgets; removed with
   /// «Прибрати», the widget is no longer selected and its card stays on the page, with Add; once its feature stops, the
   /// panel goes back to its list.

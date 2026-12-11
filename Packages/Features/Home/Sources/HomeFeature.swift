@@ -205,8 +205,10 @@ struct HomeFeature: Sendable {
     case widgetsChanged([HomeWidgetInfo])
     /// The features' pages asking for their first widget on Home, whenever the requests change.
     case addRequestsChanged([FeatureID])
-    /// The pencil, or "Edit Home" in Home's menu.
+    /// The pencil, "Edit Home" in Home's menu, or a hold on the grid where no widget is.
     case editTapped
+    /// A hold on a widget on Home: the editor opens with it selected.
+    case widgetHeld(String)
     /// Done keeps the edits; so does "More widgets in Features", which is Done, then the catalog.
     case doneTapped
     /// Cancel, and leaving Home's tab: Home goes back to how it was when the editor opened.
@@ -290,12 +292,17 @@ struct HomeFeature: Sendable {
         state.draft = state.saved
         return .none
 
+      case let .widgetHeld(id):
+        // The pencil, then a click on the widget in the editor.
+        guard !state.isEditing else { return .none }
+        state.isEditing = true
+        state.draft = state.saved
+        select(id, &state)
+        return .none
+
       case let .widgetTapped(id):
-        guard state.isEditing, state.shownWidgets.contains(id),
-              let widget = state.widgets.first(where: { $0.id == id })
-        else { return .none }
-        state.panel = .feature(widget.feature, selected: id)
-        state.preview = nil
+        guard state.isEditing else { return .none }
+        select(id, &state)
         return .none
 
       case .gridTapped:
@@ -405,6 +412,13 @@ struct HomeFeature: Sendable {
         return .none
       }
     }
+  }
+
+  /// Selects widget `id` on Home: the panel opens its feature's widgets, its card ringed. One off Home selects nothing.
+  private func select(_ id: String, _ state: inout State) {
+    guard state.shownWidgets.contains(id), let widget = state.widgets.first(where: { $0.id == id }) else { return }
+    state.panel = .feature(widget.feature, selected: id)
+    state.preview = nil
   }
 
   /// Tells the shell which of the requested features found no room: a widget of theirs runs, yet none shows on the

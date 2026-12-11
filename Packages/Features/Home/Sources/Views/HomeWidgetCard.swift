@@ -2,8 +2,8 @@ import SwiftUI
 import VortexCore
 
 /// A widget on the grid: its card at its cells, the widget laid out inside at its size. Outside the editor a click on
-/// the card's own spots opens its feature's tab where the widget opts in, and a hold the editor; in the editor it can be
-/// dragged to other cells.
+/// the card's own spots opens its feature's tab where the widget opts in, and a hold the editor with the widget
+/// selected; in the editor it can be dragged to other cells.
 struct HomeWidgetCard: View {
   let widget: HomeWidget
   let placement: Placement
@@ -14,7 +14,7 @@ struct HomeWidgetCard: View {
   var onDrop: (CGSize) -> Void = { _ in }
   /// A click on the card's own spots, outside the editor: the widget's feature's tab, where it opts in.
   var open: (@MainActor () -> Void)?
-  /// A hold on the card's own spots, outside the editor: it opens.
+  /// A hold on the card's own spots, outside the editor: the editor opens with the widget selected.
   var edit: @MainActor () -> Void = {}
   /// In the editor: whether the widget is selected, its ring kept, and a click that selects it.
   var isSelected = false

@@ -71,6 +71,7 @@ struct HomeTargetsTests {
     case let .addTapped(id): "add \(id)"
     case let .featureTapped(id): "feature \(id)"
     case let .widgetTapped(id): "select \(id)"
+    case let .widgetHeld(id): "hold \(id)"
     case let .searchChanged(text): "search \(text)"
     default: "\(action)"
     }
@@ -613,17 +614,21 @@ struct HomeTargetsTests {
   /// Over the timer's row, left of the utilities button's slot.
   let rowSpot = CGPoint(x: 100, y: 26)
 
-  /// Held 0.5 s on a widget's own spot, in the notch row or on the grid, or on the grid where no widget is, a free cell
-  /// or a gap, a press opens the editor. Let go sooner it does nothing there, and nor does one that moves 6 pt first.
+  /// Held 0.5 s on a widget's own spot, in the notch row or on the grid, a press opens the editor with that widget
+  /// selected; on the grid where no widget is, a free cell or a gap, with nothing selected. Let go sooner it does nothing
+  /// there, and nor does one that moves 6 pt first.
   @Test
   func aHoldOnAWidgetOrAFreeCellOpensTheEditor() async throws {
     let panel = try await show(home, width: HomeView.gridWidth, dock: dock(isOpen: false))
     defer { panel.orderOut(nil) }
-    for point in [cardTitle, cardSpot, rowSpot, freeCell, gap] {
+    for (point, name) in [
+      (cardTitle, "hold clipboard.history"), (cardSpot, "hold clipboard.history"), (rowSpot, "hold timer.timer"),
+      (freeCell, "editTapped"), (gap, "editTapped"),
+    ] {
       let held = press(panel, at: point, holding: 0.6)
       let clicked = press(panel, at: point, holding: 0.1)
       let moved = press(panel, at: point, holding: 0.6, moving: 8)
-      #expect(held == "editTapped" && clicked == nil && moved == nil, "\(point): \(String(describing: held)), \(String(describing: clicked)), \(String(describing: moved))")
+      #expect(held == name && clicked == nil && moved == nil, "\(point): \(String(describing: held)), \(String(describing: clicked)), \(String(describing: moved))")
     }
     // An empty Home too, beside its Edit Home button.
     var empty = HomeFeature.State()
@@ -665,9 +670,9 @@ struct HomeTargetsTests {
       let held = press(panel, at: point, holding: 0.6)
       #expect(clicked == name && held == name, "\(name) at \(point): \(String(describing: clicked)), \(String(describing: held))")
     }
-    // Their widgets' own spots beside them open the editor.
-    #expect(press(panel, at: cardSpot, holding: 0.6) == "editTapped")
-    #expect(press(panel, at: CGPoint(x: 400, y: 30), holding: 0.6) == "editTapped")
+    // Their widgets' own spots beside them open the editor, the widget selected.
+    #expect(press(panel, at: cardSpot, holding: 0.6) == "hold clipboard.history")
+    #expect(press(panel, at: CGPoint(x: 400, y: 30), holding: 0.6) == "hold timer.timer")
   }
 
   /// Let go before 0.5 s, a press on a widget that opts in, as Air Alerts' map, asks the shell for its feature's tab;
@@ -692,7 +697,7 @@ struct HomeTargetsTests {
     #expect(click(panel, at: mapSpot) == "show airalerts")
     #expect(press(panel, at: mapSpot, holding: 0.3) == "show airalerts")
     #expect(press(panel, at: mapSpot, holding: 0.3, moving: 8) == nil)
-    #expect(press(panel, at: mapSpot, holding: 0.6) == "editTapped")
+    #expect(press(panel, at: mapSpot, holding: 0.6) == "hold airalerts.map")
     panel.makeKey()
     #expect(click(panel, at: cardSpot) == nil)
     #expect(press(panel, at: cardTitle, holding: 0.3) == nil)
