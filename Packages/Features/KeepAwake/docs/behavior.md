@@ -22,7 +22,7 @@
 - A lid closed already as the mode comes on, as with a display of its own, stays as it is.
 
 ## The password, once
-- The first time lid-closed mode turns on, the caption first says "To keep your Mac awake with the lid closed, macOS asks for an administrator password once.", and keeps saying it while macOS's prompt shows.
+- The first time lid-closed mode turns on, the caption first says "To keep your Mac awake with the lid closed, macOS asks for an administrator password once."; macOS's prompt comes 1.5 s later, and the line stays while it shows. A stop meanwhile keeps the prompt away.
 - macOS's own administrator prompt then installs the rule (data.md); SleepDisabled then goes on and off with `sudo -n`, and nothing asks again.
 - A cancelled prompt keeps Stay awake, and the caption says the password wasn't entered.
 - A prompt that fails, or `sudo -n` that fails, keeps Stay awake, and the caption says it couldn't be turned on.

@@ -15,6 +15,8 @@ struct KeepAwakeFeature: Sendable {
   static let actionID = "\(id).mode"
   /// How long the caption shows after a click.
   static let captionTime: Duration = .seconds(3)
+  /// How long the first-time line shows before macOS's prompt comes.
+  static let promptDelay: Duration = .milliseconds(1500)
   /// How long the countdown runs before the Mac sleeps.
   static let countdownSeconds = 10
   /// The battery levels at which the countdown comes, on battery while the Mac is kept awake: the first, then the next
@@ -143,6 +145,8 @@ struct KeepAwakeFeature: Sendable {
 
   private enum CancelID {
     case caption
+    /// The wait before the first prompt: a stop meanwhile keeps the prompt away.
+    case prompt
     case battery
     case lid
     case heat
@@ -168,7 +172,11 @@ struct KeepAwakeFeature: Sendable {
         // A switch under way ends here; one that still turns SleepDisabled on turns it off as it lands. An undo that
         // fails leaves Vortex's record for the next launch.
         state.isSwitching = false
-        return .merge(.cancel(id: CancelID.caption), standard(&state, undoSleepDisabled: state.mode == .lidClosed))
+        return .merge(
+          .cancel(id: CancelID.caption),
+          .cancel(id: CancelID.prompt),
+          standard(&state, undoSleepDisabled: state.mode == .lidClosed)
+        )
 
       case .buttonTapped:
         guard state.isRunning, !state.isSwitching, state.countdown == nil else { return .none }
@@ -183,13 +191,18 @@ struct KeepAwakeFeature: Sendable {
         case .awake:
           state.isSwitching = true
           guard system.hasSleepRule() else {
-            // The first time: the line says the password comes once, and stays while macOS's prompt shows.
+            // The first time: the line says the password comes once, then macOS's prompt comes, and the line stays
+            // while it shows.
             state.caption = .passwordOnce
             state.showsCaption = true
             let prompt = String(localized: "Vortex wants to keep your Mac awake with the lid closed.", bundle: .module)
             return .merge(
               .cancel(id: CancelID.caption),
-              .run { send in await send(.ruleInstalled(await system.setSleepRule(true, prompt))) }
+              .run { send in
+                try await clock.sleep(for: Self.promptDelay)
+                await send(.ruleInstalled(await system.setSleepRule(true, prompt)))
+              }
+              .cancellable(id: CancelID.prompt)
             )
           }
           return turnSleepDisabledOn()

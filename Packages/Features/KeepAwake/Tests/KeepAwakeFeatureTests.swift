@@ -224,9 +224,14 @@ struct KeepAwakeFeatureTests {
     promptTime.setValue(.seconds(20))
     let store = await startAwake()
     await store.send(.buttonTapped)
-    await expectCalls(["prompt: install rule"])
     #expect(store.state.isSwitching && store.state.mode == .awake)
     #expect(cup(store) == Self.cup(.ring, .passwordOnce, shows: true))
+    // The line comes first; macOS's prompt comes 1.5 s later.
+    await clock.advance(by: .milliseconds(1400))
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(calls.value.isEmpty)
+    await clock.advance(by: .milliseconds(100))
+    await expectCalls(["prompt: install rule"])
     // Clicks wait for the prompt, and the line stays while it shows.
     await store.send(.buttonTapped)
     await clock.advance(by: .seconds(19))
@@ -240,6 +245,18 @@ struct KeepAwakeFeatureTests {
     await stop(store)
   }
 
+  /// A stop while the line shows, before macOS's prompt comes, keeps the prompt away.
+  @Test
+  func aStopBeforeThePromptComesKeepsItAway() async {
+    let store = await startAwake()
+    await store.send(.buttonTapped)
+    await clock.advance(by: .seconds(1))
+    await stop(store)
+    await expectCalls(["assertion off"])
+    await clock.advance(by: .seconds(5))
+    #expect(calls.value.isEmpty)
+  }
+
   /// A cancelled prompt, or one that fails, keeps Stay awake, and the caption says why. One after the other: the cases
   /// would share the strip's entry if they ran at once.
   @Test
@@ -248,6 +265,7 @@ struct KeepAwakeFeatureTests {
       prompt.setValue(change)
       let store = await startAwake()
       await store.send(.buttonTapped)
+      await clock.advance(by: Feature.promptDelay)
       await store.receive(\.ruleInstalled)
       await expectCalls(["prompt: install rule"])
       #expect(store.state.mode == .awake && !store.state.isSwitching && !store.state.hasRule)
