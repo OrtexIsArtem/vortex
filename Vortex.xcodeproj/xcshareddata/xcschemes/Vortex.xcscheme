@@ -132,6 +132,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "FeatureKeepAwakeTests"
+               BuildableName = "FeatureKeepAwakeTests"
+               BlueprintName = "FeatureKeepAwakeTests"
+               ReferencedContainer = "container:Packages">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "FeatureKeyboardCleaningTests"
                BuildableName = "FeatureKeyboardCleaningTests"
                BlueprintName = "FeatureKeyboardCleaningTests"

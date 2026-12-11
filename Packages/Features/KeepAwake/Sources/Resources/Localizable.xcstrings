@@ -1,0 +1,259 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Administrator permission" : {
+      "comment" : "The settings row for the permission mode 3 needs",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дозвіл адміністратора"
+          }
+        }
+      }
+    },
+    "Battery below %lld%%" : {
+      "comment" : "The countdown's title: the battery is at or below 15, 10 or 5 percent",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заряд менше %lld%%"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "comment" : "The countdown's button: the Mac stays awake",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скасувати"
+          }
+        }
+      }
+    },
+    "Given once for “Stay awake, lid closed”, so macOS doesn't ask again." : {
+      "comment" : "The permission row while the permission is given",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надано один раз для «Не спати із закритою кришкою», тож macOS більше не питає."
+          }
+        }
+      }
+    },
+    "It couldn't be turned on, so your Mac still sleeps when the lid closes." : {
+      "comment" : "Under mode 2's name: mode 3 failed to turn on",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося ввімкнути, тож Mac і далі засинає, коли кришка закрита."
+          }
+        }
+      }
+    },
+    "Keep your Mac awake, even with the lid closed" : {
+      "comment" : "The utility's one line in the catalog",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не дає Mac заснути, навіть із закритою кришкою"
+          }
+        }
+      }
+    },
+    "macOS asks for it once, the first time you choose “Stay awake, lid closed”." : {
+      "comment" : "The permission row while it isn't given",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS попросить його один раз, коли ви вперше виберете «Не спати із закритою кришкою»."
+          }
+        }
+      }
+    },
+    "One button in your utilities switches three modes: “Standard”, as macOS decides; “Stay awake”, while the lid is open; and “Stay awake, lid closed”, for agents and long jobs, which needs an administrator password once. On low battery, or when it runs hot, your Mac sleeps after a 10-second countdown you can cancel." : {
+      "comment" : "The utility's page in the catalog",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Одна кнопка серед ваших утиліт перемикає три режими: «Стандартно», як вирішує macOS; «Не спати», поки кришка відкрита; і «Не спати із закритою кришкою» для агентів і довгих задач, що один раз потребує пароля адміністратора. Коли заряд низький або Mac перегрівається, він засне після 10-секундного відліку, який можна скасувати."
+          }
+        }
+      }
+    },
+    "Remove permission" : {
+      "comment" : "Removes the permission, with macOS's password prompt",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вилучити дозвіл"
+          }
+        }
+      }
+    },
+    "Standard" : {
+      "comment" : "Mode 1's name, in the caption beside the button",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стандартно"
+          }
+        }
+      }
+    },
+    "Stay awake" : {
+      "comment" : "Mode 2's name, in the caption beside the button",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не спати"
+          }
+        }
+      }
+    },
+    "Stay Awake" : {
+      "comment" : "The utility's name, and its button's label for VoiceOver",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не спати"
+          }
+        }
+      }
+    },
+    "Stay awake, lid closed" : {
+      "comment" : "Mode 3's name, in the caption beside the button",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не спати із закритою кришкою"
+          }
+        }
+      }
+    },
+    "Switch how your Mac sleeps" : {
+      "comment" : "What the utility's button does",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемкнути, як засинає Mac"
+          }
+        }
+      }
+    },
+    "The password wasn't entered, so your Mac still sleeps when the lid closes." : {
+      "comment" : "Under mode 2's name: the password prompt was cancelled",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пароль не введено, тож Mac і далі засинає, коли кришка закрита."
+          }
+        }
+      }
+    },
+    "To keep your Mac awake with the lid closed, macOS asks for an administrator password once." : {
+      "comment" : "Under mode 3's name, the first time, before macOS's password prompt",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щоб Mac не засинав із закритою кришкою, macOS один раз попросить пароль адміністратора."
+          }
+        }
+      }
+    },
+    "Vortex wants to keep your Mac awake with the lid closed." : {
+      "comment" : "macOS's administrator password prompt, as mode 3 turns on the first time",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortex хоче, щоб Mac не засинав із закритою кришкою."
+          }
+        }
+      }
+    },
+    "Vortex wants to remove its permission to keep your Mac awake with the lid closed." : {
+      "comment" : "macOS's administrator password prompt, for Remove permission",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortex хоче вилучити дозвіл, з яким Mac не засинає із закритою кришкою."
+          }
+        }
+      }
+    },
+    "Won't sleep while the lid is open." : {
+      "comment" : "What mode 2 does, under its name",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не засне, поки кришка відкрита."
+          }
+        }
+      }
+    },
+    "Won't sleep, even with the lid closed, until you turn it off." : {
+      "comment" : "What mode 3 does, under its name",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не засне навіть із закритою кришкою, доки не вимкнете."
+          }
+        }
+      }
+    },
+    "Your Mac is running hot" : {
+      "comment" : "The countdown's title in mode 3: the thermal state is critical",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac перегрівається"
+          }
+        }
+      }
+    },
+    "Your Mac sleeps as usual." : {
+      "comment" : "What mode 1 does, under its name",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac засинає, як зазвичай."
+          }
+        }
+      }
+    },
+    "Your Mac sleeps in %lld s" : {
+      "comment" : "The countdown: seconds before the Mac sleeps",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac засне через %lld с"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

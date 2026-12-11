@@ -52,6 +52,7 @@ For daily use, run `make install` instead of a debug session. A debug session en
 | FeatureTasks | Packages/Features/Tasks | tasks from the screen: screenshot, recognized text, source |
 | FeatureKeyboardCleaning | Packages/Features/KeyboardCleaning | a utility: every key locked while the keyboard is wiped, its lock screen over the window |
 | FeatureScreenText | Packages/Features/ScreenText | a utility: text off the screen, a frame on the frozen screen, its text or QR code copied |
+| FeatureKeepAwake | Packages/Features/KeepAwake | a utility: one button cycles how the Mac sleeps, as macOS decides, awake while the lid is open, or awake with the lid closed |
 | FeatureSecrets | Packages/Features/Secrets | keys Claude uses by name, through a local MCP server |
 | FeatureTemplate | Packages/Features/_Template | the template for a new feature |
 | FeatureUtilityTemplate | Packages/Features/_UtilityTemplate | the template for a new utility |

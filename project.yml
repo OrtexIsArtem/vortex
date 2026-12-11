@@ -85,6 +85,7 @@ targets:
         - package: VortexKit/FeatureAirAlertsTests
         - package: VortexKit/FeatureClipboardTests
         - package: VortexKit/FeatureHomeTests
+        - package: VortexKit/FeatureKeepAwakeTests
         - package: VortexKit/FeatureKeyboardCleaningTests
         - package: VortexKit/FeatureOutagesTests
         - package: VortexKit/FeatureScreenTextTests

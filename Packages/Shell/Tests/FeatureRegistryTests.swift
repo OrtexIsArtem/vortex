@@ -110,10 +110,10 @@ struct FeatureRegistryTests {
     }
   }
 
-  /// The utilities, which have no tab, come in the catalog's order: keyboard cleaning, then Screen Text.
+  /// The utilities, which have no tab, come in the catalog's order: keyboard cleaning, Screen Text, then Stay Awake.
   @Test
-  func theUtilitiesAreKeyboardCleaningAndScreenText() {
-    #expect(FeatureRegistry.all.filter { $0.kind == .utility }.map { $0.id } == ["keyboard", "screentext"])
+  func theUtilitiesAreKeyboardCleaningScreenTextAndStayAwake() {
+    #expect(FeatureRegistry.all.filter { $0.kind == .utility }.map { $0.id } == ["keyboard", "screentext", "keepawake"])
   }
 
   /// Erase Data can reach every shipped feature's settings file and folder, and nothing of another feature's: each

@@ -1,6 +1,7 @@
 import FeatureAirAlerts
 import FeatureClipboard
 import FeatureHome
+import FeatureKeepAwake
 import FeatureKeyboardCleaning
 import FeatureOutages
 import FeatureScreenText
@@ -27,6 +28,7 @@ public enum FeatureRegistry {
     OutagesModule.self,
     KeyboardCleaningModule.self,
     ScreenTextModule.self,
+    KeepAwakeModule.self,
   ]
 
   public static func module(for id: FeatureID) -> (any FeatureModule.Type)? {

@@ -1,0 +1,49 @@
+# Behavior
+
+## The cup
+- Its one button in Home's utilities strip, a cup, cycles three modes: Standard → Stay awake → Stay awake, lid closed → Standard.
+- The cup is brighter with each: gray in Standard, ringed with the cup in the text's color in Stay awake, filled with the cup cut out with the lid closed.
+- A click leaves the strip out and the window as it is.
+- While a switch to lid-closed mode is under way, or the countdown runs, clicks do nothing.
+- No shortcut, as the mode would change unseen; no notch indicator.
+
+## The caption
+- After each click a caption left of the strip, at the cup's height, names the mode and says what it does, for 3 s; a new click starts the 3 s again.
+- With the pointer over the cup it shows the same words; the cup has no tooltip.
+- Standard: "Your Mac sleeps as usual."
+- Stay awake: "Won't sleep while the lid is open."
+- Stay awake, lid closed: "Won't sleep, even with the lid closed, until you turn it off."
+
+## The modes
+- Standard: macOS decides, as without Vortex.
+- Stay awake: a power assertion (PreventUserIdleSystemSleep) keeps the Mac from sleeping when idle; the display still sleeps, and closing the lid still sleeps the Mac. No password.
+- Stay awake, lid closed: SleepDisabled (`pmset -a disablesleep 1`) and the assertion: neither the lid nor idleness sleeps the Mac until the mode goes.
+- In lid-closed mode, closing the lid darkens the built-in display (`pmset displaysleepnow`), unless another display is on.
+- A lid closed already as the mode comes on, as with a display of its own, stays as it is.
+
+## The password, once
+- The first time lid-closed mode turns on, the caption first says "To keep your Mac awake with the lid closed, macOS asks for an administrator password once.", and keeps saying it while macOS's prompt shows.
+- macOS's own administrator prompt then installs the rule (data.md); SleepDisabled then goes on and off with `sudo -n`, and nothing asks again.
+- A cancelled prompt keeps Stay awake, and the caption says the password wasn't entered.
+- A prompt that fails, or `sudo -n` that fails, keeps Stay awake, and the caption says it couldn't be turned on.
+- While the prompt shows, a click there puts neither the strip nor the window away.
+
+## Low battery
+- On battery at 15% or less, in Stay awake or with the lid closed, the countdown covers the window; the shell opens the window for it.
+- It says "Battery below 15%" and "Your Mac sleeps in 10 s", counting down each second, with «Cancel».
+- No Cancel within 10 s: the mode goes back to Standard, SleepDisabled and the assertion go, then the Mac sleeps (`pmset sleepnow`).
+- Cancel: the mode stays, the window closes, and the countdown comes again at 10% ("Battery below 10%") and at 5%, then no more.
+- Plugged in, the alarms start over at 15%, and a battery's countdown under way ends.
+- The battery is read from IOKit's power-source notifications, never polled.
+
+## Heat
+- With the lid closed mode on, as the thermal state turns critical, the same countdown comes, titled "Your Mac is running hot".
+- After Cancel it comes again only once the Mac cools and turns critical again.
+- In Stay awake heat brings no countdown.
+
+## Always back to Standard
+- At launch the mode is Standard, and SleepDisabled goes off if the rule is in place, as a crash or a forced quit may have left it on.
+- When the utility stops (turned off, removed, paused) the same happens, the assertion goes, and a countdown ends without sleep.
+- At quit, while Vortex has SleepDisabled on, it goes off in the quit's own turn (Platform's `SleepDisabledAtQuit`); the assertion ends with the process.
+- A switch that lands after the utility stopped turns SleepDisabled off again.
+- The mode is never saved.

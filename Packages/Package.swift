@@ -6,7 +6,8 @@ import PackageDescription
 // Features/Registry. Removing one: delete its folder and those lines, and its widgets in Features/Registry's
 // HomeLayouts.swift — everything else must still build.
 let features: [String] = [
-  "AirAlerts", "Clipboard", "Home", "KeyboardCleaning", "Outages", "ScreenText", "Secrets", "Shelf", "Tasks", "Timer",
+  "AirAlerts", "Clipboard", "Home", "KeepAwake", "KeyboardCleaning", "Outages", "ScreenText", "Secrets", "Shelf", "Tasks",
+  "Timer",
 ]
 
 let composableArchitecture: Target.Dependency = .product(

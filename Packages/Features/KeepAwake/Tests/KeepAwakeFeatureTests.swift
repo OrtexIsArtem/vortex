@@ -1,0 +1,457 @@
+import ComposableArchitecture
+import Foundation
+import Testing
+import VortexCore
+import VortexPlatform
+
+@testable import FeatureKeepAwake
+
+/// A client's stream the test feeds: each call makes a new one, which also gets what was sent while none listened.
+final class Feed<Value: Sendable>: Sendable {
+  private let state = LockIsolated<(continuation: AsyncStream<Value>.Continuation?, pending: [Value])>((nil, []))
+
+  func stream() -> AsyncStream<Value> {
+    let (stream, continuation) = AsyncStream.makeStream(of: Value.self)
+    state.withValue { state in
+      for value in state.pending {
+        continuation.yield(value)
+      }
+      state = (continuation, [])
+    }
+    return stream
+  }
+
+  func send(_ value: Value) {
+    state.withValue { state in
+      guard let continuation = state.continuation, case .enqueued = continuation.yield(value) else {
+        state.pending.append(value)
+        return
+      }
+    }
+  }
+}
+
+/// The modes, the caption, the rule and the countdown, with substituted clients: nothing here runs `pmset`, `sudo` or
+/// the administrator's prompt, and a call nobody expects fails the test.
+@MainActor
+struct KeepAwakeFeatureTests {
+  typealias Feature = KeepAwakeFeature
+
+  /// What the clients were asked, in order, since the last look.
+  let calls = LockIsolated<[String]>([])
+  let clock = TestClock()
+  /// The rule is in place.
+  let hasRule = LockIsolated(false)
+  /// How macOS's prompt ends.
+  let prompt = LockIsolated(AdminChange.done)
+  /// How long the prompt shows, on the test clock; nil: it answers at once.
+  let promptTime = LockIsolated<Duration?>(nil)
+  /// Whether `sudo -n` works, with the rule in place.
+  let sudoWorks = LockIsolated(true)
+  let battery = Feed<Battery>()
+  let lid = Feed<Bool>()
+  let heat = Feed<Bool>()
+
+  func makeStore() -> TestStoreOf<Feature> {
+    let store = TestStore(initialState: Feature.State()) {
+      Feature()
+    } withDependencies: { [calls, clock, hasRule, prompt, promptTime, sudoWorks, battery, lid, heat] in
+      $0.continuousClock = clock
+      $0.powerClient.preventIdleSleep = { isOn in calls.withValue { $0.append("assertion \(isOn ? "on" : "off")") } }
+      $0.powerClient.battery = { battery.stream() }
+      $0.powerClient.lidClosed = { lid.stream() }
+      $0.powerClient.isOverheating = { heat.stream() }
+      $0.systemClient.hasSleepRule = { hasRule.value }
+      $0.systemClient.setSleepRule = { isInstalled, text in
+        #expect(!text.isEmpty)
+        calls.withValue { $0.append(isInstalled ? "prompt: install rule" : "prompt: remove rule") }
+        if let time = promptTime.value { try? await clock.sleep(for: time) }
+        if prompt.value == .done { hasRule.setValue(isInstalled) }
+        return prompt.value
+      }
+      $0.systemClient.setSleepDisabled = { isDisabled in
+        calls.withValue { $0.append("sudo -n disablesleep \(isDisabled ? 1 : 0)") }
+        return hasRule.value && sudoWorks.value
+      }
+      $0.systemClient.sleepNow = { calls.withValue { $0.append("sleep now") } }
+      $0.systemClient.darkenBuiltInDisplay = { calls.withValue { $0.append("darken display") } }
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+    return store
+  }
+
+  /// The cup as Home's strip shows it.
+  func cup(_ store: TestStoreOf<Feature>) -> UtilityButtonState? {
+    store.state.buttons[Feature.actionID]
+  }
+
+  /// The cup lit as `look` says, with `caption`'s words, shown or not.
+  static func cup(_ look: UtilityButtonState.Look, _ caption: Feature.Caption, shows: Bool) -> UtilityButtonState {
+    UtilityButtonState(look: look, title: caption.title, line: caption.line, showsCaption: shows)
+  }
+
+  /// The calls the effects made since the last look, once there are as many as `expected`, a second at most.
+  func expectCalls(_ expected: [String], sourceLocation: SourceLocation = #_sourceLocation) async {
+    for _ in 0..<200 where calls.value.count < expected.count {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(calls.value == expected, sourceLocation: sourceLocation)
+    calls.setValue([])
+  }
+
+  /// Started and clicked to Stay awake, the calls looked at.
+  func startAwake() async -> TestStoreOf<Feature> {
+    let store = makeStore()
+    await store.send(.started)
+    await store.finish()
+    await store.send(.buttonTapped)
+    await expectCalls((hasRule.value ? ["sudo -n disablesleep 0"] : []) + ["assertion on"])
+    return store
+  }
+
+  /// Then to lid-closed mode, the rule in place.
+  func startLidClosed() async -> TestStoreOf<Feature> {
+    hasRule.setValue(true)
+    let store = await startAwake()
+    await store.send(.buttonTapped)
+    await store.receive(\.sleepDisabled)
+    await expectCalls(["sudo -n disablesleep 1"])
+    #expect(store.state.mode == .lidClosed)
+    return store
+  }
+
+  /// Stops it, and waits for what it set off.
+  func stop(_ store: TestStoreOf<Feature>) async {
+    await store.send(.stopped)
+    await store.finish()
+  }
+
+  // MARK: - The cycle
+
+  /// One click goes to the next mode, 1 → 2 → 3 → 1, and the cup is brighter with each: gray, a ring, filled.
+  @Test
+  func theCupCyclesThreeModesEachBrighter() async {
+    hasRule.setValue(true)
+    let store = makeStore()
+    await store.send(.started)
+    #expect(cup(store)?.look == .plain && store.state.mode == .standard)
+    await store.send(.buttonTapped)
+    #expect(cup(store)?.look == .ring && store.state.mode == .awake)
+    await store.send(.buttonTapped)
+    await store.receive(\.sleepDisabled)
+    #expect(cup(store)?.look == .filled && store.state.mode == .lidClosed)
+    await store.send(.buttonTapped)
+    #expect(cup(store)?.look == .plain && store.state.mode == .standard)
+    await stop(store)
+    #expect(cup(store) == nil)
+  }
+
+  /// After each click the caption beside the cup names the mode and says what it does, for 3 s; a new click starts the 3 s
+  /// again. Then it shows only under the pointer, the same words.
+  @Test
+  func aCaptionNamesTheModeForAMomentAfterEachClick() async {
+    hasRule.setValue(true)
+    let store = makeStore()
+    await store.send(.started)
+    #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: false))
+    await store.send(.buttonTapped)
+    #expect(cup(store) == Self.cup(.ring, .mode(.awake), shows: true))
+    await clock.advance(by: .seconds(2))
+    await store.send(.buttonTapped)
+    await store.receive(\.sleepDisabled)
+    #expect(cup(store) == Self.cup(.filled, .mode(.lidClosed), shows: true))
+    await clock.advance(by: .seconds(2))
+    #expect(cup(store)?.showsCaption == true)
+    await clock.advance(by: .seconds(1))
+    await store.receive(\.captionEnded)
+    #expect(cup(store) == Self.cup(.filled, .mode(.lidClosed), shows: false))
+    await store.send(.buttonTapped)
+    #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: true))
+    await stop(store)
+  }
+
+  /// The captions say the owner's words: each mode's name and line, the line before the first password, and why lid-closed
+  /// mode didn't turn on. Their English keys, as tests never read translations.
+  @Test
+  func theCaptionsSayEachModesNameAndLine() {
+    let words = [Feature.Caption.mode(.standard), .mode(.awake), .mode(.lidClosed), .passwordOnce, .cancelled, .failed]
+      .map { [$0.title.key, $0.line.key] }
+    #expect(
+      words == [
+        ["Standard", "Your Mac sleeps as usual."],
+        ["Stay awake", "Won't sleep while the lid is open."],
+        ["Stay awake, lid closed", "Won't sleep, even with the lid closed, until you turn it off."],
+        ["Stay awake, lid closed", "To keep your Mac awake with the lid closed, macOS asks for an administrator password once."],
+        ["Stay awake", "The password wasn't entered, so your Mac still sleeps when the lid closes."],
+        ["Stay awake", "It couldn't be turned on, so your Mac still sleeps when the lid closes."],
+      ]
+    )
+  }
+
+  /// Stay awake holds the power assertion and nothing more: no password, no SleepDisabled. When the utility stops, it
+  /// lets the assertion go.
+  @Test
+  func stayAwakeHoldsOnlyTheAssertion() async {
+    let store = await startAwake()
+    #expect(store.state.mode == .awake && !store.state.isSwitching)
+    await clock.advance(by: .seconds(60))
+    #expect(calls.value.isEmpty)
+    await stop(store)
+    await expectCalls(["assertion off"])
+  }
+
+  // MARK: - Lid-closed mode and its rule
+
+  /// The first time lid-closed mode turns on, the caption first says macOS asks for the password once, and keeps saying
+  /// it while the prompt shows; the prompt installs the rule, then SleepDisabled comes on through it.
+  @Test
+  func theFirstTimeTheCaptionSaysThePasswordComesOnceThenThePromptInstallsTheRule() async {
+    promptTime.setValue(.seconds(20))
+    let store = await startAwake()
+    await store.send(.buttonTapped)
+    await expectCalls(["prompt: install rule"])
+    #expect(store.state.isSwitching && store.state.mode == .awake)
+    #expect(cup(store) == Self.cup(.ring, .passwordOnce, shows: true))
+    // Clicks wait for the prompt, and the line stays while it shows.
+    await store.send(.buttonTapped)
+    await clock.advance(by: .seconds(19))
+    #expect(cup(store) == Self.cup(.ring, .passwordOnce, shows: true))
+    await clock.advance(by: .seconds(1))
+    await store.receive(\.ruleInstalled)
+    await store.receive(\.sleepDisabled)
+    await expectCalls(["sudo -n disablesleep 1"])
+    #expect(store.state.mode == .lidClosed && store.state.hasRule && !store.state.isSwitching)
+    #expect(cup(store) == Self.cup(.filled, .mode(.lidClosed), shows: true))
+    await stop(store)
+  }
+
+  /// A cancelled prompt, or one that fails, keeps Stay awake, and the caption says why. One after the other: the cases
+  /// would share the strip's entry if they ran at once.
+  @Test
+  func aPromptThatDoesntInstallTheRuleKeepsStayAwakeAndSaysWhy() async {
+    for change in [AdminChange.cancelled, .failed] {
+      prompt.setValue(change)
+      let store = await startAwake()
+      await store.send(.buttonTapped)
+      await store.receive(\.ruleInstalled)
+      await expectCalls(["prompt: install rule"])
+      #expect(store.state.mode == .awake && !store.state.isSwitching && !store.state.hasRule)
+      #expect(cup(store) == Self.cup(.ring, change == .cancelled ? .cancelled : .failed, shows: true))
+      await clock.advance(by: .seconds(3))
+      await store.receive(\.captionEnded)
+      #expect(cup(store) == Self.cup(.ring, .mode(.awake), shows: false))
+      await stop(store)
+      await expectCalls(["assertion off"])
+    }
+  }
+
+  /// Once the rule is in place, lid-closed mode never asks again: `sudo -n` turns SleepDisabled on and off. When it
+  /// fails anyway, Stay awake stays and the caption says why.
+  @Test
+  func withTheRuleInPlaceSudoRunsWithoutAsking() async {
+    let store = await startLidClosed()
+    await store.send(.buttonTapped)
+    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    await store.send(.buttonTapped)
+    await expectCalls(["assertion on"])
+    await store.send(.buttonTapped)
+    await store.receive(\.sleepDisabled)
+    await expectCalls(["sudo -n disablesleep 1"])
+    #expect(store.state.mode == .lidClosed)
+
+    await store.send(.buttonTapped)
+    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    await store.send(.buttonTapped)
+    await expectCalls(["assertion on"])
+    sudoWorks.setValue(false)
+    await store.send(.buttonTapped)
+    await store.receive(\.sleepDisabled)
+    await expectCalls(["sudo -n disablesleep 1"])
+    #expect(store.state.mode == .awake)
+    #expect(cup(store) == Self.cup(.ring, .failed, shows: true))
+    await stop(store)
+  }
+
+  /// Closing the lid in lid-closed mode darkens the built-in display; a lid closed already as the mode came on stays as
+  /// it is.
+  @Test
+  func closingTheLidInLidClosedModeDarkensTheDisplay() async {
+    lid.send(true)
+    let store = await startLidClosed()
+    await store.receive(\.lidChanged)
+    lid.send(false)
+    await store.receive(\.lidChanged)
+    lid.send(true)
+    await store.receive(\.lidChanged)
+    await expectCalls(["darken display"])
+    await stop(store)
+  }
+
+  /// «Remove permission» on its settings page removes the rule with the same prompt; lid-closed mode, which can't hold
+  /// without it, becomes Stay awake. Cancelled, nothing changes.
+  @Test
+  func removingThePermissionTakesTheRuleAwayAndLidClosedModeBecomesStayAwake() async {
+    let store = await startLidClosed()
+    await store.send(.settingsShown)
+    #expect(store.state.hasRule)
+    prompt.setValue(.cancelled)
+    await store.send(.removeRuleTapped)
+    await store.receive(\.ruleRemoved)
+    #expect(store.state.hasRule && store.state.mode == .lidClosed)
+    prompt.setValue(.done)
+    await store.send(.removeRuleTapped)
+    await store.receive(\.ruleRemoved)
+    await expectCalls(["prompt: remove rule", "prompt: remove rule"])
+    #expect(!store.state.hasRule && store.state.mode == .awake && cup(store)?.look == .ring)
+    await stop(store)
+    await expectCalls(["assertion off"])
+  }
+
+  // MARK: - Low battery and heat
+
+  /// On battery at 15% or less, in Stay awake, the countdown covers the window; with no Cancel within 10 s the mode goes
+  /// back to Standard, which lets the assertion go, and then the Mac sleeps.
+  @Test
+  func atFifteenPercentTheCountdownEndsInSleep() async {
+    let store = await startAwake()
+    battery.send(Battery(level: 16, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown == nil && store.state.cover == nil)
+    battery.send(Battery(level: 15, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown == Feature.Countdown(reason: .battery(15), secondsLeft: 10))
+    #expect(store.state.cover == WindowCover(feature: "keepawake"))
+    for second in 1...9 {
+      await clock.advance(by: .seconds(1))
+      await store.receive(\.tick)
+      #expect(store.state.countdown?.secondsLeft == 10 - second)
+    }
+    #expect(calls.value.isEmpty)
+    await clock.advance(by: .seconds(1))
+    await store.receive(\.tick)
+    #expect(store.state.mode == .standard && store.state.countdown == nil && store.state.cover == nil)
+    // The cup shows Standard, and so do its words under the pointer.
+    #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: false))
+    await expectCalls(["assertion off", "sleep now"])
+    await stop(store)
+  }
+
+  /// In lid-closed mode the countdown's end turns SleepDisabled off before the Mac sleeps, as it couldn't sleep before.
+  @Test
+  func inLidClosedModeTheCountdownTurnsSleepDisabledOffBeforeTheMacSleeps() async {
+    let store = await startLidClosed()
+    battery.send(Battery(level: 9, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .battery(10))
+    for _ in 1...10 {
+      await clock.advance(by: .seconds(1))
+      await store.receive(\.tick)
+    }
+    await expectCalls(["sudo -n disablesleep 0", "assertion off", "sleep now"])
+    await stop(store)
+  }
+
+  /// Cancel keeps the mode, and the countdown comes again at 10% and at 5%, then no more; plugged in, it starts over at
+  /// 15%, and a battery's countdown under way ends.
+  @Test
+  func cancelKeepsTheModeAndTheCountdownComesAgainAtTenAndFive() async {
+    let store = await startAwake()
+    for (levels, alarm) in [([15], 15), ([12, 10], 10), ([7, 5], 5)] {
+      for level in levels {
+        battery.send(Battery(level: level, isOnBattery: true))
+        await store.receive(\.batteryChanged)
+      }
+      #expect(store.state.countdown == Feature.Countdown(reason: .battery(alarm), secondsLeft: 10))
+      await store.send(.cancelTapped)
+      #expect(store.state.countdown == nil && store.state.cover == nil && store.state.mode == .awake)
+    }
+    battery.send(Battery(level: 3, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown == nil && store.state.batteryAlarm == nil)
+
+    battery.send(Battery(level: 3, isOnBattery: false))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.batteryAlarm == 15)
+    battery.send(Battery(level: 14, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .battery(15))
+    battery.send(Battery(level: 14, isOnBattery: false))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown == nil && store.state.cover == nil && store.state.mode == .awake)
+    await clock.advance(by: .seconds(30))
+    #expect(calls.value.isEmpty)
+    await stop(store)
+  }
+
+  /// The Mac running hot brings the countdown in lid-closed mode only, as its thermal state turns critical: in Stay
+  /// awake nothing happens.
+  @Test
+  func heatBringsTheCountdownInLidClosedModeOnly() async {
+    let store = await startAwake()
+    await store.send(.heatChanged(isHot: true))
+    #expect(store.state.countdown == nil)
+    hasRule.setValue(true)
+    heat.send(false)
+    await store.send(.buttonTapped)
+    await store.receive(\.sleepDisabled)
+    await store.receive(\.heatChanged)
+    #expect(store.state.countdown == nil)
+    heat.send(true)
+    await store.receive(\.heatChanged)
+    #expect(store.state.countdown == Feature.Countdown(reason: .heat, secondsLeft: 10))
+    #expect(store.state.cover == WindowCover(feature: "keepawake"))
+    // Cancelled, it doesn't come back while the Mac stays hot.
+    await store.send(.cancelTapped)
+    heat.send(true)
+    await store.receive(\.heatChanged)
+    #expect(store.state.countdown == nil && store.state.mode == .lidClosed)
+    await stop(store)
+  }
+
+  // MARK: - Always back to Standard
+
+  /// At launch the mode is Standard and SleepDisabled goes off if the rule is in place, as a crash may have left it on;
+  /// without the rule nothing runs.
+  @Test
+  func theLaunchStartsInStandardWithSleepDisabledOff() async {
+    let store = makeStore()
+    await store.send(.started)
+    await store.finish()
+    #expect(calls.value.isEmpty && store.state.mode == .standard)
+    hasRule.setValue(true)
+    let next = makeStore()
+    await next.send(.started)
+    await next.finish()
+    await expectCalls(["sudo -n disablesleep 0"])
+    #expect(next.state.mode == .standard && cup(next)?.look == .plain)
+  }
+
+  /// When the utility stops, turned off or removed, the mode goes back to Standard: SleepDisabled off, the assertion
+  /// gone, a countdown ended without sleep, the cup taken out of the strip.
+  @Test
+  func stoppingGoesBackToStandard() async {
+    let store = await startLidClosed()
+    battery.send(Battery(level: 5, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.cover != nil)
+    await stop(store)
+    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    #expect(store.state.mode == .standard && store.state.cover == nil && cup(store) == nil)
+    await clock.advance(by: .seconds(30))
+    #expect(calls.value.isEmpty)
+  }
+
+  /// A switch that lands after the utility stopped turns SleepDisabled off again, and changes nothing else.
+  @Test
+  func aSwitchThatLandsAfterTheStopIsUndone() async {
+    hasRule.setValue(true)
+    let store = await startAwake()
+    await store.send(.stopped)
+    await store.finish()
+    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    await store.send(.sleepDisabled(true))
+    await store.finish()
+    await expectCalls(["sudo -n disablesleep 0"])
+    #expect(store.state.mode == .standard && cup(store) == nil)
+  }
+}
