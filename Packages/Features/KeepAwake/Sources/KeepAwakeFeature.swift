@@ -143,8 +143,9 @@ struct KeepAwakeFeature: Sendable {
       case .started:
         guard !state.isRunning else { return .none }
         state.isRunning = true
-        // A Vortex that crashed or was forced to quit in lid-closed mode left SleepDisabled on.
-        return undoSleepDisabled(if: system.hasSleepRule())
+        // What a crash or a force quit left on, as Vortex turned it on; the shell's launch tried already, before any
+        // feature started. One set outside Vortex stays.
+        return .run { _ in _ = await system.undoSleepDisabledLeftOn() }
 
       case .stopped:
         guard state.isRunning else { return .none }
@@ -152,8 +153,7 @@ struct KeepAwakeFeature: Sendable {
         state.showsCaption = false
         // A switch under way ends here; one that still turns SleepDisabled on turns it off as it lands.
         state.isSwitching = false
-        let undo = state.mode == .lidClosed || system.hasSleepRule()
-        return .merge(.cancel(id: CancelID.caption), standard(&state, undoSleepDisabled: undo))
+        return .merge(.cancel(id: CancelID.caption), standard(&state, undoSleepDisabled: state.mode == .lidClosed))
 
       case .buttonTapped:
         guard state.isRunning, !state.isSwitching, state.countdown == nil else { return .none }

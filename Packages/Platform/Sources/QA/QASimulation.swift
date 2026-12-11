@@ -51,6 +51,8 @@
     var overheating = false
     /// The rule that lets Vortex turn SleepDisabled on and off without a password is in place.
     var sleepRule = false
+    /// SleepDisabled is on as Vortex turned it on: its record, which the next launch reads.
+    var sleepDisabled = false
     /// How the administrator's prompt is answered: allow, cancel or fail.
     var adminPrompt = "allow"
 
@@ -126,6 +128,7 @@
       lidClosed = value(.lidClosed, defaults.lidClosed)
       overheating = value(.overheating, defaults.overheating)
       sleepRule = value(.sleepRule, defaults.sleepRule)
+      sleepDisabled = value(.sleepDisabled, defaults.sleepDisabled)
       adminPrompt = value(.adminPrompt, defaults.adminPrompt)
     }
 
@@ -173,6 +176,7 @@
         case "lidClosed": copy.lidClosed = try flag()
         case "overheating": copy.overheating = try flag()
         case "sleepRule": copy.sleepRule = try flag()
+        case "sleepDisabled": copy.sleepDisabled = try flag()
         case "adminPrompt":
           guard ["allow", "cancel", "fail"].contains(value) else {
             throw QAError("adminPrompt takes allow, cancel or fail, not \"\(value)\"")
@@ -182,7 +186,7 @@
           throw QAError(
             "sim set knows keyboardLockRefuses, keyboardLayout, launchAtLogin, frontApp, frontTitle, frontURL, "
               + "chooseFolder, chooseApp, recognizedText, qrCode, readDelay, batteryLevel, onBattery, lidClosed, "
-              + "overheating, sleepRule and adminPrompt, not \(key)"
+              + "overheating, sleepRule, sleepDisabled and adminPrompt, not \(key)"
           )
         }
       }

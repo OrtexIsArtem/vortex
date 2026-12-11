@@ -208,22 +208,52 @@ struct SleepRuleTests {
   }
 }
 
-/// Once on, SleepDisabled outlives Vortex unless turned off: Vortex's quit turns it off, at once, in its own turn.
-struct SleepDisabledAtQuitTests {
+/// SleepDisabled as Vortex turned it on: a record on disk while it is on, which the next launch reads, and the quit's
+/// undo, which leaves the record when it fails.
+struct OwnSleepDisabledTests {
+  /// A record of its own in a temporary folder, as DataFolder's.
+  func record() -> URL {
+    FileManager.default.temporaryDirectory.appending(path: "vortex-sleep-\(UUID().uuidString)/sleep-disabled")
+  }
+
   @Test
-  func theQuitTurnsItOffOnlyWhileVortexHasItOn() {
+  func aRecordSaysVortexHasItOnUntilVortexTurnsItOff() {
+    let url = record()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let own = OwnSleepDisabled(record: url, center: NotificationCenter()) { true }
+    #expect(!own.isOn)
+    own.set(true)
+    #expect(own.isOn)
+    // The next launch, another process, reads the same record.
+    #expect(OwnSleepDisabled(record: url, center: NotificationCenter()) { true }.isOn)
+    own.set(false)
+    #expect(!own.isOn && !FileManager.default.fileExists(atPath: url.path))
+  }
+
+  /// The quit turns it off only while Vortex has it on; a quit whose undo fails leaves the record for the next launch.
+  @Test
+  func theQuitTurnsItOffAndLeavesTheRecordWhenItFails() {
+    let url = record()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
     let center = NotificationCenter()
     let turnedOff = LockIsolated(0)
-    let quit = SleepDisabledAtQuit(center: center) { turnedOff.withValue { $0 += 1 } }
+    let works = LockIsolated(true)
+    let own = OwnSleepDisabled(record: url, center: center) {
+      turnedOff.withValue { $0 += 1 }
+      return works.value
+    }
     center.post(name: NSApplication.willTerminateNotification, object: nil)
     #expect(turnedOff.value == 0)
-    quit.watch(true)
-    quit.watch(true)
+    own.set(true)
+    own.set(true)
+    center.post(name: NSApplication.willTerminateNotification, object: nil)
+    #expect(turnedOff.value == 1 && !own.isOn)
     center.post(name: NSApplication.willTerminateNotification, object: nil)
     #expect(turnedOff.value == 1)
-    quit.watch(false)
+    works.setValue(false)
+    own.set(true)
     center.post(name: NSApplication.willTerminateNotification, object: nil)
-    #expect(turnedOff.value == 1)
+    #expect(turnedOff.value == 2 && own.isOn)
   }
 }
 
@@ -237,6 +267,7 @@ struct SleepDisabledAtQuitTests {
       defer {
         QASimulation.update {
           $0.sleepRule = QASimulation().sleepRule
+          $0.sleepDisabled = QASimulation().sleepDisabled
           $0.adminPrompt = QASimulation().adminPrompt
         }
       }
@@ -252,6 +283,13 @@ struct SleepDisabledAtQuitTests {
       try QASimulation.update { try $0.set(["adminPrompt": "fail"]) }
       #expect(await system.setSleepRule(false, "prompt") == .failed)
       #expect(system.hasSleepRule())
+      // What Vortex left on goes off at launch with the rule, and nothing else is touched.
+      #expect(QASimulation.current.value.sleepDisabled)
+      #expect(await !system.undoSleepDisabledLeftOn())
+      #expect(!QASimulation.current.value.sleepDisabled)
+      #expect(await !system.undoSleepDisabledLeftOn())
+      try QASimulation.update { try $0.set(["sleepDisabled": "true", "sleepRule": "false"]) }
+      #expect(await system.undoSleepDisabledLeftOn())
     }
   }
 

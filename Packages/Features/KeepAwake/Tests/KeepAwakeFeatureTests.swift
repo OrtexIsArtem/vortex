@@ -48,6 +48,8 @@ struct KeepAwakeFeatureTests {
   let promptTime = LockIsolated<Duration?>(nil)
   /// Whether `sudo -n` works, with the rule in place.
   let sudoWorks = LockIsolated(true)
+  /// SleepDisabled is on as Vortex turned it on: its record, which a crash leaves.
+  let leftOn = LockIsolated(false)
   let battery = Feed<Battery>()
   let lid = Feed<Bool>()
   let heat = Feed<Bool>()
@@ -55,7 +57,7 @@ struct KeepAwakeFeatureTests {
   func makeStore() -> TestStoreOf<Feature> {
     let store = TestStore(initialState: Feature.State()) {
       Feature()
-    } withDependencies: { [calls, clock, hasRule, prompt, promptTime, sudoWorks, battery, lid, heat] in
+    } withDependencies: { [calls, clock, hasRule, prompt, promptTime, sudoWorks, leftOn, battery, lid, heat] in
       $0.continuousClock = clock
       $0.powerClient.preventIdleSleep = { isOn in calls.withValue { $0.append("assertion \(isOn ? "on" : "off")") } }
       $0.powerClient.battery = { battery.stream() }
@@ -71,7 +73,16 @@ struct KeepAwakeFeatureTests {
       }
       $0.systemClient.setSleepDisabled = { isDisabled in
         calls.withValue { $0.append("sudo -n disablesleep \(isDisabled ? 1 : 0)") }
-        return hasRule.value && sudoWorks.value
+        let isDone = hasRule.value && sudoWorks.value
+        if isDone { leftOn.setValue(isDisabled) }
+        return isDone
+      }
+      $0.systemClient.undoSleepDisabledLeftOn = {
+        guard leftOn.value else { return false }
+        calls.withValue { $0.append("sudo -n disablesleep 0, left on") }
+        let isDone = hasRule.value && sudoWorks.value
+        if isDone { leftOn.setValue(false) }
+        return !isDone
       }
       $0.systemClient.sleepNow = { calls.withValue { $0.append("sleep now") } }
       $0.systemClient.darkenBuiltInDisplay = { calls.withValue { $0.append("darken display") } }
@@ -105,7 +116,7 @@ struct KeepAwakeFeatureTests {
     await store.send(.started)
     await store.finish()
     await store.send(.buttonTapped)
-    await expectCalls((hasRule.value ? ["sudo -n disablesleep 0"] : []) + ["assertion on"])
+    await expectCalls(["assertion on"])
     return store
   }
 
@@ -410,20 +421,21 @@ struct KeepAwakeFeatureTests {
 
   // MARK: - Always back to Standard
 
-  /// At launch the mode is Standard and SleepDisabled goes off if the rule is in place, as a crash may have left it on;
-  /// without the rule nothing runs.
+  /// At launch the mode is Standard, and SleepDisabled goes off only if Vortex turned it on and a crash left it on: one
+  /// set outside Vortex stays, the rule in place or not.
   @Test
-  func theLaunchStartsInStandardWithSleepDisabledOff() async {
+  func theLaunchTurnsOffOnlyWhatVortexLeftOn() async {
+    hasRule.setValue(true)
     let store = makeStore()
     await store.send(.started)
     await store.finish()
     #expect(calls.value.isEmpty && store.state.mode == .standard)
-    hasRule.setValue(true)
+    leftOn.setValue(true)
     let next = makeStore()
     await next.send(.started)
     await next.finish()
-    await expectCalls(["sudo -n disablesleep 0"])
-    #expect(next.state.mode == .standard && cup(next)?.look == .plain)
+    await expectCalls(["sudo -n disablesleep 0, left on"])
+    #expect(!leftOn.value && next.state.mode == .standard && cup(next)?.look == .plain)
   }
 
   /// When the utility stops, turned off or removed, the mode goes back to Standard: SleepDisabled off, the assertion
@@ -441,14 +453,15 @@ struct KeepAwakeFeatureTests {
     #expect(calls.value.isEmpty)
   }
 
-  /// A switch that lands after the utility stopped turns SleepDisabled off again, and changes nothing else.
+  /// A switch that lands after the utility stopped turns SleepDisabled off again, and changes nothing else. Stopping
+  /// outside lid-closed mode leaves SleepDisabled alone, as Vortex didn't turn it on.
   @Test
   func aSwitchThatLandsAfterTheStopIsUndone() async {
     hasRule.setValue(true)
     let store = await startAwake()
     await store.send(.stopped)
     await store.finish()
-    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    await expectCalls(["assertion off"])
     await store.send(.sleepDisabled(true))
     await store.finish()
     await expectCalls(["sudo -n disablesleep 0"])

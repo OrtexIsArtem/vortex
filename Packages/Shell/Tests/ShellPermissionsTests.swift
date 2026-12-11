@@ -155,6 +155,7 @@ struct ShellPermissionsTests {
     store.dependencies.windowClient.setAcceptsFiles = { _ in }
     store.dependencies.hotkeyClient.presses = { _ in .finished }
     store.dependencies.systemClient.applyTheme = { _ in }
+    store.dependencies.systemClient.undoSleepDisabledLeftOn = { false }
     store.dependencies.activeAppClient.activations = { .finished }
     store.dependencies.activeAppClient.terminations = { .finished }
     store.dependencies.launchAtLoginClient.status = { .disabled }

@@ -46,8 +46,11 @@ public struct SystemClient: Sendable {
   public var setSleepRule: @Sendable (_ isInstalled: Bool, _ prompt: String) async -> AdminChange = { _, _ in .failed }
   /// Turns SleepDisabled (`pmset -a disablesleep`), under which neither the lid nor idleness sleeps the Mac, on or off
   /// through the rule, with `sudo -n`, never asking: false when it didn't work, as without the rule. Once on, it outlives
-  /// Vortex unless turned off, so Vortex's quit turns it off (`SleepDisabledAtQuit`).
+  /// Vortex unless turned off: a record says Vortex turned it on, and Vortex's quit turns it off (`OwnSleepDisabled`).
   public var setSleepDisabled: @Sendable (_ isDisabled: Bool) async -> Bool = { _ in false }
+  /// Turns off the SleepDisabled Vortex turned on and never turned off, as a crash or a force quit leaves it, and only
+  /// that: one set outside Vortex has no record and stays. True while it is still on, as when `sudo -n` fails.
+  public var undoSleepDisabledLeftOn: @Sendable () async -> Bool = { false }
   /// The Mac sleeps now (`pmset sleepnow`).
   public var sleepNow: @Sendable () async -> Void
   /// The built-in display goes dark, as behind a closed lid it should: while no other display is on, every display
@@ -132,16 +135,22 @@ extension SystemClient: DependencyKey {
       let result = await Tool.run(SleepRule.osascript, SleepRule.adminArguments(script: script, prompt: prompt))
       await MainActor.run { OutsideActivity.shared.end() }
       if result.exitCode == 0 {
-        // The rule went, and SleepDisabled with it: nothing is left for the quit to turn off.
-        if !isInstalled { SleepDisabledAtQuit.shared.watch(false) }
+        // The rule went, and SleepDisabled with it: nothing is left for the quit or the next launch to turn off.
+        if !isInstalled { OwnSleepDisabled.shared.set(false) }
         return .done
       }
       return SleepRule.isCancel(result.errors) ? .cancelled : .failed
     },
     setSleepDisabled: { isDisabled in
       let isDone = await Tool.run(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: isDisabled)).exitCode == 0
-      if isDone { SleepDisabledAtQuit.shared.watch(isDisabled) }
+      if isDone { OwnSleepDisabled.shared.set(isDisabled) }
       return isDone
+    },
+    undoSleepDisabledLeftOn: {
+      guard OwnSleepDisabled.shared.isOn else { return false }
+      let isDone = await Tool.run(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: false)).exitCode == 0
+      if isDone { OwnSleepDisabled.shared.set(false) }
+      return !isDone
     },
     sleepNow: {
       _ = await Tool.run(SleepRule.pmset, ["sleepnow"])
@@ -215,29 +224,45 @@ enum SleepRule {
   }
 }
 
-/// SleepDisabled outlives Vortex unless something turns it off. So while Vortex has it on, Vortex's quit turns it off:
-/// at once, in the quit's own turn, as nothing started then would run before the app ends. A crash or a force quit
-/// leaves it on until the next launch turns it off.
-final class SleepDisabledAtQuit: Sendable {
-  static let shared = SleepDisabledAtQuit(center: .default) {
-    _ = Tool.runNow(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: false))
+/// SleepDisabled as Vortex turned it on, which outlives Vortex unless something turns it off. While Vortex has it on, a
+/// record in DataFolder says so, and Vortex's quit turns it off: at once, in the quit's own turn, as nothing started
+/// then would run before the app ends. What a crash or a force quit leaves on, the record tells the next launch, which
+/// turns it off before any feature starts (`undoSleepDisabledLeftOn`); a SleepDisabled set outside Vortex has no record
+/// and stays as it is.
+final class OwnSleepDisabled: Sendable {
+  static let shared = OwnSleepDisabled(record: DataFolder.url.appending(path: "sleep-disabled"), center: .default) {
+    Tool.runNow(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: false))?.exitCode == 0
   }
 
+  private let record: URL
   private let center: NotificationCenter
-  private let turnOff: @Sendable () -> Void
+  /// Turns it off now, in the quit's turn: true when it worked.
+  private let turnOffNow: @Sendable () -> Bool
   private let observer = LockIsolated<UncheckedSendable<any NSObjectProtocol>?>(nil)
 
-  init(center: NotificationCenter, turnOff: @escaping @Sendable () -> Void) {
+  init(record: URL, center: NotificationCenter, turnOffNow: @escaping @Sendable () -> Bool) {
+    self.record = record
     self.center = center
-    self.turnOff = turnOff
+    self.turnOffNow = turnOffNow
   }
 
-  /// Whether the quit turns it off: while Vortex has it on.
-  func watch(_ isOn: Bool) {
+  /// Vortex has it on: the record is there.
+  var isOn: Bool {
+    FileManager.default.fileExists(atPath: record.path)
+  }
+
+  /// Vortex turned it on, or off: the record and the quit's watch follow.
+  func set(_ isOn: Bool) {
+    if isOn {
+      try? FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
+      FileManager.default.createFile(atPath: record.path, contents: Data())
+    } else {
+      try? FileManager.default.removeItem(at: record)
+    }
     observer.withValue { observer in
       if isOn, observer == nil {
         let token = center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) {
-          [turnOff] _ in turnOff()
+          [weak self] _ in self?.quitting()
         }
         observer = UncheckedSendable(token)
       } else if !isOn, let token = observer {
@@ -245,6 +270,11 @@ final class SleepDisabledAtQuit: Sendable {
         observer = nil
       }
     }
+  }
+
+  /// The quit turns it off; one that fails leaves the record for the next launch.
+  private func quitting() {
+    if turnOffNow() { set(false) }
   }
 }
 

@@ -113,6 +113,7 @@ struct ShellFeatureTests {
     let names = SystemSettingsNames(privacyAndSecurity: "Privacy & Security", accessibility: "Accessibility")
     store.dependencies.windowClient.events = { .finished }
     store.dependencies.systemClient.applyTheme = { _ in }
+    store.dependencies.systemClient.undoSleepDisabledLeftOn = { false }
     store.dependencies.launchAtLoginClient.status = { .disabled }
     store.dependencies.permissionsClient.updates = { .finished }
     store.dependencies.permissionPage.requests = { .finished }
@@ -962,6 +963,7 @@ struct ShellFeatureTests {
     store.dependencies.windowClient.events = { .finished }
     store.dependencies.hotkeyClient.presses = { _ in .finished }
     store.dependencies.systemClient.applyTheme = { _ in }
+    store.dependencies.systemClient.undoSleepDisabledLeftOn = { false }
     store.dependencies.launchAtLoginClient.enableOnFirstLaunch = { firstLaunchSetUps.withValue { $0 += 1 } }
     store.dependencies.launchAtLoginClient.status = { .enabled }
     store.dependencies.permissionsClient.updates = { .finished }
@@ -981,6 +983,24 @@ struct ShellFeatureTests {
     // A feature that isn't added isn't even stopped: none of its code runs.
     #expect(featureSwitches.value == ["timer:true", "shelf:true"])
     #expect(firstLaunchSetUps.value == 0)
+  }
+
+  /// SleepDisabled that Vortex turned on and a crash left on goes off at launch before any feature starts: in safe mode
+  /// too, where Stay Awake, like every added feature, doesn't run.
+  @Test(arguments: [false, true])
+  func theLaunchUndoesSleepDisabledVortexLeftOnBeforeAnyFeatureStarts(isSafeMode: Bool) async {
+    let store = makeStore(features: [.home, .timer], isSafeMode: isSafeMode) { $0.addedFeatures = ["home", "timer"] }
+    _ = prepareLaunch(store)
+    store.dependencies.systemClient.undoSleepDisabledLeftOn = { [featureSwitches] in
+      featureSwitches.withValue { $0.append("undo SleepDisabled left on") }
+      return false
+    }
+    store.dependencies.launchAtLoginClient.status = { .disabled }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+    await store.send(.task)
+    await store.receive(\.started)
+    await store.finish()
+    #expect(featureSwitches.value == ["undo SleepDisabled left on", "home:true"] + (isSafeMode ? [] : ["timer:true"]))
   }
 
   // MARK: - Only features that run

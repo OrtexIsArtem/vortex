@@ -809,6 +809,9 @@ struct ShellFeature {
             .merge(tabbed.map(listenForTabHotkey)),
             .run { [theme = state.settings.theme] send in
               await system.applyTheme(theme)
+              // SleepDisabled that Vortex turned on and a crash or a force quit left on goes off before any feature
+              // starts, in safe mode and with Stay Awake stopped too; one set outside Vortex stays.
+              _ = await system.undoSleepDisabledLeftOn()
               for id in erasing {
                 await features.eraseData(id)
               }

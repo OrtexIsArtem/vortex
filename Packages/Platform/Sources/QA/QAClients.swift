@@ -457,8 +457,8 @@
     /// The theme as in the app, which touches only this process; the language from the launch arguments, a new one
     /// kept for the next relaunch; relaunch and quit through QA, after the reply; sleep and wake only by `sim sleep` and
     /// `sim wake`. `pmset`, `sudo` and the administrator's prompt never run: the rule is `sleepRule`, the prompt answers
-    /// `adminPrompt` and puts the rule in or takes it out when it allows, SleepDisabled works only with the rule, and
-    /// every call is logged.
+    /// `adminPrompt` and puts the rule in or takes it out when it allows, SleepDisabled works only with the rule and is
+    /// `sleepDisabled` as Vortex set it (its record), and every call is logged.
     static let qa: SystemClient = {
       let live = SystemClient.liveValue
       var client = SystemClient()
@@ -486,14 +486,28 @@
         case "fail": .failed
         default: .done
         }
-        if change == .done { QASimulation.update { $0.sleepRule = isInstalled } }
+        if change == .done {
+          QASimulation.update { simulation in
+            simulation.sleepRule = isInstalled
+            // Removing it turns SleepDisabled off first, as root.
+            if !isInstalled { simulation.sleepDisabled = false }
+          }
+        }
         QALog.record("system", isInstalled ? "installSleepRule" : "removeSleepRule", ["prompt": prompt, "answer": answer])
         return change
       }
       client.setSleepDisabled = { isDisabled in
         let isDone = simulation.sleepRule
+        if isDone { QASimulation.update { $0.sleepDisabled = isDisabled } }
         QALog.record("system", "setSleepDisabled", ["disabled": "\(isDisabled)", "done": "\(isDone)"])
         return isDone
+      }
+      client.undoSleepDisabledLeftOn = {
+        guard simulation.sleepDisabled else { return false }
+        let isDone = simulation.sleepRule
+        if isDone { QASimulation.update { $0.sleepDisabled = false } }
+        QALog.record("system", "undoSleepDisabledLeftOn", ["done": "\(isDone)"])
+        return !isDone
       }
       client.sleepNow = { QALog.record("system", "sleepNow") }
       client.darkenBuiltInDisplay = { QALog.record("system", "darkenBuiltInDisplay") }

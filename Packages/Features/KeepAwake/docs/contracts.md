@@ -12,6 +12,6 @@
 - VortexCore: `UtilityModule`, `UtilityAction`, `UtilityButtonState` and `@Shared(.utilityButtons)`, `WindowCover` and `@Shared(.windowCover)`, the design system (`SettingsRow`, `PrimaryCapsuleButtonStyle`, `.quietCapsule`).
 - VortexPlatform:
   - `PowerClient`: `preventIdleSleep`, `battery`, `lidClosed`, `isOverheating`;
-  - `SystemClient`: `hasSleepRule`, `setSleepRule` (macOS's administrator prompt), `setSleepDisabled` (`sudo -n`), `sleepNow`, `darkenBuiltInDisplay`;
+  - `SystemClient`: `hasSleepRule`, `setSleepRule` (macOS's administrator prompt), `setSleepDisabled` (`sudo -n`), `undoSleepDisabledLeftOn` (as it starts: what Vortex turned on and a crash left on), `sleepNow`, `darkenBuiltInDisplay`;
   - `QA` in debug builds.
-- The shell: the strip kept out after a click on the cup and while macOS's prompt shows; the window opened for the cover and closed as it goes.
+- The shell: the strip kept out after a click on the cup and while macOS's prompt shows; the window opened for the cover and closed as it goes; at launch, before any feature starts, `undoSleepDisabledLeftOn`.
