@@ -6,7 +6,7 @@
 - `country`: Ukraine, `UA`, with the time zones Europe/Kyiv, Europe/Simferopol (Crimea) and the old Europe/Kiev, Europe/Uzhgorod and
   Europe/Zaporozhye, labelled "For Ukraine": on a Mac whose region or time zone is Ukraine's, the onboarding's Features
   page lists it first, checked on a first run, with Internet; elsewhere only its catalog page adds it.
-- Home widgets on the grid: `outages.now` ("Now"), Small first, then Medium and Wide; `outages.spiral` ("Spiral"), Medium.
+- Home widgets on the grid: `outages.now` ("Now"), Small first, then Medium and Wide; `outages.spiral` ("Spiral"), Medium. Their `sample`s are the same views on a store of their own: `State.sample` and a reducer that does nothing.
 - The notch indicator, priority 5, while its switch is on; the notification `outages.off`.
 - An optional need: notifications, asked for only as their switch turns on.
 

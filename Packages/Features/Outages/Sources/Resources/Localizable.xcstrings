@@ -185,6 +185,17 @@
         }
       }
     },
+    "Choose your region and queue in Power Outages." : {
+      "comment" : "The Now and Spiral widgets on Home before a region is chosen: what to do in the feature's tab.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виберіть свій регіон і чергу на вкладці «Графіки відключень»."
+          }
+        }
+      }
+    },
     "Choose your region to see its schedule." : {
       "localizations" : {
         "uk" : {

@@ -113,20 +113,23 @@ struct OutageSchedule: Equatable, Sendable {
   }
 }
 
-#if DEBUG
-  extension [SlotState] {
-    /// A day from a line of 48 characters, as previews, tests and QA write one: "." on, "X" off, "~" maybe, "?" unknown.
-    init(pattern: String) {
-      self = pattern.map { character in
-        switch character {
-        case ".": .on
-        case "X": .off
-        case "~": .maybe
-        default: .unknown
-        }
+extension [SlotState] {
+  /// A day from a line of 48 characters, as the widgets' sample, previews, tests and QA write one: "." on, "X" off, "~"
+  /// maybe, "?" unknown.
+  init(pattern: String) {
+    self = pattern.map { character in
+      switch character {
+      case ".": .on
+      case "X": .off
+      case "~": .maybe
+      default: .unknown
       }
     }
+  }
+}
 
+#if DEBUG
+  extension [SlotState] {
     var pattern: String {
       String(map { state -> Character in
         switch state {

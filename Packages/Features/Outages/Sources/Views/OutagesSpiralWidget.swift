@@ -11,12 +11,12 @@ import VortexPlatform
 ///   to; with none known ahead, the state now, as "Now"'s current period names it; or why there are no periods, in
 ///   "Now"'s words.
 /// - Beside it, Now over Next, as "Now" shows them.
-/// - Without a queue, or with a gone one, it shows what "Now" shows.
+/// - Without a queue, or with a gone one, it shows what "Now" shows: what to choose (`State.prompt`).
 struct OutagesSpiralWidget: View {
   let store: StoreOf<OutagesFeature>
 
   var body: some View {
-    if store.queue == nil || store.goneQueue != nil {
+    if store.prompt != nil {
       OutagesHomeWidget(store: store)
     } else {
       HStack(spacing: 12) {

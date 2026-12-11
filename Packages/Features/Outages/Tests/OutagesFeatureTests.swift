@@ -235,6 +235,49 @@ struct OutagesFeatureTests {
     #expect(try !JSONDecoder().decode(OutagesSettings.self, from: saved).showsPossibleOutages)
   }
 
+  /// Without a queue the widgets say what to choose in the tab: the region and the queue while there's no region, whose
+  /// operator numbers the queues, the queue alone once there is one, and another queue for one its operator no longer
+  /// has; once a queue is chosen, they ask nothing.
+  @Test
+  func theWidgetsSayWhatToChooseFirst() {
+    var state = OutagesFeature.State()
+    #expect(state.prompt == .regionAndQueue)
+    state.$settings.withLock {
+      $0.region = "dnipropetrovsk"
+      $0.operatorID = "dtek-dnipro"
+    }
+    #expect(state.prompt == .queue)
+    state.$settings.withLock { $0.queue = "5.2" }
+    #expect(state.prompt == .anotherQueue("5.2"))
+    state.$settings.withLock { $0.queue = "5.1" }
+    #expect(state.prompt == nil)
+    // No source has it any more.
+    state.lastRound = .queueGone
+    #expect(state.prompt == .anotherQueue("5.1"))
+  }
+
+  /// Home's editor shows each widget's sample, Kyiv's queue 3.1 at 12:20 on a day of three outages, at each of its
+  /// sizes: drawn from the sample's own schedule, it calls no client, as every client fails this test when it is called.
+  @Test
+  func theWidgetsSamplesDrawFromTheirOwnSchedule() {
+    #expect(OutagesModule.makeHomeWidgets().flatMap { $0.sampleProblems() }.isEmpty)
+  }
+
+  /// The sample's region, queue and schedule are its own, whatever the person chose: it counts down to its next outage.
+  @Test
+  func theSampleHasSettingsOfItsOwn() {
+    let person = OutagesFeature.State()
+    person.$settings.withLock {
+      $0.region = "poltava"
+      $0.operatorID = "poltavaoblenergo"
+      $0.queue = "5.1"
+    }
+    let sample = OutagesFeature.State.sample
+    #expect(sample.region?.id == "kyiv" && sample.queue == "3.1" && sample.prompt == nil)
+    #expect(sample.headerChange?.period.state == .off)
+    #expect(person.settings.region == "poltava" && person.settings.queue == "5.1")
+  }
+
   /// The widget's header counts down to the next change, on or off, only while there's one to count to; otherwise it
   /// names the feature, or says it couldn't update, as before.
   @Test

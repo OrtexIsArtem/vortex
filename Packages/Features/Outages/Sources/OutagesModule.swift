@@ -65,20 +65,24 @@ public enum OutagesModule: FeatureModule {
   }
 
   public static func makeHomeWidgets() -> [HomeWidget] {
-    [
+    // The samples' own store: the sample's state, and a reducer that does nothing.
+    let sample: StoreOf<OutagesFeature> = Store(initialState: .sample) { EmptyReducer() }
+    return [
       HomeWidget(
         id: "outages.now",
         feature: id,
         title: LocalizedStringResource("Now", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.small, .medium, .wide]),
-        view: OutagesHomeWidget(store: store)
+        view: OutagesHomeWidget(store: store),
+        sample: OutagesHomeWidget(store: sample)
       ),
       HomeWidget(
         id: "outages.spiral",
         feature: id,
         title: LocalizedStringResource("Spiral", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.medium]),
-        view: OutagesSpiralWidget(store: store)
+        view: OutagesSpiralWidget(store: store),
+        sample: OutagesSpiralWidget(store: sample)
       ),
     ]
   }

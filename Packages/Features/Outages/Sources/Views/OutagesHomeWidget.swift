@@ -19,12 +19,17 @@ struct OutagesHomeWidget: View {
         // countdown, «Вимкнуть через 23:59», to about 82 %.
         .minimumScaleFactor(0.8)
 
-      if let chosenOperator = store.chosenOperator, let queue = store.goneQueue {
-        prompt(chosenOperator.queues.gone(queue))
-      } else if store.queue == nil {
-        prompt(Text("Choose your queue in Power Outages.", bundle: .module))
-      } else {
+      switch store.prompt {
+      case nil:
         CurrentAndNext(store: store)
+      case .regionAndQueue?:
+        prompt(Text("Choose your region and queue in Power Outages.", bundle: .module))
+      case .queue?:
+        prompt(Text("Choose your queue in Power Outages.", bundle: .module))
+      case let .anotherQueue(queue)?:
+        if let chosenOperator = store.chosenOperator {
+          prompt(chosenOperator.queues.gone(queue))
+        }
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -283,5 +288,28 @@ private struct HourStrip: View {
         }
       }
     }
+  }
+}
+
+extension OutagesFeature.State {
+  /// The widgets' sample in Home's editor: Kyiv's queue 3.1 at 12:20, the power on till 13:00, on a day of three
+  /// outages with the switching after two of them. Its settings are its own, never the person's, and its store does
+  /// nothing: no round, no clock.
+  static var sample: Self {
+    var settings = OutagesSettings()
+    settings.region = "kyiv"
+    settings.operatorID = "dtek-kyiv"
+    settings.queue = "3.1"
+    var state = Self(settings: Shared(value: settings))
+    let today = KyivDay(year: 2026, month: 12, day: 2)!
+    state.now = today.time(12 * 60 + 20)!
+    let day = ScheduleDay(today, .published, slots: [SlotState](pattern: "............XXXXXX~.......XXXXXXX~......XXXXXX.."))
+    if let source = state.chosenOperator?.sources.first {
+      state.schedule = try? OutageSchedule(
+        Reading(days: [day], updated: state.now - 3 * 3600), queue: "3.1", source: source, fetched: state.now
+      )
+    }
+    state.lastRound = .updated
+    return state
   }
 }

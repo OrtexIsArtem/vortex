@@ -28,7 +28,7 @@ struct OutagesFeature: Sendable {
 
   @ObservableState
   struct State: Equatable {
-    @Shared(.outagesSettings) var settings
+    @Shared var settings: OutagesSettings
     @Shared(.notchIndicators) var indicators
     /// What macOS says about notifications, read by the shell: the settings row.
     @SharedReader(.permissionStatuses) var permissionStatuses
@@ -52,7 +52,10 @@ struct OutagesFeature: Sendable {
     /// Grows by one at each warning while the notch shows the schedule: the notch flashes once.
     var flashes = 0
 
-    init() {}
+    /// On the person's settings; the widgets' sample has its own, and never reads theirs.
+    init(settings: Shared<OutagesSettings> = Shared(.outagesSettings)) {
+      _settings = settings
+    }
 
     var region: Region? {
       Region.all.first { $0.id == settings.region }
@@ -73,6 +76,21 @@ struct OutagesFeature: Sendable {
     var goneQueue: String? {
       guard let queue = settings.queue, let chosenOperator else { return nil }
       return lastRound == .queueGone || !chosenOperator.queues.queues.contains(queue) ? queue : nil
+    }
+
+    /// What the widgets ask the person to choose in the tab instead of showing a schedule: the region first, as its
+    /// operator numbers the queues, then the queue, or another for one its operator no longer has; nil once a queue is
+    /// chosen.
+    var prompt: Prompt? {
+      if chosenOperator != nil, let goneQueue { return .anotherQueue(goneQueue) }
+      guard queue == nil else { return nil }
+      return region == nil ? .regionAndQueue : .queue
+    }
+
+    enum Prompt: Equatable, Sendable {
+      case regionAndQueue
+      case queue
+      case anotherQueue(String)
     }
 
     /// No round has confirmed the schedule for an hour.
