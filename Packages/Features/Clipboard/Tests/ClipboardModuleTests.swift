@@ -21,4 +21,11 @@ struct ClipboardModuleTests {
     #expect(widgets.first?.place == .grid([.large, .medium]))
   }
 
+  /// Home's editor shows the widget's sample, copies of every kind drawn as the history's rows draw them, at each of its
+  /// sizes: every client fails this test when it is called, and the sample calls none, so it never reads the history.
+  @Test
+  func theWidgetsSampleDrawsFromItsOwnCopies() throws {
+    let widget = try #require(ClipboardModule.makeHomeWidgets().first)
+    #expect(widget.sampleProblems().isEmpty)
+  }
 }

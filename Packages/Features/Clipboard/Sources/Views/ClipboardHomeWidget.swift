@@ -15,15 +15,17 @@ struct ClipboardHomeWidget: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text("Clipboard", bundle: .module)
-        .font(.system(size: 12))
-        .foregroundStyle(VortexColor.secondaryText)
-        .frame(height: 18)
+      WidgetTitle()
       if store.items.isEmpty {
-        Text("Nothing copied yet", bundle: .module)
-          .font(.system(size: 11.5))
-          .foregroundStyle(VortexColor.tertiaryText)
-          .padding(.top, 4)
+        // What to do first: the history fills by itself as the person copies.
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Nothing copied yet", bundle: .module)
+          Text("Copy text, a link, an image or files, and it appears here.", bundle: .module)
+        }
+        .font(.system(size: 11.5))
+        .foregroundStyle(VortexColor.tertiaryText)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 4)
       } else {
         ScrollView {
           LazyVStack(spacing: 0) {
@@ -80,6 +82,83 @@ struct ClipboardHomeWidget: View {
   }
 }
 
+/// The widget with sample copies, for Home's editor: one of each kind, newest first, drawn as the history's rows draw
+/// them, in the app's language. Never the person's history; nothing in it answers the pointer.
+struct ClipboardHomeWidgetSample: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      WidgetTitle()
+      VStack(spacing: 0) {
+        ForEach(Array(Self.items.enumerated()), id: \.offset) { index, item in
+          if index > 0 {
+            Hairline().padding(.leading, ClipboardRow.textInset)
+          }
+          // Files by their names as given: the sample's aren't on disk.
+          RowFace(
+            leading: ClipboardRow.icon(ClipboardRow.symbol(of: item)),
+            line: ClipboardRow.line(of: item, fileName: \.lastPathComponent)
+          )
+          .frame(height: ClipboardRow.height)
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  /// A text, a link, a password a password manager marked secret, a file, an image, a command, an address and three
+  /// photos.
+  private static var items: [ClipboardItem] {
+    func item(_ content: ClipboardItem.Content, isSecret: Bool = false) -> ClipboardItem {
+      var item = ClipboardItem(id: UUID(), content: content, source: nil, copiedAt: .distantPast, fingerprint: "")
+      item.isConcealed = isSecret
+      return item
+    }
+    func file(_ name: String) -> URL {
+      URL(filePath: "/" + name)
+    }
+    let link = URL(string: String(localized: "https://en.wikipedia.org/wiki/Kyiv", bundle: .module))
+    let items: [ClipboardItem?] = [
+      item(.text(String(localized: "Meeting moved to 15:30, room 4", bundle: .module))),
+      link.map { item(.link($0)) },
+      item(.text("sample"), isSecret: true),
+      item(.files([file(String(localized: "Invoice March.pdf", bundle: .module))])),
+      item(.image(fileName: "Image.png")),
+      item(.text("git pull --rebase")),
+      item(.text(String(localized: "12 Shevchenko St, apt. 5", bundle: .module))),
+      item(.files(["IMG_2041.HEIC", "IMG_2042.HEIC", "IMG_2043.HEIC"].map(file))),
+    ]
+    return items.compactMap { $0 }
+  }
+}
+
+/// The widget's name, over its rows.
+private struct WidgetTitle: View {
+  var body: some View {
+    Text("Clipboard", bundle: .module)
+      .font(.system(size: 12))
+      .foregroundStyle(VortexColor.secondaryText)
+      .frame(height: 18)
+  }
+}
+
+/// A row's look, the history's and the sample's: the picture or the icon in its column, then the start of the item on
+/// one line.
+private struct RowFace<Leading: View>: View {
+  let leading: Leading
+  let line: Text
+
+  var body: some View {
+    HStack(spacing: ClipboardRow.spacing) {
+      leading
+        .frame(width: ClipboardRow.leadingWidth)
+      line
+        .lineLimit(1)
+        .truncationMode(.tail)
+      Spacer(minLength: 0)
+    }
+  }
+}
+
 /// One item of the history in one line: a tiny picture of an image, an icon for any other kind, and the start of it.
 /// Secrets stay dots. Under the pointer, Quick Look's eye shows at its end.
 private struct ClipboardRow: View {
@@ -114,73 +193,67 @@ private struct ClipboardRow: View {
   }
 
   var body: some View {
-    HStack(spacing: Self.spacing) {
-      leading
-        .frame(width: Self.leadingWidth)
-      preview
-        .lineLimit(1)
-        .truncationMode(.tail)
-      Spacer(minLength: 0)
-    }
-    .padding(.trailing, showsEye ? Self.eyeRoom : 0)
-    .frame(height: Self.height)
-    .opacity(isUnavailable ? 0.45 : 1)
-    .overlay {
-      DragSourceArea(
-        // Home has no Show for a secret, so a secret never drags from here.
-        items: { isUnavailable ? [] : item.dragItems(isRevealed: false, wholeText: wholeText) },
-        onClick: { _ in send(.itemTapped(item.id)) },
-        onHover: { isHovered in
-          onHover(isHovered)
-          // A long text drags out whole: its whole text is read while the pointer is over it.
-          if isHovered, item.isTruncated { send(.itemHovered(item.id)) }
-        }
-      )
-    }
-    .overlay(alignment: .trailing) {
-      if showsEye { eye }
-    }
-    .contextMenu {
-      Button {
-        send(.itemTapped(item.id))
-      } label: {
-        Text("Copy", bundle: .module)
+    let line = Self.line(of: item)
+    RowFace(leading: leading, line: line)
+      .padding(.trailing, showsEye ? Self.eyeRoom : 0)
+      .frame(height: Self.height)
+      .opacity(isUnavailable ? 0.45 : 1)
+      .overlay {
+        DragSourceArea(
+          // Home has no Show for a secret, so a secret never drags from here.
+          items: { isUnavailable ? [] : item.dragItems(isRevealed: false, wholeText: wholeText) },
+          onClick: { _ in send(.itemTapped(item.id)) },
+          onHover: { isHovered in
+            onHover(isHovered)
+            // A long text drags out whole: its whole text is read while the pointer is over it.
+            if isHovered, item.isTruncated { send(.itemHovered(item.id)) }
+          }
+        )
       }
-      .disabled(isUnavailable)
-      if !item.isConcealed {
+      .overlay(alignment: .trailing) {
+        if showsEye { eye }
+      }
+      .contextMenu {
         Button {
-          send(.quickLookTapped(item.id))
+          send(.itemTapped(item.id))
         } label: {
-          Text("Quick Look", bundle: .module)
+          Text("Copy", bundle: .module)
         }
         .disabled(isUnavailable)
-      }
-      Button {
-        send(.pinTapped(item.id))
-      } label: {
-        item.isPinned ? Text("Unpin", bundle: .module) : Text("Pin", bundle: .module)
-      }
-      Divider()
-      Button {
-        send(.deleteTapped(item.id))
-      } label: {
-        Text("Delete", bundle: .module)
-      }
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(item.isConcealed ? Text("Hidden item", bundle: .module) : preview)
-    .accessibilityHint(Text("Copies it again", bundle: .module))
-    .accessibilityAddTraits(.isButton)
-    .accessibilityAction { send(.itemTapped(item.id)) }
-    .accessibilityActions {
-      if opensInQuickLook {
+        if !item.isConcealed {
+          Button {
+            send(.quickLookTapped(item.id))
+          } label: {
+            Text("Quick Look", bundle: .module)
+          }
+          .disabled(isUnavailable)
+        }
         Button {
-          send(.quickLookTapped(item.id))
+          send(.pinTapped(item.id))
         } label: {
-          Text("Quick Look", bundle: .module)
+          item.isPinned ? Text("Unpin", bundle: .module) : Text("Pin", bundle: .module)
+        }
+        Divider()
+        Button {
+          send(.deleteTapped(item.id))
+        } label: {
+          Text("Delete", bundle: .module)
         }
       }
-    }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(item.isConcealed ? Text("Hidden item", bundle: .module) : line)
+      .accessibilityHint(Text("Copies it again", bundle: .module))
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { send(.itemTapped(item.id)) }
+      .accessibilityActions {
+        if opensInQuickLook {
+          Button {
+            send(.quickLookTapped(item.id))
+          } label: {
+            Text("Quick Look", bundle: .module)
+          }
+        }
+      }
   }
 
   /// Quick Look's eye, quiet as the row's icons, at the row's end.
@@ -206,7 +279,7 @@ private struct ClipboardRow: View {
       // Quick Look fits the picture inside the size asked and the tile crops it to a square: twice the tile keeps a
       // picture up to twice as wide as tall sharp.
       FileThumbnail(url: url, size: CGSize(width: Self.leadingWidth * 2, height: Self.leadingWidth * 2)) {
-        icon("photo")
+        Self.icon("photo")
       }
       .frame(width: Self.leadingWidth, height: Self.leadingWidth)
       .background(VortexColor.thumbnail)
@@ -223,17 +296,18 @@ private struct ClipboardRow: View {
       }
       .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
     } else {
-      icon(isJustCopied ? "checkmark" : symbol)
+      Self.icon(isJustCopied ? "checkmark" : Self.symbol(of: item))
     }
   }
 
-  private func icon(_ name: String) -> some View {
+  static func icon(_ name: String) -> some View {
     Image(systemName: name)
       .font(.system(size: 12))
       .foregroundStyle(VortexColor.tertiaryText)
   }
 
-  private var symbol: String {
+  /// The icon of the item's kind; a secret's lock.
+  static func symbol(of item: ClipboardItem) -> String {
     if item.isConcealed { return "lock" }
     switch item.content {
     case .text: return "text.alignleft"
@@ -243,7 +317,8 @@ private struct ClipboardRow: View {
     }
   }
 
-  private var preview: Text {
+  /// The start of the item in one line; a secret's dots. Files go by `fileName`: the name Finder shows them by.
+  static func line(of item: ClipboardItem, fileName: (URL) -> String = FileName.shown) -> Text {
     if item.isConcealed {
       return Text(verbatim: "••••••••").font(.system(size: 12, design: .monospaced))
     }
@@ -257,7 +332,7 @@ private struct ClipboardRow: View {
       return Text("Image", bundle: .module).font(.system(size: 12))
     case let .files(urls):
       let more = urls.count > 1 ? " +\(urls.count - 1)" : ""
-      return Text(verbatim: (urls.first.map(FileName.shown) ?? "") + more).font(.system(size: 12))
+      return Text(verbatim: (urls.first.map(fileName) ?? "") + more).font(.system(size: 12))
     }
   }
 }

@@ -47,7 +47,8 @@ public enum ClipboardModule: FeatureModule {
         feature: id,
         title: LocalizedStringResource("History", bundle: .atURL(Bundle.module.bundleURL)),
         place: .grid([.large, .medium]),
-        view: ClipboardHomeWidget(store: store)
+        view: ClipboardHomeWidget(store: store),
+        sample: ClipboardHomeWidgetSample()
       ),
     ]
   }

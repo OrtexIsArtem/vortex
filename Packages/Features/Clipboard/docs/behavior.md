@@ -41,20 +41,20 @@ How long items stay, Clear with Undo, and search are in history.md.
 - Revealed secrets hide again every time the tab is shown.
 
 ## On Home
-- The clipboard sits in the dock as one-line rows: at most 10 pinned items, newest first, then the newest unpinned ones, 20 rows in all.
-- Pinned items past those 10 show only in the tab, even when Home has room for them.
+- The clipboard sits in the dock as one-line rows: at most 10 pinned items, newest first, then the newest unpinned ones, 20 rows in all; pinned items past those 10 show only in the tab, even when Home has room for them.
+- While the history is empty, it says «Nothing copied yet» and how to fill it: copy text, a link, an image or files, and it appears here.
 - A row shows a tiny picture for an image or an icon for any other kind, then the start of the item; secrets stay dots.
 - A click copies the item again and shows a check in place of the icon, or over the picture.
 - A row drags out; the one row under the pointer shows Quick Look's eye at its end, and none once the window closes; right-click has Copy, Quick Look, Pin and Delete.
 - Secrets never drag out of Home: dropped on the shelf, one would be saved to disk.
-- Dropping files, a PNG image, a link or text on it copies them: they join the history like any copy.
-- Files dropped together are copied together.
+- Dropping files, a PNG image, a link or text on it copies them, files dropped together together: they join the history like any copy.
 - So a clipboard row dragged to the shelf lands on the shelf, and a shelf file dragged to the clipboard is copied.
 - Dropping something the history already holds copies that item again, with its own marks, so a secret stays one.
 - Vortex's own files and temporary ones (a screenshot dragged from its floating thumbnail) are copied as their image: a PNG becomes the image, any other is ignored.
 - Any other file, also a text or picture file from Finder, is copied as the file.
 - Of several images dropped together (shelf tiles), only the first is copied.
 - A drop before the history has been read (right after launch) is ignored.
+- Home's editor shows the widget with sample copies of every kind, a secret's dots too, in the app's language, never the history.
 - While Paste from Other Apps reads `notGranted`, the pasteboard isn't read and nothing is recorded, until it changes; unknown, granted and `notNeeded` read it as always.
 - macOS's `.default` pasteboard access counts as `notNeeded` (Platform's mapping, PermissionRules.swift): revisit this on macOS 27, which may start asking.
 - While Vortex is blocked (a required permission is off), copies are still recorded.

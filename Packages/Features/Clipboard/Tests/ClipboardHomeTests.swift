@@ -1,5 +1,8 @@
+import ComposableArchitecture
 import Foundation
+import SwiftUI
 import Testing
+import VortexCore
 
 @testable import FeatureClipboard
 
@@ -41,5 +44,44 @@ extension ClipboardFeatureTests {
     #expect(homeState(pinned: 0, copies: 30).homeItems.map(\.content) == texts("copy", 20))
     #expect(homeState(pinned: 0, copies: 5).homeItems.map(\.content) == texts("copy", 5))
     #expect(homeState(pinned: 0, copies: 0).homeItems.isEmpty)
+  }
+
+  /// While the history is empty, the widget on Home says so and how to fill it: under its name, «Nothing copied yet» and
+  /// a line saying that what is copied shows here, which may wrap, so three lines of text or more. Once anything is
+  /// copied, its row takes their place: the name and one row, two lines.
+  @MainActor
+  @Test
+  func anEmptyHistorySaysOnHomeHowToFillIt() async throws {
+    func widget(copies: Int) -> ClipboardHomeWidget {
+      ClipboardHomeWidget(store: Store(initialState: homeState(pinned: 0, copies: copies)) { EmptyReducer() })
+    }
+    #expect(try await linesOfText(in: widget(copies: 0), at: .medium) >= 3)
+    #expect(try await linesOfText(in: widget(copies: 1), at: .medium) == 2)
+  }
+
+  /// How many lines of text `view` draws at `size` as Home lays it out on its card, drawn in a window off the screen:
+  /// the bands of pixel rows with ink, top to bottom, which blank rows keep apart.
+  @MainActor
+  func linesOfText(in view: some View, at size: HomeWidgetSize) async throws -> Int {
+    let room = CGRect(x: 0, y: 0, width: size.points.width - 32, height: size.points.height - 28)
+    let window = NSWindow(
+      contentRect: room.offsetBy(dx: -20_000, dy: -20_000), styleMask: .borderless, backing: .buffered, defer: false
+    )
+    let host = NSHostingView(rootView: view.environment(\.homeWidgetSize, size).frame(width: room.width, height: room.height))
+    window.contentView = host
+    window.orderFrontRegardless()
+    defer { window.orderOut(nil) }
+    let start = ContinuousClock.now
+    var lines = 0
+    while lines == 0, ContinuousClock.now - start < .seconds(2) {
+      try await Task.sleep(for: .milliseconds(20))
+      let picture = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: picture)
+      let inked = (0..<picture.pixelsHigh).map { row in
+        (0..<picture.pixelsWide).contains { (picture.colorAt(x: $0, y: row)?.alphaComponent ?? 0) > 0 }
+      }
+      lines = zip([false] + inked, inked).count { wasInked, isInked in isInked && !wasInked }
+    }
+    return lines
   }
 }

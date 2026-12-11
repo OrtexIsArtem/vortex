@@ -54,6 +54,17 @@
         }
       }
     },
+    "12 Shevchenko St, apt. 5" : {
+      "comment" : "A sample copy in the History widget's preview in Home's editor: an address someone copied.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "вул. Шевченка, 12, кв. 5"
+          }
+        }
+      }
+    },
     "3 months" : {
       "comment" : "Keep history: one of the times",
       "localizations" : {
@@ -278,6 +289,17 @@
         }
       }
     },
+    "https://en.wikipedia.org/wiki/Kyiv" : {
+      "comment" : "A sample copy in the History widget's preview in Home's editor: a link, in the reader's language. Keep it a whole web address.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://uk.wikipedia.org/wiki/Київ"
+          }
+        }
+      }
+    },
     "Ignored apps" : {
       "localizations" : {
         "uk" : {
@@ -305,6 +327,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Зображення %@ о %@"
+          }
+        }
+      }
+    },
+    "Invoice March.pdf" : {
+      "comment" : "A sample copy in the History widget's preview in Home's editor: a file's name, its extension kept.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рахунок за березень.pdf"
           }
         }
       }
@@ -348,6 +381,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Посилання %@ о %@"
+          }
+        }
+      }
+    },
+    "Meeting moved to 15:30, room 4" : {
+      "comment" : "A sample copy in the History widget's preview in Home's editor: a note someone copied.",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зустріч перенесли на 15:30, кімната 4"
           }
         }
       }
