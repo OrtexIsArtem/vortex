@@ -411,27 +411,28 @@ struct OutagesFeatureTests {
     #expect(withTomorrow.headline(withTomorrow.shownDate) == .schedule && withTomorrow.footerSaysCouldNotUpdate)
   }
 
-  /// The disclaimer links the operator's schedule page, unless the schedule shown came from that very site: POE's own
-  /// schedule in Poltava hides it, Svitlobot's copy there and YASNO's for Kyiv keep it, and so does no schedule.
+  /// The disclaimer, which calls the schedules ones from open sources, links the operator's schedule page while the
+  /// schedule shown is a mirror's, outage-data-ua's, OE_OUTAGE_DATA's or Svitlobot's, and while there is none. The
+  /// operator's own hides it, from YASNO as from the operator's site: every source of every operator.
   @Test
-  func theDisclaimerLinksTheOperatorsPageUnlessTheScheduleCameFromIt() throws {
+  func theDisclaimerLinksTheOperatorsPageUnlessTheScheduleIsTheOperatorsOwn() throws {
     let days = [ScheduleDay(KyivDay(recorded), .noOutages)]
-    var poltava = try state(days: days)
-    let poePage = try #require(poltava.chosenOperator?.schedulePage)
-    #expect(poltava.disclaimerPage == nil)
-    poltava.schedule = try OutageSchedule(Reading(days: days), queue: "5.1", source: .svitlobot(region: "poltava"), fetched: recorded)
-    #expect(poltava.disclaimerPage == poePage)
-    poltava.schedule = nil
-    #expect(poltava.disclaimerPage == poePage)
-
-    var kyiv = try state(queue: "1.1", days: nil)
-    kyiv.$settings.withLock {
-      $0.region = "kyiv"
-      $0.operatorID = "dtek-kyiv"
+    let mirrors = ["outage-data-ua", "OE_OUTAGE_DATA", "Світлобот"]
+    var shown = try state(days: nil)
+    for region in Region.all {
+      for chosen in region.operators {
+        shown.$settings.withLock {
+          $0.region = region.id
+          $0.operatorID = chosen.id
+        }
+        shown.schedule = nil
+        #expect(shown.disclaimerPage == chosen.schedulePage)
+        for source in chosen.sources {
+          shown.schedule = try OutageSchedule(Reading(days: days), queue: "1.1", source: source, fetched: recorded)
+          #expect(shown.disclaimerPage == (mirrors.contains(source.name) ? chosen.schedulePage : nil), "\(source)")
+        }
+      }
     }
-    kyiv.schedule = try OutageSchedule(Reading(days: days), queue: "1.1", source: .yasno(region: 25, dso: 902), fetched: recorded)
-    let kyivPage = try #require(kyiv.chosenOperator?.schedulePage)
-    #expect(kyiv.disclaimerPage == kyivPage)
   }
 
   /// Poltava's `queue`, at 12:20 on 2 December, with a schedule of `days`, on settings of its own.

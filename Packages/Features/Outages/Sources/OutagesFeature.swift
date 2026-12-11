@@ -110,11 +110,11 @@ struct OutagesFeature: Sendable {
       keepsStaleSchedule && headline(shownDate) != .couldNotUpdate
     }
 
-    /// The operator's schedule page the footer's disclaimer links; nil while the schedule shown came from that very site,
-    /// where the line would only send the person back to it.
+    /// The operator's schedule page the footer's disclaimer links, which calls the schedules ones from open sources:
+    /// nil while the schedule shown is the operator's own, YASNO's or its site's, not a mirror's.
     var disclaimerPage: URL? {
-      guard let page = chosenOperator?.schedulePage else { return nil }
-      return schedule?.source.page.host() == page.host() ? nil : page
+      if let schedule, !schedule.source.isMirror { return nil }
+      return chosenOperator?.schedulePage
     }
 
     /// `shownDay`'s date in Kyiv.

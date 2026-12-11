@@ -42,7 +42,7 @@
 - Then the notice, one line when it means emergency outages: "Emergency outages are on. The schedule may not hold. (ГАВ)", the source's words gray; then 24 hour rows in three columns, split into half-hours, the current hour outlined.
 - Under them, «Оновлено N тому» goes by the operator's stamp, or by the fetch if earlier or alone.
 - Then the source, with its credit: outage-data-ua «графік не підтверджує наявності світла», OE_OUTAGE_DATA t.me/OUTAGE_CHAT, Svitlobot CC BY 4.0.
-- Last, the disclaimer, with the operator's schedule page, unless the schedule shown came from that page's site, as POE's does.
+- Last, the disclaimer, with the operator's schedule page, unless the schedule shown is the operator's own, from YASNO or its site.
 - Times and dates are Kyiv's, 24-hour, and an end on the next day says so: "until 04:00 tomorrow"; on a Mac that reads another time, the date line, "Now" and the notch say the times are Kyiv's.
 - The clock ticks each minute, the tab shown or not.
 - Home's "Now": Small, the current period and the next; Medium, Now and Next side by side; Wide, also 12 hour bars.

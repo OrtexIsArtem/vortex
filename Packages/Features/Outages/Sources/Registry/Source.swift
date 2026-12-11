@@ -39,6 +39,15 @@ enum Source: Hashable, Sendable {
     }
   }
 
+  /// A copy of the operators' schedules that others keep, rather than the operator's own, which YASNO's and the
+  /// operators' sites' are: the tab's footer calls it an open source.
+  var isMirror: Bool {
+    switch self {
+    case .outageDataUA, .oeOutageData, .svitlobot: true
+    case .yasno, .poe, .prykarpattia, .ztoe, .roe, .chernivtsi, .mykolaiv: false
+    }
+  }
+
   /// The page the credit links.
   var page: URL {
     let address = switch self {

@@ -196,7 +196,7 @@ private struct NoticeView: View {
 }
 
 /// Under the schedule: when it was last updated, the source it came from with what that source asks of its users, and
-/// the disclaimer with the operator's own schedule, unless the schedule came from there.
+/// the disclaimer with the operator's own schedule, unless the schedule is the operator's own.
 private struct ScheduleFooter: View {
   let store: StoreOf<OutagesFeature>
 
