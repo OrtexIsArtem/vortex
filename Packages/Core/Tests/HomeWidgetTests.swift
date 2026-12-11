@@ -85,12 +85,13 @@ struct HomeWidgetTests {
     #expect(problems.isEmpty)
   }
 
-  /// Draws a time and, once the window is open, calls a client, which fails the test.
+  /// Draws a time and, as it appears in a window that is open, calls a client, which fails the test. `onAppear`, not
+  /// `.task`: before macOS 26.4 SwiftUI starts a task only after the check.
   struct WindowOpenProbe: View {
     @Environment(\.isWindowOpen) private var isWindowOpen
 
     var body: some View {
-      Text("12:00").task(id: isWindowOpen) {
+      Text("12:00").onAppear {
         if isWindowOpen { Issue.record("a client was called") }
       }
     }

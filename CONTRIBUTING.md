@@ -191,7 +191,7 @@ func templateWidgetsFollowTheRules() {
 
 Once the feature is in `Features/Registry`, the shell's `FeatureRegistryTests` runs the same check on it.
 
-A widget with a sample checks it too: `sampleProblems()` shows the sample as Home's editor does, in a window that is open, at each size the widget lists. As in a test every client fails when it is called, it proves the sample draws at each size, and that no client is called while it draws and appears.
+A widget with a sample checks it too: `sampleProblems()` shows the sample as Home's editor does, in a window that is open, at each size the widget lists. As in a test every client fails when it is called, it proves the sample draws at each size, and that no client is called while it draws or in its `onAppear`. SwiftUI may start a `.task` only after the check, so the check can't vouch for one.
 
 ```swift
 #expect(widget.sampleProblems().isEmpty)

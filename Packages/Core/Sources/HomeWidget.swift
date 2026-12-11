@@ -86,7 +86,7 @@ public struct HomeWidget: Identifiable {
   ///
   /// A sample shows no personal data. It may read only data that ships with the app, as Air Alerts' map sample reads
   /// the bundled map from its feature's store; it calls no client and sends nothing. `sampleProblems()` proves that it
-  /// draws at each size, and that no client is called while it draws and appears.
+  /// draws at each size, and that no client is called while it draws or in its `onAppear`.
   public let sample: AnyView?
   /// The feature's name and symbol for the editor; the shell fills them from the feature's description.
   public var featureTitle: LocalizedStringResource
@@ -132,8 +132,9 @@ public struct HomeWidget: Identifiable {
 
   /// What's wrong with the widget's sample, empty when nothing is: there is none, or it draws nothing at a size the
   /// widget offers, or in the notch row. For a feature's test: it shows the sample as Home's editor does, in a window
-  /// that is open, at each size; as it appears there it starts its tasks, and in a test every client fails the test when
-  /// it is called. So it proves the sample draws at each size, and no client is called while it draws and appears.
+  /// that is open, at each size; as it appears there it runs its `onAppear`, and in a test every client fails the test
+  /// when it is called. So it proves the sample draws at each size, and no client is called while it draws or in its
+  /// `onAppear`. SwiftUI may start a `.task` only after the check, as before macOS 26.4, so the check can't vouch for one.
   @MainActor
   public func sampleProblems() -> [String] {
     guard let sample else { return ["\(id) has no sample"] }
@@ -149,7 +150,7 @@ public struct HomeWidget: Identifiable {
   }
 
   /// What `content` draws at `room` in a window off every display. Laying it out there makes it appear, which runs its
-  /// `onAppear` and starts its tasks, before it is drawn.
+  /// `onAppear` before it is drawn.
   @MainActor
   private static func drawn(_ content: some View, in room: CGSize) -> CGImage? {
     let window = NSWindow(
