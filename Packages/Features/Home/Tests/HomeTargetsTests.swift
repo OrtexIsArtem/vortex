@@ -3,6 +3,7 @@ import ComposableArchitecture
 import SwiftUI
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import FeatureHome
 
@@ -136,12 +137,13 @@ struct HomeTargetsTests {
     return try await show(state, width: width, dock: dock, cutout: cutout)
   }
 
-  /// A mouse event at `point`, from the top left corner of Home, as the window gets it.
-  func mouse(_ type: NSEvent.EventType, at point: CGPoint, in panel: Panel) -> NSEvent? {
+  /// A mouse event at `point`, from the top left corner of Home, as the window gets it: now, or at `time`, by the
+  /// events' clock.
+  func mouse(_ type: NSEvent.EventType, at point: CGPoint, in panel: Panel, time: TimeInterval? = nil) -> NSEvent? {
     NSEvent.mouseEvent(
       with: type, location: CGPoint(x: point.x, y: panel.frame.height - point.y), modifierFlags: [],
-      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0,
-      clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1
+      timestamp: time ?? ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+      eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1
     )
   }
 
@@ -176,6 +178,25 @@ struct HomeTargetsTests {
     }
     for _ in 0..<40 where sent.names.isEmpty {
       try await Task.sleep(for: .milliseconds(50))
+    }
+    return sent.names.isEmpty ? nil : sent.names.joined(separator: "+")
+  }
+
+  /// A press at `point`, from the top left corner of Home, let go `duration` seconds after it went down by the events'
+  /// own clock, after moving `move` points right in five steps at once: what it sent, by name. The events go in one
+  /// turn: while a press is down, SwiftUI hears no other window's, so a press held across turns would lose another
+  /// suite's clicks, or lose its own to them. So the hold here is the one a release at 0.5 s or later tells
+  /// (`PressRecognizer.ended`); the one told at 0.5 s while still down is `PressRecognizerTests`'.
+  func press(_ panel: Panel, at point: CGPoint, holding duration: TimeInterval, moving move: CGFloat = 0) -> String? {
+    sent.names = []
+    let start = ProcessInfo.processInfo.systemUptime
+    let moves = move > 0 ? (1...5).map { CGPoint(x: point.x + move * CGFloat($0) / 5, y: point.y) } : []
+    let events = [mouse(.leftMouseDown, at: point, in: panel, time: start)]
+      + moves.map { mouse(.leftMouseDragged, at: $0, in: panel, time: start + 0.05) }
+      + [mouse(.leftMouseUp, at: CGPoint(x: point.x + move, y: point.y), in: panel, time: start + duration)]
+    panel.makeKey()
+    for event in events.compactMap(\.self) {
+      panel.sendEvent(event)
     }
     return sent.names.isEmpty ? nil : sent.names.joined(separator: "+")
   }
@@ -512,6 +533,74 @@ struct HomeTargetsTests {
     let plainDone = try await done(nil)
     let wideDone = try await done(cutout)
     #expect(wideDone.minX - plainDone.minX == width - HomeView.gridWidth, "Done: \(plainDone), \(wideDone)")
+  }
+
+  // MARK: - A click and a hold outside the editor
+
+  /// Over Clipboard's 2×2 card at the grid's left: its title, and a spot of it with nothing there.
+  let cardTitle = CGPoint(x: 40, y: 75)
+  let cardSpot = CGPoint(x: 200, y: 380)
+  /// The grid where no widget is: the top cell of the third column, and the gap between the card and it.
+  let freeCell = CGPoint(x: 390, y: 140)
+  let gap = CGPoint(x: 312, y: 140)
+  /// Over the timer's row, left of the utilities button's slot.
+  let rowSpot = CGPoint(x: 100, y: 26)
+
+  /// Held 0.5 s on a widget's own spot, in the notch row or on the grid, or on the grid where no widget is, a free cell
+  /// or a gap, a press opens the editor. Let go sooner it does nothing there, and nor does one that moves 6 pt first.
+  @Test
+  func aHoldOnAWidgetOrAFreeCellOpensTheEditor() async throws {
+    let panel = try await show(home, width: HomeView.gridWidth, dock: dock(isOpen: false))
+    defer { panel.orderOut(nil) }
+    for point in [cardTitle, cardSpot, rowSpot, freeCell, gap] {
+      let held = press(panel, at: point, holding: 0.6)
+      let clicked = press(panel, at: point, holding: 0.1)
+      let moved = press(panel, at: point, holding: 0.6, moving: 8)
+      #expect(held == "editTapped" && clicked == nil && moved == nil, "\(point): \(String(describing: held)), \(String(describing: clicked)), \(String(describing: moved))")
+    }
+    // An empty Home too, beside its Edit Home button.
+    var empty = HomeFeature.State()
+    empty.$saved.withLock { $0 = HomeLayout(notchRow: nil, placed: []) }
+    empty.widgets = infos
+    let emptyPanel = try await show(empty, width: HomeView.gridWidth, dock: dock(isOpen: false))
+    defer { emptyPanel.orderOut(nil) }
+    #expect(press(emptyPanel, at: freeCell, holding: 0.6) == "editTapped")
+  }
+
+  /// A widget's controls keep their presses, clicked or held: a SwiftUI button, and in AppKit a row that drags out, as
+  /// Clipboard's and Shelf's do, and a drum, as the Timer's, on the grid and in the notch row; none opens the editor.
+  @Test
+  func aWidgetsControlsKeepTheirPresses() async throws {
+    let sent = sent
+    func controls(_ axis: Axis) -> some View {
+      let layout = axis == .vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+      return layout {
+        Button { sent.names.append("button") } label: { Color.gray.frame(width: 100, height: 30) }.buttonStyle(.plain)
+        DragSourceArea(items: { [] }, onClick: { _ in sent.names.append("row") }).frame(width: 100, height: 30)
+        ScrollDragArea { if case .released = $0 { sent.names.append("drum") } }.frame(width: 100, height: 30)
+      }
+      .padding(.top, 20)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    let widgets = [
+      HomeWidget(id: "timer.timer", feature: "timer", title: "Timer", place: .notchRow, view: controls(.horizontal)),
+      HomeWidget(id: "clipboard.history", feature: "clipboard", title: "History", place: .grid([.large, .medium]), view: controls(.vertical)),
+      self.widgets[2],
+    ]
+    let panel = try await show(home, width: HomeView.gridWidth, dock: dock(isOpen: false), widgets: widgets)
+    defer { panel.orderOut(nil) }
+    // The card's content starts 16 pt in and 14 pt down from its top left corner at (8, 52); the row's at its left.
+    let card = [("button", CGPoint(x: 74, y: 101)), ("row", CGPoint(x: 74, y: 141)), ("drum", CGPoint(x: 74, y: 181))]
+    let row = [("button", CGPoint(x: 50, y: 30)), ("row", CGPoint(x: 160, y: 30)), ("drum", CGPoint(x: 270, y: 30))]
+    for (name, point) in card + row {
+      panel.makeKey()
+      let clicked = click(panel, at: point)
+      let held = press(panel, at: point, holding: 0.6)
+      #expect(clicked == name && held == name, "\(name) at \(point): \(String(describing: clicked)), \(String(describing: held))")
+    }
+    // Their widgets' own spots beside them open the editor.
+    #expect(press(panel, at: cardSpot, holding: 0.6) == "editTapped")
+    #expect(press(panel, at: CGPoint(x: 400, y: 30), holding: 0.6) == "editTapped")
   }
 
   // MARK: - No capsule

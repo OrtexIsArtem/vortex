@@ -41,6 +41,12 @@ struct HomeView: View {
       VStack(spacing: 0) {
         NotchRow(store: store, widget: store.notchRowWidget.flatMap { byID[$0] }, byID: byID)
         GridArea(store: store, byID: byID)
+          // The grid where no widget is, a free cell or a gap: outside the editor a hold there opens it.
+          .background {
+            Color.clear
+              .contentShape(Rectangle())
+              .press(isEnabled: !store.isEditing, click: nil) { store.send(.editTapped) }
+          }
           // On a wide notch the grid keeps its size in the column's middle: the extra room is equal margins.
           .frame(width: Self.gridWidth)
           .frame(maxWidth: .infinity)
@@ -118,10 +124,13 @@ private struct NotchRow: View {
         NotchRowCopy(widget: copy)
       } else if let widget {
         widget.view
+          // Its empty spots are its own too: a hold there opens the editor.
+          .contentShape(Rectangle())
           // The ring and "−" stay inside the row, clear of the window's top edge.
           .modifier(EditorChrome(isEditing: store.isEditing, cornerRadius: 14, inset: 8, widget: widget) {
             store.send(.removeTapped(widget.id))
           })
+          .press(isEnabled: !store.isEditing, click: nil) { store.send(.editTapped) }
       } else {
         Text("Home", bundle: .module)
           .font(.system(size: 13, weight: .semibold))
@@ -264,6 +273,7 @@ private struct GridArea: View {
                   drag = nil
                 }
               },
+              edit: { store.send(.editTapped) },
               remove: { store.send(.removeTapped(placement.widget)) }
             )
             .animation(.snappy(duration: 0.25), value: shown)

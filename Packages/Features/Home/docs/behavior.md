@@ -18,13 +18,14 @@
 - Home follows the widgets the shell tells it whether its tab shows or not; at launch it changes nothing until the shell first tells them.
 
 ## The editor
-- The pencil, Home's right-click menu and the empty grid's button open the editor.
+- The pencil, Home's right-click menu, the empty grid's button and a hold open the editor.
+- A hold is a press held 0.5 s, outside the editor, on a widget's own spot (its title, margins, empty space) or on the grid where no widget is (a free cell or a gap); it opens the editor as the pencil does, selecting nothing and starting no drag.
+- A press that moves 6 pt or more before 0.5 s does nothing, and a widget's own controls keep their presses: its buttons, and its views made in AppKit, as Clipboard's rows, Shelf's tiles and the Timer's drum.
 - The editor asks for the large window with the focus: the window grows right by the panel's 200 pt, to 880 on most notches, and the sidebar dims and waits.
 - In the editor widgets don't answer the pointer, and free cells show dashed.
 - Under the pointer, or with the keyboard's focus (Tab), a widget has a 1 pt ring and "−" at its top left; "−" or Delete removes it.
 - Under the pointer, or with the keyboard's focus, the utilities button has the ring but no "−"; Delete and a click do nothing to it.
-- A drag moves the utilities button alone, and the drop settles where its rules put it, with the widgets' snappy 0.25 s.
-- While Home has no layout yet, the utilities button can't be dragged and has no ring: it stays in its slot.
+- A drag moves the utilities button alone, the drop settling where its rules put it, with the widgets' snappy 0.25 s; while Home has no layout yet, it can't be dragged and has no ring: it stays in its slot.
 - A dragged widget lands with its top left corner on the nearest cell, and the widgets in its way move aside.
 - Each moves by the reverse of the drag, so they keep how they lay; where the two swap whole, that is the place it left. One that doesn't fit there, as on a partial overlap, goes to the free place nearest its own, the first in reading order among places as near: a Medium dragged one cell right onto the Small next to it sends the Small one cell right, not to where the Medium was.
 - Widgets not in its way move only when that is the only way to make room; where the others can't all fit, it goes back and nothing moves.
@@ -39,8 +40,7 @@
 - The panel's size chips, Add, "‹ Widgets", "More widgets in Features" and the search's clear button take clicks past what they draw, toward 44 pt, into room no other control's target takes; nothing they draw moves (HomeTargetsTests).
 - Nothing the editor changes is kept until Done, which keeps every edit.
 - Cancel puts Home back as it was when the editor opened; so does every other way out: Esc, a click outside, a shortcut, the menu bar icon, the window closing any other way, leaving the tab (the menu bar's Settings), quitting.
-- However the editor ends, the window goes back to regular; the next open is regular too.
-- The editor's large window is a deliberate open: it doesn't close when the pointer leaves it.
+- The editor's large window is a deliberate open: it doesn't close when the pointer leaves it; however the editor ends, the window goes back to regular, and the next open is regular too.
 - A feature that goes or comes back while the editor is open changes what is saved and the editor's draft alike, each by the rules above, so Done and Cancel both leave a layout that follows them.
 
 ## Add to Home

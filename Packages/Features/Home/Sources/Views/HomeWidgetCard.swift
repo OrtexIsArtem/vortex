@@ -1,8 +1,8 @@
 import SwiftUI
 import VortexCore
 
-/// A widget on the grid: its card at its cells, the widget laid out inside at its size. In the editor it can be dragged
-/// to other cells.
+/// A widget on the grid: its card at its cells, the widget laid out inside at its size. Outside the editor a hold on
+/// the card's own spots opens the editor; in the editor it can be dragged to other cells.
 struct HomeWidgetCard: View {
   let widget: HomeWidget
   let placement: Placement
@@ -11,12 +11,15 @@ struct HomeWidgetCard: View {
   var dragOffset: CGSize = .zero
   var onDrag: (CGSize) -> Void = { _ in }
   var onDrop: (CGSize) -> Void = { _ in }
+  /// A hold on the card's own spots, outside the editor: it opens.
+  var edit: () -> Void = {}
   let remove: () -> Void
 
   var body: some View {
     let frame = HomeGrid.frame(column: placement.column, row: placement.row, size: placement.size)
     WidgetFace(view: widget.view, size: placement.size)
       .modifier(EditorChrome(isEditing: isEditing, cornerRadius: 18, inset: 0, widget: widget, remove: remove))
+      .press(isEnabled: !isEditing, click: nil, hold: edit)
       .offset(x: frame.minX + dragOffset.width, y: frame.minY + dragOffset.height)
       .gesture(
         DragGesture(minimumDistance: 3, coordinateSpace: .global)
