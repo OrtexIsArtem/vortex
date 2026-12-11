@@ -335,10 +335,11 @@ struct HomeTargetsTests {
     #expect(targets["size shelf.files wide"] == nil, "\(targets.keys.sorted())")
   }
 
-  /// A widget selected on Home shows its card alone under "‹ Widgets", without its feature's other widget, which the
-  /// feature's own page lists first.
+  /// A widget selected on Home: the panel shows its feature's widgets in their order, the other one's card first, and
+  /// scrolls the selected one's as near the top as the list allows, so its «Прибрати» shows higher than on the page
+  /// without a selection, which starts at its top.
   @Test
-  func theSelectedWidgetsCardShowsAlone() async throws {
+  func theSelectedWidgetsCardComesIntoViewAmongItsFeaturesWidgets() async throws {
     let pinned = HomeWidget(
       id: "clipboard.pinned", feature: "clipboard", title: "Pinned", place: .grid([.small]), view: Color.gray
     )
@@ -350,18 +351,19 @@ struct HomeTargetsTests {
     state.isEditing = true
     state.draft = layout
     let width = WindowSize.large.size.width - VortexMetrics.sidebarWidth
-    let area = CGRect(x: HomeView.gridWidth, y: 0, width: HomeView.panelWidth, height: 300)
-    func names(_ panel: HomeFeature.Panel) async throws -> [String] {
+    let area = CGRect(x: HomeView.gridWidth, y: 0, width: HomeView.panelWidth, height: WindowSize.large.size.height)
+    func panelTargets(_ panel: HomeFeature.Panel) async throws -> [String: Target] {
       state.panel = panel
       let window = try await show(state, width: width, widgets: widgets + [pinned])
       defer { window.orderOut(nil) }
-      return await targets(in: window, area).keys.sorted()
+      return await targets(in: window, area)
     }
-    let alone = try await names(.widget("clipboard.history"))
-    #expect(alone.contains("removeTapped(\"clipboard.history\")") && alone.contains("backTapped"), "\(alone)")
-    #expect(!alone.contains { $0.contains("clipboard.pinned") }, "\(alone)")
-    let page = try await names(.feature("clipboard"))
-    #expect(page.contains("add clipboard.pinned"), "\(page)")
+    let selected = try await panelTargets(.feature("clipboard", selected: "clipboard.history"))
+    let remove = try #require(selected["removeTapped(\"clipboard.history\")"], "\(selected.keys.sorted())")
+    #expect(selected["add clipboard.pinned"] != nil && selected["backTapped"] != nil, "\(selected.keys.sorted())")
+    let page = try await panelTargets(.feature("clipboard"))
+    let unscrolled = page["removeTapped(\"clipboard.history\")"]?.frame.minY ?? .infinity
+    #expect(unscrolled > remove.frame.minY, "selected \(remove.frame), page \(unscrolled)")
   }
 
   /// Without room the card says so under the chips, and the chips' targets reach over its words all the same.

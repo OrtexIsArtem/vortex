@@ -32,11 +32,10 @@ struct HomeEditorPanel: View {
       switch store.panel {
       case .features:
         FeatureList(store: store, showCatalog: showCatalog)
-      case let .feature(feature):
-        FeatureWidgets(store: store, widgets: store.widgets.filter { $0.feature == feature }, byID: byID)
-      case let .widget(id):
-        // The widget selected on Home: its card alone.
-        FeatureWidgets(store: store, widgets: store.widgets.filter { $0.id == id }, byID: byID)
+      case let .feature(feature, selected):
+        FeatureWidgets(
+          store: store, widgets: store.widgets.filter { $0.feature == feature }, selected: selected, byID: byID
+        )
       }
     }
     .padding(.top, 10)
@@ -185,12 +184,13 @@ private struct FeatureRow: View {
   }
 }
 
-/// A feature's widgets, all of them or the one selected on Home: back to the list, the feature's name, and a card for
-/// each widget.
+/// One feature's widgets: back to the list, the feature's name, and a card for each widget, the one selected on Home
+/// ringed and scrolled as near the top as the list allows.
 private struct FeatureWidgets: View {
   let store: StoreOf<HomeFeature>
   /// Of one feature, in its order.
   let widgets: [HomeWidgetInfo]
+  let selected: String?
   let byID: [String: HomeWidget]
   /// "‹ Widgets" past its 30 pt: up the 6 pt to the row of Cancel and Done, and down over the feature's name.
   static let backOutset = EdgeInsets(top: 6, leading: 0, bottom: 8, trailing: 0)
@@ -220,17 +220,23 @@ private struct FeatureWidgets: View {
       // "‹ Widgets" takes clicks over its top.
       .allowsHitTesting(false)
 
-    ScrollView {
-      VStack(spacing: 12) {
-        ForEach(widgets, id: \.id) { info in
-          PanelWidget(store: store, info: info, widget: byID[info.id])
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(spacing: 12) {
+          ForEach(widgets, id: \.id) { info in
+            PanelWidget(store: store, info: info, widget: byID[info.id], isSelected: info.id == selected)
+          }
         }
+        .padding(.vertical, 12)
+        // Room for the cards' rings, which a scroll view would clip.
+        .padding(.horizontal, 1)
       }
-      .padding(.vertical, 12)
-      // Room for the cards' rings, which a scroll view would clip.
-      .padding(.horizontal, 1)
+      .scrollIndicators(.never)
+      // The selected card comes into view, the Map's below Your area's too, and follows another one's selection.
+      .onChange(of: selected, initial: true) { _, selected in
+        if let selected { proxy.scrollTo(selected, anchor: .top) }
+      }
     }
-    .scrollIndicators(.never)
   }
 }
 
@@ -240,6 +246,8 @@ private struct PanelWidget: View {
   let store: StoreOf<HomeFeature>
   let info: HomeWidgetInfo
   let widget: HomeWidget?
+  /// Selected on Home: ringed as the widget is there.
+  var isSelected = false
   @State private var isHovered = false
   /// Add and «Прибрати» past their 24 pt: up the 8 pt gap and over the preview above them, and down half the 8 pt gap
   /// to the size chips, which take the other half.
@@ -314,7 +322,11 @@ private struct PanelWidget: View {
     // The fill takes the pointer over the whole card for the hover; a content shape would also cut the chips' targets
     // off at the card's edge.
     .background(shape.fill(VortexColor.primaryText.opacity(isHovered ? 0.05 : 0.02)))
-    .overlay(shape.strokeBorder(VortexColor.primaryText.opacity(isHovered ? 0.16 : 0.07), lineWidth: 1).allowsHitTesting(false))
+    // Selected, the ring the widget has on Home.
+    .overlay(
+      shape.strokeBorder(VortexColor.primaryText.opacity(isSelected ? 0.28 : isHovered ? 0.16 : 0.07), lineWidth: 1)
+        .allowsHitTesting(false)
+    )
     .onHover { isInside in
       isHovered = isInside
       store.send(.hovered(isInside ? info.id : nil), animation: .easeOut(duration: 0.15))

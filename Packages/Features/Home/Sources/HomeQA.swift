@@ -51,9 +51,9 @@
       /// The running features' widgets, as the shell told them.
       var widgets: [String]
       var isEditing: Bool
-      /// "features", "feature:<id>" for one feature's widgets, or "widget:<id>" for the selected widget's card.
+      /// "features", or "feature:<id>" for one feature's widgets.
       var panel: String
-      /// The widget selected on Home, whose card the panel shows.
+      /// The widget selected on Home, whose card the panel's page of its feature rings.
       var selected: String?
       var search: String
       /// The copy of the widget under the pointer in the panel: "<widget> <size> (<column>,<row>)", "notchRow <widget>"
@@ -91,8 +91,7 @@
         isEditing = state.isEditing
         panel = switch state.panel {
         case .features: "features"
-        case let .feature(id): "feature:\(id)"
-        case let .widget(id): "widget:\(id)"
+        case let .feature(id, _): "feature:\(id)"
         }
         selected = state.selected
         search = state.search

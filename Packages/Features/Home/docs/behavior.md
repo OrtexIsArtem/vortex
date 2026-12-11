@@ -25,7 +25,7 @@
 - The editor asks for the large window with the focus: the window grows right by the panel's 200 pt, to 880 on most notches, and the sidebar dims and waits.
 - In the editor widgets don't answer the pointer, and free cells show dashed.
 - Under the pointer, or with the keyboard's focus (Tab), a widget has a 1 pt ring and "−" at its top left; "−" or Delete removes it.
-- A click on a widget selects it: its ring stays while it is selected, and the panel shows its card alone under "‹ Widgets", the way back to the list; a click on a free cell or a gap selects nothing, and the panel goes back to its list.
+- A click on a widget selects it: its ring stays while it is selected, and the panel opens its feature's widgets in their order, its card ringed alike and scrolled as near the top as the list allows; a click on a free cell or a gap selects nothing, and the panel goes back to its list.
 - Under the pointer, or with the keyboard's focus, the utilities button has the ring but no "−"; Delete and a click do nothing to it.
 - A drag moves the utilities button alone, the drop settling where its rules put it, with the widgets' snappy 0.25 s; while Home has no layout yet, it can't be dragged and has no ring: it stays in its slot.
 - A dragged widget lands with its top left corner on the nearest cell, and the widgets in its way move aside.

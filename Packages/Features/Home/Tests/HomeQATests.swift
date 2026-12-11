@@ -99,9 +99,9 @@ struct HomeQATests {
     #expect(section.panel == "feature:clipboard")
     #expect(section.selected == nil)
     #expect(section.preview == "noRoom clipboard.pinned")
-    // A widget selected on Home: the panel shows its card alone.
-    state.panel = .widget("clipboard.history")
-    #expect(HomeModule.QAState(state).panel == "widget:clipboard.history")
+    // A widget selected on Home: the panel shows its feature's widgets, its card ringed.
+    state.panel = .feature("clipboard", selected: "clipboard.history")
+    #expect(HomeModule.QAState(state).panel == "feature:clipboard")
     #expect(HomeModule.QAState(state).selected == "clipboard.history")
   }
 }

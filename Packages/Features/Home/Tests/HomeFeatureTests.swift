@@ -439,28 +439,39 @@ struct HomeFeatureTests {
     #expect(store.state.notchRowWidget == nil)
   }
 
-  /// In the editor a click on a widget on Home, on the grid or in the notch row, selects it, and the panel shows its card
-  /// alone; a click on the grid where no widget is selects nothing and takes the panel back to its list. A widget off
-  /// Home, or a click outside the editor, selects nothing.
+  /// In the editor a click on a widget on Home, on the grid or in the notch row, selects it, and the panel shows its
+  /// feature's widgets, its card ringed; a click on another widget of the feature moves the selection there. A click on
+  /// the grid where no widget is selects nothing and takes the panel back to its list. A widget off Home, or a click
+  /// outside the editor, selects nothing.
   @Test
-  func aClickInTheEditorSelectsAWidgetAndShowsItsCardAlone() async {
-    let store = await editingStore()
-    await store.send(.hovered("clipboard.pinned")) {
-      $0.preview = .at(Placement(widget: "clipboard.pinned", size: .small, column: 2, row: 1))
-    }
+  func aClickInTheEditorSelectsAWidgetAndOpensItsFeaturesWidgets() async {
+    // Clipboard's pinned widget on Home too, at the bottom right.
+    let pinnedOnHome = Placement(widget: "clipboard.pinned", size: .small, column: 3, row: 1)
+    let store = await editingStore(saved: HomeLayout(notchRow: "timer.timer", placed: [history, files, pinnedOnHome]))
+    await store.send(.hovered("shelf.files"))
     await store.send(.widgetTapped("clipboard.history")) {
-      $0.panel = .widget("clipboard.history")
-      $0.preview = nil
+      $0.panel = .feature("clipboard", selected: "clipboard.history")
     }
     #expect(store.state.selected == "clipboard.history")
-    await store.send(.widgetTapped("timer.timer")) {
-      $0.panel = .widget("timer.timer")
+    await store.send(.widgetTapped("clipboard.pinned")) {
+      $0.panel = .feature("clipboard", selected: "clipboard.pinned")
     }
-    await store.send(.widgetTapped("clipboard.pinned"))
+    await store.send(.widgetTapped("timer.timer")) {
+      $0.panel = .feature("timer", selected: "timer.timer")
+    }
     await store.send(.gridTapped) {
       $0.panel = .features
     }
     #expect(store.state.selected == nil)
+    let offHome = await editingStore()
+    await offHome.send(.hovered("clipboard.pinned")) {
+      $0.preview = .at(Placement(widget: "clipboard.pinned", size: .small, column: 2, row: 1))
+    }
+    await offHome.send(.widgetTapped("clipboard.pinned"))
+    await offHome.send(.widgetTapped("shelf.files")) {
+      $0.panel = .feature("shelf", selected: "shelf.files")
+      $0.preview = nil
+    }
     let outside = makeStore(saved: home)
     await outside.send(.widgetsChanged([timer, clipboard, shelf])) {
       $0.widgets = [self.timer, self.clipboard, self.shelf]
@@ -470,25 +481,26 @@ struct HomeFeatureTests {
     await outside.send(.gridTapped)
   }
 
-  /// The selected widget's card stays until the panel shows something else: the list, or another feature's widgets.
-  /// Removed with «Прибрати», the widget leaves Home and its card stays, with Add; once its feature stops, the panel
-  /// goes back to its list.
+  /// The selection goes with its widget and its page: back to the list or another feature's widgets; removed with
+  /// «Прибрати», the widget is no longer selected and its card stays on the page, with Add; once its feature stops, the
+  /// panel goes back to its list.
   @Test
-  func theSelectedCardStaysUntilThePanelShowsSomethingElse() async {
+  func theSelectionGoesWithItsWidgetAndItsPage() async {
     let store = await editingStore()
-    func select(_ id: String) async {
-      await store.send(.widgetTapped(id)) { $0.panel = .widget(id) }
+    func select(_ id: String, _ feature: FeatureID) async {
+      await store.send(.widgetTapped(id)) { $0.panel = .feature(feature, selected: id) }
     }
-    await select("shelf.files")
+    await select("shelf.files", "shelf")
     await store.send(.backTapped) { $0.panel = .features }
-    await select("shelf.files")
+    await select("shelf.files", "shelf")
     await store.send(.featureTapped("clipboard")) { $0.panel = .feature("clipboard") }
-    await select("shelf.files")
+    await select("shelf.files", "shelf")
     await store.send(.removeTapped("shelf.files")) {
       $0.draft?.placed.removeAll { $0.widget == "shelf.files" }
+      $0.panel = .feature("shelf")
     }
     #expect(store.state.place(for: "shelf.files") != nil)
-    await select("clipboard.history")
+    await select("clipboard.history", "clipboard")
     store.exhaustivity = .off
     await store.send(.widgetsChanged([timer, shelf]))
     #expect(store.state.panel == .features && store.state.selected == nil)
@@ -731,10 +743,11 @@ struct HomeFeatureTests {
     }
     // Shelf removed by «Прибрати» in its card, which a click on it opened.
     await store.send(.widgetTapped("shelf.files")) {
-      $0.panel = .widget("shelf.files")
+      $0.panel = .feature("shelf", selected: "shelf.files")
     }
     await store.send(.removeTapped("shelf.files")) {
       $0.draft?.placed.remove(at: 1)
+      $0.panel = .feature("shelf")
     }
     await store.send(.sizeTapped("clipboard.history", .medium)) {
       $0.draft?.placed[0].size = .medium
@@ -750,7 +763,7 @@ struct HomeFeatureTests {
     }
     // And the editor ends with Clipboard's history selected.
     await store.send(.widgetTapped("clipboard.history")) {
-      $0.panel = .widget("clipboard.history")
+      $0.panel = .feature("clipboard", selected: "clipboard.history")
     }
   }
 
