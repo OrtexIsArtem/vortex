@@ -329,50 +329,54 @@ struct OwnSleepDisabledTests {
 }
 
 /// SleepDisabled's changes as macOS's notification brings them: at each post a read at once and at 0.5 s and 2 s, and
-/// only changes go out.
+/// only changes go out. The waits between reads are recorded and never slept, so nothing here depends on time.
 struct SleepDisabledChangesTests {
-  /// Lets the stream's tasks reach their next wait on the test clock.
-  func settle() async {
-    try? await Task.sleep(for: .milliseconds(50))
+  /// One post's reads of `values` in turn, from `start`: what goes out, and the waits asked for between the reads.
+  func readAfterPost(_ values: [Bool], from start: Bool) async -> (emitted: [Bool], waits: [Duration]) {
+    let next = LockIsolated(values)
+    let waits = LockIsolated<[Duration]>([])
+    var emitted: [Bool] = []
+    await SleepDisabledChanges.readAfterPost(
+      last: LockIsolated(start),
+      wait: { delay in
+        waits.withValue { $0.append(delay) }
+        return true
+      },
+      read: { next.withValue { $0.removeFirst() } },
+      emit: { emitted.append($0) }
+    )
+    return (emitted, waits.value)
   }
 
+  /// A post is read at once, then 0.5 s after it and 2 s after it, as powerd applies the setting after the same post.
+  @Test
+  func aPostIsReadAtOnceThenAtHalfASecondAndAtTwoSeconds() async {
+    #expect(await readAfterPost([false, false, false], from: false).waits == [.milliseconds(500), .milliseconds(1500)])
+  }
+
+  /// A change goes out once, whether it is applied as the post is heard or only at a later read; a post that changes
+  /// nothing sends nothing.
   @Test
   func eachChangeGoesOutOnceWhenItIsAppliedAtOnceOrOnlyLater() async {
-    let clock = TestClock()
-    let (posts, post) = AsyncStream.makeStream(of: Void.self)
-    let value = LockIsolated(false)
-    let changes = SleepDisabledChanges.changes(posts: posts, start: false, clock: clock) { value.value }
-    let seen = LockIsolated<[Bool]>([])
-    let listening = Task {
-      for await change in changes {
-        seen.withValue { $0.append(change) }
-      }
-    }
-    defer { listening.cancel() }
+    #expect(await readAfterPost([true, true, true], from: false).emitted == [true])
+    #expect(await readAfterPost([false, true, true], from: false).emitted == [true])
+    #expect(await readAfterPost([false, false, true], from: false).emitted == [true])
+    #expect(await readAfterPost([true, true, true], from: true).emitted.isEmpty)
+  }
 
-    // A post with nothing changed: nothing.
+  /// The stream: each post's changes go out in order, read without waiting here.
+  @Test
+  func theStreamTellsEachPostsChanges() async {
+    let (posts, post) = AsyncStream.makeStream(of: Void.self)
+    let values = LockIsolated([false, true, true, true, false, false])
+    let changes = SleepDisabledChanges.changes(posts: posts, start: false, wait: { _ in true }) {
+      values.withValue { $0.isEmpty ? false : $0.removeFirst() }
+    }
+    var iterator = changes.makeAsyncIterator()
     post.yield()
-    await settle()
-    await clock.advance(by: .seconds(2))
-    await settle()
-    #expect(seen.value.isEmpty)
-    // Applied as the post is heard: once.
-    value.setValue(true)
+    #expect(await iterator.next() == true)
     post.yield()
-    await settle()
-    await clock.advance(by: .seconds(2))
-    await settle()
-    #expect(seen.value == [true])
-    // Applied only after the post, as powerd does: the read at 0.5 s finds it, once.
-    post.yield()
-    await settle()
-    value.setValue(false)
-    await clock.advance(by: .milliseconds(500))
-    await settle()
-    #expect(seen.value == [true, false])
-    await clock.advance(by: .seconds(2))
-    await settle()
-    #expect(seen.value == [true, false])
+    #expect(await iterator.next() == false)
   }
 }
 

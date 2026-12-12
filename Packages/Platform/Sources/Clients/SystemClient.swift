@@ -162,7 +162,9 @@ extension SystemClient: DependencyKey {
     },
     sleepDisabledChanges: {
       SleepDisabledChanges.changes(
-        posts: SleepDisabledChanges.posts(), start: SleepDisabledSwitch.live.read(), clock: ContinuousClock()
+        posts: SleepDisabledChanges.posts(),
+        start: SleepDisabledSwitch.live.read(),
+        wait: { (try? await Task.sleep(for: $0)) != nil }
       ) { SleepDisabledSwitch.live.read() }
     },
     setSleepDisabled: { isDisabled in
@@ -396,10 +398,11 @@ enum SleepDisabledChanges {
   }
 
   /// The changes of `read` from `start`, as each post brings its reads; a newer post takes over the reads of an older.
+  /// `wait` waits out the time between two reads, false once they are given up.
   static func changes(
     posts: AsyncStream<Void>,
     start: Bool,
-    clock: any Clock<Duration>,
+    wait: @escaping @Sendable (Duration) async -> Bool,
     read: @escaping @Sendable () -> Bool
   ) -> AsyncStream<Bool> {
     AsyncStream { continuation in
@@ -409,25 +412,35 @@ enum SleepDisabledChanges {
         for await _ in posts {
           reading?.cancel()
           reading = Task {
-            var waited = Duration.zero
-            for delay in reads {
-              if delay > waited {
-                guard (try? await clock.sleep(for: delay - waited)) != nil else { return }
-                waited = delay
-              }
-              let value = read()
-              let isNew = last.withValue { last in
-                defer { last = value }
-                return last != value
-              }
-              if isNew { continuation.yield(value) }
-            }
+            await readAfterPost(last: last, wait: wait, read: read) { continuation.yield($0) }
           }
         }
         reading?.cancel()
         continuation.finish()
       }
       continuation.onTermination = { _ in listening.cancel() }
+    }
+  }
+
+  /// One post's reads: at once, then after each wait `reads` gives; each change from `last` goes to `emit`.
+  static func readAfterPost(
+    last: LockIsolated<Bool>,
+    wait: (Duration) async -> Bool,
+    read: () -> Bool,
+    emit: (Bool) -> Void
+  ) async {
+    var waited = Duration.zero
+    for delay in reads {
+      if delay > waited {
+        guard await wait(delay - waited) else { return }
+        waited = delay
+      }
+      let value = read()
+      let isNew = last.withValue { last in
+        defer { last = value }
+        return last != value
+      }
+      if isNew { emit(value) }
     }
   }
 }
