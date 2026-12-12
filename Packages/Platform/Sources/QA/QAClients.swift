@@ -501,12 +501,21 @@
         QALog.record("system", "setSleepRule", ["change": "\(change)", "prompt": prompt, "answer": answer])
         return result
       }
-      client.isSleepDisabled = {
-        let isOn = simulation.sleepDisabled
-        if !isOn, simulation.ownSleepDisabled { QASimulation.update { $0.ownSleepDisabled = false } }
-        return isOn
+      client.isSleepDisabled = { simulation.sleepDisabled }
+      client.sleepDisabledChanges = {
+        // As live: an off it reports, after the on it saw, clears Vortex's record; a read alone never does.
+        let changes = QASystem.shared.simulated(includingNow: false) { $0.sleepDisabled }
+        return AsyncStream { continuation in
+          let telling = Task {
+            for await isOn in changes {
+              if !isOn { QASimulation.update { $0.ownSleepDisabled = false } }
+              continuation.yield(isOn)
+            }
+            continuation.finish()
+          }
+          continuation.onTermination = { _ in telling.cancel() }
+        }
       }
-      client.sleepDisabledChanges = { QASystem.shared.simulated(includingNow: false) { $0.sleepDisabled } }
       client.setSleepDisabled = { isDisabled in
         let now = simulation
         let isDone: Bool

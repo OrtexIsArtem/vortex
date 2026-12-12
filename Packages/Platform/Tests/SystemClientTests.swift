@@ -429,6 +429,46 @@ struct SleepDisabledChangesTests {
       #expect(system.hasSleepRule())
     }
 
+    /// Resets what the record's tests change.
+    func resetSleepDisabled() {
+      QASimulation.update {
+        let defaults = QASimulation()
+        $0.sleepRule = defaults.sleepRule
+        $0.sleepDisabled = defaults.sleepDisabled
+        $0.ownSleepDisabled = defaults.ownSleepDisabled
+      }
+    }
+
+    /// In a QA run, as live, an outside off the stream reports, after Vortex's own on, clears Vortex's record, so an
+    /// outside on after it is left by the automatic undo (P4).
+    @Test
+    @MainActor
+    func anOutsideOffTheStreamReportsClearsTheRecord() async throws {
+      defer { resetSleepDisabled() }
+      let system = SystemClient.qa
+      try QASimulation.update { try $0.set(["sleepRule": "true", "sleepDisabled": "false"]) }
+      #expect(await system.setSleepDisabled(true))
+      var changes = system.sleepDisabledChanges().makeAsyncIterator()
+      _ = try QASystem.shared.simulate(["set": "", "sleepDisabled": "false"])
+      #expect(await changes.next() == false)
+      #expect(!QASimulation.current.value.ownSleepDisabled)
+      _ = try QASystem.shared.simulate(["set": "", "sleepDisabled": "true"])
+      #expect(await changes.next() == true)
+      #expect(await !system.undoSleepDisabledLeftOn())
+      #expect(system.isSleepDisabled())
+    }
+
+    /// In a QA run, as live, a read alone leaves Vortex's record, even one that finds SleepDisabled off.
+    @Test
+    func aReadAloneLeavesTheRecord() async throws {
+      defer { resetSleepDisabled() }
+      let system = SystemClient.qa
+      try QASimulation.update { try $0.set(["sleepRule": "true", "sleepDisabled": "false"]) }
+      #expect(await system.setSleepDisabled(true))
+      try QASimulation.update { try $0.set(["sleepDisabled": "false"]) }
+      #expect(!system.isSleepDisabled() && QASimulation.current.value.ownSleepDisabled)
+    }
+
     /// In a QA run SleepDisabled changes from outside Vortex only by `sim set sleepDisabled=`, told to whoever listens.
     @Test
     @MainActor
