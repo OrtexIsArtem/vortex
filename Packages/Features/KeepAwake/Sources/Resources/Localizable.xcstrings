@@ -45,6 +45,17 @@
         }
       }
     },
+    "It couldn't be turned off, so your Mac still won't sleep." : {
+      "comment" : "Under mode 3's name: the password prompt to let the Mac sleep failed",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося вимкнути, тож Mac і далі не засне."
+          }
+        }
+      }
+    },
     "It couldn't be turned on, so your Mac still sleeps when the lid closes." : {
       "comment" : "Under mode 2's name: mode 3 failed to turn on",
       "localizations" : {
@@ -166,6 +177,17 @@
         }
       }
     },
+    "The password wasn't entered, so your Mac still won't sleep." : {
+      "comment" : "Under mode 3's name: the password prompt to let the Mac sleep was cancelled",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пароль не введено, тож Mac і далі не засне."
+          }
+        }
+      }
+    },
     "To keep your Mac awake with the lid closed, macOS asks for an administrator password once." : {
       "comment" : "Under mode 3's name, the first time, before macOS's password prompt",
       "localizations" : {
@@ -173,6 +195,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Щоб Mac не засинав із закритою кришкою, macOS один раз попросить пароль адміністратора."
+          }
+        }
+      }
+    },
+    "To let your Mac sleep again, macOS asks for an administrator password once." : {
+      "comment" : "Under mode 3's name: a click on the filled cup finds no permission, before macOS's password prompt",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щоб Mac знову засинав, macOS один раз попросить пароль адміністратора."
           }
         }
       }

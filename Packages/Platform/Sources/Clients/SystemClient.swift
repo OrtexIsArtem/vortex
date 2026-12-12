@@ -1,5 +1,6 @@
 import AppKit
 import IOKit
+import notify
 import ComposableArchitecture
 import VortexCore
 
@@ -15,6 +16,16 @@ public enum AdminChange: Equatable, Sendable {
   case cancelled
   /// It didn't work, or couldn't start.
   case failed
+}
+
+/// What the sudoers rule's administrator prompt does.
+public enum SleepRuleChange: Equatable, Sendable {
+  /// Puts the rule in.
+  case install
+  /// Puts the rule in and turns SleepDisabled off, whoever turned it on: the one password for a Mac that should sleep.
+  case installAndTurnOff
+  /// Takes the rule out, turning SleepDisabled off first only while Vortex's record says Vortex turned it on.
+  case remove
 }
 
 /// App-wide system settings: appearance, interface language, relaunch and quit; the Mac's sleep and wake, and its sleep
@@ -42,15 +53,22 @@ public struct SystemClient: Sendable {
   public var powerEvents: @Sendable () -> AsyncStream<PowerEvent> = { .finished }
   /// Whether the rule is in place that lets this user turn SleepDisabled on and off without a password (`SleepRule`).
   public var hasSleepRule: @Sendable () -> Bool = { false }
-  /// Installs the rule, or removes it, after macOS's own administrator prompt, which shows `prompt`; removing it turns
-  /// SleepDisabled off first. While the prompt shows, it counts as `OutsideActivity`.
-  public var setSleepRule: @Sendable (_ isInstalled: Bool, _ prompt: String) async -> AdminChange = { _, _ in .failed }
-  /// Turns SleepDisabled (`pmset -a disablesleep`), under which neither the lid nor idleness sleeps the Mac, on or off
-  /// through the rule, with `sudo -n`, never asking: false when it didn't work, as without the rule. Once on, it outlives
-  /// Vortex unless turned off: a record says Vortex turned it on, and Vortex's quit turns it off (`OwnSleepDisabled`).
+  /// Changes the rule as `change` says, after macOS's own administrator prompt, which shows `prompt`. While the prompt
+  /// shows, it counts as `OutsideActivity`.
+  public var setSleepRule: @Sendable (_ change: SleepRuleChange, _ prompt: String) async -> AdminChange = { _, _ in .failed }
+  /// Whether SleepDisabled (`pmset -a disablesleep`), under which neither the lid nor idleness sleeps the Mac, is on now,
+  /// whoever turned it on, as IOPMrootDomain says, which needs no root. Found off, Vortex's record of it goes.
+  public var isSleepDisabled: @Sendable () -> Bool = { false }
+  /// Each change of SleepDisabled from now on: at each post of macOS's power settings notification it is read at once,
+  /// then at 0.5 s and 2 s, as powerd applies the setting after the same post (`SleepDisabledChanges`).
+  public var sleepDisabledChanges: @Sendable () -> AsyncStream<Bool> = { .finished }
+  /// Turns SleepDisabled on, or off whoever turned it on, through the rule, with `sudo -n`, never asking: false when it
+  /// didn't work, as without the rule. Turned on by Vortex, it outlives Vortex unless turned off: a record says so, and
+  /// Vortex's quit turns it off (`OwnSleepDisabled`); one already on, from outside, gets no record.
   public var setSleepDisabled: @Sendable (_ isDisabled: Bool) async -> Bool = { _ in false }
-  /// Turns off the SleepDisabled Vortex turned on and never turned off, as a crash or a force quit leaves it, and only
-  /// that: one set outside Vortex has no record and stays. True while it is still on, as when `sudo -n` fails.
+  /// The automatic undo, at launch and as Stay Awake starts and stops: turns off the SleepDisabled Vortex turned on and
+  /// never turned off, as a crash or a force quit leaves it, and only that: one set outside Vortex has no record and
+  /// stays. True while Vortex's is still on, as when `sudo -n` fails.
   public var undoSleepDisabledLeftOn: @Sendable () async -> Bool = { false }
   /// The Mac sleeps now (`pmset sleepnow`).
   public var sleepNow: @Sendable () async -> Void
@@ -124,29 +142,34 @@ extension SystemClient: DependencyKey {
     hasSleepRule: {
       FileManager.default.fileExists(atPath: SleepRule.path(uid: getuid()))
     },
-    setSleepRule: { isInstalled, prompt in
-      let script: String
-      if isInstalled {
-        guard let line = SleepRule.line(user: NSUserName()) else { return .failed }
-        script = SleepRule.installScript(line: line, uid: getuid())
-      } else {
-        script = SleepRule.removeScript(uid: getuid())
+    setSleepRule: { change, prompt in
+      let turnsOff = SleepRule.turnsOff(change, ownsSleepDisabled: OwnSleepDisabled.shared.isOn)
+      guard let script = SleepRule.script(change, user: NSUserName(), uid: getuid(), turnsOff: turnsOff) else {
+        return .failed
       }
       await MainActor.run { OutsideActivity.shared.begin() }
       let result = await Tool.run(SleepRule.osascript, SleepRule.adminArguments(script: script, prompt: prompt))
       await MainActor.run { OutsideActivity.shared.end() }
       if result.exitCode == 0 {
-        // The rule went, and SleepDisabled with it: nothing is left for the quit or the next launch to turn off.
-        if !isInstalled { OwnSleepDisabled.shared.set(false) }
+        // SleepDisabled went off as root: nothing is left for the quit or the next launch to turn off.
+        if turnsOff { OwnSleepDisabled.shared.set(false) }
         return .done
       }
       return SleepRule.isCancel(result.errors) ? .cancelled : .failed
+    },
+    isSleepDisabled: {
+      SleepDisabledSwitch.live.read()
+    },
+    sleepDisabledChanges: {
+      SleepDisabledChanges.changes(
+        posts: SleepDisabledChanges.posts(), start: SleepDisabledSwitch.live.read(), clock: ContinuousClock()
+      ) { SleepDisabledSwitch.live.read() }
     },
     setSleepDisabled: { isDisabled in
       await SleepDisabledSwitch.live.set(isDisabled)
     },
     undoSleepDisabledLeftOn: {
-      await !SleepDisabledSwitch.live.set(false)
+      await SleepDisabledSwitch.live.undoOwn()
     },
     sleepNow: {
       _ = await Tool.run(SleepRule.pmset, ["sleepnow"])
@@ -185,8 +208,9 @@ enum SleepRule {
   }
 
   /// The script the prompt runs as root to install `line` for the user with this id: written to a file of its own
-  /// beside the rule, checked, then moved in place; a check that fails leaves nothing.
-  static func installScript(line: String, uid: uid_t) -> String {
+  /// beside the rule, checked, then moved in place; a check that fails leaves nothing. With `turnsOff`, SleepDisabled
+  /// goes off once the rule is in.
+  static func installScript(line: String, uid: uid_t, turnsOff: Bool = false) -> String {
     """
     set -e
     t=$(/usr/bin/mktemp /private/etc/sudoers.d/.vortex-stay-awake-\(uid).XXXXXX)
@@ -196,13 +220,29 @@ enum SleepRule {
     /bin/chmod 0440 "$t"
     /usr/sbin/visudo -cf "$t" > /dev/null
     /bin/mv -f "$t" \(path(uid: uid))
-    """
+    """ + (turnsOff ? "\n\(pmset) -a disablesleep 0" : "")
   }
 
-  /// The script the prompt runs as root to remove the user's rule: SleepDisabled off first, as nothing could turn it off
-  /// after; the way out, too, of a SleepDisabled that `sudo -n` couldn't turn off.
-  static func removeScript(uid: uid_t) -> String {
-    "\(pmset) -a disablesleep 0; /bin/rm -f \(path(uid: uid))"
+  /// The script the prompt runs as root to remove the user's rule; with `turnsOff`, as for SleepDisabled Vortex turned
+  /// on, SleepDisabled goes off first, as nothing could turn it off after.
+  static func removeScript(uid: uid_t, turnsOff: Bool) -> String {
+    (turnsOff ? "\(pmset) -a disablesleep 0; " : "") + "/bin/rm -f \(path(uid: uid))"
+  }
+
+  /// Whether the prompt's script turns SleepDisabled off: for sleep, whoever turned it on; removing the rule, only while
+  /// Vortex's record says Vortex turned it on, as an outside one stays.
+  static func turnsOff(_ change: SleepRuleChange, ownsSleepDisabled: Bool) -> Bool {
+    switch change {
+    case .install: false
+    case .installAndTurnOff: true
+    case .remove: ownsSleepDisabled
+    }
+  }
+
+  /// The script the prompt runs as root for `change`; nil for a user name the rule can't hold.
+  static func script(_ change: SleepRuleChange, user: String, uid: uid_t, turnsOff: Bool) -> String? {
+    guard change != .remove else { return removeScript(uid: uid, turnsOff: turnsOff) }
+    return line(user: user).map { installScript(line: $0, uid: uid, turnsOff: turnsOff) }
   }
 
   /// `sudo -n pmset -a disablesleep 1` or `0`: exactly one of the rule's two commands, never asking for a password.
@@ -281,9 +321,9 @@ final class OwnSleepDisabled: Sendable {
   }
 }
 
-/// SleepDisabled as Vortex turns it on and off, through the rule, with its record (`OwnSleepDisabled`), and only what
-/// Vortex turned on: one already on as Vortex comes to turn it on was set outside Vortex, which then runs nothing, writes
-/// no record, and never turns it off.
+/// SleepDisabled as Vortex reads it and turns it on and off, through the rule, with its record (`OwnSleepDisabled`). One
+/// already on as Vortex comes to turn it on was set outside Vortex: it gets no record, so the automatic undo leaves it;
+/// an explicit off turns it off whoever turned it on.
 struct SleepDisabledSwitch: Sendable {
   static let live = SleepDisabledSwitch(own: .shared, isOnNow: { isOnNow() }) { isDisabled in
     await Tool.run(SleepRule.sudo, SleepRule.sudoArguments(isDisabled: isDisabled)).exitCode == 0
@@ -295,20 +335,30 @@ struct SleepDisabledSwitch: Sendable {
   /// `sudo -n pmset -a disablesleep 1` or `0`: true when it worked.
   let sudo: @Sendable (_ isDisabled: Bool) async -> Bool
 
-  /// On or off; true when it is as asked.
+  /// On, or off whoever turned it on; true when it is as asked.
   func set(_ isDisabled: Bool) async -> Bool {
-    // Off: only what Vortex turned on, as its record says.
-    guard isDisabled else {
-      guard own.isOn else { return true }
-      let isDone = await sudo(false)
-      if isDone { own.set(false) }
-      return isDone
+    if isDisabled, !own.isOn, isOnNow() { return true }
+    if !isDisabled, !isOnNow() {
+      own.set(false)
+      return true
     }
-    // On already, and not by Vortex: it stays the outside setting it is.
-    if !own.isOn, isOnNow() { return true }
-    let isDone = await sudo(true)
-    if isDone { own.set(true) }
+    let isDone = await sudo(isDisabled)
+    if isDone { own.set(isDisabled) }
     return isDone
+  }
+
+  /// The automatic undo: off, only what Vortex's record names. True while that is still on.
+  func undoOwn() async -> Bool {
+    guard own.isOn else { return false }
+    return await !set(false)
+  }
+
+  /// On now, whoever turned it on. Found off, Vortex's record goes: it named a SleepDisabled that is gone. The record is
+  /// written once `sudo` returns, after `pmset` posted, so the read that post brings at once finds no record of it yet.
+  func read() -> Bool {
+    let isOn = isOnNow()
+    if !isOn, own.isOn { own.set(false) }
+    return isOn
   }
 
   /// SleepDisabled as the power manager's root says it is now, which reading needs no root for.
@@ -318,6 +368,67 @@ struct SleepDisabledSwitch: Sendable {
     defer { IOObjectRelease(root) }
     let value = IORegistryEntryCreateCFProperty(root, "SleepDisabled" as CFString, kCFAllocatorDefault, 0)
     return value?.takeRetainedValue() as? Bool ?? false
+  }
+}
+
+/// SleepDisabled's changes as macOS tells them. `pmset` and System Settings write the power settings, then post
+/// "com.apple.system.powermanagement.prefschange"; powerd applies them to IOPMrootDomain on the same post, so a listener
+/// may hear it first. At each post SleepDisabled is read at once, then at 0.5 s and 2 s; only changes go out.
+enum SleepDisabledChanges {
+  static let notification = "com.apple.system.powermanagement.prefschange"
+  /// When it is read after a post.
+  static let reads: [Duration] = [.zero, .milliseconds(500), .seconds(2)]
+
+  /// The notification's posts, as long as the stream lives.
+  static func posts() -> AsyncStream<Void> {
+    AsyncStream { continuation in
+      var token: Int32 = 0
+      let status = notify_register_dispatch(notification, &token, DispatchQueue(label: "io.github.ortexisartem.vortex.power")) {
+        _ in continuation.yield()
+      }
+      guard status == NOTIFY_STATUS_OK else {
+        continuation.finish()
+        return
+      }
+      let registered = token
+      continuation.onTermination = { _ in notify_cancel(registered) }
+    }
+  }
+
+  /// The changes of `read` from `start`, as each post brings its reads; a newer post takes over the reads of an older.
+  static func changes(
+    posts: AsyncStream<Void>,
+    start: Bool,
+    clock: any Clock<Duration>,
+    read: @escaping @Sendable () -> Bool
+  ) -> AsyncStream<Bool> {
+    AsyncStream { continuation in
+      let last = LockIsolated(start)
+      let listening = Task {
+        var reading: Task<Void, Never>?
+        for await _ in posts {
+          reading?.cancel()
+          reading = Task {
+            var waited = Duration.zero
+            for delay in reads {
+              if delay > waited {
+                guard (try? await clock.sleep(for: delay - waited)) != nil else { return }
+                waited = delay
+              }
+              let value = read()
+              let isNew = last.withValue { last in
+                defer { last = value }
+                return last != value
+              }
+              if isNew { continuation.yield(value) }
+            }
+          }
+        }
+        reading?.cancel()
+        continuation.finish()
+      }
+      continuation.onTermination = { _ in listening.cancel() }
+    }
   }
 }
 

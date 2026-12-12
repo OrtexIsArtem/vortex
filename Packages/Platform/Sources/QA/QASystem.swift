@@ -184,12 +184,15 @@
 
     private let simulationListeners = LockIsolated<[UUID: @Sendable (QASimulation) -> Void]>([:])
 
-    /// What `read` takes from the simulation: now, then each change `sim set` makes to it.
-    func simulated<Value: Equatable & Sendable>(_ read: @escaping @Sendable (QASimulation) -> Value) -> AsyncStream<Value> {
+    /// What `read` takes from the simulation: now, unless `includingNow` is false, then each change to it.
+    func simulated<Value: Equatable & Sendable>(
+      includingNow: Bool = true,
+      _ read: @escaping @Sendable (QASimulation) -> Value
+    ) -> AsyncStream<Value> {
       AsyncStream { continuation in
         let id = UUID()
         let last = LockIsolated(read(QASimulation.current.value))
-        continuation.yield(last.value)
+        if includingNow { continuation.yield(last.value) }
         simulationListeners.withValue {
           $0[id] = { simulation in
             let value = read(simulation)
@@ -204,7 +207,8 @@
       }
     }
 
-    /// `sim set` changed the simulation: whoever listens to a value of it hears it, if it changed.
+    /// `sim set`, or a simulated client, changed the simulation: whoever listens to a value of it hears it, if it
+    /// changed.
     func simulationChanged() {
       let simulation = QASimulation.current.value
       simulationListeners.value.values.forEach { $0(simulation) }

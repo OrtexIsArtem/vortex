@@ -457,8 +457,9 @@
     /// The theme as in the app, which touches only this process; the language from the launch arguments, a new one
     /// kept for the next relaunch; relaunch and quit through QA, after the reply; sleep and wake only by `sim sleep` and
     /// `sim wake`. `pmset`, `sudo` and the administrator's prompt never run: the rule is `sleepRule`, the prompt answers
-    /// `adminPrompt` and puts the rule in or takes it out when it allows, SleepDisabled works only with the rule and is
-    /// `sleepDisabled` as Vortex set it (its record), and every call is logged.
+    /// `adminPrompt` and changes the rule when it allows, macOS's SleepDisabled is `sleepDisabled`, which `sim set` turns
+    /// on and off from outside and Vortex turns only with the rule, Vortex's record of it is `ownSleepDisabled`, and
+    /// every call is logged.
     static let qa: SystemClient = {
       let live = SystemClient.liveValue
       var client = SystemClient()
@@ -479,35 +480,67 @@
       client.reopenAfterQuit = { QALog.record("system", "reopenAfterQuit") }
       client.powerEvents = { QASystem.shared.powerEvents() }
       client.hasSleepRule = { simulation.sleepRule }
-      client.setSleepRule = { isInstalled, prompt in
+      client.setSleepRule = { change, prompt in
         let answer = simulation.adminPrompt
-        let change: AdminChange = switch answer {
+        let result: AdminChange = switch answer {
         case "cancel": .cancelled
         case "fail": .failed
         default: .done
         }
-        if change == .done {
+        if result == .done {
           QASimulation.update { simulation in
-            simulation.sleepRule = isInstalled
-            // Removing it turns SleepDisabled off first, as root.
-            if !isInstalled { simulation.sleepDisabled = false }
+            simulation.sleepRule = change != .remove
+            // Installing for sleep turns it off whoever set it; removing, only Vortex's own.
+            if change == .installAndTurnOff || (change == .remove && simulation.ownSleepDisabled) {
+              simulation.sleepDisabled = false
+              simulation.ownSleepDisabled = false
+            }
           }
+          QASystem.shared.simulationChanged()
         }
-        QALog.record("system", isInstalled ? "installSleepRule" : "removeSleepRule", ["prompt": prompt, "answer": answer])
-        return change
+        QALog.record("system", "setSleepRule", ["change": "\(change)", "prompt": prompt, "answer": answer])
+        return result
       }
+      client.isSleepDisabled = {
+        let isOn = simulation.sleepDisabled
+        if !isOn, simulation.ownSleepDisabled { QASimulation.update { $0.ownSleepDisabled = false } }
+        return isOn
+      }
+      client.sleepDisabledChanges = { QASystem.shared.simulated(includingNow: false) { $0.sleepDisabled } }
       client.setSleepDisabled = { isDisabled in
-        let isDone = simulation.sleepRule
-        if isDone { QASimulation.update { $0.sleepDisabled = isDisabled } }
+        let now = simulation
+        let isDone: Bool
+        if isDisabled, !now.ownSleepDisabled, now.sleepDisabled {
+          // On already, from outside: no record.
+          isDone = true
+        } else if !isDisabled, !now.sleepDisabled {
+          QASimulation.update { $0.ownSleepDisabled = false }
+          isDone = true
+        } else if now.sleepRule {
+          QASimulation.update {
+            $0.sleepDisabled = isDisabled
+            $0.ownSleepDisabled = isDisabled
+          }
+          isDone = true
+        } else {
+          isDone = false
+        }
+        QASystem.shared.simulationChanged()
         QALog.record("system", "setSleepDisabled", ["disabled": "\(isDisabled)", "done": "\(isDone)"])
         return isDone
       }
       client.undoSleepDisabledLeftOn = {
-        guard simulation.sleepDisabled else { return false }
-        let isDone = simulation.sleepRule
-        if isDone { QASimulation.update { $0.sleepDisabled = false } }
-        QALog.record("system", "undoSleepDisabledLeftOn", ["done": "\(isDone)"])
-        return !isDone
+        guard simulation.ownSleepDisabled else { return false }
+        let isOff = !simulation.sleepDisabled || simulation.sleepRule
+        if isOff {
+          QASimulation.update {
+            $0.sleepDisabled = false
+            $0.ownSleepDisabled = false
+          }
+          QASystem.shared.simulationChanged()
+        }
+        QALog.record("system", "undoSleepDisabledLeftOn", ["done": "\(isOff)"])
+        return !isOff
       }
       client.sleepNow = { QALog.record("system", "sleepNow") }
       client.darkenBuiltInDisplay = { QALog.record("system", "darkenBuiltInDisplay") }

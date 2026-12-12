@@ -3,11 +3,13 @@ import Foundation
 import VortexCore
 import VortexPlatform
 
-/// Stay Awake: one button in Home's utilities strip cycles how the Mac sleeps, Standard → Stay awake → Stay awake with
-/// the lid closed → Standard, the cup brighter with each, and a caption beside it says which. Stay awake holds a power
-/// assertion; with the lid closed SleepDisabled comes on too, through a sudoers rule macOS's administrator prompt
-/// installs the first time. On battery at 15% or less, and in lid-closed mode when the Mac runs hot, a countdown over the
-/// window lets the Mac sleep after 10 s unless cancelled. The mode is never saved: every launch and stop is Standard.
+/// Stay Awake: one button in Home's utilities strip shows how the Mac sleeps and cycles it, Standard → Stay awake →
+/// Stay awake with the lid closed → Standard, the cup brighter with each, and a caption beside it says which. The cup
+/// mirrors macOS: SleepDisabled on, whoever turned it on, is lid-closed mode; otherwise Stay awake while Vortex holds its
+/// power assertion, and Standard if not. Lid-closed mode needs a sudoers rule, which macOS's administrator prompt
+/// installs once, either way. On battery at 15% or less, and in lid-closed mode when the Mac runs hot, a countdown over
+/// the window lets the Mac sleep after 10 s unless cancelled. The automatic undo, at launch, start and stop, turns off
+/// only what Vortex turned on.
 @Reducer
 struct KeepAwakeFeature: Sendable {
   static let id: FeatureID = "keepawake"
@@ -15,7 +17,7 @@ struct KeepAwakeFeature: Sendable {
   static let actionID = "\(id).mode"
   /// How long the caption shows after a click.
   static let captionTime: Duration = .seconds(3)
-  /// How long the first-time line shows before macOS's prompt comes.
+  /// How long a first-time line shows before macOS's prompt comes.
   static let promptDelay: Duration = .milliseconds(1500)
   /// How long the countdown runs before the Mac sleeps.
   static let countdownSeconds = 10
@@ -26,9 +28,9 @@ struct KeepAwakeFeature: Sendable {
   enum Mode: String, Equatable, Sendable {
     /// macOS decides, as without Vortex.
     case standard
-    /// No idle sleep while the lid is open: a power assertion; the display still sleeps.
+    /// No idle sleep while the lid is open: Vortex's power assertion; the display still sleeps.
     case awake
-    /// Neither the lid nor idleness: SleepDisabled through the rule, and the assertion.
+    /// Neither the lid nor idleness: SleepDisabled, whoever turned it on.
     case lidClosed
 
     /// How lit the cup is: brighter with each mode.
@@ -53,6 +55,12 @@ struct KeepAwakeFeature: Sendable {
     case failed
     /// SleepDisabled stays on, as `sudo -n` couldn't turn it off: the next click asks macOS's prompt.
     case stillAwake
+    /// Before macOS's prompt, as a click on the filled cup finds no rule: the password comes once, for sleep.
+    case passwordForSleep
+    /// That prompt was cancelled: SleepDisabled stays on.
+    case sleepCancelled
+    /// That prompt failed: SleepDisabled stays on.
+    case sleepFailed
   }
 
   /// Why the Mac sleeps in a moment.
@@ -72,12 +80,14 @@ struct KeepAwakeFeature: Sendable {
   struct State: Equatable {
     /// The utility runs: started at launch or as it is added, until it stops.
     var isRunning = false
-    var mode = Mode.standard
-    /// SleepDisabled stays on as Vortex turned it on, as `sudo -n` couldn't turn it off: the cup stays filled, and the
-    /// next click turns it off through macOS's prompt, which removes the rule too.
+    /// macOS's SleepDisabled, as last read, whoever turned it on.
+    var isSleepDisabled = false
+    /// Vortex holds its power assertion.
+    var holdsAssertion = false
+    /// `sudo -n` couldn't turn SleepDisabled off: the next click on the filled cup asks for the password instead.
     var isStillAwake = false
-    /// A switch is under way: to lid-closed mode, macOS's prompt or the first `sudo -n`; out of it, the `sudo -n` that
-    /// turns SleepDisabled off; or out of a Mac still awake, macOS's prompt. Clicks wait for it.
+    /// A switch is under way: SleepDisabled going on or off, by `sudo -n` or macOS's prompt. Clicks wait for it, and
+    /// macOS's word meanwhile waits for its landing, which settles the cup.
     var isSwitching = false
     /// What the caption says while it shows by itself; under the pointer otherwise, the mode's own words (`words`).
     var caption = Caption.mode(.standard)
@@ -104,6 +114,11 @@ struct KeepAwakeFeature: Sendable {
     /// The cover over the window: the countdown. Only this feature writes its own.
     @Shared(.windowCover) var cover
 
+    /// The mode the cup shows: a function of macOS's SleepDisabled and Vortex's assertion.
+    var mode: Mode {
+      isSleepDisabled ? .lidClosed : holdsAssertion ? .awake : .standard
+    }
+
     /// What the caption beside the cup says now: the caption while it shows by itself, else the mode's own words.
     var words: Caption {
       showsCaption ? caption : isStillAwake ? .stillAwake : .mode(mode)
@@ -118,14 +133,16 @@ struct KeepAwakeFeature: Sendable {
     /// The cup in the strip.
     case buttonTapped
     case captionEnded
-    /// macOS's prompt to install the rule ended.
+    /// macOS's prompt to install the rule, for lid-closed mode, ended.
     case ruleInstalled(AdminChange)
     /// SleepDisabled turned on through the rule, or didn't.
     case sleepDisabled(Bool)
-    /// SleepDisabled went off (true), or stayed on (false), as the mode went back to Standard.
+    /// SleepDisabled went off (true), or stayed on (false), as a click on the filled cup or a countdown's end asked.
     case undone(Bool)
-    /// SleepDisabled that Vortex left on stays on as the utility starts: `sudo -n` couldn't turn it off.
-    case stillAwake
+    /// macOS's prompt that installs the rule and turns SleepDisabled off, for sleep, ended.
+    case sleepAllowed(AdminChange)
+    /// macOS's SleepDisabled as it changed, whoever changed it.
+    case sleepDisabledChanged(Bool)
     case batteryChanged(Battery)
     case lidChanged(isClosed: Bool)
     case heatChanged(isHot: Bool)
@@ -147,8 +164,9 @@ struct KeepAwakeFeature: Sendable {
 
   private enum CancelID {
     case caption
-    /// The wait before the first prompt: a stop meanwhile keeps the prompt away.
+    /// The wait before a first-time prompt: a stop meanwhile keeps the prompt away.
     case prompt
+    case sleepDisabled
     case battery
     case lid
     case heat
@@ -161,66 +179,74 @@ struct KeepAwakeFeature: Sendable {
       case .started:
         guard !state.isRunning else { return .none }
         state.isRunning = true
-        // What a crash or a force quit left on, as Vortex turned it on; the shell's launch tried already, before any
-        // feature started. One set outside Vortex stays. Still on, the cup says so.
-        return .run { send in
-          if await system.undoSleepDisabledLeftOn() { await send(.stillAwake) }
-        }
+        return .merge(
+          watchSleepDisabled(),
+          // The automatic undo: what a crash or a force quit left on of Vortex's own goes. Then the cup mirrors macOS,
+          // whoever turned SleepDisabled on.
+          .run { send in
+            _ = await system.undoSleepDisabledLeftOn()
+            await send(.sleepDisabledChanged(system.isSleepDisabled()))
+          }
+        )
 
       case .stopped:
         guard state.isRunning else { return .none }
         state.isRunning = false
         state.showsCaption = false
-        // A switch under way ends here; one that still turns SleepDisabled on turns it off as it lands. An undo that
-        // fails leaves Vortex's record for the next launch.
+        // A switch under way ends here; one that still turns SleepDisabled on is undone as it lands.
         state.isSwitching = false
+        state.isStillAwake = false
+        let held = state.holdsAssertion
+        state.holdsAssertion = false
+        state.isSleepDisabled = false
+        state.battery = nil
+        state.batteryAlarm = Self.batteryAlarms.first
+        state.isHot = false
+        state.isHeatSeen = false
+        state.isLidClosed = nil
         return .merge(
+          endCountdown(&state),
           .cancel(id: CancelID.caption),
           .cancel(id: CancelID.prompt),
-          standard(&state, undoSleepDisabled: state.mode == .lidClosed)
+          .cancel(id: CancelID.sleepDisabled),
+          .cancel(id: CancelID.battery),
+          .cancel(id: CancelID.lid),
+          .cancel(id: CancelID.heat),
+          // The automatic undo: Vortex's own SleepDisabled goes, one set outside Vortex stays.
+          .run { _ in
+            _ = await system.undoSleepDisabledLeftOn()
+            if held { await power.preventIdleSleep(false) }
+          }
         )
 
       case .buttonTapped:
         guard state.isRunning, !state.isSwitching, state.countdown == nil else { return .none }
+        // A stale cup: the click brings it to the truth, with that mode's caption, and does nothing else.
+        let isOn = system.isSleepDisabled()
+        guard isOn == state.isSleepDisabled else {
+          let mirror = set(sleepDisabled: isOn, &state)
+          return .merge(mirror, showCaption(.mode(state.mode), &state))
+        }
         switch state.mode {
         case .standard:
-          state.mode = .awake
-          return .merge(
-            showCaption(.mode(.awake), &state),
-            .run { _ in await power.preventIdleSleep(true) },
-            watchBattery()
-          )
+          let assertion = set(assertion: true, &state)
+          return .merge(assertion, showCaption(.mode(.awake), &state))
         case .awake:
           state.isSwitching = true
           guard system.hasSleepRule() else {
-            // The first time: the line says the password comes once, then macOS's prompt comes, and the line stays
-            // while it shows.
-            state.caption = .passwordOnce
-            state.showsCaption = true
+            // The first time: the line says the password comes once; macOS's prompt follows, the line staying.
             let prompt = String(localized: "Vortex wants to keep your Mac awake with the lid closed.", bundle: .module)
-            return .merge(
-              .cancel(id: CancelID.caption),
-              .run { send in
-                try await clock.sleep(for: Self.promptDelay)
-                await send(.ruleInstalled(await system.setSleepRule(true, prompt)))
-              }
-              .cancellable(id: CancelID.prompt)
-            )
+            return askLater(.passwordOnce, .install, prompt, &state) { .ruleInstalled($0) }
           }
           return turnSleepDisabledOn()
         case .lidClosed:
-          guard state.isStillAwake else {
-            return .merge(showCaption(.mode(.standard), &state), standard(&state, undoSleepDisabled: true))
-          }
-          // Only root can turn it off now: macOS's prompt runs the rule's remove script, SleepDisabled off first.
           state.isSwitching = true
-          state.caption = .stillAwake
-          state.showsCaption = true
-          let prompt = String(localized: "Vortex wants to let your Mac sleep again.", bundle: .module)
-          return .merge(
-            .cancel(id: CancelID.caption),
-            .run { send in await send(.ruleRemoved(await system.setSleepRule(false, prompt))) }
-          )
+          // Off for real, whoever turned it on: without a rule that works, through the password, once.
+          guard system.hasSleepRule(), !state.isStillAwake else {
+            let prompt = String(localized: "Vortex wants to let your Mac sleep again.", bundle: .module)
+            return askLater(.passwordForSleep, .installAndTurnOff, prompt, &state) { .sleepAllowed($0) }
+          }
+          return .run { send in await send(.undone(await system.setSleepDisabled(false))) }
         }
 
       case .captionEnded:
@@ -240,23 +266,42 @@ struct KeepAwakeFeature: Sendable {
         }
 
       case let .sleepDisabled(isDone):
-        // Stopped meanwhile: what came on goes off again.
-        guard state.isSwitching else { return undoSleepDisabled(if: isDone) }
+        // Stopped meanwhile: what came on is Vortex's own, and goes again.
+        guard state.isSwitching else {
+          return isDone ? .run { _ in _ = await system.undoSleepDisabledLeftOn() } : .none
+        }
         state.isSwitching = false
-        guard isDone else { return showCaption(.failed, &state) }
-        state.mode = .lidClosed
-        state.isHot = false
-        state.isHeatSeen = false
-        state.isLidClosed = nil
-        return .merge(showCaption(.mode(.lidClosed), &state), watchLidAndHeat(), countdownIfDue(&state))
+        // The landing settles the cup: on as `sudo` says, which macOS may apply a moment later, or as macOS reads.
+        let isOn = isDone || system.isSleepDisabled()
+        let mirror = set(sleepDisabled: isOn, &state)
+        return .merge(mirror, showCaption(isOn ? .mode(.lidClosed) : .failed, &state))
 
       case let .undone(isOff):
         state.isSwitching = false
-        guard !isOff else { return .none }
-        return stillAwake(&state)
+        guard state.isRunning else { return .none }
+        guard isOff else {
+          // Still on: the cup stays filled, and the next click asks for the password.
+          state.isStillAwake = true
+          let mirror = set(sleepDisabled: system.isSleepDisabled(), &state)
+          return .merge(mirror, showCaption(.stillAwake, &state))
+        }
+        let mirror = set(sleepDisabled: false, assertion: false, &state)
+        return .merge(mirror, showCaption(.mode(state.mode), &state))
 
-      case .stillAwake:
-        return stillAwake(&state)
+      case let .sleepAllowed(change):
+        if change == .done { state.hasRule = true }
+        guard state.isSwitching else { return .none }
+        state.isSwitching = false
+        guard change == .done else {
+          return showCaption(change == .cancelled ? .sleepCancelled : .sleepFailed, &state)
+        }
+        let mirror = set(sleepDisabled: false, assertion: false, &state)
+        return .merge(mirror, showCaption(.mode(state.mode), &state))
+
+      case let .sleepDisabledChanged(isOn):
+        // macOS's word moves the cup, without a caption; a switch under way settles as it lands.
+        guard state.isRunning, !state.isSwitching else { return .none }
+        return set(sleepDisabled: isOn, &state)
 
       case let .batteryChanged(battery):
         guard state.mode != .standard else { return .none }
@@ -289,9 +334,25 @@ struct KeepAwakeFeature: Sendable {
           state.countdown = countdown
           return .none
         }
-        // Nobody cancelled: back to Standard, and the Mac sleeps once SleepDisabled is off, as it can't before; still on,
-        // it doesn't sleep, and the cup says so.
-        return standard(&state, undoSleepDisabled: state.mode == .lidClosed, thenSleep: true)
+        // Nobody cancelled: back to Standard, and the Mac sleeps. In lid-closed mode SleepDisabled goes off first,
+        // whoever turned it on, as macOS sleeps no Mac with it on; still on, it doesn't sleep, and the cup says so.
+        let old = state.mode
+        let undo = old == .lidClosed
+        let held = state.holdsAssertion
+        state.holdsAssertion = false
+        if undo { state.isSwitching = true }
+        let ended = endCountdown(&state)
+        let follow = follow(from: old, &state)
+        return .merge(
+          ended,
+          follow,
+          .run { send in
+            let isOff = undo ? await system.setSleepDisabled(false) : true
+            if held { await power.preventIdleSleep(false) }
+            if isOff { await system.sleepNow() }
+            if undo { await send(.undone(isOff)) }
+          }
+        )
 
       case .cancelTapped:
         guard let countdown = state.countdown else { return .none }
@@ -311,28 +372,15 @@ struct KeepAwakeFeature: Sendable {
           localized: "Vortex wants to remove its permission to keep your Mac awake with the lid closed.",
           bundle: .module
         )
-        return .run { send in await send(.ruleRemoved(await system.setSleepRule(false, prompt))) }
+        return .run { send in await send(.ruleRemoved(await system.setSleepRule(.remove, prompt))) }
 
       case let .ruleRemoved(change):
         state.isRemovingRule = false
-        let wasStillAwake = state.isStillAwake
-        if wasStillAwake, state.isSwitching {
-          // From the cup: done, the Mac sleeps as usual again; else it still won't, and the caption says so again.
-          state.isSwitching = false
-          guard change == .done else { return showCaption(.stillAwake, &state) }
-        }
         guard change == .done else { return .none }
         state.hasRule = false
-        // SleepDisabled went off with it, as root.
-        if wasStillAwake {
-          state.isStillAwake = false
-          return .merge(showCaption(.mode(.standard), &state), standard(&state, undoSleepDisabled: false))
-        }
-        guard state.mode == .lidClosed else { return .none }
-        // SleepDisabled went with the rule: what is left is the assertion, Stay awake, which heat doesn't end.
-        state.mode = .awake
-        let heat = state.countdown?.reason == .heat ? endCountdown(&state) : .none
-        return .merge(heat, .cancel(id: CancelID.lid), .cancel(id: CancelID.heat))
+        // Vortex's own SleepDisabled went with the rule; one set outside Vortex stays, and the cup stays filled.
+        guard state.isRunning, !state.isSwitching else { return .none }
+        return set(sleepDisabled: system.isSleepDisabled(), &state)
       }
     }
     // The cup in the strip follows the state: its look, its caption's words, whether the caption shows.
@@ -348,6 +396,47 @@ struct KeepAwakeFeature: Sendable {
     }
   }
 
+  /// What the cup follows: macOS's SleepDisabled, whoever set it, and Vortex's assertion, which the client takes or lets
+  /// go. The watches and the countdown follow the mode they make.
+  private func set(sleepDisabled: Bool? = nil, assertion: Bool? = nil, _ state: inout State) -> Effect<Action> {
+    let old = state.mode
+    var effects: [Effect<Action>] = []
+    if let sleepDisabled {
+      state.isSleepDisabled = sleepDisabled
+      if !sleepDisabled { state.isStillAwake = false }
+    }
+    if let assertion, assertion != state.holdsAssertion {
+      state.holdsAssertion = assertion
+      effects.append(.run { _ in await power.preventIdleSleep(assertion) })
+    }
+    effects.append(follow(from: old, &state))
+    return .merge(effects)
+  }
+
+  /// The watches and the countdown follow the mode: the battery outside Standard; the lid and the heat in lid-closed
+  /// mode, whose heat countdown ends with it; a countdown due now starts.
+  private func follow(from old: Mode, _ state: inout State) -> Effect<Action> {
+    let new = state.mode
+    guard new != old else { return .none }
+    var effects: [Effect<Action>] = []
+    if old == .lidClosed || new == .lidClosed {
+      if state.countdown?.reason == .heat { effects.append(endCountdown(&state)) }
+      state.isHot = false
+      state.isHeatSeen = false
+      state.isLidClosed = nil
+      effects.append(new == .lidClosed ? watchLidAndHeat() : .merge(.cancel(id: CancelID.lid), .cancel(id: CancelID.heat)))
+    }
+    if new == .standard {
+      state.battery = nil
+      state.batteryAlarm = Self.batteryAlarms.first
+      effects += [endCountdown(&state), .cancel(id: CancelID.battery)]
+    } else if old == .standard {
+      effects.append(watchBattery())
+    }
+    effects.append(countdownIfDue(&state))
+    return .merge(effects)
+  }
+
   /// The caption for a moment; a new one starts the moment again.
   private func showCaption(_ caption: Caption, _ state: inout State) -> Effect<Action> {
     state.caption = caption
@@ -359,58 +448,39 @@ struct KeepAwakeFeature: Sendable {
     .cancellable(id: CancelID.caption, cancelInFlight: true)
   }
 
+  /// A first-time line, then, a moment later, macOS's prompt for `change`, the line staying while it shows; the prompt
+  /// lands in `landing`. A stop meanwhile keeps it away.
+  private func askLater(
+    _ line: Caption,
+    _ change: SleepRuleChange,
+    _ prompt: String,
+    _ state: inout State,
+    landing: @escaping @Sendable (AdminChange) -> Action
+  ) -> Effect<Action> {
+    state.caption = line
+    state.showsCaption = true
+    return .merge(
+      .cancel(id: CancelID.caption),
+      .run { send in
+        try await clock.sleep(for: Self.promptDelay)
+        await send(landing(await system.setSleepRule(change, prompt)))
+      }
+      .cancellable(id: CancelID.prompt)
+    )
+  }
+
   /// SleepDisabled on through the rule; the switch lands in `sleepDisabled`.
   private func turnSleepDisabledOn() -> Effect<Action> {
     .run { send in await send(.sleepDisabled(await system.setSleepDisabled(true))) }
   }
 
-  private func undoSleepDisabled(if isNeeded: Bool) -> Effect<Action> {
-    guard isNeeded else { return .none }
-    return .run { _ in _ = await system.setSleepDisabled(false) }
-  }
-
-  /// Back to Standard: the Mac sleeps as macOS decides. The assertion goes, and SleepDisabled with `undoSleepDisabled`,
-  /// then with `thenSleep` the Mac sleeps; the watches go, and the countdown with its cover. Clicks wait while
-  /// SleepDisabled goes off, which `undone` tells: one that fails leaves the Mac awake, which the cup says, and it doesn't
-  /// sleep.
-  private func standard(_ state: inout State, undoSleepDisabled undo: Bool, thenSleep: Bool = false) -> Effect<Action> {
-    state.mode = .standard
-    state.isStillAwake = false
-    // A click meanwhile would ask for the assertion still held, which changes nothing, and lose it to the late release.
-    if undo { state.isSwitching = true }
-    state.battery = nil
-    state.batteryAlarm = Self.batteryAlarms.first
-    state.isHot = false
-    state.isHeatSeen = false
-    state.isLidClosed = nil
-    return .merge(
-      endCountdown(&state),
-      .cancel(id: CancelID.battery),
-      .cancel(id: CancelID.lid),
-      .cancel(id: CancelID.heat),
-      .run { send in
-        let isOff = undo ? await system.setSleepDisabled(false) : true
-        await power.preventIdleSleep(false)
-        if isOff, thenSleep { await system.sleepNow() }
-        if undo { await send(.undone(isOff)) }
-      }
-    )
-  }
-
-  /// SleepDisabled stays on: the cup stays filled, as the Mac does stay awake, and the next click asks for the password.
-  private func stillAwake(_ state: inout State) -> Effect<Action> {
-    guard state.isRunning else { return .none }
-    state.mode = .lidClosed
-    state.isStillAwake = true
-    return showCaption(.stillAwake, &state)
-  }
-
   /// The countdown, when one is due: on battery at the next alarm's level, in either mode; in lid-closed mode, in a hot
-  /// spell not counted down yet. Never over another feature's cover, which it would take the place of, as keyboard
-  /// cleaning's lock screen and its only way to unlock; nor while a switch is under way or one runs already. The next
-  /// battery or heat notification tries again.
+  /// spell not counted down yet. In lid-closed mode only with the rule, as its end turns SleepDisabled off. Never over
+  /// another feature's cover, which it would take the place of, as keyboard cleaning's lock screen and its only way to
+  /// unlock; nor while a switch is under way or one runs already. The next battery or heat notification tries again.
   private func countdownIfDue(_ state: inout State) -> Effect<Action> {
     guard state.countdown == nil, !state.isSwitching, state.cover == nil else { return .none }
+    guard state.mode != .lidClosed || system.hasSleepRule() else { return .none }
     if state.mode != .standard, let battery = state.battery, battery.isOnBattery,
        let alarm = state.batteryAlarm, battery.level <= alarm,
        let threshold = Self.batteryAlarms.last(where: { $0 >= battery.level }) {
@@ -441,6 +511,16 @@ struct KeepAwakeFeature: Sendable {
     state.countdown = nil
     if state.cover?.feature == Self.id { state.$cover.withLock { $0 = nil } }
     return .cancel(id: CancelID.countdown)
+  }
+
+  /// macOS's SleepDisabled as it changes, whoever changes it, while the utility runs.
+  private func watchSleepDisabled() -> Effect<Action> {
+    .run { send in
+      for await isOn in system.sleepDisabledChanges() {
+        await send(.sleepDisabledChanged(isOn))
+      }
+    }
+    .cancellable(id: CancelID.sleepDisabled, cancelInFlight: true)
   }
 
   /// The battery while the Mac is kept awake: each change from now on.
@@ -500,7 +580,7 @@ extension KeepAwakeFeature.Caption {
   var title: LocalizedStringResource {
     switch self {
     case let .mode(mode): mode.name
-    case .passwordOnce, .stillAwake: KeepAwakeFeature.Mode.lidClosed.name
+    case .passwordOnce, .stillAwake, .passwordForSleep, .sleepCancelled, .sleepFailed: KeepAwakeFeature.Mode.lidClosed.name
     case .cancelled, .failed: KeepAwakeFeature.Mode.awake.name
     }
   }
@@ -527,6 +607,19 @@ extension KeepAwakeFeature.Caption {
       LocalizedStringResource(
         "Your Mac still won't sleep. Click again, and macOS asks for an administrator password to let it sleep.",
         bundle: .atURL(Bundle.module.bundleURL)
+      )
+    case .passwordForSleep:
+      LocalizedStringResource(
+        "To let your Mac sleep again, macOS asks for an administrator password once.",
+        bundle: .atURL(Bundle.module.bundleURL)
+      )
+    case .sleepCancelled:
+      LocalizedStringResource(
+        "The password wasn't entered, so your Mac still won't sleep.", bundle: .atURL(Bundle.module.bundleURL)
+      )
+    case .sleepFailed:
+      LocalizedStringResource(
+        "It couldn't be turned off, so your Mac still won't sleep.", bundle: .atURL(Bundle.module.bundleURL)
       )
     }
   }

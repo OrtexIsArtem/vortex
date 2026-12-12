@@ -48,8 +48,12 @@ struct KeepAwakeFeatureTests {
   let promptTime = LockIsolated<Duration?>(nil)
   /// Whether `sudo -n` works, with the rule in place.
   let sudoWorks = LockIsolated(true)
-  /// SleepDisabled is on as Vortex turned it on: its record, which a crash leaves.
+  /// macOS's SleepDisabled, whoever turned it on.
+  let systemOn = LockIsolated(false)
+  /// Vortex's record that it turned SleepDisabled on, which a crash leaves.
   let leftOn = LockIsolated(false)
+  /// macOS's word that SleepDisabled changed, whoever changed it.
+  let sleepFeed = Feed<Bool>()
   /// How long `sudo -n` takes, on the test clock; nil: it answers at once.
   let sudoTime = LockIsolated<Duration?>(nil)
   /// The power assertion is held, as IOKit holds it: asking again while held changes nothing.
@@ -61,7 +65,8 @@ struct KeepAwakeFeatureTests {
   func makeStore() -> TestStoreOf<Feature> {
     let store = TestStore(initialState: Feature.State()) {
       Feature()
-    } withDependencies: { [calls, clock, hasRule, prompt, promptTime, sudoWorks, leftOn, sudoTime, assertionHeld, battery, lid, heat] in
+    } withDependencies: {
+      [calls, clock, hasRule, prompt, promptTime, sudoWorks, systemOn, leftOn, sleepFeed, sudoTime, assertionHeld, battery, lid, heat] in
       $0.continuousClock = clock
       $0.powerClient.preventIdleSleep = { isOn in
         calls.withValue { $0.append("assertion \(isOn ? "on" : "off")") }
@@ -71,26 +76,54 @@ struct KeepAwakeFeatureTests {
       $0.powerClient.lidClosed = { lid.stream() }
       $0.powerClient.isOverheating = { heat.stream() }
       $0.systemClient.hasSleepRule = { hasRule.value }
-      $0.systemClient.setSleepRule = { isInstalled, text in
+      $0.systemClient.setSleepRule = { change, text in
         #expect(!text.isEmpty)
-        calls.withValue { $0.append(isInstalled ? "prompt: install rule" : "prompt: remove rule") }
+        let name = switch change {
+        case .install: "prompt: install rule"
+        case .installAndTurnOff: "prompt: install rule, sleep off"
+        case .remove: "prompt: remove rule"
+        }
+        calls.withValue { $0.append(name) }
         if let time = promptTime.value { try? await clock.sleep(for: time) }
-        if prompt.value == .done { hasRule.setValue(isInstalled) }
-        return prompt.value
+        guard prompt.value == .done else { return prompt.value }
+        hasRule.setValue(change != .remove)
+        // For sleep it goes off whoever set it; removing the rule, only Vortex's own.
+        if change == .installAndTurnOff || (change == .remove && leftOn.value) {
+          systemOn.setValue(false)
+          leftOn.setValue(false)
+        }
+        return .done
       }
+      $0.systemClient.isSleepDisabled = {
+        if !systemOn.value { leftOn.setValue(false) }
+        return systemOn.value
+      }
+      $0.systemClient.sleepDisabledChanges = { sleepFeed.stream() }
       $0.systemClient.setSleepDisabled = { isDisabled in
+        // On already from outside: no sudo, no record. Off already: nothing to do.
+        if isDisabled, !leftOn.value, systemOn.value { return true }
+        if !isDisabled, !systemOn.value {
+          leftOn.setValue(false)
+          return true
+        }
         calls.withValue { $0.append("sudo -n disablesleep \(isDisabled ? 1 : 0)") }
         if let time = sudoTime.value { try? await clock.sleep(for: time) }
-        let isDone = hasRule.value && sudoWorks.value
-        if isDone { leftOn.setValue(isDisabled) }
-        return isDone
+        guard hasRule.value, sudoWorks.value else { return false }
+        systemOn.setValue(isDisabled)
+        leftOn.setValue(isDisabled)
+        return true
       }
       $0.systemClient.undoSleepDisabledLeftOn = {
         guard leftOn.value else { return false }
+        guard systemOn.value else {
+          leftOn.setValue(false)
+          return false
+        }
         calls.withValue { $0.append("sudo -n disablesleep 0, left on") }
-        let isDone = hasRule.value && sudoWorks.value
-        if isDone { leftOn.setValue(false) }
-        return !isDone
+        guard hasRule.value, sudoWorks.value else { return true }
+        systemOn.setValue(false)
+        leftOn.setValue(false)
+        return false
       }
       $0.systemClient.sleepNow = { calls.withValue { $0.append("sleep now") } }
       $0.systemClient.darkenBuiltInDisplay = { calls.withValue { $0.append("darken display") } }
@@ -118,11 +151,17 @@ struct KeepAwakeFeatureTests {
     calls.setValue([])
   }
 
-  /// Started and clicked to Stay awake, the calls looked at.
-  func startAwake() async -> TestStoreOf<Feature> {
+  /// Started, the automatic undo done and the cup read again.
+  func start() async -> TestStoreOf<Feature> {
     let store = makeStore()
     await store.send(.started)
-    await store.finish()
+    await store.receive(\.sleepDisabledChanged)
+    return store
+  }
+
+  /// Started and clicked to Stay awake, the calls looked at.
+  func startAwake() async -> TestStoreOf<Feature> {
+    let store = await start()
     await store.send(.buttonTapped)
     await expectCalls(["assertion on"])
     return store
@@ -151,8 +190,7 @@ struct KeepAwakeFeatureTests {
   @Test
   func theCupCyclesThreeModesEachBrighter() async {
     hasRule.setValue(true)
-    let store = makeStore()
-    await store.send(.started)
+    let store = await start()
     #expect(cup(store)?.look == .plain && store.state.mode == .standard)
     await store.send(.buttonTapped)
     #expect(cup(store)?.look == .ring && store.state.mode == .awake)
@@ -160,6 +198,8 @@ struct KeepAwakeFeatureTests {
     await store.receive(\.sleepDisabled)
     #expect(cup(store)?.look == .filled && store.state.mode == .lidClosed)
     await store.send(.buttonTapped)
+    // The cup stays filled until SleepDisabled is off: the landing settles it.
+    await store.receive(\.undone)
     #expect(cup(store)?.look == .plain && store.state.mode == .standard)
     await stop(store)
     #expect(cup(store) == nil)
@@ -170,8 +210,7 @@ struct KeepAwakeFeatureTests {
   @Test
   func aCaptionNamesTheModeForAMomentAfterEachClick() async {
     hasRule.setValue(true)
-    let store = makeStore()
-    await store.send(.started)
+    let store = await start()
     #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: false))
     await store.send(.buttonTapped)
     #expect(cup(store) == Self.cup(.ring, .mode(.awake), shows: true))
@@ -193,8 +232,11 @@ struct KeepAwakeFeatureTests {
   /// mode didn't turn on. Their English keys, as tests never read translations.
   @Test
   func theCaptionsSayEachModesNameAndLine() {
-    let words = [Feature.Caption.mode(.standard), .mode(.awake), .mode(.lidClosed), .passwordOnce, .cancelled, .failed, .stillAwake]
-      .map { [$0.title.key, $0.line.key] }
+    let captions: [Feature.Caption] = [
+      .mode(.standard), .mode(.awake), .mode(.lidClosed), .passwordOnce, .cancelled, .failed, .stillAwake,
+      .passwordForSleep, .sleepCancelled, .sleepFailed,
+    ]
+    let words = captions.map { [$0.title.key, $0.line.key] }
     #expect(
       words == [
         ["Standard", "Your Mac sleeps as usual."],
@@ -207,6 +249,9 @@ struct KeepAwakeFeatureTests {
           "Stay awake, lid closed",
           "Your Mac still won't sleep. Click again, and macOS asks for an administrator password to let it sleep.",
         ],
+        ["Stay awake, lid closed", "To let your Mac sleep again, macOS asks for an administrator password once."],
+        ["Stay awake, lid closed", "The password wasn't entered, so your Mac still won't sleep."],
+        ["Stay awake, lid closed", "It couldn't be turned off, so your Mac still won't sleep."],
       ]
     )
   }
@@ -357,7 +402,7 @@ struct KeepAwakeFeatureTests {
     sudoTime.setValue(.seconds(1))
     await store.send(.buttonTapped)
     await store.send(.buttonTapped)
-    #expect(store.state.mode == .standard)
+    #expect(store.state.mode == .lidClosed && store.state.isSwitching && assertionHeld.value)
     await clock.advance(by: .seconds(1))
     await store.receive(\.undone)
     await expectCalls(["sudo -n disablesleep 0", "assertion off"])
@@ -368,15 +413,15 @@ struct KeepAwakeFeatureTests {
   }
 
   /// When `sudo -n` can't turn SleepDisabled off, the cup stays filled, as the Mac does stay awake, and the caption says
-  /// it still won't sleep; the next click turns it off through macOS's prompt, which removes the rule too. Cancelled,
-  /// it still won't, and the caption says so again.
+  /// it still won't sleep; the next click asks for the password, once, which installs a rule that works and turns
+  /// SleepDisabled off. Cancelled, the caption says so, and the cup stays filled.
   @Test
-  func anUndoThatFailsKeepsTheCupFilledAndOffersThePrompt() async {
+  func anUndoThatFailsKeepsTheCupFilledAndAsksForThePasswordNext() async {
     let store = await startLidClosed()
     sudoWorks.setValue(false)
     await store.send(.buttonTapped)
     await store.receive(\.undone)
-    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    await expectCalls(["sudo -n disablesleep 0"])
     #expect(store.state.mode == .lidClosed && store.state.isStillAwake)
     #expect(cup(store) == Self.cup(.filled, .stillAwake, shows: true))
     await clock.advance(by: .seconds(3))
@@ -385,13 +430,16 @@ struct KeepAwakeFeatureTests {
 
     prompt.setValue(.cancelled)
     await store.send(.buttonTapped)
-    await store.receive(\.ruleRemoved)
-    #expect(store.state.isStillAwake && cup(store) == Self.cup(.filled, .stillAwake, shows: true))
+    #expect(cup(store) == Self.cup(.filled, .passwordForSleep, shows: true))
+    await clock.advance(by: Feature.promptDelay)
+    await store.receive(\.sleepAllowed)
+    #expect(store.state.mode == .lidClosed && cup(store) == Self.cup(.filled, .sleepCancelled, shows: true))
     prompt.setValue(.done)
     await store.send(.buttonTapped)
-    await store.receive(\.ruleRemoved)
-    await expectCalls(["prompt: remove rule", "prompt: remove rule", "assertion off"])
-    #expect(store.state.mode == .standard && !store.state.isStillAwake && !store.state.hasRule)
+    await clock.advance(by: Feature.promptDelay)
+    await store.receive(\.sleepAllowed)
+    await expectCalls(["prompt: install rule, sleep off", "prompt: install rule, sleep off", "assertion off"])
+    #expect(store.state.mode == .standard && !store.state.isStillAwake && store.state.hasRule)
     #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: true))
     await stop(store)
   }
@@ -418,12 +466,221 @@ struct KeepAwakeFeatureTests {
   /// SleepDisabled that Vortex left on and still can't turn off as the utility starts shows as the filled cup.
   @Test
   func whatVortexLeftOnAndCantUndoShowsAsTheFilledCup() async {
+    systemOn.setValue(true)
     leftOn.setValue(true)
-    let store = makeStore()
-    await store.send(.started)
-    await store.receive(\.stillAwake)
+    let store = await start()
     await expectCalls(["sudo -n disablesleep 0, left on"])
-    #expect(store.state.mode == .lidClosed && store.state.isStillAwake && cup(store)?.look == .filled)
+    #expect(store.state.mode == .lidClosed && cup(store)?.look == .filled)
+    await stop(store)
+  }
+
+  // MARK: - The cup mirrors macOS
+
+  /// At start the cup mirrors macOS: SleepDisabled on, whoever turned it on, is the filled cup, with no assertion or
+  /// record of Vortex's; off, Standard.
+  @Test
+  func atStartTheCupMirrorsMacOS() async {
+    systemOn.setValue(true)
+    let store = await start()
+    #expect(store.state.mode == .lidClosed && cup(store) == Self.cup(.filled, .mode(.lidClosed), shows: false))
+    #expect(!store.state.holdsAssertion && !leftOn.value)
+    await stop(store)
+    #expect(calls.value.isEmpty && systemOn.value)
+    systemOn.setValue(false)
+    let next = await start()
+    #expect(next.state.mode == .standard && cup(next)?.look == .plain)
+    await stop(next)
+  }
+
+  /// SleepDisabled turned on outside Vortex makes lid-closed mode at once, from Standard and from Stay awake, without a
+  /// caption of its own or an assertion taken: the lid's watch starts, and closing the lid darkens the display. Turned
+  /// off again outside, an outside lid-closed mode leaves Standard.
+  @Test
+  func sleepDisabledTurnedOnOutsideMakesLidClosedMode() async {
+    let store = await start()
+    systemOn.setValue(true)
+    sleepFeed.send(true)
+    await store.receive(\.sleepDisabledChanged)
+    #expect(store.state.mode == .lidClosed && cup(store) == Self.cup(.filled, .mode(.lidClosed), shows: false))
+    lid.send(false)
+    await store.receive(\.lidChanged)
+    lid.send(true)
+    await store.receive(\.lidChanged)
+    await expectCalls(["darken display"])
+    systemOn.setValue(false)
+    sleepFeed.send(false)
+    await store.receive(\.sleepDisabledChanged)
+    #expect(store.state.mode == .standard && cup(store)?.look == .plain)
+
+    await store.send(.buttonTapped)
+    await expectCalls(["assertion on"])
+    systemOn.setValue(true)
+    sleepFeed.send(true)
+    await store.receive(\.sleepDisabledChanged)
+    #expect(store.state.mode == .lidClosed && assertionHeld.value && calls.value.isEmpty)
+    await stop(store)
+  }
+
+  /// SleepDisabled turned off outside Vortex while Vortex's own lid-closed mode is on leaves Stay awake, as Vortex still
+  /// holds its assertion: the heat's countdown ends with lid-closed mode.
+  @Test
+  func sleepDisabledTurnedOffOutsideLeavesStayAwakeFromVortexsOwnLidClosedMode() async {
+    let store = await startLidClosed()
+    heat.send(true)
+    await store.receive(\.heatChanged)
+    #expect(store.state.countdown?.reason == .heat)
+    systemOn.setValue(false)
+    sleepFeed.send(false)
+    await store.receive(\.sleepDisabledChanged)
+    #expect(store.state.mode == .awake && assertionHeld.value && store.state.countdown == nil && store.state.cover == nil)
+    #expect(cup(store)?.look == .ring && calls.value.isEmpty)
+    await stop(store)
+  }
+
+  /// While a switch is under way, macOS's word waits: the mode settles as the switch lands.
+  @Test
+  func duringASwitchMacOSsWordWaitsForItsLanding() async {
+    hasRule.setValue(true)
+    let store = await startAwake()
+    sudoTime.setValue(.seconds(1))
+    await store.send(.buttonTapped)
+    sleepFeed.send(true)
+    await store.receive(\.sleepDisabledChanged)
+    #expect(store.state.mode == .awake && store.state.isSwitching)
+    await clock.advance(by: .seconds(1))
+    await store.receive(\.sleepDisabled)
+    #expect(store.state.mode == .lidClosed && !store.state.isSwitching)
+    await stop(store)
+  }
+
+  /// A click that finds macOS other than the cup shows only brings the cup to the truth, with that mode's caption:
+  /// nothing switches.
+  @Test
+  func aStaleClickOnlyShowsTheTruth() async {
+    hasRule.setValue(true)
+    let store = await start()
+    systemOn.setValue(true)
+    await store.send(.buttonTapped)
+    #expect(store.state.mode == .lidClosed && cup(store) == Self.cup(.filled, .mode(.lidClosed), shows: true))
+    #expect(!store.state.isSwitching && !store.state.holdsAssertion)
+    await clock.advance(by: .seconds(3))
+    await store.receive(\.captionEnded)
+    #expect(calls.value.isEmpty && systemOn.value)
+    await stop(store)
+  }
+
+  /// A click on a filled cup turns SleepDisabled off for real, whoever turned it on: with the rule, by `sudo -n`, to
+  /// Standard.
+  @Test
+  func aClickOnAnOutsideFilledCupTurnsItOffWithTheRule() async {
+    hasRule.setValue(true)
+    systemOn.setValue(true)
+    let store = await start()
+    await store.send(.buttonTapped)
+    await store.receive(\.undone)
+    await expectCalls(["sudo -n disablesleep 0"])
+    #expect(!systemOn.value && store.state.mode == .standard)
+    #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: true))
+    await stop(store)
+  }
+
+  /// Without the rule, the password, once: the line first, macOS's prompt 1.5 s later, one prompt that installs the
+  /// rule and turns SleepDisabled off, then Standard; no password after that, either way.
+  @Test
+  func aClickOnAnOutsideFilledCupWithoutTheRuleAsksThePasswordOnce() async {
+    systemOn.setValue(true)
+    let store = await start()
+    await store.send(.buttonTapped)
+    #expect(store.state.isSwitching && cup(store) == Self.cup(.filled, .passwordForSleep, shows: true))
+    await clock.advance(by: .milliseconds(1400))
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(calls.value.isEmpty)
+    await clock.advance(by: .milliseconds(100))
+    await store.receive(\.sleepAllowed)
+    await expectCalls(["prompt: install rule, sleep off"])
+    #expect(!systemOn.value && hasRule.value && store.state.mode == .standard)
+    #expect(cup(store) == Self.cup(.plain, .mode(.standard), shows: true))
+
+    await store.send(.buttonTapped)
+    await expectCalls(["assertion on"])
+    await store.send(.buttonTapped)
+    await store.receive(\.sleepDisabled)
+    await store.send(.buttonTapped)
+    await store.receive(\.undone)
+    await expectCalls(["sudo -n disablesleep 1", "sudo -n disablesleep 0", "assertion off"])
+    await stop(store)
+  }
+
+  /// Cancelled, or failed, the password for sleep leaves the cup filled with a caption that says why, and the next
+  /// click asks again the same way.
+  @Test
+  func aPasswordForSleepThatIsCancelledOrFailsLeavesTheCupFilled() async {
+    systemOn.setValue(true)
+    let store = await start()
+    for (change, caption) in [(AdminChange.cancelled, Feature.Caption.sleepCancelled), (.failed, .sleepFailed)] {
+      prompt.setValue(change)
+      await store.send(.buttonTapped)
+      await clock.advance(by: Feature.promptDelay)
+      await store.receive(\.sleepAllowed)
+      await expectCalls(["prompt: install rule, sleep off"])
+      #expect(systemOn.value && store.state.mode == .lidClosed && cup(store) == Self.cup(.filled, caption, shows: true))
+    }
+    await stop(store)
+  }
+
+  /// When the utility stops, an outside SleepDisabled stays: no sudo, and only the assertion goes, held as it was. Started
+  /// again, the cup is filled.
+  @Test
+  func stoppingLeavesAnOutsideSleepDisabledAndStartingShowsItAgain() async {
+    let store = await startAwake()
+    systemOn.setValue(true)
+    sleepFeed.send(true)
+    await store.receive(\.sleepDisabledChanged)
+    await stop(store)
+    await expectCalls(["assertion off"])
+    #expect(systemOn.value)
+    let next = await start()
+    #expect(next.state.mode == .lidClosed && cup(next)?.look == .filled && calls.value.isEmpty)
+    await stop(next)
+  }
+
+  /// In a lid-closed mode turned on outside Vortex the countdowns run only with the rule, as their end turns
+  /// SleepDisabled off: without it none comes, for the battery or the heat; with it the countdown, then off, then sleep.
+  @Test
+  func inAnOutsideLidClosedModeCountdownsRunOnlyWithTheRule() async {
+    systemOn.setValue(true)
+    let store = await start()
+    battery.send(Battery(level: 15, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    heat.send(true)
+    await store.receive(\.heatChanged)
+    #expect(store.state.countdown == nil)
+
+    hasRule.setValue(true)
+    battery.send(Battery(level: 14, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .battery(15))
+    for _ in 1...10 {
+      await clock.advance(by: .seconds(1))
+      await store.receive(\.tick)
+    }
+    await store.receive(\.undone)
+    await expectCalls(["sudo -n disablesleep 0", "sleep now"])
+    #expect(!systemOn.value && store.state.mode == .standard)
+    await stop(store)
+  }
+
+  /// «Remove permission» takes the rule away and leaves an outside SleepDisabled on: the cup stays filled.
+  @Test
+  func removingThePermissionLeavesAnOutsideSleepDisabled() async {
+    hasRule.setValue(true)
+    systemOn.setValue(true)
+    let store = await start()
+    await store.send(.settingsShown)
+    await store.send(.removeRuleTapped)
+    await store.receive(\.ruleRemoved)
+    await expectCalls(["prompt: remove rule"])
+    #expect(systemOn.value && !hasRule.value && store.state.mode == .lidClosed && cup(store)?.look == .filled)
     await stop(store)
   }
 
@@ -587,16 +844,15 @@ struct KeepAwakeFeatureTests {
   @Test
   func theLaunchTurnsOffOnlyWhatVortexLeftOn() async {
     hasRule.setValue(true)
-    let store = makeStore()
-    await store.send(.started)
-    await store.finish()
+    let store = await start()
     #expect(calls.value.isEmpty && store.state.mode == .standard)
+    await stop(store)
+    systemOn.setValue(true)
     leftOn.setValue(true)
-    let next = makeStore()
-    await next.send(.started)
-    await next.finish()
+    let next = await start()
     await expectCalls(["sudo -n disablesleep 0, left on"])
     #expect(!leftOn.value && next.state.mode == .standard && cup(next)?.look == .plain)
+    await stop(next)
   }
 
   /// When the utility stops, turned off or removed, the mode goes back to Standard: SleepDisabled off, the assertion
@@ -608,7 +864,7 @@ struct KeepAwakeFeatureTests {
     await store.receive(\.batteryChanged)
     #expect(store.state.cover != nil)
     await stop(store)
-    await expectCalls(["sudo -n disablesleep 0", "assertion off"])
+    await expectCalls(["sudo -n disablesleep 0, left on", "assertion off"])
     #expect(store.state.mode == .standard && store.state.cover == nil && cup(store) == nil)
     await clock.advance(by: .seconds(30))
     #expect(calls.value.isEmpty)
@@ -623,9 +879,12 @@ struct KeepAwakeFeatureTests {
     await store.send(.stopped)
     await store.finish()
     await expectCalls(["assertion off"])
+    // The switch that lands now turned SleepDisabled on as Vortex's own, its record written.
+    systemOn.setValue(true)
+    leftOn.setValue(true)
     await store.send(.sleepDisabled(true))
     await store.finish()
-    await expectCalls(["sudo -n disablesleep 0"])
+    await expectCalls(["sudo -n disablesleep 0, left on"])
     #expect(store.state.mode == .standard && cup(store) == nil)
   }
 }

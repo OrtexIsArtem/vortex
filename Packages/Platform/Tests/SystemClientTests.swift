@@ -182,13 +182,27 @@ struct SleepRuleTests {
     #expect(!SleepRule.path(uid: 501).split(separator: "/").last!.contains("."))
   }
 
-  /// Removing it turns SleepDisabled off first, as nothing could turn it off without the rule.
+  /// Removing it turns SleepDisabled off first only while Vortex's record says Vortex turned it on, as nothing could
+  /// turn that off without the rule; an outside one stays.
   @Test
-  func removingTheRuleTurnsSleepDisabledOffFirst() throws {
-    let script = SleepRule.removeScript(uid: 501)
-    let off = try #require(script.range(of: "/usr/bin/pmset -a disablesleep 0"))
-    let remove = try #require(script.range(of: "/bin/rm -f /private/etc/sudoers.d/vortex-stay-awake-501"))
-    #expect(off.lowerBound < remove.lowerBound)
+  func removingTheRuleTurnsOffOnlyWhatVortexTurnedOn() throws {
+    let rm = "/bin/rm -f /private/etc/sudoers.d/vortex-stay-awake-501"
+    let own = try #require(SleepRule.script(.remove, user: "artem", uid: 501, turnsOff: SleepRule.turnsOff(.remove, ownsSleepDisabled: true)))
+    let off = try #require(own.range(of: "/usr/bin/pmset -a disablesleep 0"))
+    #expect(off.lowerBound < (try #require(own.range(of: rm))).lowerBound)
+    let outside = try #require(SleepRule.script(.remove, user: "artem", uid: 501, turnsOff: SleepRule.turnsOff(.remove, ownsSleepDisabled: false)))
+    #expect(outside == rm)
+  }
+
+  /// The one password for a Mac that should sleep installs the rule, then turns SleepDisabled off, whoever turned it on;
+  /// the one for lid-closed mode only installs it.
+  @Test
+  func thePasswordForSleepInstallsTheRuleThenTurnsSleepDisabledOff() throws {
+    let forSleep = try #require(SleepRule.script(.installAndTurnOff, user: "artem", uid: 501, turnsOff: SleepRule.turnsOff(.installAndTurnOff, ownsSleepDisabled: false)))
+    let lines = forSleep.split(separator: "\n")
+    #expect(lines.suffix(2) == ["/bin/mv -f \"$t\" /private/etc/sudoers.d/vortex-stay-awake-501", "/usr/bin/pmset -a disablesleep 0"])
+    let forLid = try #require(SleepRule.script(.install, user: "artem", uid: 501, turnsOff: SleepRule.turnsOff(.install, ownsSleepDisabled: true)))
+    #expect(forLid.split(separator: "\n").last == "/bin/mv -f \"$t\" /private/etc/sudoers.d/vortex-stay-awake-501")
   }
 
   /// SleepDisabled goes through sudo without ever asking (`-n`), as exactly one of the rule's commands.
@@ -240,29 +254,51 @@ struct OwnSleepDisabledTests {
     #expect(!own.isOn && !FileManager.default.fileExists(atPath: url.path))
   }
 
-  /// A SleepDisabled set outside Vortex stays: lid-closed mode finds it on, so Vortex runs nothing and writes no record,
-  /// and its Standard leaves it on. Off before, Vortex turns it on and off itself, with its record.
-  @Test
-  func aSleepDisabledSetOutsideVortexStaysThroughLidClosedModeAndStandard() async {
-    let url = record()
-    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-    let isOnNow = LockIsolated(true)
-    let sudo = LockIsolated<[Bool]>([])
+  /// A switch over a record in a temporary folder, `isOnNow` standing for macOS's SleepDisabled, which its `sudo` sets.
+  func makeSwitch(_ url: URL, isOnNow: LockIsolated<Bool>, sudo: LockIsolated<[Bool]>) -> (SleepDisabledSwitch, OwnSleepDisabled) {
     let own = OwnSleepDisabled(record: url, center: NotificationCenter()) { true }
     let sleepDisabled = SleepDisabledSwitch(own: own, isOnNow: { isOnNow.value }) { isDisabled in
       sudo.withValue { $0.append(isDisabled) }
       isOnNow.setValue(isDisabled)
       return true
     }
-    #expect(await sleepDisabled.set(true))
-    #expect(await sleepDisabled.set(false))
-    #expect(sudo.value.isEmpty && isOnNow.value && !own.isOn)
+    return (sleepDisabled, own)
+  }
 
-    isOnNow.setValue(false)
+  /// Vortex's record names only what Vortex turned on: lid-closed mode over an outside SleepDisabled writes none, so the
+  /// automatic undo of quit, launch and stop leaves it, while an explicit off, a click, turns it off whoever set it.
+  /// Vortex's own the automatic undo turns off.
+  @Test
+  func theAutomaticUndoLeavesAnOutsideSleepDisabledAndAnExplicitOffTurnsItOff() async {
+    let url = record()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let isOnNow = LockIsolated(true)
+    let sudo = LockIsolated<[Bool]>([])
+    let (sleepDisabled, own) = makeSwitch(url, isOnNow: isOnNow, sudo: sudo)
+    #expect(await sleepDisabled.set(true))
+    #expect(await !sleepDisabled.undoOwn())
+    #expect(sudo.value.isEmpty && isOnNow.value && !own.isOn)
+    #expect(await sleepDisabled.set(false))
+    #expect(sudo.value == [false] && !isOnNow.value)
+
     #expect(await sleepDisabled.set(true))
     #expect(own.isOn && isOnNow.value)
-    #expect(await sleepDisabled.set(false))
-    #expect(sudo.value == [true, false] && !isOnNow.value && !own.isOn)
+    #expect(await !sleepDisabled.undoOwn())
+    #expect(sudo.value == [false, true, false] && !isOnNow.value && !own.isOn)
+  }
+
+  /// A read that finds SleepDisabled off clears Vortex's record: it named one that is gone, as when it was turned off
+  /// outside Vortex, and must not make a later outside one Vortex's.
+  @Test
+  func aReadThatFindsItOffClearsTheRecord() async {
+    let url = record()
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    let isOnNow = LockIsolated(false)
+    let (sleepDisabled, own) = makeSwitch(url, isOnNow: isOnNow, sudo: LockIsolated([]))
+    #expect(await sleepDisabled.set(true))
+    #expect(sleepDisabled.read() && own.isOn)
+    isOnNow.setValue(false)
+    #expect(!sleepDisabled.read() && !own.isOn)
   }
 
   /// The quit turns it off only while Vortex has it on; a quit whose undo fails leaves the record for the next launch.
@@ -292,6 +328,54 @@ struct OwnSleepDisabledTests {
   }
 }
 
+/// SleepDisabled's changes as macOS's notification brings them: at each post a read at once and at 0.5 s and 2 s, and
+/// only changes go out.
+struct SleepDisabledChangesTests {
+  /// Lets the stream's tasks reach their next wait on the test clock.
+  func settle() async {
+    try? await Task.sleep(for: .milliseconds(50))
+  }
+
+  @Test
+  func eachChangeGoesOutOnceWhenItIsAppliedAtOnceOrOnlyLater() async {
+    let clock = TestClock()
+    let (posts, post) = AsyncStream.makeStream(of: Void.self)
+    let value = LockIsolated(false)
+    let changes = SleepDisabledChanges.changes(posts: posts, start: false, clock: clock) { value.value }
+    let seen = LockIsolated<[Bool]>([])
+    let listening = Task {
+      for await change in changes {
+        seen.withValue { $0.append(change) }
+      }
+    }
+    defer { listening.cancel() }
+
+    // A post with nothing changed: nothing.
+    post.yield()
+    await settle()
+    await clock.advance(by: .seconds(2))
+    await settle()
+    #expect(seen.value.isEmpty)
+    // Applied as the post is heard: once.
+    value.setValue(true)
+    post.yield()
+    await settle()
+    await clock.advance(by: .seconds(2))
+    await settle()
+    #expect(seen.value == [true])
+    // Applied only after the post, as powerd does: the read at 0.5 s finds it, once.
+    post.yield()
+    await settle()
+    value.setValue(false)
+    await clock.advance(by: .milliseconds(500))
+    await settle()
+    #expect(seen.value == [true, false])
+    await clock.advance(by: .seconds(2))
+    await settle()
+    #expect(seen.value == [true, false])
+  }
+}
+
 #if DEBUG
   /// In the simulated clients' suite, which changes the simulation one test at a time.
   extension QAClientsTests {
@@ -303,28 +387,43 @@ struct OwnSleepDisabledTests {
         QASimulation.update {
           $0.sleepRule = QASimulation().sleepRule
           $0.sleepDisabled = QASimulation().sleepDisabled
+          $0.ownSleepDisabled = QASimulation().ownSleepDisabled
           $0.adminPrompt = QASimulation().adminPrompt
         }
       }
       let system = SystemClient.qa
       try QASimulation.update { try $0.set(["sleepRule": "false", "adminPrompt": "cancel"]) }
-      #expect(await system.setSleepRule(true, "prompt") == .cancelled)
+      #expect(await system.setSleepRule(.install, "prompt") == .cancelled)
       #expect(!system.hasSleepRule())
       #expect(await !system.setSleepDisabled(true))
       try QASimulation.update { try $0.set(["adminPrompt": "allow"]) }
-      #expect(await system.setSleepRule(true, "prompt") == .done)
+      #expect(await system.setSleepRule(.install, "prompt") == .done)
       #expect(system.hasSleepRule())
       #expect(await system.setSleepDisabled(true))
+      #expect(system.isSleepDisabled() && QASimulation.current.value.ownSleepDisabled)
+      // What Vortex left on goes off with the automatic undo.
+      #expect(await !system.undoSleepDisabledLeftOn())
+      #expect(!system.isSleepDisabled() && !QASimulation.current.value.ownSleepDisabled)
+      // One set outside Vortex: the automatic undo and Remove permission leave it; the password for sleep turns it off.
+      try QASimulation.update { try $0.set(["sleepDisabled": "true"]) }
+      #expect(await !system.undoSleepDisabledLeftOn())
+      #expect(await system.setSleepRule(.remove, "prompt") == .done)
+      #expect(system.isSleepDisabled() && !system.hasSleepRule())
+      #expect(await system.setSleepRule(.installAndTurnOff, "prompt") == .done)
+      #expect(!system.isSleepDisabled() && system.hasSleepRule())
       try QASimulation.update { try $0.set(["adminPrompt": "fail"]) }
-      #expect(await system.setSleepRule(false, "prompt") == .failed)
+      #expect(await system.setSleepRule(.remove, "prompt") == .failed)
       #expect(system.hasSleepRule())
-      // What Vortex left on goes off at launch with the rule, and nothing else is touched.
-      #expect(QASimulation.current.value.sleepDisabled)
-      #expect(await !system.undoSleepDisabledLeftOn())
-      #expect(!QASimulation.current.value.sleepDisabled)
-      #expect(await !system.undoSleepDisabledLeftOn())
-      try QASimulation.update { try $0.set(["sleepDisabled": "true", "sleepRule": "false"]) }
-      #expect(await system.undoSleepDisabledLeftOn())
+    }
+
+    /// In a QA run SleepDisabled changes from outside Vortex only by `sim set sleepDisabled=`, told to whoever listens.
+    @Test
+    @MainActor
+    func sleepDisabledChangesFromOutsideComeFromSimSet() async throws {
+      defer { QASimulation.update { $0.sleepDisabled = QASimulation().sleepDisabled } }
+      var changes = SystemClient.qa.sleepDisabledChanges().makeAsyncIterator()
+      _ = try QASystem.shared.simulate(["set": "", "sleepDisabled": "true"])
+      #expect(await changes.next() == true)
     }
   }
 

@@ -33,8 +33,10 @@
     /// Stay Awake in the state dump.
     struct QAState: Encodable {
       var mode: String
-      /// What the caption says now, shown or under the pointer: "mode:<mode>", "passwordOnce", "cancelled", "failed" or
-      /// "stillAwake".
+      /// macOS's SleepDisabled as last read, and whether Vortex holds its assertion: what the mode is made of.
+      var isSleepDisabled: Bool
+      var holdsAssertion: Bool
+      /// What the caption says now, shown or under the pointer: "mode:<mode>", or a caption's name, as "passwordOnce".
       var caption: String
       var showsCaption: Bool
       var isSwitching: Bool
@@ -45,12 +47,17 @@
 
       init(_ state: KeepAwakeFeature.State) {
         mode = state.mode.rawValue
+        isSleepDisabled = state.isSleepDisabled
+        holdsAssertion = state.holdsAssertion
         caption = switch state.words {
         case let .mode(mode): "mode:\(mode.rawValue)"
         case .passwordOnce: "passwordOnce"
         case .cancelled: "cancelled"
         case .failed: "failed"
         case .stillAwake: "stillAwake"
+        case .passwordForSleep: "passwordForSleep"
+        case .sleepCancelled: "sleepCancelled"
+        case .sleepFailed: "sleepFailed"
         }
         showsCaption = state.showsCaption
         isSwitching = state.isSwitching
