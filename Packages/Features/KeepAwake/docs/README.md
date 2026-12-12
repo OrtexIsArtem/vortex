@@ -4,7 +4,7 @@ One button in Home's utilities strip, a cup, cycles how the Mac sleeps: Standard
 
 | File | What it covers |
 | --- | --- |
-| behavior.md | the cup, the caption, the three modes, the password once, low battery, heat, always back to Standard |
+| behavior.md | the cup, the caption, the three modes, the password once, low battery, heat, what Vortex turns off by itself |
 | settings.md | the administrator permission and «Remove permission»; no shortcut |
 | data.md | nothing kept; the sudoers rule it installs, and SleepDisabled |
 | contracts.md | the utility action, the button's state, the cover, the clients it uses |

@@ -51,7 +51,8 @@ public enum KeepAwakeModule: UtilityModule {
     AnyView(KeepAwakeSettingsView(store: store))
   }
 
-  /// At launch and as it is added, Standard, SleepDisabled off; stopped, the same.
+  /// At launch and as it is added, the automatic undo turns off what Vortex left on, then the cup reads macOS; stopped,
+  /// the automatic undo again, and Vortex's assertion goes. A SleepDisabled set outside Vortex stays either way.
   public static func setEnabled(_ isEnabled: Bool) {
     #if DEBUG
       // A QA run takes commands only on its own channel (VortexPlatform's `QA`): KeepAwakeQA.swift.

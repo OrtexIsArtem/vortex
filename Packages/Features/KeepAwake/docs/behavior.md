@@ -48,7 +48,7 @@
 - In lid-closed mode, with the rule, as the thermal state turns critical, the same countdown comes, titled "Your Mac is running hot"; it ends with lid-closed mode.
 - A hot spell counts as seen only once its countdown starts: one that comes during a battery's countdown, or under another cover, counts down at the next notification; after Cancel only a new spell does.
 
-## Always back to Standard
+## What Vortex turns off by itself
 - The automatic undo, at launch (before any feature starts, in safe mode too), as the utility starts and stops, and at quit, turns off only the SleepDisabled Vortex turned on, as its record says (data.md); one set outside Vortex stays, and the cup shows it filled.
 - At quit, while Vortex has SleepDisabled on, it goes off in the quit's own turn (Platform's `OwnSleepDisabled`); an undo that fails leaves the record for the next launch. The assertion ends with the process.
 - When the utility stops, the assertion goes if held, and a countdown ends without sleep.
