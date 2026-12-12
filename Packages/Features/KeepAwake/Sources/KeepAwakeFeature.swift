@@ -439,6 +439,11 @@ struct KeepAwakeFeature: Sendable {
     } else if old == .standard {
       effects.append(watchBattery())
     }
+    // Lid-closed mode without the rule: a countdown under way can't end in sleep, as only the rule lets Vortex turn
+    // SleepDisabled off; it ends here, and Vortex's assertion stays as it is.
+    if new == .lidClosed, state.countdown != nil, !system.hasSleepRule() {
+      effects.append(endCountdown(&state))
+    }
     effects.append(countdownIfDue(&state))
     return .merge(effects)
   }

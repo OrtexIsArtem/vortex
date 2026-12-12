@@ -707,6 +707,24 @@ struct KeepAwakeFeatureTests {
     await stop(store)
   }
 
+  /// A battery's countdown under way ends as SleepDisabled comes on outside Vortex without the rule, as Vortex couldn't
+  /// carry it out; Vortex's assertion stays (P2).
+  @Test
+  func aCountdownEndsAsLidClosedModeComesOnOutsideWithoutTheRule() async {
+    let store = await startAwake()
+    battery.send(Battery(level: 15, isOnBattery: true))
+    await store.receive(\.batteryChanged)
+    #expect(store.state.countdown?.reason == .battery(15))
+    systemOn.setValue(true)
+    sleepFeed.send(true)
+    await store.receive(\.sleepDisabledChanged)
+    #expect(store.state.mode == .lidClosed && store.state.countdown == nil && store.state.cover == nil)
+    #expect(assertionHeld.value)
+    await clock.advance(by: .seconds(15))
+    #expect(calls.value.isEmpty)
+    await stop(store)
+  }
+
   /// «Remove permission» takes the rule away and leaves an outside SleepDisabled on: the cup stays filled.
   @Test
   func removingThePermissionLeavesAnOutsideSleepDisabled() async {

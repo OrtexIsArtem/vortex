@@ -37,7 +37,7 @@
 
 ## Low battery
 - On battery at 15% or less, in Stay awake or with the lid closed, the countdown covers the window; the shell opens the window for it.
-- With the lid closed it runs only with the rule, as its end turns SleepDisabled off; without it, none comes.
+- With the lid closed it runs only with the rule, as its end turns SleepDisabled off; without it, none comes, and one under way as lid-closed mode comes on ends.
 - It never takes the place of another feature's cover, as keyboard cleaning's lock screen: it waits, and the next battery or heat notification tries again.
 - It says "Battery below 15%" and "Your Mac sleeps in 10 s", counting down each second, with «Cancel».
 - No Cancel within 10 s: Standard, SleepDisabled off whoever turned it on, the assertion gone, then the Mac sleeps (`pmset sleepnow`); SleepDisabled still on, it doesn't sleep, and the cup says so.
