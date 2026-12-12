@@ -628,6 +628,43 @@ struct KeepAwakeFeatureTests {
     await stop(store)
   }
 
+  /// A prompt that is cancelled reads macOS again as it lands: SleepDisabled turned off outside meanwhile gives the mode
+  /// it leaves, with that mode's caption, not "still won't sleep" (P1a).
+  @Test
+  func aCancelledPasswordForSleepFindsSleepDisabledTurnedOffMeanwhile() async {
+    systemOn.setValue(true)
+    promptTime.setValue(.seconds(5))
+    prompt.setValue(.cancelled)
+    let store = await start()
+    await store.send(.buttonTapped)
+    await clock.advance(by: Feature.promptDelay)
+    systemOn.setValue(false)
+    sleepFeed.send(false)
+    await store.receive(\.sleepDisabledChanged)
+    await clock.advance(by: .seconds(5))
+    await store.receive(\.sleepAllowed)
+    #expect(store.state.mode == .standard && cup(store) == Self.cup(.plain, .mode(.standard), shows: true))
+    await stop(store)
+  }
+
+  /// The first install prompt, cancelled, reads macOS again too: SleepDisabled turned on outside meanwhile gives
+  /// lid-closed mode, with its caption, not "still sleeps when the lid closes" (P1b).
+  @Test
+  func aCancelledFirstPromptFindsSleepDisabledTurnedOnMeanwhile() async {
+    promptTime.setValue(.seconds(5))
+    prompt.setValue(.cancelled)
+    let store = await startAwake()
+    await store.send(.buttonTapped)
+    await clock.advance(by: Feature.promptDelay)
+    systemOn.setValue(true)
+    sleepFeed.send(true)
+    await store.receive(\.sleepDisabledChanged)
+    await clock.advance(by: .seconds(5))
+    await store.receive(\.ruleInstalled)
+    #expect(store.state.mode == .lidClosed && cup(store) == Self.cup(.filled, .mode(.lidClosed), shows: true))
+    await stop(store)
+  }
+
   /// When the utility stops, an outside SleepDisabled stays: no sudo, and only the assertion goes, held as it was. Started
   /// again, the cup is filled.
   @Test

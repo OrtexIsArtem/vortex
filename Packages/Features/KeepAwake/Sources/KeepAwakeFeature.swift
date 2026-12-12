@@ -262,7 +262,10 @@ struct KeepAwakeFeature: Sendable {
           return turnSleepDisabledOn()
         case .cancelled, .failed:
           state.isSwitching = false
-          return showCaption(change == .cancelled ? .cancelled : .failed, &state)
+          // The landing reads macOS again: on meanwhile from outside, lid-closed mode is there anyway.
+          let mirror = set(sleepDisabled: system.isSleepDisabled(), &state)
+          let caption: Caption = state.mode == .lidClosed ? .mode(.lidClosed) : change == .cancelled ? .cancelled : .failed
+          return .merge(mirror, showCaption(caption, &state))
         }
 
       case let .sleepDisabled(isDone):
@@ -293,7 +296,10 @@ struct KeepAwakeFeature: Sendable {
         guard state.isSwitching else { return .none }
         state.isSwitching = false
         guard change == .done else {
-          return showCaption(change == .cancelled ? .sleepCancelled : .sleepFailed, &state)
+          // The landing reads macOS again: off meanwhile from outside, the Mac sleeps anyway.
+          let mirror = set(sleepDisabled: system.isSleepDisabled(), &state)
+          let caption: Caption = state.isSleepDisabled ? change == .cancelled ? .sleepCancelled : .sleepFailed : .mode(state.mode)
+          return .merge(mirror, showCaption(caption, &state))
         }
         let mirror = set(sleepDisabled: false, assertion: false, &state)
         return .merge(mirror, showCaption(.mode(state.mode), &state))
