@@ -8,7 +8,7 @@
 - Changed outside Vortex, the cup follows at once, without a caption; while a switch is under way it waits, and the switch's landing settles it.
 - A click that finds macOS other than the cup shows only brings the cup to the truth, with that mode's caption.
 - A click leaves the strip out and the window as it is.
-- While SleepDisabled goes on or off, or while the countdown runs, clicks do nothing.
+- While SleepDisabled goes on or off, while «Remove permission»'s prompt shows, or while the countdown runs, clicks do nothing.
 - No shortcut, as the mode would change unseen; no notch indicator.
 
 ## The caption

@@ -220,7 +220,8 @@ struct KeepAwakeFeature: Sendable {
         )
 
       case .buttonTapped:
-        guard state.isRunning, !state.isSwitching, state.countdown == nil else { return .none }
+        // A switch, «Remove permission»'s prompt or the countdown under way: clicks wait.
+        guard state.isRunning, !state.isSwitching, !state.isRemovingRule, state.countdown == nil else { return .none }
         // A stale cup: the click brings it to the truth, with that mode's caption, and does nothing else.
         let isOn = system.isSleepDisabled()
         guard isOn == state.isSleepDisabled else {

@@ -722,6 +722,24 @@ struct KeepAwakeFeatureTests {
     await stop(store)
   }
 
+  /// While «Remove permission»'s prompt shows, clicks wait: one that turned lid-closed mode on meanwhile would leave
+  /// Vortex's own SleepDisabled on without the rule, which nothing but the password could turn off (P5).
+  @Test
+  func clicksWaitWhileTheRemovePromptShows() async {
+    hasRule.setValue(true)
+    promptTime.setValue(.seconds(5))
+    let store = await startAwake()
+    await store.send(.settingsShown)
+    await store.send(.removeRuleTapped)
+    await store.send(.buttonTapped)
+    #expect(store.state.mode == .awake && !store.state.isSwitching)
+    await clock.advance(by: .seconds(5))
+    await store.receive(\.ruleRemoved)
+    await expectCalls(["prompt: remove rule"])
+    #expect(!hasRule.value && !systemOn.value && !leftOn.value && store.state.mode == .awake)
+    await stop(store)
+  }
+
   /// «Remove permission» takes the rule away and leaves an outside SleepDisabled on: the cup stays filled.
   @Test
   func removingThePermissionLeavesAnOutsideSleepDisabled() async {
