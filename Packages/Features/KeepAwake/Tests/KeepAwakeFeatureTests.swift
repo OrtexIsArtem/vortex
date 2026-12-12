@@ -94,10 +94,7 @@ struct KeepAwakeFeatureTests {
         }
         return .done
       }
-      $0.systemClient.isSleepDisabled = {
-        if !systemOn.value { leftOn.setValue(false) }
-        return systemOn.value
-      }
+      $0.systemClient.isSleepDisabled = { systemOn.value }
       $0.systemClient.sleepDisabledChanges = { sleepFeed.stream() }
       $0.systemClient.setSleepDisabled = { isDisabled in
         // On already from outside: no sudo, no record. Off already: nothing to do.

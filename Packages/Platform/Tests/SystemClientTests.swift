@@ -287,18 +287,23 @@ struct OwnSleepDisabledTests {
     #expect(sudo.value == [false, true, false] && !isOnNow.value && !own.isOn)
   }
 
-  /// A read that finds SleepDisabled off clears Vortex's record: it named one that is gone, as when it was turned off
-  /// outside Vortex, and must not make a later outside one Vortex's.
+  /// A read that finds SleepDisabled off just after Vortex turned it on, before powerd applied it, leaves Vortex's
+  /// record: the quit still turns it off. Only the automatic undo's own off-check clears it, finding it off.
   @Test
-  func aReadThatFindsItOffClearsTheRecord() async {
+  func aStaleOffReadAfterVortexsOwnOnLeavesTheRecord() async {
     let url = record()
     defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
     let isOnNow = LockIsolated(false)
-    let (sleepDisabled, own) = makeSwitch(url, isOnNow: isOnNow, sudo: LockIsolated([]))
+    let own = OwnSleepDisabled(record: url, center: NotificationCenter()) { true }
+    // `sudo` returns as soon as the setting is written; powerd applies it a moment later.
+    let sleepDisabled = SleepDisabledSwitch(own: own, isOnNow: { isOnNow.value }) { _ in true }
     #expect(await sleepDisabled.set(true))
+    #expect(!sleepDisabled.read() && own.isOn)
+    isOnNow.setValue(true)
     #expect(sleepDisabled.read() && own.isOn)
     isOnNow.setValue(false)
-    #expect(!sleepDisabled.read() && !own.isOn)
+    #expect(await !sleepDisabled.undoOwn())
+    #expect(!own.isOn)
   }
 
   /// The quit turns it off only while Vortex has it on; a quit whose undo fails leaves the record for the next launch.
@@ -364,19 +369,23 @@ struct SleepDisabledChangesTests {
     #expect(await readAfterPost([true, true, true], from: true).emitted.isEmpty)
   }
 
-  /// The stream: each post's changes go out in order, read without waiting here.
+  /// The stream: each post's changes go out in order, read without waiting here; only an off after an on it saw clears
+  /// Vortex's record.
   @Test
-  func theStreamTellsEachPostsChanges() async {
+  func theStreamTellsEachPostsChangesAndAnOffAfterAnOnClearsTheRecord() async {
     let (posts, post) = AsyncStream.makeStream(of: Void.self)
     let values = LockIsolated([false, true, true, true, false, false])
-    let changes = SleepDisabledChanges.changes(posts: posts, start: false, wait: { _ in true }) {
-      values.withValue { $0.isEmpty ? false : $0.removeFirst() }
-    }
+    let offs = LockIsolated(0)
+    let changes = SleepDisabledChanges.changes(
+      posts: posts, start: false, wait: { _ in true }, sawOff: { offs.withValue { $0 += 1 } }
+    ) { values.withValue { $0.isEmpty ? false : $0.removeFirst() } }
     var iterator = changes.makeAsyncIterator()
     post.yield()
     #expect(await iterator.next() == true)
+    #expect(offs.value == 0)
     post.yield()
     #expect(await iterator.next() == false)
+    #expect(offs.value == 1)
   }
 }
 

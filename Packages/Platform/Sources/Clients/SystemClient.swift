@@ -57,10 +57,11 @@ public struct SystemClient: Sendable {
   /// shows, it counts as `OutsideActivity`.
   public var setSleepRule: @Sendable (_ change: SleepRuleChange, _ prompt: String) async -> AdminChange = { _, _ in .failed }
   /// Whether SleepDisabled (`pmset -a disablesleep`), under which neither the lid nor idleness sleeps the Mac, is on now,
-  /// whoever turned it on, as IOPMrootDomain says, which needs no root. Found off, Vortex's record of it goes.
+  /// whoever turned it on, as IOPMrootDomain says, which needs no root.
   public var isSleepDisabled: @Sendable () -> Bool = { false }
   /// Each change of SleepDisabled from now on: at each post of macOS's power settings notification it is read at once,
-  /// then at 0.5 s and 2 s, as powerd applies the setting after the same post (`SleepDisabledChanges`).
+  /// then at 0.5 s and 2 s, as powerd applies the setting after the same post (`SleepDisabledChanges`). Seen going from
+  /// on to off, Vortex's record of it goes: a lone read may come before powerd applies Vortex's own on.
   public var sleepDisabledChanges: @Sendable () -> AsyncStream<Bool> = { .finished }
   /// Turns SleepDisabled on, or off whoever turned it on, through the rule, with `sudo -n`, never asking: false when it
   /// didn't work, as without the rule. Turned on by Vortex, it outlives Vortex unless turned off: a record says so, and
@@ -164,7 +165,8 @@ extension SystemClient: DependencyKey {
       SleepDisabledChanges.changes(
         posts: SleepDisabledChanges.posts(),
         start: SleepDisabledSwitch.live.read(),
-        wait: { (try? await Task.sleep(for: $0)) != nil }
+        wait: { (try? await Task.sleep(for: $0)) != nil },
+        sawOff: { OwnSleepDisabled.shared.set(false) }
       ) { SleepDisabledSwitch.live.read() }
     },
     setSleepDisabled: { isDisabled in
@@ -355,12 +357,10 @@ struct SleepDisabledSwitch: Sendable {
     return await !set(false)
   }
 
-  /// On now, whoever turned it on. Found off, Vortex's record goes: it named a SleepDisabled that is gone. The record is
-  /// written once `sudo` returns, after `pmset` posted, so the read that post brings at once finds no record of it yet.
+  /// On now, whoever turned it on. It leaves Vortex's record as it is: read just after Vortex's own on, before powerd
+  /// applies it, it may still say off. The record goes as the changes stream sees it go from on to off.
   func read() -> Bool {
-    let isOn = isOnNow()
-    if !isOn, own.isOn { own.set(false) }
-    return isOn
+    isOnNow()
   }
 
   /// SleepDisabled as the power manager's root says it is now, which reading needs no root for.
@@ -398,11 +398,13 @@ enum SleepDisabledChanges {
   }
 
   /// The changes of `read` from `start`, as each post brings its reads; a newer post takes over the reads of an older.
-  /// `wait` waits out the time between two reads, false once they are given up.
+  /// `wait` waits out the time between two reads, false once they are given up. `sawOff` runs as one goes from on to
+  /// off, which no stale read can look like, as the stream saw the on first.
   static func changes(
     posts: AsyncStream<Void>,
     start: Bool,
     wait: @escaping @Sendable (Duration) async -> Bool,
+    sawOff: @escaping @Sendable () -> Void = {},
     read: @escaping @Sendable () -> Bool
   ) -> AsyncStream<Bool> {
     AsyncStream { continuation in
@@ -412,7 +414,10 @@ enum SleepDisabledChanges {
         for await _ in posts {
           reading?.cancel()
           reading = Task {
-            await readAfterPost(last: last, wait: wait, read: read) { continuation.yield($0) }
+            await readAfterPost(last: last, wait: wait, read: read) { isOn in
+              if !isOn { sawOff() }
+              continuation.yield(isOn)
+            }
           }
         }
         reading?.cancel()
