@@ -20,4 +20,4 @@ Bundled, and read once off the main thread at the start:
 - Raions the official tree lacks stand for their oblast and take its alerts, as Sevastopol Crimea's and the Chornobyl zone Kyiv oblast's.
 - Tests check every place, hromada, raion or oblast, is outlined in its own oblast, by that oblast's KATOTTH code, and each city the map names lies in its place's outline.
 - `Resources/Map/ATTRIBUTION.txt`: the map's credit, for the third-party notices.
-- `Resources/Catalog/`: placeholder media, a black second and a black still, until the real ones are recorded.
+- `Resources/Catalog/`: the catalog's still and looping clip, from QA snapshots, until the rig records them.
