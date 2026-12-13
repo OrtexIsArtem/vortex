@@ -13,8 +13,13 @@ A macOS utility that lives in your MacBook's notch, or in the menu bar on a Mac 
 - **Keys for Claude**: keep database URLs, API tokens and passwords in the macOS keychain. Claude Code runs commands with `{{key}}` placeholders through a local MCP server and never sees a value. Vortex asks you once per key per session.
 - **Keyboard cleaning**: lock every key while you wipe the keyboard.
 - **Screen Text**: copy text you can't select, right off the screen: a screenshot in a chat, a video frame, an error. Frame it on the frozen screen, and it's on the clipboard; the notch says how many lines. A QR code gives its link or text.
+- **Stay Awake**: keep your Mac awake while the lid is open, or even with it closed, for agents and long jobs. The lid-closed mode asks for an administrator password once. On low battery, or when the Mac runs hot, it sleeps after a 10-second countdown you can cancel.
 
-Keyboard cleaning and Screen Text are utilities, tools that do one thing. Their buttons wait behind the utilities button, at the end of Home's top row until you move it, and each can have its own shortcut. Turn off the ones you don't need in **Features**.
+Keyboard cleaning, Screen Text and Stay Awake are utilities, tools that do one thing. Their buttons wait behind the utilities button, at the end of Home's top row until you move it. Keyboard cleaning and Screen Text can each have a shortcut. Turn off the ones you don't need in **Features**.
+
+Two features for Ukraine, in beta, go online once you add them:
+- **Air Alerts**: a map of Ukraine by alert level, and the status of your area, from the official Ukraine Alarm data. Your area can be an oblast, a raion or a hromada. If you turn them on, the notch shows an alert over your area while it lasts, and a notification tells you when it starts and ends. It isn't an official warning system: follow the sirens and the official Air Alert app.
+- **Power Outages**: today's and tomorrow's schedule for your region and queue, half-hour by half-hour, with the time to the next change. It comes from the operators' own pages and open mirrors of them. The notch and a notification can warn you 10 minutes before the power goes off.
 
 <table>
   <tr>
@@ -36,10 +41,11 @@ Vortex speaks English and Ukrainian, and follows light and dark mode.
 ## Features and Home
 During setup you choose your features, with the recommended ones checked. Add or remove any of them later in **Features**, the puzzle piece in the sidebar. A feature you haven't added doesn't run, and Vortex asks for no permission on its behalf. A removed feature keeps its data until you erase it with **Erase Data…** on its page.
 
-Home is a 4×2 grid of widgets that you lay out yourself, with room for one more in the row next to the notch. The pencil opens the editor: the last button behind the utilities button, or that button itself while you have no utility:
+Home is a 4×2 grid of widgets that you lay out yourself, with room for one more in the row next to the notch. To open the editor, hold a widget for half a second, or press the pencil: the last button behind the utilities button, or that button itself while you have no utility. In the editor:
 - Drag a widget, and the others make room.
 - Drag the utilities button anywhere on Home, even over a widget.
-- Pick a feature in the panel on the right to add its widgets or change their size.
+- Click a widget to see its feature's widgets in the panel on the right.
+- Pick a feature in the panel to add its widgets or change their size.
 - Remove a widget with its **−**.
 - Press **Done** to keep the changes, or **Cancel** to leave Home as it was.
 
