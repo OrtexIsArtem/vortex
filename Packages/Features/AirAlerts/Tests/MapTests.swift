@@ -57,7 +57,7 @@ struct MapTests {
     for capital in capitals {
       #expect(Fixture.map.bounds.contains(capital.point), "\(capital.name)")
       // Inside a shape: the simplified coast left Sevastopol and Odesa on land.
-      #expect(Fixture.map.shapes.contains { $0.path.contains(capital.point) }, "\(capital.name)")
+      #expect(Fixture.map.shapes.contains { encloses($0.path, capital.point) }, "\(capital.name)")
     }
     // The easternmost name goes left of its dot, staying on the map.
     #expect(capitals.first { $0.name == "Луганськ" }?.side == .left)
@@ -155,7 +155,7 @@ struct MapTests {
     let (map, tree) = (Fixture.map, Fixture.regions)
     var shapeOf: [String: String] = [:]
     for capital in map.capitals {
-      let holders = map.shapes.filter { $0.path.contains(capital.point) }.map(\.id)
+      let holders = map.shapes.filter { encloses($0.path, capital.point) }.map(\.id)
       try #require(holders.count == 1, "\(capital.name): \(holders)")
       shapeOf[capital.name] = holders[0]
     }
@@ -263,4 +263,66 @@ struct MapTests {
     let size = try #require(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int)
     #expect(size <= 100_000)
   }
+
+  /// `encloses` counts a vertex level with the point once where the border crosses the point's row there, as the
+  /// UA0102–UA8500 border does at the vertex level with Sevastopol's dot, and not at all where the border only touches
+  /// the row.
+  @Test
+  func enclosesCountsAVertexLevelWithThePointOnceOrNotAtAll() {
+    func shape(_ corners: [CGPoint]) -> Path {
+      var path = Path()
+      path.addLines(corners)
+      path.closeSubpath()
+      return path
+    }
+    // A peak whose top touches the row of a point to its left, and of one to its right: both outside.
+    let peak = shape([CGPoint(x: 10, y: 0), CGPoint(x: 20, y: 10), CGPoint(x: 30, y: 0)])
+    #expect(!encloses(peak, CGPoint(x: 0, y: 10)) && !encloses(peak, CGPoint(x: 40, y: 10)))
+    #expect(encloses(peak, CGPoint(x: 20, y: 5)))
+    // A diamond whose side corners are level with its centre: inside there, outside either way along the row.
+    let diamond = shape([CGPoint(x: 10, y: 0), CGPoint(x: 20, y: 10), CGPoint(x: 10, y: 20), CGPoint(x: 0, y: 10)])
+    #expect(encloses(diamond, CGPoint(x: 10, y: 10)))
+    #expect(!encloses(diamond, CGPoint(x: -5, y: 10)) && !encloses(diamond, CGPoint(x: 25, y: 10)))
+    // The border crosses the point's row at a corner on one side and inside an edge on the other, as UA0102's does on
+    // Sevastopol's row: outside, the corner counted once.
+    let pentagon = shape([
+      CGPoint(x: 10, y: 0), CGPoint(x: 30, y: 0), CGPoint(x: 30, y: 20), CGPoint(x: 10, y: 20), CGPoint(x: 5, y: 10),
+    ])
+    #expect(!encloses(pentagon, CGPoint(x: 0, y: 10)) && encloses(pentagon, CGPoint(x: 20, y: 10)))
+  }
+}
+
+/// Whether `point` lies inside `path` by the nonzero rule, its winding number counted over the path's own lines: an edge
+/// counts only while the point's row lies in its half-open span of rows, so a vertex level with the point adds one
+/// crossing where the border crosses the row there, and none where it only touches it. SwiftUI's `Path.contains` on CI's macOS 26.7 counted Sevastopol's dot inside both
+/// UA8500 and UA0102: the dot shares its row of the map's grid with a vertex of the border between them, 4.6 km to its
+/// right, while it lies 2.4 km inside UA8500. macOS 27 counts it in UA8500 alone, as this does.
+private func encloses(_ path: Path, _ point: CGPoint) -> Bool {
+  var winding = 0
+  var (start, last) = (CGPoint.zero, CGPoint.zero)
+  func edge(to end: CGPoint) {
+    let side = (end.x - last.x) * (point.y - last.y) - (point.x - last.x) * (end.y - last.y)
+    if last.y <= point.y {
+      if end.y > point.y, side > 0 { winding += 1 }
+    } else if end.y <= point.y, side < 0 {
+      winding -= 1
+    }
+    last = end
+  }
+  path.forEach { element in
+    switch element {
+    case let .move(to: corner):
+      // A subpath left open is filled as closed.
+      if last != start { edge(to: start) }
+      (start, last) = (corner, corner)
+    case let .line(to: corner):
+      edge(to: corner)
+    case .closeSubpath:
+      edge(to: start)
+    case .quadCurve, .curve:
+      Issue.record("The map's paths hold only lines.")
+    }
+  }
+  if last != start { edge(to: start) }
+  return winding != 0
 }
