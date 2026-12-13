@@ -18,6 +18,9 @@ struct OutagesFeatureTests {
       $0.fileClient.read = { _ in throw CocoaError(.fileReadNoSuchFile) }
       $0.fileClient.remove = { _ in }
     }
+    // As Harness's: a limit that only stops a hang. A region change removes the saved answers of every source it no
+    // longer asks, which outlasted TestStore's 1 s on CI, where every suite runs at once on a virtual Mac's 3 cores.
+    store.timeout = .seconds(60)
 
     await store.send(.regionChosen("dnipropetrovsk")) {
       $0.$settings.withLock {
@@ -52,6 +55,9 @@ struct OutagesFeatureTests {
       $0.fileClient.read = { _ in throw CocoaError(.fileReadNoSuchFile) }
       $0.fileClient.remove = { _ in }
     }
+    // As Harness's: a limit that only stops a hang. A region change removes the saved answers of every source it no
+    // longer asks, which outlasted TestStore's 1 s on CI, where every suite runs at once on a virtual Mac's 3 cores.
+    store.timeout = .seconds(60)
     await store.send(.regionChosen("kyiv")) {
       $0.$settings.withLock {
         $0.region = "kyiv"
@@ -159,6 +165,9 @@ struct OutagesFeatureTests {
       $0.fileClient.read = { _ in throw CocoaError(.fileReadNoSuchFile) }
       $0.fileClient.remove = { _ in }
     }
+    // As Harness's: a limit that only stops a hang. A region change removes the saved answers of every source it no
+    // longer asks, which outlasted TestStore's 1 s on CI, where every suite runs at once on a virtual Mac's 3 cores.
+    store.timeout = .seconds(60)
     await store.send(.regionChosen("chernivtsi")) {
       $0.$settings.withLock {
         $0.region = "chernivtsi"
