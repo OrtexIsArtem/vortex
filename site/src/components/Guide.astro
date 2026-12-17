@@ -121,7 +121,7 @@ const demo = data.chapter ? { href: `${landing}#${data.chapter}`, label: copy.gu
         {
           data.hero ? (
             <Prose>
-              <GuideHero slot="hero" clip={clipUrl(entry, data.hero.clip)} poster={data.hero.poster} alt={data.hero.alt} />
+              <GuideHero slot="hero" clip={clipUrl(entry, data.hero.clip)} poster={data.hero.poster} alt={data.hero.alt} note={data.hero.note} />
               <Content />
             </Prose>
           ) : (

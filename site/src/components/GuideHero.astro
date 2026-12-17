@@ -12,9 +12,11 @@ interface Props {
   clip: string;
   poster: ImageMetadata;
   alt: string;
+  /** The line under the clip. */
+  note?: string | undefined;
 }
 
-const { clip, poster, alt } = Astro.props;
+const { clip, poster, alt, note } = Astro.props;
 const { width, height } = poster;
 const copy = copyFor(Astro.url);
 ---
@@ -24,33 +26,36 @@ const copy = copyFor(Astro.url);
     <Icon name="download" size={17} />
     {copy.hero.download}
   </a>
-  <div class="clip__screen">
-    <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
-    <video
-      class="clip__video"
-      width={width}
-      height={height}
-      muted
-      loop
-      playsinline
-      preload="none"
-      tabindex="-1"
-      aria-hidden="true"
-      data-clip={clip}></video>
-    <button
-      class="orb clip__toggle"
-      type="button"
-      data-clip-toggle
-      data-label-pause={copy.chapter.pause}
-      data-label-play={copy.chapter.play}
-      hidden
-    >
-      <span class="orb__disc">
-        <Icon name="pause" size={14} class="clip__pause" />
-        <Icon name="play" size={14} class="clip__play" />
-      </span>
-    </button>
-  </div>
+  <figure class="clip__figure">
+    <div class="clip__screen">
+      <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
+      <video
+        class="clip__video"
+        width={width}
+        height={height}
+        muted
+        loop
+        playsinline
+        preload="none"
+        tabindex="-1"
+        aria-hidden="true"
+        data-clip={clip}></video>
+      <button
+        class="orb clip__toggle"
+        type="button"
+        data-clip-toggle
+        data-label-pause={copy.chapter.pause}
+        data-label-play={copy.chapter.play}
+        hidden
+      >
+        <span class="orb__disc">
+          <Icon name="pause" size={14} class="clip__pause" />
+          <Icon name="play" size={14} class="clip__play" />
+        </span>
+      </button>
+    </div>
+    {note && <figcaption class="clip__note">{note}</figcaption>}
+  </figure>
 </div>
 
 <style>
@@ -58,10 +63,21 @@ const copy = copyFor(Astro.url);
     margin: 30px 0 0;
   }
 
+  .clip__figure {
+    margin: 34px 0 0;
+  }
+
+  .clip__note {
+    margin: 14px 0 0;
+    color: var(--text-2);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
   /* The app's window, in the panel the landing's scenes sit in; its corners shrink with it on a phone. */
   .clip__screen {
     position: relative;
-    margin: 34px 0 0;
     overflow: hidden;
     border-radius: min(28px, 4vw);
     background: var(--window);
