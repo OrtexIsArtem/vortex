@@ -115,7 +115,7 @@ const demo = data.chapter ? { href: `${landing}#${data.chapter}`, label: copy.gu
       </article>
       {
         sections.length > 2 && (
-          <nav class="guide__toc guide__toc--side" aria-labelledby="guide-toc">
+          <nav class="guide__toc guide__toc--side" aria-labelledby="guide-toc" data-spy>
             <p class="guide__toc-title" id="guide-toc">
               {copy.guides.contents}
             </p>
@@ -221,7 +221,8 @@ const demo = data.chapter ? { href: `${landing}#${data.chapter}`, label: copy.gu
     transition: color 200ms linear;
   }
 
-  .guide__toc a:hover {
+  /* The section in view, as the page scrolls (scripts/section-spy.ts). */
+  .guide__toc a:is(:hover, [aria-current]) {
     color: var(--text-1);
   }
 
@@ -297,3 +298,7 @@ const demo = data.chapter ? { href: `${landing}#${data.chapter}`, label: copy.gu
     padding-top: clamp(72px, 12vh, 140px);
   }
 </style>
+
+<script>
+  import '../scripts/section-spy';
+</script>
