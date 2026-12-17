@@ -93,6 +93,7 @@ export const uk: Copy = {
   chapter: {
     tryIt: 'Спробуйте',
     pause: 'Призупинити демо',
+    play: 'Відтворити демо',
   },
   timerChapter: {
     label: 'Таймер',

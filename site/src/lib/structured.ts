@@ -91,6 +91,8 @@ export interface ArticleGraph {
   tag: string;
   tags: readonly string[];
   image: string;
+  /** The picture that stands for the page in image search, in words too: its hero's (components/GuideHero.astro). */
+  picture?: { url: string; width: number; height: number; caption: string } | undefined;
   published: Date;
   modified: Date;
   /** The questions the page shows; answers with the site's inline marks (lib/inline.ts). */
@@ -115,6 +117,7 @@ export function articleGraph(o: ArticleGraph): object[] {
       isPartOf: { '@id': `${o.home}#website` },
       breadcrumb: { '@id': `${o.page}#breadcrumb` },
       mainEntity: { '@id': `${o.page}#article` },
+      ...(o.picture && { primaryImageOfPage: { '@type': 'ImageObject', ...o.picture } }),
     },
     {
       '@type': 'TechArticle',

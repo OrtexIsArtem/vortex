@@ -50,6 +50,7 @@ export const zh: Copy = {
   chapter: {
     tryIt: '试一试',
     pause: '暂停演示',
+    play: '播放演示',
   },
   timerChapter: {
     ...en.timerChapter,

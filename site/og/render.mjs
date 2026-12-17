@@ -1,5 +1,5 @@
 // Renders the site's pictures from their HTML sources in this folder with a local Chrome, into public/: the social
-// preview and the icons. Run from site/ after changing a source: node og/render.mjs, or name the files to redraw
+// previews and the icons. Run from site/ after changing a source: node og/render.mjs, or name the files to redraw
 // only them (node og/render.mjs favicon.ico); CHROME=/path/to/chrome for a browser elsewhere.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,6 +14,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const pictures = [
   { source: 'card.html', out: 'og.png', width: 1200, height: 630 },
+  // A page's own preview, named in its frontmatter (`preview.image`).
+  { source: 'tryvohy-i-svitlo.html', out: 'og-tryvohy-i-svitlo.png', width: 1200, height: 630 },
   { source: 'icon.html?size=180', out: 'apple-touch-icon.png', width: 180, height: 180 },
   { source: 'icon.html?size=64', out: 'favicon-64.png', width: 64, height: 64, transparent: true },
   // For the browsers and services that ask for /favicon.ico whatever the page links.

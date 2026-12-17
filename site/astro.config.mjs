@@ -1,5 +1,5 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
+import { defineConfig, passthroughImageService } from 'astro/config';
 
 // Where the site lives, given when it is built for hosting: SITE_URL is its origin (https://example.com), BASE_PATH the
 // folder when it has one (/vortex). Canonical links, hreflang, the sitemap and social previews need the full address;
@@ -22,6 +22,10 @@ export default defineConfig({
   build: {
     // The CSS is small: inlined, it never blocks the first paint.
     inlineStylesheets: 'always',
+  },
+  image: {
+    // The guides' pictures are served as they are in the repository, WebP at twice the size they show.
+    service: passthroughImageService(),
   },
   markdown: {
     // The guides' code stays monochrome, as everything on the site is (components/Prose.astro).

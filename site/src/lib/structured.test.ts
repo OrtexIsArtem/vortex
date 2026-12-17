@@ -68,6 +68,13 @@ describe('articleGraph', () => {
     expect(byType(articleGraph({ ...article, faq: [] }), 'FAQPage')).toBeUndefined();
   });
 
+  it('names the picture that stands for the page, when it has one', () => {
+    const picture = { url: `${home}_astro/map.webp`, width: 1360, height: 880, caption: 'The map of alerts' };
+    const page = byType(articleGraph({ ...article, picture }), 'WebPage');
+    expect(page?.primaryImageOfPage).toEqual({ '@type': 'ImageObject', ...picture });
+    expect(byType(articleGraph(article), 'WebPage')).not.toHaveProperty('primaryImageOfPage');
+  });
+
   it('shares the site’s node with the landing', () => {
     expect(byType(articleGraph(article), 'WebSite')).toEqual(byType(landingGraph(landing), 'WebSite'));
   });

@@ -50,6 +50,7 @@ export const fr: Copy = {
   chapter: {
     tryIt: 'Essayez',
     pause: 'Mettre la démo en pause',
+    play: 'Lancer la démo',
   },
   timerChapter: {
     ...en.timerChapter,

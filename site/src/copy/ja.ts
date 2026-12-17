@@ -50,6 +50,7 @@ export const ja: Copy = {
   chapter: {
     tryIt: '試してみる',
     pause: 'デモを一時停止',
+    play: 'デモを再生',
   },
   timerChapter: {
     ...en.timerChapter,

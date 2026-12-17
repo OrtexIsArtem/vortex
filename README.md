@@ -17,7 +17,7 @@ A macOS utility that lives in your MacBook's notch, or in the menu bar on a Mac 
 
 Keyboard cleaning, Screen Text and Stay Awake are utilities, tools that do one thing. Their buttons wait behind the utilities button, at the end of Home's top row until you move it. Keyboard cleaning and Screen Text can each have a shortcut. Turn them on or off in **Features**.
 
-Two features for Ukraine, in beta, go online once you add them:
+Two features for Ukraine, in beta, go online once you add them (in Ukrainian: [vortex-notch.web.app/uk/tryvohy-i-svitlo](https://vortex-notch.web.app/uk/tryvohy-i-svitlo/)):
 - **Air Alerts**: a map of Ukraine by alert level, and the status of your area, from the official Ukraine Alarm data. Your area can be an oblast, a raion or a hromada. In its settings, you can have the notch show an alert over your area while it lasts, and a notification tell you when it starts and ends. It isn't an official warning system: follow the sirens and the official Air Alert app.
 - **Power Outages**: today's and tomorrow's schedule for your region and queue, in 18 regions, half-hour by half-hour, with the time to the next change. It comes from the operators' own pages and open mirrors of them. The notch and a notification can warn you 10 minutes before the power goes off.
 

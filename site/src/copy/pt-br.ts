@@ -49,6 +49,7 @@ export const ptBr: Copy = {
   chapter: {
     tryIt: 'Experimente',
     pause: 'Pausar a demonstração',
+    play: 'Reproduzir a demonstração',
   },
   timerChapter: {
     ...en.timerChapter,

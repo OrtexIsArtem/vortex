@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- The social preview of /uk/tryvohy-i-svitlo/, 1200 × 630, after the site's (card.html): the notch with both features'
+     signs in its ears, as the app shows them, and under it Air Alerts' map, cut from a QA snapshot of the tab without
+     city names. Rendered to public/og-tryvohy-i-svitlo.png by og/render.mjs. -->
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #0a0a0b;
+      }
+
+      body {
+        position: relative;
+        color: #f5f5f7;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+      }
+
+      .glow {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse 520px 300px at 600px 20px, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05) 55%, transparent 100%);
+      }
+
+      svg {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+
+      /* Its background is the app's window, darker than the page: the lighter of the two leaves the map alone. */
+      .map {
+        position: absolute;
+        top: 78px;
+        left: 320px;
+        width: 560px;
+        mix-blend-mode: lighten;
+      }
+
+      .words {
+        position: absolute;
+        top: 462px;
+        left: 0;
+        width: 100%;
+        margin: 0;
+        font-size: 82px;
+        font-weight: 600;
+        line-height: 1;
+        letter-spacing: -0.035em;
+        text-align: center;
+      }
+
+      .line {
+        position: absolute;
+        top: 570px;
+        left: 0;
+        width: 100%;
+        margin: 0;
+        color: #8e8e93;
+        font: 22px ui-monospace, 'SF Mono', Menlo, monospace;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="glow"></div>
+    <img class="map" src="tryvohy-i-svitlo-map.webp" alt="" />
+    <svg id="notch" width="1200" height="120" viewBox="0 0 1200 120"></svg>
+    <p class="words">Тривоги і світло на Mac</p>
+    <p class="line">Vortex · macOS 14+ · Apple silicon</p>
+    <script>
+      // The notch's shape (src/lib/shape.ts) at 1.6 times its size, its ears wide enough for both signs.
+      const k = 1.6;
+      const cx = 600;
+      const notch = { width: 186 * k, height: 32 * k };
+      const ear = 176;
+      const outline = { width: notch.width + ear * 2, height: notch.height, radius: 14 * k, shoulder: 10 * k };
+
+      function hangingPath({ width, height, radius: r, shoulder: s }, center) {
+        const left = center - width / 2;
+        const right = center + width / 2;
+        return `M${left - s} 0A${s} ${s} 0 0 1 ${left} ${s}L${left} ${height - r}A${r} ${r} 0 0 0 ${left + r} ${height}L${right - r} ${height}A${r} ${r} 0 0 0 ${right} ${height - r}L${right} ${s}A${s} ${s} 0 0 1 ${right + s} 0Z`;
+      }
+
+      // The app's symbols, megaphone.fill in the red level's colour and bolt.slash, each 22 units square.
+      const symbol = (x, y, content) => `<g transform="translate(${x} ${y - 11 * 1.1}) scale(1.1)">${content}</g>`;
+      const megaphone = `<g fill="#D45B50"><path d="M6 5.25H4.5a4.5 4.5 0 0 0 0 9H6z"/><path d="M7.4 5.25Q12 4.8 16.4 2.9V17Q12 14.7 7.4 14.25z"/>
+        <rect x="17.5" width="4.2" height="19.5" rx="2.1"/><path d="M4.2 15.9h3.7a1.9 1.9 0 0 1 1.85 1.9v1.6a1.9 1.9 0 0 1-3.7.7z"/></g>`;
+      const bolt = `<g fill="none" stroke="#F5F5F7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.4 1 3.8 12.4h5.8L7.2 21.2l9.9-11.6h-5.9z"/><path d="m3 3.6 15.6 15.8" stroke="#000" stroke-width="5"/><path d="m3 3.6 15.6 15.8"/></g>`;
+      const time = (x, text) => `<text x="${x}" y="${notch.height / 2}" fill="#F5F5F7" font-size="${13 * k}" font-weight="600" dominant-baseline="central"
+        font-family="-apple-system, BlinkMacSystemFont, sans-serif" style="font-variant-numeric: tabular-nums">${text}</text>`;
+
+      const mid = notch.height / 2;
+      const leftEar = cx - notch.width / 2 - ear;
+      const rightEar = cx + notch.width / 2;
+      document.getElementById('notch').innerHTML = `
+        <path d="${hangingPath(outline, cx)}" fill="#000" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+        <circle cx="${cx}" cy="${mid}" r="${3 * k}" fill="#0d111b"/>
+        ${symbol(leftEar + 32, mid + 0.5, megaphone)}${time(leftEar + 68, '47 хв')}
+        ${symbol(rightEar + 16, mid, bolt)}${time(rightEar + 50, 'до 15:30')}`;
+      Promise.all([document.fonts.ready, document.querySelector('.map').decode()]).then(() => document.body.setAttribute('data-ready', ''));
+    </script>
+  </body>
+</html>

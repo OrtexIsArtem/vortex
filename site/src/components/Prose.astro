@@ -2,17 +2,34 @@
 // A guide's Markdown (src/content/pages), set for reading: a column of about 68 characters, headings, lists, tables,
 // callouts (a blockquote) and code. Code stays monochrome, as everything on the site does (astro.config `markdown`).
 // A code block fenced with a language gets a Copy button; one fenced as `text`, or with none, is only shown: an
-// example to read, such as a command with a placeholder in it.
+// example to read, such as a command with a placeholder in it. What comes in the `hero` slot stands after the text's
+// first paragraph, its lead.
 import { copyFor } from '../copy';
 import Icon from './Icon.astro';
 
 const copy = copyFor(Astro.url);
 const c = copy.copyCommand;
+
+const text = Astro.slots.has('hero') ? await Astro.slots.render('default') : undefined;
+const lead = text?.match(/^\s*<p>.*?<\/p>/s)?.[0];
+if (text !== undefined && lead === undefined) {
+  throw new Error('[pages] a page with a `hero` starts with a paragraph, its lead: the hero stands after it');
+}
 ---
 
-<div class="prose">
-  <slot />
-</div>
+{
+  text === undefined || lead === undefined ? (
+    <div class="prose">
+      <slot />
+    </div>
+  ) : (
+    <>
+      <div class="prose" set:html={lead} />
+      <slot name="hero" />
+      <div class="prose" set:html={text.slice(lead.length)} />
+    </>
+  )
+}
 <template data-code-copy><button class="code__copy" type="button" aria-label={c.copy} title={c.copy}><span class="code__icon"><Icon name="copy" size={15} /></span><span class="code__icon code__icon--done"><Icon name="check" size={15} /></span></button></template>
 <span class="visually-hidden" aria-live="polite" data-code-status data-copied={c.copied}></span>
 
@@ -153,6 +170,17 @@ const c = copy.copyCommand;
     margin-bottom: 0;
   }
 
+  /* Pictures are the app's window: the panel the landing's scenes sit in, as a page's hero (GuideHero.astro). */
+  .prose :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 1.9em 0 0;
+    border-radius: min(28px, 4vw);
+    outline: 1px solid rgb(255 255 255 / 0.09);
+    outline-offset: -1px;
+  }
+
   /* Tables fit the column: keep them to a few short columns. */
   .prose :global(table) {
     width: 100%;
@@ -184,6 +212,48 @@ const c = copy.copyCommand;
     box-shadow:
       inset 0 var(--hair) 0 var(--line),
       inset 0 calc(var(--hair) * -1) 0 var(--line);
+  }
+
+  /* A table in a <div class="stacked"> keeps each row short on a phone: its second column goes under the first, and the
+     last stays at the right. */
+  @media (max-width: 599px) {
+    .prose :global(.stacked :is(table, thead, tbody)) {
+      display: block;
+    }
+
+    .prose :global(.stacked tr) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 16px;
+      padding: 10px 0;
+      box-shadow: inset 0 var(--hair) 0 var(--line);
+    }
+
+    .prose :global(.stacked thead tr) {
+      padding-top: 0;
+      box-shadow: none;
+    }
+
+    .prose :global(.stacked tbody tr:last-child) {
+      box-shadow:
+        inset 0 var(--hair) 0 var(--line),
+        inset 0 calc(var(--hair) * -1) 0 var(--line);
+    }
+
+    .prose :global(.stacked tr :is(th, td)) {
+      grid-column: 1;
+      padding: 0;
+      box-shadow: none;
+    }
+
+    .prose :global(.stacked tr td:nth-child(2)) {
+      color: var(--text-2);
+    }
+
+    .prose :global(.stacked tr :is(th, td):last-child) {
+      grid-row: 1;
+      grid-column: 2;
+    }
   }
 
   .prose :global(hr) {

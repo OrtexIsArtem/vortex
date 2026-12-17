@@ -5,7 +5,7 @@ import { copyFor } from '../copy';
 import { basePath, defaultLocale, localeByCode, localeOf, locales, urlFor } from '../copy/locales';
 import { appVersion, downloadUrl, licenseUrl, repoUrl } from '../lib/app';
 import { featureList } from '../lib/features';
-import type { Alternate } from '../lib/pages';
+import { absolute, type Alternate } from '../lib/pages';
 import { fromSearch, pickLocale } from '../lib/pick-locale';
 import { landingGraph, serializeGraph } from '../lib/structured';
 
@@ -22,6 +22,8 @@ interface Props {
     xDefault: string;
     published: Date;
     modified: Date;
+    /** Its own picture for social previews, and what it shows; the site's when left out. */
+    image?: { href: string; alt: string } | undefined;
     /** What search engines read about it (lib/structured.ts). */
     graph: readonly object[];
   };
@@ -36,7 +38,8 @@ const home = urlFor(defaultLocale, Astro.site);
 const page = guide?.canonical ?? urlFor(code, Astro.site);
 const alternates = guide?.alternates ?? locales.map((other) => ({ code: other.code, href: urlFor(other.code, Astro.site) }));
 const xDefault = guide?.xDefault ?? home;
-const image = Astro.site ? new URL(`${basePath}og.png`, Astro.site).href : `${basePath}og.png`;
+const image = guide?.image?.href ?? absolute(`${basePath}og.png`, Astro.site);
+const imageAlt = guide?.image?.alt ?? copy.meta.imageAlt;
 
 const structured = serializeGraph(
   guide?.graph ??
@@ -117,7 +120,7 @@ const intro = guide
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={copy.meta.imageAlt} />
+    <meta property="og:image:alt" content={imageAlt} />
     <meta property="og:locale" content={locale.og} />
     {
       alternates
@@ -127,7 +130,7 @@ const intro = guide
     {guide && <meta property="article:published_time" content={guide.published.toISOString()} />}
     {guide && <meta property="article:modified_time" content={guide.modified.toISOString()} />}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image:alt" content={copy.meta.imageAlt} />
+    <meta name="twitter:image:alt" content={imageAlt} />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
     <link rel="icon" href={`${basePath}favicon.svg`} type="image/svg+xml" />

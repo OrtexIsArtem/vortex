@@ -1,10 +1,14 @@
 ---
 import { copyFor } from '../copy';
+import { localeOf } from '../copy/locales';
 import { appVersion, repoUrl } from '../lib/app';
+import { guidesFor } from '../lib/content';
 import { githubMark } from '../lib/icons';
 import Icon from './Icon.astro';
 
 const copy = copyFor(Astro.url);
+// The guides that ask for a line here, in this page's language: for Ukraine, its page on air alerts and power outages.
+const guides = (await guidesFor(localeOf(Astro.url.pathname))).filter((guide) => guide.landingLine);
 
 const h = copy.hero;
 // What it is, then what it runs on: on a phone each gets a line of its own, so no line starts or ends with a "·".
@@ -38,6 +42,17 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
       </a>
     </div>
     <p class="hero__note">{h.note(appVersion)}</p>
+    {
+      guides.map((guide) => (
+        <p class="hero__guide">
+          <a href={guide.href}>
+            {guide.landingLine}
+            {/* The arrow is drawn, not read, and keeps to the last word's line. */}
+            <span aria-hidden="true">{'\u00a0→'}</span>
+          </a>
+        </p>
+      ))
+    }
   </div>
 </section>
 
@@ -159,10 +174,26 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     font: 400 13px/1.4 var(--mono);
   }
 
+  .hero__guide {
+    margin: 26px 0 0;
+    color: var(--text-2);
+    font-size: 15px;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  .hero__guide a {
+    transition: color 200ms linear;
+  }
+
+  .hero__guide a:hover {
+    color: var(--text-1);
+  }
+
   /* Before the light comes on the text is already painted, only nearly black; then it lights up from the top.
      If the script never runs, `intro-done` lights it after a few seconds. */
   @media (prefers-reduced-motion: no-preference) {
-    :global(.js:not(.intro-done)) .hero:not(.is-lit) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note) {
+    :global(.js:not(.intro-done)) .hero:not(.is-lit) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide) {
       color: var(--text-dim);
     }
 
@@ -177,7 +208,7 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     }
   }
 
-  .hero.is-lit:not(.is-settled) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .btn) {
+  .hero.is-lit:not(.is-settled) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide, .btn) {
     transition:
       color 1100ms var(--ease-out) var(--light-delay, 0ms),
       background-color 1100ms var(--ease-out) var(--light-delay, 0ms),
@@ -206,6 +237,10 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
 
   .hero__note {
     --light-delay: 560ms;
+  }
+
+  .hero__guide {
+    --light-delay: 640ms;
   }
 
   @media (prefers-reduced-motion: reduce) {
