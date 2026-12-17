@@ -296,7 +296,7 @@ export const fr: Copy = {
     install: en.download.install,
     permissionsTitle: 'Chaque autorisation est facultative',
     permissions: [
-      { name: 'Notifications', use: 'la fin du minuteur, les demandes de clé de Claude quand la fenêtre est fermée et, si vous les activez, les alertes aériennes dans votre région et les coupures de courant à venir en Ukraine' },
+      { name: 'Notifications', use: 'la fin du minuteur, les demandes de clé de Claude, les alertes aériennes et les coupures de courant en Ukraine' },
       { name: 'Accessibilité', use: 'le nettoyage du clavier' },
       { name: 'Enregistrement de l’écran', use: 'les tâches tirées de l’écran, et Screen Text' },
       { name: 'Automatisation, par navigateur', use: 'l’adresse de la page d’une tâche\u202f; macOS demande votre accord la première fois' },
