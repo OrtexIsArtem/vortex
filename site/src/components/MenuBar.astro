@@ -223,6 +223,21 @@ const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: l
     display: none;
   }
 
+  /* A finger hits them anywhere in the bar's height, which they don't fill. */
+  @media (pointer: coarse) {
+    .menubar__brand,
+    .menubar__download {
+      position: relative;
+    }
+
+    .menubar__brand::after,
+    .menubar__download::after {
+      content: '';
+      position: absolute;
+      inset: -9px 0;
+    }
+  }
+
   .menubar__menu {
     position: relative;
     display: none;

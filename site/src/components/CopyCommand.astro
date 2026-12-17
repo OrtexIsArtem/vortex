@@ -71,6 +71,12 @@ const codeId = `cmd-${[...lines.join('\n')].reduce((hash, char) => (hash * 31 + 
       color 160ms linear;
   }
 
+  .cmd__copy::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+
   .cmd__copy:hover {
     background: var(--raised);
     color: var(--text-1);
