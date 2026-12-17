@@ -42,7 +42,7 @@ const pages = defineCollection({
         poster: image(),
         /** What the poster shows, in words. */
         alt: z.string().min(1),
-        /** A line under the clip: that it is a recording, say, and whose data it shows. */
+        /** A line over the clip: that it is a recording, say, and whose data it shows. */
         note: z.string().min(1).optional(),
       })
       .optional(),

@@ -12,7 +12,7 @@ interface Props {
   clip: string;
   poster: ImageMetadata;
   alt: string;
-  /** The line under the clip. */
+  /** The line over the clip, so that nobody sees the clip before it. */
   note?: string | undefined;
 }
 
@@ -27,6 +27,7 @@ const copy = copyFor(Astro.url);
     {copy.hero.download}
   </a>
   <figure class="clip__figure">
+    {note && <figcaption class="clip__note">{note}</figcaption>}
     <div class="clip__screen">
       <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
       <video
@@ -54,7 +55,6 @@ const copy = copyFor(Astro.url);
         </span>
       </button>
     </div>
-    {note && <figcaption class="clip__note">{note}</figcaption>}
   </figure>
 </div>
 
@@ -64,11 +64,12 @@ const copy = copyFor(Astro.url);
   }
 
   .clip__figure {
-    margin: 34px 0 0;
+    margin: 32px 0 0;
   }
 
+  /* Nearer to the clip than to the button: it speaks of the clip. */
   .clip__note {
-    margin: 14px 0 0;
+    margin: 0 0 14px;
     color: var(--text-2);
     font-size: 13px;
     line-height: 1.5;
