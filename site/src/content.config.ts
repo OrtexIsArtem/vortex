@@ -32,8 +32,8 @@ const pages = defineCollection({
     country: z.enum(countryCodes).optional(),
     /** The line that leads here from the landing in the page's language, under its download button. */
     landingLine: z.string().min(1).max(80).optional(),
-    /** A first screen that shows the app: after the text's first paragraph, a short silent clip that loops, and the
-     * download button (components/GuideHero.astro). Both files lie next to the page, in a folder by its name. */
+    /** A first screen that shows the app: after the text's first paragraph, the download button and a short silent clip
+     * that loops (components/GuideHero.astro). Both files lie next to the page, in a folder by its name. */
     hero: z
       .strictObject({
         /** H.264 in an .mp4, for every browser. */

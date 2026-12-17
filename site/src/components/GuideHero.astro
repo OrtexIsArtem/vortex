@@ -1,8 +1,8 @@
 ---
-// A guide's first screen, when its frontmatter has a `hero`: the app at work in a short silent clip that loops, and the
-// way to the download. Under the clip lies its first frame, a picture: it shows before the clip has loaded, without
+// A guide's first screen, when its frontmatter has a `hero`: the way to the download, then the app at work in a short
+// silent clip that loops. Under the clip lies its first frame, a picture: it shows before the clip has loaded, without
 // scripts and with Reduce Motion, and it is what search engines see. The clip loads only near the screen, plays only
-// there, and stops when the visitor presses Pause.
+// there, and stops when the visitor presses Pause, in its corner.
 import type { ImageMetadata } from 'astro';
 import { copyFor } from '../copy';
 import Icon from './Icon.astro';
@@ -20,6 +20,10 @@ const copy = copyFor(Astro.url);
 ---
 
 <div class="clip">
+  <a class="btn btn--primary" href="#download" data-page-action>
+    <Icon name="download" size={17} />
+    {copy.hero.download}
+  </a>
   <div class="clip__screen">
     <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
     <video
@@ -33,12 +37,6 @@ const copy = copyFor(Astro.url);
       tabindex="-1"
       aria-hidden="true"
       data-clip={clip}></video>
-  </div>
-  <div class="clip__bar">
-    <a class="btn btn--primary" href="#download" data-page-action>
-      <Icon name="download" size={17} />
-      {copy.hero.download}
-    </a>
     <button
       class="orb clip__toggle"
       type="button"
@@ -57,12 +55,13 @@ const copy = copyFor(Astro.url);
 
 <style>
   .clip {
-    margin: 36px 0 0;
+    margin: 30px 0 0;
   }
 
   /* The app's window, in the panel the landing's scenes sit in; its corners shrink with it on a phone. */
   .clip__screen {
     position: relative;
+    margin: 34px 0 0;
     overflow: hidden;
     border-radius: min(28px, 4vw);
     background: var(--window);
@@ -96,17 +95,31 @@ const copy = copyFor(Astro.url);
     opacity: 1;
   }
 
-  .clip__bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 22px 0 0;
+  /* In the window's empty corner, beside its last lines. */
+  .clip__toggle {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
   }
 
-  /* The disc, not its target, lines up with the picture's edge. */
-  .clip__toggle {
-    margin-right: -8px;
+  /* On a phone those lines come close: the disc goes right into the corner, and its target stays whole. */
+  @media (max-width: 599px) {
+    .clip__toggle {
+      right: 0;
+      bottom: 0;
+      place-items: end;
+      padding: 0 4px 4px 0;
+    }
+  }
+
+  /* The ring goes round the disc, wherever it lies in its target. */
+  .clip__toggle:focus-visible {
+    outline: none;
+  }
+
+  .clip__toggle:focus-visible .orb__disc {
+    outline: 2px solid var(--text-1);
+    outline-offset: 2px;
   }
 
   .clip__toggle.is-paused :global(.clip__pause),
