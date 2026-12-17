@@ -178,12 +178,17 @@ const t = copy.footer;
       grid-template-columns: minmax(0, 1fr);
     }
 
-    /* Links a finger can hit. */
-    .footer__nav a,
-    .footer__guides a {
+    /* Links a finger can hit, 36 px tall. A guide's is a line of text: as a flex box it would drop the space before its
+       language note. */
+    .footer__nav a {
       display: inline-flex;
       align-items: center;
       min-height: 36px;
+    }
+
+    .footer__guides a {
+      display: inline-block;
+      padding: 7px 0;
     }
   }
 </style>

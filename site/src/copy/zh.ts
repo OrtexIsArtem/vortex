@@ -295,7 +295,7 @@ export const zh: Copy = {
     install: en.download.install,
     permissionsTitle: '每项权限都是可选的',
     permissions: [
-      { name: '通知', use: '计时结束提醒，以及窗口关闭时 Claude 发来的密钥请求' },
+      { name: '通知', use: '计时结束提醒，以及窗口关闭时 Claude 发来的密钥请求；开启相关提醒后，还有所选地区的空袭警报和停电预告（限乌克兰）' },
       { name: '辅助功能', use: '键盘清洁' },
       { name: '录屏', use: '从屏幕截取任务，以及 Screen Text' },
       { name: '自动化（每个浏览器分别授权）', use: '获取任务的网页地址；macOS 会在首次使用时询问' },

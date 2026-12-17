@@ -294,7 +294,7 @@ export const es: Copy = {
     install: en.download.install,
     permissionsTitle: 'Todos los permisos son opcionales',
     permissions: [
-      { name: 'Notificaciones', use: 'el final del temporizador y las peticiones de claves de Claude con la ventana cerrada' },
+      { name: 'Notificaciones', use: 'el final del temporizador, las peticiones de claves de Claude con la ventana cerrada y, si lo activas, las alertas aéreas en tu zona y los próximos cortes de luz en Ucrania' },
       { name: 'Accesibilidad', use: 'limpieza del teclado' },
       { name: 'Grabación de pantalla', use: 'tareas desde la pantalla y Screen Text' },
       { name: 'Automatización, por navegador', use: 'la dirección de la página de una tarea; macOS pregunta la primera vez' },

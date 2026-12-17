@@ -296,7 +296,7 @@ export const ptBr: Copy = {
     terminal: 'Ou instale pelo Terminal, sem esses passos:',
     permissionsTitle: 'Todas as permissões são opcionais',
     permissions: [
-      { name: 'Notificações', use: 'o fim do timer e os pedidos de chave do Claude com a janela fechada' },
+      { name: 'Notificações', use: 'o fim do timer, os pedidos de chave do Claude com a janela fechada e, se você ativar, os alertas aéreos na sua região e os próximos cortes de energia na Ucrânia' },
       { name: 'Acessibilidade', use: 'limpeza do teclado' },
       { name: 'Gravação de Tela', use: 'tarefas a partir da tela e o Screen Text' },
       { name: 'Automação, por navegador', use: 'o endereço da página de uma tarefa; o macOS pergunta na primeira vez' },
