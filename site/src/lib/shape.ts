@@ -1,6 +1,8 @@
 /** Sizes of the Vortex app's notch window (VortexMetrics, EarsMetrics and GlowMetrics in the app). */
 export const metrics = {
   window: { width: 680, height: 440, radius: 30, shoulder: 10 },
+  /** A MacBook's cutout, in points, as the demo draws it on a wide screen. */
+  notch: { width: 186, height: 32 },
   notchRadius: 10,
   ears: { padding: 14, spacing: 6, icon: 16, radius: 14 },
   glow: { spread: 130, depth: 100 },
@@ -26,6 +28,13 @@ export interface Outline {
   height: number;
   radius: number;
   shoulder: number;
+}
+
+/** The closed notch: the cutout alone or, with ears `ear` wide at its sides, grown by them. */
+export function closedNotch({ width, height }: { width: number; height: number }, ear: number): Outline {
+  return ear > 0
+    ? { width: width + ear * 2, height, radius: metrics.ears.radius, shoulder: metrics.window.shoulder }
+    : { width, height, radius: metrics.notchRadius, shoulder: 0 };
 }
 
 const f = (n: number) => +n.toFixed(2);

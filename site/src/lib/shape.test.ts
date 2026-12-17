@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { windowScale } from './shape';
+import { closedNotch, windowScale } from './shape';
 
 describe('windowScale', () => {
   it('keeps the window whole where it fits', () => {
@@ -22,5 +22,17 @@ describe('windowScale', () => {
     expect(windowScale(1440, 600)).toBeCloseTo(260 / 440);
     expect(windowScale(1440, 400)).toBe(0.55);
     expect(windowScale(1440, 400, 56)).toBe(0.55);
+  });
+});
+
+describe('closedNotch', () => {
+  const cutout = { width: 186, height: 32 };
+
+  it('is the cutout alone without ears', () => {
+    expect(closedNotch(cutout, 0)).toEqual({ width: 186, height: 32, radius: 10, shoulder: 0 });
+  });
+
+  it('grows by an ear at each side, with the window’s shoulders', () => {
+    expect(closedNotch(cutout, 100)).toEqual({ width: 386, height: 32, radius: 14, shoulder: 10 });
   });
 });

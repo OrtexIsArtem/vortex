@@ -1,0 +1,48 @@
+/* What the sections of Ukraine's page share (src/pages/uk/tryvohy-i-svitlo.astro). The site's own styles come after these,
+   so what overrides one of them names its class too. */
+:root {
+  /* The app's two exceptions to its monochrome: the official map's levels (AlertStyle.swift) and the power's (macOS's own
+     green, red and yellow in the dark, ScheduleText.swift). */
+  --alert-red: #d45b50;
+  --alert-yellow: #ffc200;
+  --alert-day: #7e2b25;
+  --power-on: #30d158;
+  --power-off: #ff453a;
+  --power-maybe: #ffd60a;
+}
+
+/* The bar keeps room for the notch's ears from the start, so nothing in it moves as they open. */
+:root:root {
+  --ear-w: 107px;
+}
+
+/* A phone's cutout is narrower still than the landing's, so that both ears fit beside it. */
+@media (max-width: 767px) {
+  :root:root {
+    --notch-w: 96px;
+    --ear-w: 100px;
+  }
+
+  .ua-notch {
+    --u: 0.9375px;
+    --cutout: 102;
+  }
+}
+
+.container.ua-section {
+  padding-top: clamp(100px, 13vw, 190px);
+}
+
+/* A step larger than the landing's headings: the page has fewer. */
+.h2.ua-title {
+  font-size: clamp(32px, 4.1vw, 56px);
+  line-height: 1.06;
+}
+
+/* A picture of the app says over itself that it is an example. */
+.ua-note {
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}

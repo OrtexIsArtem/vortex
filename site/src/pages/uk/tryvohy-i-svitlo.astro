@@ -1,0 +1,150 @@
+---
+// Ukraine's page, a landing of its own: air alerts and the power outage schedule in one app. Its head, its questions and
+// the links to it come from its file in the guides' collection (src/content/pages/uk/tryvohy-i-svitlo.md); its text is
+// here and in components/ukraine, in Ukrainian, the one language it exists in. The app's states on it are an example.
+import { getEntry } from 'astro:content';
+import '../../components/ukraine/ukraine.css';
+import poster from '../../assets/ukraine/home.webp';
+import Download from '../../components/Download.astro';
+import Footer from '../../components/Footer.astro';
+import MenuBar from '../../components/MenuBar.astro';
+import Questions from '../../components/Questions.astro';
+import Alerts from '../../components/ukraine/Alerts.astro';
+import Closed from '../../components/ukraine/Closed.astro';
+import Hero from '../../components/ukraine/Hero.astro';
+import Light from '../../components/ukraine/Light.astro';
+import NotchEars from '../../components/ukraine/NotchEars.astro';
+import Regions from '../../components/ukraine/Regions.astro';
+import Start from '../../components/ukraine/Start.astro';
+import Widgets from '../../components/ukraine/Widgets.astro';
+import { copyFor } from '../../copy';
+import { basePath, defaultLocale, localeByCode, locales, urlFor } from '../../copy/locales';
+import Base from '../../layouts/Base.astro';
+import { appVersion, downloadUrl, licenseUrl, repoUrl } from '../../lib/app';
+import { featureList } from '../../lib/features';
+import { absolute, alternatesOf, pageKey, pagePath } from '../../lib/pages';
+import { productGraph } from '../../lib/structured';
+
+const entry = await getEntry('pages', 'uk/tryvohy-i-svitlo');
+const preview = entry?.data.preview;
+if (!preview || entry.body) {
+  throw new Error('[pages] uk/tryvohy-i-svitlo: the page needs its file in src/content/pages, with a `preview` and without text');
+}
+const { data } = entry;
+const { lang, slug } = pageKey(entry.id);
+const copy = copyFor(Astro.url);
+
+const head = alternatesOf([lang], (code) => absolute(pagePath(code, slug), Astro.site), data.country);
+const paths = alternatesOf([lang], (code) => pagePath(code, slug), data.country).links;
+const image = { href: absolute(`${basePath}${preview.image}`, Astro.site), alt: preview.alt };
+
+/** What Home shows in the page's first picture, its poster and its crops. */
+const homeAlt =
+  'Головна Vortex на Mac: карта повітряних тривог і статус громади поруч із графіком відключень світла. Тривога триває 47 хвилин, світла немає до 15:30.';
+
+const graph = productGraph({
+  home: urlFor(defaultLocale, Astro.site),
+  landing: urlFor(lang, Astro.site),
+  page: head.xDefault,
+  title: data.title,
+  description: data.description,
+  label: data.label,
+  tag: localeByCode(lang).tag,
+  tags: locales.map((locale) => locale.tag),
+  picture: { url: absolute(poster.src, Astro.site), width: poster.width, height: poster.height, caption: homeAlt },
+  published: data.published,
+  modified: data.updated,
+  faq: data.faq,
+  app: {
+    description: copy.meta.description,
+    image: image.href,
+    appVersion,
+    downloadUrl,
+    licenseUrl,
+    repoUrl,
+    features: [
+      'Повітряні тривоги: карта тривог по районах, статус вашої громади і сповіщення.',
+      'Графіки відключень: графік відключень світла на сьогодні й завтра для 18 регіонів.',
+      ...featureList(copy),
+    ],
+  },
+});
+
+const sections = [
+  { label: 'Тривоги', href: '#alerts' },
+  { label: 'Світло', href: '#light' },
+  { label: 'Області', href: '#regions' },
+  { label: 'Питання', href: '#faq' },
+];
+---
+
+<Base title={data.title} description={data.description} guide={{ canonical: head.xDefault, alternates: head.links, xDefault: head.xDefault, image, graph }}>
+  <MenuBar alternates={paths} sections={sections} />
+  <div class="ua-notch" data-page-notch>
+    <NotchEars alert="47 хв" until="до 15:30" isClosed />
+  </div>
+  <main id="main" tabindex="-1">
+    <Hero heading={data.heading} poster={poster} alt={homeAlt} />
+    <section class="container ua-say">
+      <p>
+        <span>Раніше для цього треба було два додатки: один для повітряних тривог, другий для графіка відключень світла.</span> Vortex показує і те, і те разом, і&nbsp;достатньо одного погляду на верх екрана.
+      </p>
+    </section>
+    <Alerts />
+    <Light />
+    <Closed />
+    <Widgets picture={poster} />
+    <Regions />
+    <Start />
+    <section class="container ua-section ua-questions" id="faq" aria-labelledby="faq-title">
+      <h2 class="h2 ua-title" id="faq-title">Питання. <span>Прямі відповіді.</span></h2>
+      <Questions items={data.faq} />
+    </section>
+    <Download />
+  </main>
+  <Footer alternates={paths} />
+</Base>
+
+<style>
+  .ua-notch {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    z-index: 50;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .container.ua-say {
+    padding-top: clamp(90px, 12vw, 170px);
+  }
+
+  .ua-say p {
+    max-width: 1060px;
+    margin: 0;
+    font: 600 clamp(26px, 3.5vw, 46px) / 1.22 var(--font-display);
+    letter-spacing: -0.022em;
+    text-wrap: pretty;
+  }
+
+  .ua-say span {
+    color: var(--text-2);
+  }
+
+  .ua-questions {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    align-items: start;
+    gap: 32px 40px;
+  }
+
+  @media (max-width: 899px) {
+    .ua-questions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+
+<script>
+  import '../../scripts/page-notch';
+</script>

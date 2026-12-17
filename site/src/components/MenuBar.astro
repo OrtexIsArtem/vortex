@@ -11,25 +11,28 @@ import LanguagePicker from './LanguagePicker.astro';
 interface Props {
   /** A guide's versions, for the language menu (components/LanguagePicker.astro). */
   alternates?: readonly Alternate[] | undefined;
+  /** A page's own sections, in place of the landing's: the link to the one in view is marked as the page scrolls
+   * (scripts/section-spy.ts), and on a phone the bar is left to the notch. */
+  sections?: readonly { label: string; href: string }[] | undefined;
 }
 
-const { alternates } = Astro.props;
+const { alternates, sections } = Astro.props;
 const copy = copyFor(Astro.url);
 // The menus are the landing's sections: on a guide they lead to the landing in the guide's language. Download stays on
 // the page, as a guide ends with the download section too (components/Guide.astro).
 const landing = isLandingPath(Astro.url.pathname);
 const home = pathFor(localeOf(Astro.url.pathname));
-const section = (hash: string) => (landing ? hash : `${home}${hash}`);
+const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: landing ? href : `${home}${href}` }));
 ---
 
-<header class="menubar" data-menubar>
+<header class:list={['menubar', { 'menubar--own': sections }]} data-menubar>
   <div class="menubar__side">
     <a class="menubar__brand" href={landing ? '#top' : home} aria-label={copy.menu.home}>
       <Glyph size={15} />
       <span>Vortex</span>
     </a>
-    <nav class="menubar__nav" aria-label={copy.menu.navLabel}>
-      {copy.menu.nav.map((item) => <a class="menubar__item" href={section(item.href)}>{item.label}</a>)}
+    <nav class="menubar__nav" aria-label={copy.menu.navLabel} data-spy={sections && ''}>
+      {nav.map((item) => <a class="menubar__item" href={item.href}>{item.label}</a>)}
     </nav>
   </div>
 
@@ -46,7 +49,7 @@ const section = (hash: string) => (landing ? hash : `${home}${hash}`);
         <Icon name="menu" size={18} />
       </summary>
       <nav class="menubar__sheet" aria-label={copy.menu.navLabel}>
-        {copy.menu.nav.map((item) => <a href={section(item.href)}>{item.label}</a>)}
+        {nav.map((item) => <a href={item.href}>{item.label}</a>)}
         <a href={repoUrl}>{copy.menu.github}</a>
         <LanguagePicker variant="sheet" alternates={alternates} />
         <a class="menubar__sheet-download" href="#download">{copy.menu.download}</a>
@@ -54,6 +57,13 @@ const section = (hash: string) => (landing ? hash : `${home}${hash}`);
     </details>
   </div>
 </header>
+{
+  sections && (
+    <script>
+      import '../scripts/section-spy';
+    </script>
+  )
+}
 
 <style>
   .menubar {
@@ -154,6 +164,18 @@ const section = (hash: string) => (landing ? hash : `${home}${hash}`);
   /* The menu clips what doesn't fit, so its items draw their focus ring inside. */
   .menubar__nav .menubar__item:focus-visible {
     outline-offset: -2px;
+  }
+
+  /* A page's own sections: quiet, but for the one in view. */
+  .menubar--own .menubar__nav .menubar__item {
+    color: var(--text-2);
+    transition:
+      background-color 120ms linear,
+      color 200ms linear;
+  }
+
+  .menubar--own .menubar__nav .menubar__item:is(:hover, [aria-current]) {
+    color: var(--text-1);
   }
 
   .menubar__clock {
@@ -266,6 +288,17 @@ const section = (hash: string) => (landing ? hash : `${home}${hash}`);
     }
   }
 
+  /* Beside ears that are always there, its links all fit if the brand gives up its word. */
+  @media (max-width: 1199px) {
+    .menubar--own .menubar__brand span {
+      display: none;
+    }
+
+    .menubar--own .menubar__nav .menubar__item {
+      padding: 0 5px;
+    }
+  }
+
   @media (max-width: 1279px) {
     :global(.has-ears) .menubar__clock {
       display: none;
@@ -309,6 +342,10 @@ const section = (hash: string) => (landing ? hash : `${home}${hash}`);
     }
 
     .menubar__download {
+      display: none;
+    }
+
+    .menubar--own .menubar__menu {
       display: none;
     }
 

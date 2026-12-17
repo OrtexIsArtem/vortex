@@ -1,0 +1,98 @@
+---
+// Questions, one per row, the answer under it: a guide's (components/GuideFaq.astro) and Ukraine's page's, as the
+// landing's own are. Pages give the same answers to search engines in their structured data (lib/structured.ts).
+import { inlineHtml } from '../lib/inline';
+
+interface Props {
+  items: readonly { q: string; a: string }[];
+}
+
+const { items } = Astro.props;
+---
+
+<div>
+  {
+    items.map((item) => (
+      <details class="faq__item">
+        <summary>
+          <h3>{item.q}</h3>
+        </summary>
+        <p class="faq__answer rich" set:html={inlineHtml(item.a)} />
+      </details>
+    ))
+  }
+</div>
+
+<style>
+  .faq__item {
+    box-shadow: inset 0 var(--hair) 0 var(--line);
+  }
+
+  .faq__item:last-child {
+    box-shadow:
+      inset 0 var(--hair) 0 var(--line),
+      inset 0 calc(var(--hair) * -1) 0 var(--line);
+  }
+
+  .faq__item summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 60px;
+    padding: 14px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .faq__item summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The marker is drawn, not read (the first `content` is for browsers without alt text for generated content). */
+  .faq__item summary::after {
+    content: '+';
+    content: '+' / '';
+    flex: none;
+    color: var(--text-3);
+    font: 400 18px/1 var(--mono);
+    transition: color 200ms linear;
+  }
+
+  .faq__item[open] summary::after {
+    content: '−';
+    content: '−' / '';
+  }
+
+  .faq__item summary:hover::after {
+    color: var(--text-1);
+  }
+
+  .faq__item h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+
+  .faq__answer {
+    margin: 0;
+    padding: 0 40px 22px 0;
+    color: var(--text-2);
+    font-size: 16px;
+    line-height: 1.65;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 599px) {
+    .faq__item h3 {
+      font-size: 16px;
+    }
+
+    .faq__answer {
+      padding-right: 0;
+      font-size: 15.5px;
+    }
+  }
+</style>

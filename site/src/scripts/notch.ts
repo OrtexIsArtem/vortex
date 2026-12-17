@@ -2,7 +2,7 @@
 // leaving closes it after 0.5 s, a click opens or closes it, Esc and a click outside close it. Scenes further down
 // the page show their state in its ears and flash it.
 import { iconSvg, type IconName } from '../lib/icons';
-import { hangingPath, metrics, windowScale as fitWindow, type Outline } from '../lib/shape';
+import { closedNotch, hangingPath, metrics, windowScale as fitWindow, type Outline } from '../lib/shape';
 import { SpringGroup, springs } from './spring';
 
 export type EarItem =
@@ -133,9 +133,7 @@ function closedOutline(): Frame {
     const width = Math.max(notchW + earW * 2, rowW);
     return { width, height: notchH + rowH, radius: metrics.ears.radius, shoulder: metrics.window.shoulder, shift: 0, scale: windowScale };
   }
-  return earW > 0
-    ? { width: notchW + earW * 2, height: notchH, radius: metrics.ears.radius, shoulder: metrics.window.shoulder, shift: 0, scale: windowScale }
-    : { width: notchW, height: notchH, radius: metrics.notchRadius, shoulder: 0, shift: 0, scale: windowScale };
+  return { ...closedNotch({ width: notchW, height: notchH }, earW), shift: 0, scale: windowScale };
 }
 
 function dropScale(): number {

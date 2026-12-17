@@ -1,5 +1,5 @@
-// What search engines read about a page (schema.org JSON-LD): the landing's graph, and a guide's. Pure: the head
-// (layouts/Base.astro) serializes it, and the tests read it.
+// What search engines read about a page (schema.org JSON-LD): the landing's graph, a guide's, and that of a page for a part
+// of the app, as Ukraine's. Pure: the head (layouts/Base.astro) serializes it, and the tests read it.
 import { inlineText } from './inline';
 
 /** Other apps are called Vortex too: the names people may look this one up by. */
@@ -12,26 +12,53 @@ function website(home: string, tags: readonly string[]) {
   return { '@type': 'WebSite', '@id': `${home}#website`, name: 'Vortex', alternateName, url: home, inLanguage: tags };
 }
 
-export interface LandingGraph {
-  home: string;
-  /** The landing in this page's language. */
-  page: string;
-  title: string;
+/** What a page says of the app, in its own language. */
+export interface AppFacts {
   description: string;
-  /** This page's language, and every language's (the site's). */
-  tag: string;
-  tags: readonly string[];
   image: string;
   appVersion: string;
   downloadUrl: string;
   licenseUrl: string;
   repoUrl: string;
-  /** What the app does, in this page's language (lib/features.ts). */
+  /** What the app does (lib/features.ts). */
   features: readonly string[];
 }
 
-/** The landing: the site, this page, the app and its source. The app is one thing in every language, so it keeps the
- * English page as its address. The FAQ adds its own (components/Faq.astro). */
+/** The app: one thing in every language, so it keeps the English page as its address. */
+function application(home: string, o: AppFacts) {
+  return {
+    '@type': 'SoftwareApplication',
+    '@id': `${home}#app`,
+    name: 'Vortex',
+    alternateName,
+    description: o.description,
+    url: home,
+    image: o.image,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'macOS 14 or later',
+    processorRequirements: 'Apple silicon',
+    softwareVersion: o.appVersion,
+    featureList: o.features,
+    downloadUrl: o.downloadUrl,
+    license: o.licenseUrl,
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    author,
+    sameAs: [o.repoUrl],
+  };
+}
+
+export interface LandingGraph extends AppFacts {
+  home: string;
+  /** The landing in this page's language. */
+  page: string;
+  title: string;
+  /** This page's language, and every language's (the site's). */
+  tag: string;
+  tags: readonly string[];
+}
+
+/** The landing: the site, this page, the app and its source. The FAQ adds its own (components/Faq.astro). */
 export function landingGraph(o: LandingGraph): object[] {
   return [
     website(o.home, o.tags),
@@ -45,26 +72,7 @@ export function landingGraph(o: LandingGraph): object[] {
       isPartOf: { '@id': `${o.home}#website` },
       about: { '@id': `${o.home}#app` },
     },
-    {
-      '@type': 'SoftwareApplication',
-      '@id': `${o.home}#app`,
-      name: 'Vortex',
-      alternateName,
-      description: o.description,
-      url: o.home,
-      image: o.image,
-      applicationCategory: 'UtilitiesApplication',
-      operatingSystem: 'macOS 14 or later',
-      processorRequirements: 'Apple silicon',
-      softwareVersion: o.appVersion,
-      featureList: o.features,
-      downloadUrl: o.downloadUrl,
-      license: o.licenseUrl,
-      isAccessibleForFree: true,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      author,
-      sameAs: [o.repoUrl],
-    },
+    application(o.home, o),
     {
       '@type': 'SoftwareSourceCode',
       '@id': `${o.home}#source`,
@@ -78,21 +86,18 @@ export function landingGraph(o: LandingGraph): object[] {
   ];
 }
 
-export interface ArticleGraph {
+/** What a page under the landing says of itself. */
+interface PageFacts {
   home: string;
   /** The landing in this page's language: the breadcrumb's first step. */
   landing: string;
   page: string;
   title: string;
-  heading: string;
   description: string;
   /** The page's short name: the breadcrumb's last step. */
   label: string;
   tag: string;
   tags: readonly string[];
-  image: string;
-  /** The picture that stands for the page in image search, in words too: its hero's (components/GuideHero.astro). */
-  picture?: { url: string; width: number; height: number; caption: string } | undefined;
   published: Date;
   modified: Date;
   /** The questions the page shows; answers with the site's inline marks (lib/inline.ts). */
@@ -102,23 +107,56 @@ export interface ArticleGraph {
 /** A day, as schema.org reads it: 2026-11-01. */
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
-/** A guide: the site, the page, the article about the app, the way back to the landing and, when the page shows
- * questions, those questions. */
-export function articleGraph(o: ArticleGraph): object[] {
-  const graph: object[] = [
-    website(o.home, o.tags),
+function webPage(o: PageFacts) {
+  return {
+    '@type': 'WebPage',
+    '@id': `${o.page}#webpage`,
+    url: o.page,
+    name: o.title,
+    description: o.description,
+    inLanguage: o.tag,
+    isPartOf: { '@id': `${o.home}#website` },
+    breadcrumb: { '@id': `${o.page}#breadcrumb` },
+  };
+}
+
+/** The way back to the landing and, when the page shows questions, those questions. */
+function wayAndQuestions(o: PageFacts): object[] {
+  const way = {
+    '@type': 'BreadcrumbList',
+    '@id': `${o.page}#breadcrumb`,
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Vortex', item: o.landing },
+      { '@type': 'ListItem', position: 2, name: o.label, item: o.page },
+    ],
+  };
+  if (o.faq.length === 0) return [way];
+  return [
+    way,
     {
-      '@type': 'WebPage',
-      '@id': `${o.page}#webpage`,
-      url: o.page,
-      name: o.title,
-      description: o.description,
+      '@type': 'FAQPage',
+      '@id': `${o.page}#faq`,
       inLanguage: o.tag,
-      isPartOf: { '@id': `${o.home}#website` },
-      breadcrumb: { '@id': `${o.page}#breadcrumb` },
-      mainEntity: { '@id': `${o.page}#article` },
-      ...(o.picture && { primaryImageOfPage: { '@type': 'ImageObject', ...o.picture } }),
+      isPartOf: { '@id': `${o.page}#webpage` },
+      mainEntity: o.faq.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: { '@type': 'Answer', text: inlineText(item.a) },
+      })),
     },
+  ];
+}
+
+export interface ArticleGraph extends PageFacts {
+  heading: string;
+  image: string;
+}
+
+/** A guide: the site, the page, the article about the app, the way back and its questions. */
+export function articleGraph(o: ArticleGraph): object[] {
+  return [
+    website(o.home, o.tags),
+    { ...webPage(o), mainEntity: { '@id': `${o.page}#article` } },
     {
       '@type': 'TechArticle',
       '@id': `${o.page}#article`,
@@ -134,29 +172,30 @@ export function articleGraph(o: ArticleGraph): object[] {
       isPartOf: { '@id': `${o.home}#website` },
       about: { '@id': `${o.home}#app` },
     },
-    {
-      '@type': 'BreadcrumbList',
-      '@id': `${o.page}#breadcrumb`,
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Vortex', item: o.landing },
-        { '@type': 'ListItem', position: 2, name: o.label, item: o.page },
-      ],
-    },
+    ...wayAndQuestions(o),
   ];
-  if (o.faq.length > 0) {
-    graph.push({
-      '@type': 'FAQPage',
-      '@id': `${o.page}#faq`,
-      inLanguage: o.tag,
-      isPartOf: { '@id': `${o.page}#webpage` },
-      mainEntity: o.faq.map((item) => ({
-        '@type': 'Question',
-        name: item.q,
-        acceptedAnswer: { '@type': 'Answer', text: inlineText(item.a) },
-      })),
-    });
-  }
-  return graph;
+}
+
+export interface ProductGraph extends PageFacts {
+  /** The picture that stands for the page in image search, in words too: its first screen's. */
+  picture: { url: string; width: number; height: number; caption: string };
+  app: AppFacts;
+}
+
+/** A landing for a part of the app, as Ukraine's page: the site, the page, the app, the way back and its questions. */
+export function productGraph(o: ProductGraph): object[] {
+  return [
+    website(o.home, o.tags),
+    {
+      ...webPage(o),
+      about: { '@id': `${o.home}#app` },
+      primaryImageOfPage: { '@type': 'ImageObject', ...o.picture },
+      datePublished: day(o.published),
+      dateModified: day(o.modified),
+    },
+    application(o.home, o.app),
+    ...wayAndQuestions(o),
+  ];
 }
 
 /** The graph as a <script type="application/ld+json">'s text: a `<` inside can't end the script. */

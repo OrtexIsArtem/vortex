@@ -1,0 +1,145 @@
+---
+// The closed notch with its ears, as the app draws it while an alert goes on (NotchEars in Packages/Core, NotchEarsView in
+// Packages/Shell). With the light off, the alert takes the left ear and the light's return the right one; with the light on,
+// the alert has both, its megaphone at the left and its time at the right. The symbol alone wears the alert's colour.
+// Everything is in the app's points: what holds the notch can make a point longer than a pixel (`--u`), as the close-up
+// does, and the cutout narrower (`--cutout`), as on a phone. scripts/notch-ears.ts grows the ears and moves them.
+import { closedNotch, hangingPath, metrics } from '../../lib/shape';
+import Icon from '../Icon.astro';
+
+interface Props {
+  /** How long the alert has run, as «47 хв». */
+  alert: string;
+  /** When the light comes, as «до 15:30». */
+  until: string;
+  /** Starts without its ears where scripts run and motion is welcome, for the script to grow them. */
+  isClosed?: boolean;
+}
+
+const { alert, until, isClosed = false } = Astro.props;
+
+// What the page paints before the script measures the words: the wider ear's width in the system font.
+const open = closedNotch(metrics.notch, 107);
+const closed = closedNotch(metrics.notch, 0);
+---
+
+<div class="ears" data-ears aria-hidden="true">
+  <svg class="ears__shape" viewBox="-240 0 480 44">
+    <path class="ears__fill" d={hangingPath(open)} data-closed={hangingPath(closed)}></path>
+    <circle class="ears__lens" cx="0" cy={metrics.notch.height / 2} r="3"></circle>
+    <path class="ears__edge" d={hangingPath(open, false)} data-closed={hangingPath(closed, false)}></path>
+  </svg>
+  <div class="ears__row">
+    <span class="ears__side">
+      <Icon name="megaphone" class="ears__alert" />
+      <span class="ears__when-off">{alert}</span>
+    </span>
+    <span class="ears__cutout"></span>
+    <span class="ears__side">
+      <span class="ears__when-on">{alert}</span>
+      <Icon name="boltSlash" class="ears__when-off" />
+      <span class="ears__when-off" data-until>{until}</span>
+    </span>
+  </div>
+  {
+    isClosed && (
+      <script is:inline>
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const notch = document.currentScript.parentElement;
+          notch.classList.add('is-closed');
+          for (const path of notch.querySelectorAll('[data-closed]')) path.setAttribute('d', path.dataset.closed);
+        }
+      </script>
+    )
+  }
+</div>
+
+<style>
+  .ears {
+    --point: var(--u, 1px);
+    position: relative;
+    display: grid;
+    justify-content: center;
+    width: max-content;
+    height: calc(32 * var(--point));
+    color: var(--text-1);
+    font: 500 calc(13 * var(--point)) / 1 var(--font);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .ears__shape {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: calc(480 * var(--point));
+    height: calc(44 * var(--point));
+    max-width: none;
+    overflow: visible;
+    transform: translateX(-50%);
+  }
+
+  .ears__fill {
+    fill: var(--notch);
+  }
+
+  .ears__lens {
+    fill: var(--lens);
+    stroke: #1a2132;
+    stroke-width: 0.8;
+  }
+
+  .ears__edge {
+    fill: none;
+    stroke: var(--edge);
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* Both ears as wide as the wider one's words, the cutout between them. */
+  .ears__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr calc(var(--cutout, 186) * var(--point)) 1fr;
+    width: max-content;
+  }
+
+  .ears__side {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(6 * var(--point));
+    padding: 0 calc(14 * var(--point));
+  }
+
+  .ears__side :global(svg) {
+    flex: none;
+    width: calc(16 * var(--point));
+    height: calc(16 * var(--point));
+  }
+
+  .ears__side :global(.ears__alert) {
+    color: var(--alert-red);
+  }
+
+  .ears.is-lit :global(.ears__when-off),
+  .ears:not(.is-lit) .ears__when-on {
+    display: none;
+  }
+
+  /* What the notch says next comes in as its ears move. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ears__side > :global(*) {
+      animation: ears-in 320ms var(--ease-out);
+    }
+  }
+
+  @keyframes ears-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .ears.is-closed .ears__row {
+    visibility: hidden;
+  }
+</style>

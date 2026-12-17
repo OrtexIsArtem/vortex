@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleGraph, landingGraph, serializeGraph } from './structured';
+import { articleGraph, landingGraph, productGraph, serializeGraph } from './structured';
 
 const home = 'https://vortex-notch.web.app/';
 const tags = ['en', 'uk', 'de'];
@@ -68,15 +68,41 @@ describe('articleGraph', () => {
     expect(byType(articleGraph({ ...article, faq: [] }), 'FAQPage')).toBeUndefined();
   });
 
-  it('names the picture that stands for the page, when it has one', () => {
-    const picture = { url: `${home}_astro/map.webp`, width: 1360, height: 880, caption: 'The map of alerts' };
-    const page = byType(articleGraph({ ...article, picture }), 'WebPage');
-    expect(page?.primaryImageOfPage).toEqual({ '@type': 'ImageObject', ...picture });
-    expect(byType(articleGraph(article), 'WebPage')).not.toHaveProperty('primaryImageOfPage');
-  });
-
   it('shares the site’s node with the landing', () => {
     expect(byType(articleGraph(article), 'WebSite')).toEqual(byType(landingGraph(landing), 'WebSite'));
+  });
+});
+
+describe('productGraph', () => {
+  const picture = { url: `${home}_astro/home.webp`, width: 1360, height: 880, caption: 'Vortex’s Home' };
+  const app = { description: 'd', image: `${home}og.png`, appVersion: '1.0', downloadUrl: 'https://example.com/v.zip', licenseUrl: 'l', repoUrl: 'r', features: ['Air Alerts'] };
+  const graph = productGraph({ ...article, landing: `${home}uk/`, page: `${home}uk/tryvohy/`, tag: 'uk', picture, app });
+  const of = (type: string) => byType(graph, type);
+
+  it('describes a page about the app, with its picture and dates, and no article', () => {
+    expect(of('WebPage')).toMatchObject({
+      '@id': `${home}uk/tryvohy/#webpage`,
+      inLanguage: 'uk',
+      about: { '@id': `${home}#app` },
+      primaryImageOfPage: { '@type': 'ImageObject', ...picture },
+      datePublished: '2026-11-01',
+      dateModified: '2026-11-03',
+    });
+    expect(of('TechArticle')).toBeUndefined();
+  });
+
+  it('names the app as the landing does: free, for macOS, without ratings', () => {
+    const node = of('SoftwareApplication');
+    expect(node).toEqual(byType(landingGraph({ ...landing, ...app }), 'SoftwareApplication'));
+    expect(node).toMatchObject({ offers: { price: '0' }, downloadUrl: 'https://example.com/v.zip' });
+    expect(node).not.toHaveProperty('aggregateRating');
+  });
+
+  it('leads back to the landing and answers the page’s questions, as a guide’s does', () => {
+    const guide = articleGraph({ ...article, landing: `${home}uk/`, page: `${home}uk/tryvohy/`, tag: 'uk' });
+    expect(of('BreadcrumbList')).toEqual(byType(guide, 'BreadcrumbList'));
+    expect(of('FAQPage')).toEqual(byType(guide, 'FAQPage'));
+    expect(of('WebSite')).toEqual(byType(guide, 'WebSite'));
   });
 });
 

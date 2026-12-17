@@ -12,16 +12,17 @@ import { landingGraph, serializeGraph } from '../lib/structured';
 interface Props {
   title: string;
   description: string;
-  /** A guide's own head (lib/pages.ts). Left out, the page is the landing in its language: every language's landing as
-   * its translations, the intro that lights up the notch, and at the root the language detection. */
+  /** The own head of a guide or of Ukraine's page (lib/pages.ts). Left out, the page is the landing in its language:
+   * every language's landing as its translations, the intro that lights up the notch, and at the root the language
+   * detection. */
   guide?: {
     /** The page's address, and its versions in the languages it exists in, all absolute once the site's address is
      * known; `xDefault` is the English one, or the only one of a page made for a country. */
     canonical: string;
     alternates: readonly Alternate[];
     xDefault: string;
-    published: Date;
-    modified: Date;
+    /** When it came out and last changed, if it is an article. */
+    article?: { published: Date; modified: Date } | undefined;
     /** Its own picture for social previews, and what it shows; the site's when left out. */
     image?: { href: string; alt: string } | undefined;
     /** What search engines read about it (lib/structured.ts). */
@@ -111,7 +112,7 @@ const intro = guide
     <link rel="canonical" href={page} />
     {alternates.map((other) => <link rel="alternate" hreflang={localeByCode(other.code).tag} href={other.href} />)}
     <link rel="alternate" hreflang="x-default" href={xDefault} />
-    <meta property="og:type" content={guide ? 'article' : 'website'} />
+    <meta property="og:type" content={guide?.article ? 'article' : 'website'} />
     <meta property="og:site_name" content="Vortex" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -127,8 +128,8 @@ const intro = guide
         .filter((other) => other.code !== code)
         .map((other) => <meta property="og:locale:alternate" content={localeByCode(other.code).og} />)
     }
-    {guide && <meta property="article:published_time" content={guide.published.toISOString()} />}
-    {guide && <meta property="article:modified_time" content={guide.modified.toISOString()} />}
+    {guide?.article && <meta property="article:published_time" content={guide.article.published.toISOString()} />}
+    {guide?.article && <meta property="article:modified_time" content={guide.article.modified.toISOString()} />}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image:alt" content={imageAlt} />
     <meta name="color-scheme" content="dark" />

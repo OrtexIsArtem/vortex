@@ -1,0 +1,342 @@
+---
+// The alerts over Ukraine, drawn from the app's own map as the site is built (lib/ukraine-map.ts). It is all here without
+// scripts; with them, the land takes its alerts' colours once, from the east, as it comes into view.
+import { loadTopology, ownOblast, ukraineMap } from '../../lib/ukraine-map';
+import Icon from '../Icon.astro';
+
+const map = ukraineMap(loadTopology());
+const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(2)}%`;
+
+/** The cities a phone has room for. */
+const main = ['Київ', 'Львів', 'Одеса', 'Харків', 'Дніпро', 'Полтава'];
+
+// The dotted line leads from the hromada to its card, whose right edge and top are in the styles.
+const own = map.cities.find((city) => city.name === 'Полтава');
+if (!own) throw new Error(`The map has no city for ${ownOblast}`);
+const tie = `M${own.x} ${own.y}L${map.width * 0.331} ${map.height * 0.68}`;
+---
+
+<figure class="land" data-land>
+  <figcaption class="ua-note">Приклад, а не поточні тривоги</figcaption>
+  <div class="land__map">
+    <div class="land__picture">
+      <svg
+        viewBox={`0 0 ${map.width} ${map.height}`}
+        role="img"
+        aria-label="Карта повітряних тривог України по районах: червоним і жовтим позначено тривоги, білим обведено Полтавську область"
+      >
+        <defs>
+          <pattern id="land-part" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect class="land__hatch" width="7" height="16"></rect>
+          </pattern>
+        </defs>
+        <path class="land__calm" d={map.calm + map.areas.filter((area) => area.level === 'part').map((area) => area.d).join('')}></path>
+        {map.areas.map((area) => <path class={`land__alert land__alert--${area.level}`} style={`--wave: ${area.wave}`} d={area.d} />)}
+        <path class="land__borders" d={map.borders}></path>
+        <path class="land__own" d={map.own}></path>
+        <path class="land__tie" d={tie}></path>
+      </svg>
+      <div class="land__cities" aria-hidden="true">
+        {
+          map.cities.map((city) => (
+            <span
+              class:list={['city', `city--${city.side}`, { 'city--minor': !main.includes(city.name) }]}
+              style={`left: ${percent(city.x, map.width)}; top: ${percent(city.y, map.height)}`}
+            >
+              <span class="city__name">{city.name}</span>
+            </span>
+          ))
+        }
+      </div>
+    </div>
+    <div class="land__card">
+      <span class="land__sign"><Icon name="megaphone" size={17} /></span>
+      <p>
+        <b>Полтавська громада</b><br />
+        Повітряна тривога<br />
+        <small>Червоний рівень · 47 хв</small>
+      </p>
+    </div>
+  </div>
+  <p class="land__credit">
+    Мапа: COD-AB Ukraine, «Картографія» та OCHA, <a href="https://creativecommons.org/licenses/by/3.0/igo/">CC BY 3.0 IGO</a>
+  </p>
+</figure>
+
+<style>
+  .land {
+    margin: 0;
+  }
+
+  /* The cities stand on the picture alone; its card, on a wide screen, beside the land. */
+  .land__map,
+  .land__picture {
+    position: relative;
+  }
+
+  .land svg {
+    overflow: visible;
+  }
+
+  .land__picture > svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .land__calm {
+    fill: #222226;
+  }
+
+  .land__calm,
+  .land__alert {
+    stroke: var(--bg);
+    stroke-width: 2.4;
+    stroke-linejoin: round;
+  }
+
+  .land__alert {
+    transition: fill 900ms var(--ease-out) calc(100ms + var(--wave) * 1400ms);
+  }
+
+  .land__alert--red {
+    fill: var(--alert-red);
+  }
+
+  .land__alert--yellow {
+    fill: var(--alert-yellow);
+  }
+
+  .land__alert--day {
+    fill: var(--alert-day);
+  }
+
+  .land__alert--part {
+    fill: url('#land-part');
+  }
+
+  .land__hatch {
+    fill: var(--alert-red);
+  }
+
+  .land__borders {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.24);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .land__own {
+    fill: none;
+    stroke: var(--text-1);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .land__tie {
+    fill: none;
+    stroke: var(--text-1);
+    stroke-width: 3.5;
+    stroke-dasharray: 0.1 11;
+    stroke-linecap: round;
+    opacity: 0.85;
+    transition: opacity 700ms var(--ease-out) 1000ms;
+  }
+
+  /* A city is a point; its dot and its name stand around it, on the side the app's map gives it. */
+  .city {
+    position: absolute;
+    color: #d1d1d6;
+    font: 500 11px/1 var(--font);
+    white-space: nowrap;
+    /* The app's halo: the colour under the map in eight directions, so a name reads over any level. */
+    text-shadow:
+      1px 0 var(--bg),
+      -1px 0 var(--bg),
+      0 1px var(--bg),
+      0 -1px var(--bg),
+      0.7px 0.7px var(--bg),
+      -0.7px 0.7px var(--bg),
+      0.7px -0.7px var(--bg),
+      -0.7px -0.7px var(--bg),
+      0 0 3px var(--bg);
+  }
+
+  .city::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 1px var(--bg);
+  }
+
+  .city__name {
+    position: absolute;
+    top: -6px;
+    left: 7px;
+  }
+
+  .city--left .city__name {
+    right: 7px;
+    left: auto;
+  }
+
+  .city--aboveRight .city__name {
+    top: -15px;
+    left: 4px;
+  }
+
+  .city--belowRight .city__name {
+    top: 5px;
+    left: 4px;
+  }
+
+  .city--below .city__name {
+    top: 7px;
+    left: 0;
+    transform: translateX(-50%);
+  }
+
+  /* Off the land, south of the Dniester, so it hides nothing. */
+  .land__card {
+    position: absolute;
+    top: 63%;
+    right: 67%;
+    display: flex;
+    gap: 12px;
+    width: max-content;
+    padding: 14px 18px 14px 14px;
+    border-radius: 18px;
+    background: rgb(17 17 19 / 0.9);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+    font-size: 15px;
+    line-height: 1.38;
+    transition:
+      opacity 700ms var(--ease-out) 900ms,
+      transform 700ms var(--ease-out) 900ms;
+  }
+
+  .land__card p {
+    margin: 0;
+  }
+
+  .land__card b {
+    font-weight: 600;
+  }
+
+  .land__card small {
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  .land__sign {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--alert-red);
+    color: #1a0b09;
+  }
+
+  .land__credit {
+    margin: 10px 0 0;
+    color: var(--text-3);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .land__credit a {
+    /* A finger's target, in a line of small text. */
+    padding: 15px 0;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-decoration-color: var(--track);
+    text-underline-offset: 3px;
+  }
+
+  .land__credit a:hover {
+    color: var(--text-1);
+  }
+
+  /* Before it comes into view. */
+  .land.is-waiting .land__alert {
+    fill: #222226;
+    transition: none;
+  }
+
+  .land.is-waiting .land__alert--part {
+    fill: transparent;
+  }
+
+  .land.is-waiting :is(.land__tie, .land__card) {
+    opacity: 0;
+    transition: none;
+  }
+
+  .land.is-waiting .land__card {
+    transform: translateY(10px);
+  }
+
+  @media (max-width: 1199px) {
+    .city {
+      font-size: 10.5px;
+    }
+
+    .land__card {
+      gap: 10px;
+      padding: 10px 14px 10px 10px;
+      border-radius: 15px;
+      font-size: 13px;
+    }
+
+    .land__card small {
+      font-size: 12px;
+    }
+
+    .land__sign {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
+  @media (max-width: 899px) {
+    .land__card {
+      position: static;
+      margin-top: 18px;
+    }
+
+    .land__tie {
+      display: none;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .city--minor {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const land = document.querySelector<HTMLElement>('[data-land]');
+  if (land && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    land.classList.add('is-waiting');
+    const seen = new IntersectionObserver(
+      (entries) => {
+        // A quick scroll past it can come as several at once.
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        land.classList.remove('is-waiting');
+        seen.disconnect();
+      },
+      { threshold: 0.35 },
+    );
+    seen.observe(land);
+  }
+</script>

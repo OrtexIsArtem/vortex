@@ -86,7 +86,7 @@ export const en = {
     tryIt: 'Try it',
     /** Stops a demo that plays over and over by itself; its place then offers to play it once more. */
     pause: 'Pause the demo',
-    /** Plays a guide's clip (components/GuideHero.astro), paused before. */
+    /** Plays a clip of the app (components/Clip.astro), paused before. */
     play: 'Play the demo',
   },
   timerChapter: {

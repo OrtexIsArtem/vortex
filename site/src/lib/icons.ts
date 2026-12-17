@@ -55,6 +55,14 @@ export const icons = {
   command: '<path d="M9 9V6.5A2.5 2.5 0 1 0 6.5 9zM15 9V6.5A2.5 2.5 0 1 1 17.5 9zM15 15v2.5a2.5 2.5 0 1 0 2.5-2.5zM9 15v2.5A2.5 2.5 0 1 1 6.5 15zM9 9h6v6H9z"/>',
   toggle: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="7.5" cy="12" r="2.6"/>',
   appearance: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+  /** Air Alerts: megaphone.fill. */
+  megaphone:
+    '<g transform="translate(1 1)" fill="currentColor" stroke="none"><path d="M6 5.25H4.5a4.5 4.5 0 0 0 0 9H6zM7.4 5.25Q12 4.8 16.4 2.9V17Q12 14.7 7.4 14.25zM4.2 15.9h3.7a1.9 1.9 0 0 1 1.85 1.9v1.6a1.9 1.9 0 0 1-3.7.7z"/><rect x="17.5" width="4.2" height="19.5" rx="2.1"/></g>',
+  /** The power off, in the notch: bolt.slash. The wider line under the slash, in the notch's black, parts it from the bolt. */
+  boltSlash:
+    '<g transform="translate(1 1)"><path d="M13.4 1 3.8 12.4h5.8L7.2 21.2l9.9-11.6h-5.9z"/><path d="m3 3.6 15.6 15.8" stroke="var(--notch)" stroke-width="5"/><path d="m3 3.6 15.6 15.8"/></g>',
+  /** A warning: exclamationmark.triangle. */
+  warning: '<path d="M12 9v4.5M12 16.6v.01M10.3 4.4 2.9 17.3a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.4a2 2 0 0 0-3.4 0z"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5s1.1-6.1 3.4-8.5z"/>',
   copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v6.7a2.4 2.4 0 0 0 2.4 2.4h2.1"/>',
   share: '<path d="M12 14.5V3.5m0 0L8 7.5m4-4 4 4M8.5 10.5H7A2.5 2.5 0 0 0 4.5 13v5A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5v-5a2.5 2.5 0 0 0-2.5-2.5h-1.5"/>',

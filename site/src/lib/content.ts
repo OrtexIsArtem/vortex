@@ -7,28 +7,18 @@ import { countryOf, groupPages, pageKey, pagePath, versionFor } from './pages';
 export type Page = CollectionEntry<'pages'>;
 export type ChapterId = NonNullable<Page['data']['chapter']>;
 
-/** The pages' clips (`hero.clip`), each by its path in the collection, as the build serves it. */
-const clips = import.meta.glob<string>('/src/content/pages/**/*.mp4', { query: '?url', import: 'default', eager: true });
-
-/** Where the clip is that a page's frontmatter names by its path from the page. */
-export function clipUrl(entry: Page, clip: string): string {
-  const { pathname } = new URL(clip, `file:///src/content/pages/${entry.id}`);
-  const url = clips[pathname];
-  if (url === undefined) throw new Error(`[pages] ${entry.id}: no clip at ${pathname.slice(1)}`);
-  return url;
-}
-
 /** Every guide, by slug, with its versions by language. */
 export async function pageGroups(): Promise<Map<string, Map<LocaleCode, Page>>> {
   return groupPages(await getCollection('pages'));
 }
 
-/** The routes' pages: every version in English (`[slug].astro`), or every other (`[locale]/[slug].astro`). */
+/** The routes' pages: every version in English (`[slug].astro`), or every other (`[locale]/[slug].astro`), but for the
+ * pages with a route of their own. */
 export async function pageRoutes(english: boolean): Promise<{ lang: LocaleCode; slug: string; entry: Page }[]> {
   const groups = await pageGroups();
   return [...groups.values()].flatMap((versions) =>
     [...versions.entries()]
-      .filter(([lang]) => (lang === defaultLocale) === english)
+      .filter(([lang, entry]) => (lang === defaultLocale) === english && !entry.data.ownRoute)
       .map(([, entry]) => ({ ...pageKey(entry.id), entry })),
   );
 }

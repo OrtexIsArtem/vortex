@@ -14,7 +14,7 @@ const pages = defineCollection({
     // The path, never a `slug` in the frontmatter: a page's translations share its slug, so it can't be the id.
     generateId: ({ entry }) => entry.replace(/\.md$/, ''),
   }),
-  schema: ({ image }) => z.strictObject({
+  schema: z.strictObject({
     /** The page's <title> as search results show it, the site's name included: 60 characters at most. */
     title: z.string().min(1).max(60),
     /** The search result's snippet and the social preview's text: 160 characters at most. */
@@ -32,20 +32,9 @@ const pages = defineCollection({
     country: z.enum(countryCodes).optional(),
     /** The line that leads here from the landing in the page's language, under its download button. */
     landingLine: z.string().min(1).max(80).optional(),
-    /** A first screen that shows the app: after the text's first paragraph, the download button and a short silent clip
-     * that loops (components/GuideHero.astro). Both files lie next to the page, in a folder by its name. */
-    hero: z
-      .strictObject({
-        /** H.264 in an .mp4, for every browser. */
-        clip: z.string().regex(/\.mp4$/),
-        /** The clip's first frame: what search engines see, and visitors who asked for less motion. */
-        poster: image(),
-        /** What the poster shows, in words. */
-        alt: z.string().min(1),
-        /** A line over the clip: that it is a recording, say, and whose data it shows. */
-        note: z.string().min(1).optional(),
-      })
-      .optional(),
+    /** Whether a file of its own in src/pages draws the page, as Ukraine's landing, and not components/Guide.astro. Then
+     * this file gives the page's head, its questions and the links to it, and has no text. */
+    ownRoute: z.boolean().default(false),
     /** The page's own picture for messengers and social networks, 1200 × 630, drawn into public/ by og/render.mjs, and
      * what it shows in words; the site's og.png when left out. */
     preview: z.strictObject({ image: z.string().regex(/^[a-z0-9-]+\.png$/), alt: z.string().min(1) }).optional(),

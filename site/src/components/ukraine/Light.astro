@@ -1,0 +1,455 @@
+---
+// Power Outages: a day of one queue, and the light in the room. Scrolling past moves the time, until the visitor takes it:
+// then it is a slider, for the pointer and for the arrow keys. The notch in the menu bar follows it. Without scripts, and
+// with Reduce Motion until the visitor moves it, it stands at 12:20, the light off (lib/outage-day.ts).
+import { clock, day, lastMinute, momentAt, outages, readoutAt, restingMinute, step } from '../../lib/outage-day';
+
+const readout = readoutAt(restingMinute);
+const { state } = momentAt(day, restingMinute);
+const [hours, minutes] = readout.count.split(':');
+const whole = day.length * 30;
+// The day in words, for those who don't see the strip.
+const off = outages(day).map(({ from, to }) => `з ${clock(from)} до ${clock(to)}`);
+const told = `Графік на день: світла немає ${off.slice(0, -1).join(', ')} і ${off.at(-1)}. Після кожного відключення світло можуть увімкнути на пів години пізніше.`;
+---
+
+<section class="light" id="light" aria-labelledby="light-title" data-light>
+  <div class="container">
+    <h2 class="h2 ua-title light__title" id="light-title">Графік відключень світла. <span>Коли вимкнуть і&nbsp;коли увімкнуть.</span></h2>
+
+    <div class="light__readout">
+      <p class="light__label" data-label>{readout.label}</p>
+      <p class="light__count" data-count>
+        <span data-hours>{hours}</span><span class="light__colon">:</span><span data-minutes>{minutes}</span>
+      </p>
+      <p class="light__rest" data-rest hidden></p>
+      <p class="light__possibly" data-possibly>{readout.possibly}</p>
+      <p class="light__status"><i class="light__dot" data-dot data-state={state}></i><span data-status>{readout.status}</span></p>
+    </div>
+
+    <div class="strip" data-strip>
+      <input
+        class="strip__input"
+        type="range"
+        min="0"
+        max={lastMinute}
+        step={step}
+        value={restingMinute}
+        aria-label="Час доби на прикладі графіка"
+        aria-valuetext={readout.value}
+        aria-describedby="light-day"
+        data-slider
+        hidden
+      />
+      <div class="strip__hours" aria-hidden="true">
+        {
+          Array.from({ length: day.length / 2 }, (_, hour) => (
+            <span class="strip__hour">
+              {[0, 1].map((half) => {
+                const slot = hour * 2 + half;
+                return <i data-slot data-state={day[slot]} class:list={{ 'is-past': slot < Math.floor(restingMinute / 30) }} />;
+              })}
+            </span>
+          ))
+        }
+      </div>
+      <div class="strip__mark" style={`--at: ${restingMinute / whole}`} aria-hidden="true" data-mark>
+        <span data-time>{clock(restingMinute)}</span>
+      </div>
+      <div class="strip__scale" aria-hidden="true">
+        {[0, 6, 12, 18, 24].map((hour) => <span>{clock(hour * 60)}</span>)}
+      </div>
+    </div>
+    <p class="visually-hidden" id="light-day">{told}</p>
+    <p class="light__hint">Приклад: Полтавська область, черга 5.1. <span data-hint hidden>Потягніть, щоб змінити час</span></p>
+
+    <div class="light__columns">
+      <p>
+        <b>Один раз виберіть область і чергу.</b> Далі Vortex сам показує ваш графік відключень світла на сьогодні й завтра, по
+        пів години. Зелене: світло є. Червоне: світла немає. Жовте: можуть вимкнути.
+      </p>
+      <p>
+        Увімкніть у Параметрах, і <b>за 10 хвилин до відключення</b> виріз блимне, а на Mac прийде сповіщення. Графік
+        оновлюється кожні 15 хвилин із сайтів обленерго, YASNO і відкритих джерел, нічого вводити не треба.
+      </p>
+      <p>
+        <b>Екстрені відключення</b> Vortex показує для Києва, Київської, Дніпропетровської, Одеської та Полтавської областей:
+        тоді графік може не діяти, і ви знатимете про це.
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .light {
+    /* The room's own greys, light enough to read with the lamp on. */
+    --soft: #bdb6aa;
+    --count: clamp(112px, 20vw, 272px);
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    padding: clamp(80px, 10vw, 140px) 0 clamp(80px, 9vw, 120px);
+    background: #050506;
+  }
+
+  /* The lamp. */
+  .light::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(70% 70% at 50% -8%, rgb(255 226 170 / 0.34), rgb(255 214 150 / 0.09) 45%, transparent 75%),
+      linear-gradient(#1b1812, #0c0b09);
+    opacity: 0;
+  }
+
+  .light.is-lit::before {
+    opacity: 1;
+  }
+
+  .light__title {
+    max-width: 900px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .light__title span {
+    color: var(--soft);
+  }
+
+  @media (min-width: 900px) {
+    .light__title span {
+      display: block;
+    }
+  }
+
+  .light__readout {
+    margin-top: clamp(40px, 5vw, 70px);
+    text-align: center;
+  }
+
+  .light__readout p {
+    margin: 0;
+  }
+
+  .light__label {
+    color: var(--soft);
+    font-size: clamp(18px, 1.7vw, 23px);
+    line-height: 1.4;
+  }
+
+  /* The colon stands still while the numbers change around it, left of the middle: two digits follow it, and one leads. */
+  .light__count {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    height: 0.92em;
+    transform: translateX(-0.3em);
+    color: var(--text-1);
+    font: 600 var(--count) / 0.92 var(--font-display);
+    letter-spacing: -0.045em;
+  }
+
+  .light__count :first-child {
+    text-align: right;
+  }
+
+  .light__count :last-child {
+    text-align: left;
+  }
+
+  .light__colon {
+    transform: translateY(-0.07em);
+  }
+
+  /* Two lines of words, as tall as the numbers they stand for. */
+  .light__readout .light__rest {
+    max-width: 6.5em;
+    height: calc(var(--count) * 0.92);
+    margin: 0 auto;
+    font: 600 calc(var(--count) * 0.42) / 1.08 var(--font-display);
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .light__possibly {
+    min-height: 1.5em;
+    color: var(--soft);
+    font-size: clamp(17px, 1.5vw, 20px);
+    line-height: 1.5;
+  }
+
+  .light__readout .light__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .light__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  [data-state='on'] {
+    background: var(--power-on);
+  }
+
+  [data-state='off'] {
+    background: var(--power-off);
+  }
+
+  [data-state='maybe'] {
+    background: var(--power-maybe);
+  }
+
+  .strip {
+    container-type: inline-size;
+    position: relative;
+    margin: clamp(36px, 4.4vw, 60px) 0 0;
+    padding-top: 34px;
+  }
+
+  .strip.is-live {
+    cursor: ew-resize;
+    /* A finger that goes up or down scrolls the page; one that goes sideways moves the time. */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* The slider itself is for the keyboard and for assistive technology: the strip takes the pointer. */
+  .strip__input {
+    position: absolute;
+    inset: 34px 0 auto;
+    width: 100%;
+    height: clamp(56px, 6.4vw, 88px);
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .strip:not(.is-pulled) .strip__input:focus-visible ~ .strip__hours {
+    border-radius: 12px;
+    outline: 2px solid var(--text-1);
+    outline-offset: 6px;
+  }
+
+  .strip__hours {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 4px;
+    height: clamp(56px, 6.4vw, 88px);
+  }
+
+  .strip__hour {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    overflow: hidden;
+    border-radius: 9px;
+  }
+
+  .strip__hour i.is-past {
+    opacity: 0.3;
+  }
+
+  .strip__mark {
+    position: absolute;
+    top: 0;
+    left: -1px;
+    width: 2px;
+    height: calc(34px + clamp(56px, 6.4vw, 88px));
+    background: var(--text-1);
+    transform: translateX(calc(var(--at) * 100cqw));
+    pointer-events: none;
+  }
+
+  .strip__mark span {
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--text-1);
+    color: var(--on-accent);
+    font: 600 13px/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    /* On its line, but for the strip's ends, where a phone's screen would cut it. */
+    --x: calc(var(--at) * 100cqw);
+    transform: translateX(calc(-50% + clamp(14px - var(--x), 0px, 100cqw - 14px - var(--x))));
+  }
+
+  .strip__scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: var(--soft);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+
+  .light__hint {
+    margin: 14px 0 0;
+    color: var(--soft);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .light__hint span {
+    display: inline-block;
+  }
+
+  .light__columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 26px 44px;
+    margin-top: clamp(56px, 7vw, 96px);
+    color: var(--soft);
+  }
+
+  .light__columns p {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  .light__columns b {
+    color: var(--text-1);
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .light::before {
+      transition: opacity 800ms var(--ease-out);
+    }
+
+    .strip__hour i {
+      transition: opacity 400ms linear;
+    }
+  }
+
+  @media (max-width: 899px) {
+    .light__columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 599px) {
+    .strip__hours {
+      gap: 2px;
+    }
+
+    .strip__hour {
+      border-radius: 5px;
+    }
+  }
+</style>
+
+<script>
+  import { clock, day, lastMinute, momentAt, readoutAt, step, timeAt } from '../../lib/outage-day';
+  import { setLight } from '../../scripts/page-notch';
+
+  const light = document.querySelector<HTMLElement>('[data-light]');
+  if (!light) throw new Error('The light is missing from the page');
+
+  function part<T extends HTMLElement = HTMLElement>(name: string): T {
+    const element = light!.querySelector<T>(`[data-${name}]`);
+    if (!element) throw new Error(`The light has no ${name}`);
+    return element;
+  }
+
+  const [strip, mark, time, dot] = [part('strip'), part('mark'), part('time'), part('dot')];
+  const [label, count, hours, minutes, rest] = [part('label'), part('count'), part('hours'), part('minutes'), part('rest')];
+  const [possibly, status] = [part('possibly'), part('status')];
+  const slider = part<HTMLInputElement>('slider');
+  const slots = light.querySelectorAll<HTMLElement>('[data-slot]');
+
+  let shown = Number(slider.value);
+
+  function show(minute: number): void {
+    if (minute === shown) return;
+    shown = minute;
+    const { state, isOn, change } = momentAt(day, minute);
+    const readout = readoutAt(minute);
+    label.textContent = readout.label;
+    // Words take the numbers' place once the day has no more outages.
+    count.hidden = change === null;
+    rest.hidden = change !== null;
+    if (change === null) rest.textContent = readout.count;
+    else [hours.textContent, minutes.textContent] = readout.count.split(':') as [string, string];
+    possibly.textContent = readout.possibly;
+    status.textContent = readout.status;
+    dot.dataset.state = state;
+    light!.classList.toggle('is-lit', isOn);
+    time.textContent = clock(minute);
+    mark.style.setProperty('--at', String(minute / (day.length * 30)));
+    slots.forEach((slot, index) => slot.classList.toggle('is-past', index < Math.floor(minute / 30)));
+    slider.value = String(minute);
+    slider.setAttribute('aria-valuetext', readout.value);
+    setLight(isOn || change === null ? null : clock(change));
+  }
+
+  // The page's scroll moves the time until the visitor does; with Reduce Motion only the visitor does.
+  let isTaken = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let frame = 0;
+  function follow(): void {
+    if (isTaken || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const { top, height } = strip.getBoundingClientRect();
+      // How far the strip has come up the screen: 0 at its bottom, 1 at its top.
+      const risen = 1 - (top + height / 2) / window.innerHeight;
+      if (risen > -0.15 && risen < 1.1) show(timeAt((risen - 0.04) / 0.72));
+    });
+  }
+  window.addEventListener('scroll', follow, { passive: true });
+
+  function take(minute: number): void {
+    isTaken = true;
+    show(Math.min(lastMinute, Math.max(0, Math.round(minute / step) * step)));
+  }
+  slider.addEventListener('input', () => take(Number(slider.value)));
+
+  const takeFrom = (event: PointerEvent) => {
+    const { left, width } = strip.getBoundingClientRect();
+    take(((event.clientX - left) / width) * day.length * 30);
+  };
+  /** Where the pointer came down, and whether it has the time: a mouse at once, a finger once it goes sideways. */
+  let pull: { x: number; hasTime: boolean } | null = null;
+  strip.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    pull = { x: event.clientX, hasTime: event.pointerType === 'mouse' };
+    strip.setPointerCapture(event.pointerId);
+    if (pull.hasTime) takeFrom(event);
+  });
+  // The arrow keys go on from where the pointer left it: by itself, the click would put the focus elsewhere. The focus
+  // shows once a key is pressed, as after any click.
+  strip.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+    strip.classList.add('is-pulled');
+    slider.focus({ preventScroll: true });
+  });
+  slider.addEventListener('keydown', () => strip.classList.remove('is-pulled'));
+  slider.addEventListener('blur', () => strip.classList.remove('is-pulled'));
+  strip.addEventListener('pointermove', (event) => {
+    if (!pull) return;
+    pull.hasTime ||= Math.abs(event.clientX - pull.x) > 4;
+    if (pull.hasTime) takeFrom(event);
+  });
+  // A tap counts; a finger that scrolled the page doesn't: the browser cancels it.
+  strip.addEventListener('pointerup', (event) => {
+    if (pull) takeFrom(event);
+    pull = null;
+  });
+  strip.addEventListener('pointercancel', () => (pull = null));
+
+  // Nothing to pull before this script is here.
+  slider.hidden = false;
+  part('hint').hidden = false;
+  strip.classList.add('is-live');
+</script>

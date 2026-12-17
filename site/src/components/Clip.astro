@@ -1,95 +1,67 @@
 ---
-// A guide's first screen, when its frontmatter has a `hero`: the way to the download, then the app at work in a short
-// silent clip that loops. Under the clip lies its first frame, a picture: it shows before the clip has loaded, without
-// scripts and with Reduce Motion, and it is what search engines see. The clip loads only near the screen, plays only
-// there, and stops when the visitor presses Pause, in its corner.
+// The app at work in a short silent clip that loops. Under the clip lies its first frame, a picture: it shows before the
+// clip has loaded, without scripts and with Reduce Motion, and it is what search engines see. The clip loads only near
+// the screen, plays only there, and stops when the visitor presses Pause, in its corner.
 import type { ImageMetadata } from 'astro';
 import { copyFor } from '../copy';
 import Icon from './Icon.astro';
 
 interface Props {
-  /** The clip's address, as the build serves it (lib/content.ts). */
+  /** The clip's address, as the build serves it (`import clip from './clip.mp4?url'`): H.264, for every browser. */
   clip: string;
+  /** Its first frame, the page's largest picture on its first screen. */
   poster: ImageMetadata;
   alt: string;
-  /** The line over the clip, so that nobody sees the clip before it. */
-  note?: string | undefined;
 }
 
-const { clip, poster, alt, note } = Astro.props;
+const { clip, poster, alt } = Astro.props;
 const { width, height } = poster;
 const copy = copyFor(Astro.url);
 ---
 
 <div class="clip">
-  <a class="btn btn--primary" href="#download" data-page-action>
-    <Icon name="download" size={17} />
-    {copy.hero.download}
-  </a>
-  <figure class="clip__figure">
-    {note && <figcaption class="clip__note">{note}</figcaption>}
-    <div class="clip__screen">
-      <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
-      <video
-        class="clip__video"
-        width={width}
-        height={height}
-        muted
-        loop
-        playsinline
-        preload="none"
-        tabindex="-1"
-        aria-hidden="true"
-        data-clip={clip}></video>
-      <button
-        class="orb clip__toggle"
-        type="button"
-        data-clip-toggle
-        data-label-pause={copy.chapter.pause}
-        data-label-play={copy.chapter.play}
-        hidden
-      >
-        <span class="orb__disc">
-          <Icon name="pause" size={14} class="clip__pause" />
-          <Icon name="play" size={14} class="clip__play" />
-        </span>
-      </button>
-    </div>
-  </figure>
+  <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
+  <video
+    class="clip__video"
+    width={width}
+    height={height}
+    muted
+    loop
+    playsinline
+    preload="none"
+    tabindex="-1"
+    aria-hidden="true"
+    data-clip={clip}></video>
+  <button
+    class="orb clip__toggle"
+    type="button"
+    data-clip-toggle
+    data-label-pause={copy.chapter.pause}
+    data-label-play={copy.chapter.play}
+    hidden
+  >
+    <span class="orb__disc">
+      <Icon name="pause" size={14} class="clip__pause" />
+      <Icon name="play" size={14} class="clip__play" />
+    </span>
+  </button>
 </div>
 
 <style>
-  .clip {
-    margin: 30px 0 0;
-  }
-
-  .clip__figure {
-    margin: 32px 0 0;
-  }
-
-  /* Nearer to the clip than to the button: it speaks of the clip. */
-  .clip__note {
-    margin: 0 0 14px;
-    color: var(--text-2);
-    font-size: 13px;
-    line-height: 1.5;
-    text-wrap: pretty;
-  }
-
   /* The app's window, in the panel the landing's scenes sit in; its corners shrink with it on a phone. */
-  .clip__screen {
+  .clip {
     position: relative;
     overflow: hidden;
-    border-radius: min(28px, 4vw);
+    border-radius: clamp(18px, 3.4vw, 40px);
     background: var(--window);
   }
 
-  .clip__screen::after {
+  .clip::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
     pointer-events: none;
   }
 
@@ -115,8 +87,8 @@ const copy = copyFor(Astro.url);
   /* In the window's empty corner, beside its last lines. */
   .clip__toggle {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
+    right: clamp(8px, 1.6vw, 22px);
+    bottom: clamp(8px, 1.6vw, 22px);
   }
 
   /* On a phone those lines come close: the disc goes right into the corner, and its target stays whole. */
@@ -125,7 +97,7 @@ const copy = copyFor(Astro.url);
       right: 0;
       bottom: 0;
       place-items: end;
-      padding: 0 4px 4px 0;
+      padding: 0 6px 6px 0;
     }
   }
 
@@ -186,8 +158,8 @@ const copy = copyFor(Astro.url);
       void sync();
     });
     new IntersectionObserver(
-      ([entry]) => {
-        near = entry?.isIntersecting ?? false;
+      (entries) => {
+        near = entries.at(-1)?.isIntersecting ?? false;
         void sync();
       },
       { rootMargin: '200px 0px' },
