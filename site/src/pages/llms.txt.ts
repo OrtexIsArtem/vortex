@@ -1,15 +1,20 @@
 // What the product is, for AI search and assistants (llmstxt.org): written from the English page's own words, so it
-// never drifts from the site, each part linking to its place on the page; then the English guides, by their own words.
+// never drifts from the site, each part linking to its place on the page; then the English guides, by their own words, and
+// those for one country, in its language.
 import type { APIRoute } from 'astro';
 import { en } from '../copy/en';
-import { defaultLocale, locales, pathFor } from '../copy/locales';
+import { defaultLocale, localeByCode, locales, pathFor } from '../copy/locales';
 import { appVersion, buildUrl, contributingUrl, downloadUrl, licenseUrl, releasesUrl, repoUrl, widgetsUrl } from '../lib/app';
-import { guidesFor } from '../lib/content';
+import { countryGuides, guidesFor } from '../lib/content';
 import { chaptersOf } from '../lib/features';
 import { inlineText } from '../lib/inline';
 
 export const GET: APIRoute = async ({ site }) => {
-  const guides = await guidesFor(defaultLocale);
+  const languages = new Intl.DisplayNames('en', { type: 'language' });
+  const guides = [
+    ...(await guidesFor(defaultLocale)).map((guide) => ({ ...guide, note: '' })),
+    ...(await countryGuides()).map((guide) => ({ ...guide, note: ` (in ${languages.of(localeByCode(guide.lang).tag)})` })),
+  ];
   const url = (path: string) => (site ? new URL(path, site).href : path);
   // A part of the English page.
   const at = (id: string) => url(`${pathFor(defaultLocale)}#${id}`);
@@ -49,7 +54,7 @@ export const GET: APIRoute = async ({ site }) => {
     '',
     ...en.faq.items(contributingUrl, widgetsUrl).map((item) => `- [${item.q}](${at('faq')}): ${inlineText(item.a)}`),
     '',
-    ...(guides.length > 0 ? ['## Guides', '', ...guides.map((guide) => `- [${guide.heading}](${url(guide.href)}): ${guide.description}`), ''] : []),
+    ...(guides.length > 0 ? ['## Guides', '', ...guides.map((guide) => `- [${guide.heading}](${url(guide.href)})${guide.note}: ${guide.description}`), ''] : []),
     '## Links',
     '',
     `- [Website](${url(pathFor(defaultLocale))}): English`,

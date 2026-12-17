@@ -28,8 +28,8 @@ const locale = localeByCode(lang);
 const versions = (await pageGroups()).get(slug);
 if (!versions) throw new Error(`[pages] ${entry.id} is missing from its collection`);
 // Every language the page exists in: absolute for search engines, paths for the language menu.
-const head = alternatesOf(versions.keys(), (code) => absolute(pagePath(code, slug), Astro.site));
-const paths = alternatesOf(versions.keys(), (code) => pagePath(code, slug)).links;
+const head = alternatesOf(versions.keys(), (code) => absolute(pagePath(code, slug), Astro.site), data.country);
+const paths = alternatesOf(versions.keys(), (code) => pagePath(code, slug), data.country).links;
 
 const { Content, headings } = await render(entry);
 if (headings.some((heading) => heading.depth === 1)) {

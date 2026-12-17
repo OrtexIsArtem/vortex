@@ -2,7 +2,7 @@
 // the links other pages make to them. Which version a link takes is lib/pages.ts's.
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { defaultLocale, type LocaleCode } from '../copy/locales';
-import { groupPages, pageKey, pagePath, versionFor } from './pages';
+import { countryOf, groupPages, pageKey, pagePath, versionFor } from './pages';
 
 export type Page = CollectionEntry<'pages'>;
 export type ChapterId = NonNullable<Page['data']['chapter']>;
@@ -33,20 +33,37 @@ export interface GuideLink {
   chapter: ChapterId | undefined;
 }
 
-/** The guides a page in `code` links to, each in that language when it has it, else in English; oldest first. */
+/** A link from a page in `code` to a guide's version in `lang`. */
+function guideLink(code: LocaleCode, slug: string, lang: LocaleCode, { data }: Page): GuideLink {
+  return {
+    href: pagePath(lang, slug),
+    label: data.label,
+    heading: data.heading,
+    description: data.description,
+    lang: lang === code ? undefined : lang,
+    chapter: data.chapter,
+  };
+}
+
+/** The guides a page in `code` links to, each in that language when it has it, else in English; oldest first. A guide
+ * made for a country is among them only in that country's language. */
 export async function guidesFor(code: LocaleCode): Promise<GuideLink[]> {
   const groups = await pageGroups();
   return [...groups.entries()]
-    .map(([slug, versions]) => ({ slug, ...versionFor(versions, code) }))
+    .flatMap(([slug, versions]) => {
+      const version = versionFor(versions, code, countryOf(versions));
+      return version ? [{ slug, ...version }] : [];
+    })
     .sort((a, b) => a.entry.data.published.getTime() - b.entry.data.published.getTime() || a.slug.localeCompare(b.slug))
-    .map(({ slug, lang, entry }) => ({
-      href: pagePath(lang, slug),
-      label: entry.data.label,
-      heading: entry.data.heading,
-      description: entry.data.description,
-      lang: lang === code ? undefined : lang,
-      chapter: entry.data.chapter,
-    }));
+    .map(({ slug, lang, entry }) => guideLink(code, slug, lang, entry));
+}
+
+/** The guides made for a country, which the English pages don't link to: llms.txt lists them, with their language. */
+export async function countryGuides(): Promise<(GuideLink & { lang: LocaleCode })[]> {
+  const groups = await pageGroups();
+  return [...groups.entries()].flatMap(([slug, versions]) =>
+    countryOf(versions) ? [...versions].map(([lang, entry]) => ({ ...guideLink(defaultLocale, slug, lang, entry), lang })) : [],
+  );
 }
 
 /** The guides each landing chapter ends with, for the landing in `code`. */

@@ -1,9 +1,11 @@
 // The site's long-form pages, in Markdown: src/content/pages/<language>/<slug>.md. The folder is the page's language
 // and the file name its address, the same in every language (/claude-code-secrets/, /de/claude-code-secrets/). A page
-// exists in English first; a translation is the same file name under another language's folder.
+// exists in English first; a translation is the same file name under another language's folder. Only a page made for one
+// country (`country`) exists in that country's language alone.
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { countryCodes } from './lib/pages';
 
 const pages = defineCollection({
   loader: glob({
@@ -26,6 +28,8 @@ const pages = defineCollection({
     updated: z.coerce.date(),
     /** The landing chapter the page belongs to: that chapter links to it at its end. */
     chapter: z.enum(['timer', 'clipboard', 'shelf', 'tasks', 'keys', 'keyboard']).optional(),
+    /** The one country the page is for, as `UA`: it exists in that country's language alone (lib/pages.ts). */
+    country: z.enum(countryCodes).optional(),
     /** The page's own questions, shown under its text and given to search engines as FAQPage. Answers take `code` and
      * [links](https://…), as the landing's do. */
     faq: z

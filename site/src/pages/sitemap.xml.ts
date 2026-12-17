@@ -1,9 +1,10 @@
 // Every language's landing, each naming all the others, as the pages' own hreflang links do (layouts/Base.astro); then
-// every guide in each language it exists in, naming only those, with the day it last changed.
+// every guide in each language it exists in, naming only those, with the day it last changed. A guide for one country
+// comes once, naming itself alone.
 import type { APIRoute } from 'astro';
 import { defaultLocale, localeByCode, locales, urlFor, type LocaleCode } from '../copy/locales';
 import { pageGroups } from '../lib/content';
-import { absolute, alternatesOf, pagePath } from '../lib/pages';
+import { absolute, alternatesOf, countryOf, pagePath } from '../lib/pages';
 
 const link = (hreflang: string, href: string) => `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`;
 
@@ -13,7 +14,7 @@ export const GET: APIRoute = async ({ site }) => {
   const pages = locales.map((locale) => `<url><loc>${url(locale.code)}</loc>${alternates}</url>`);
 
   const guides = [...(await pageGroups()).entries()].flatMap(([slug, versions]) => {
-    const { links, xDefault } = alternatesOf(versions.keys(), (code) => absolute(pagePath(code, slug), site));
+    const { links, xDefault } = alternatesOf(versions.keys(), (code) => absolute(pagePath(code, slug), site), countryOf(versions));
     const named = [...links.map((version) => link(localeByCode(version.code).tag, version.href)), link('x-default', xDefault)].join('');
     return links.map((version) => {
       const updated = versions.get(version.code)?.data.updated.toISOString().slice(0, 10);

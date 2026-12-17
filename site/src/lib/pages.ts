@@ -9,6 +9,21 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Addresses the site's root already answers to: a language's landing page, and the page for a missing address. */
 const reservedSlugs: ReadonlySet<string> = new Set(['404', ...localeCodes]);
 
+/**
+ * The countries a page can be made for (`country` in its frontmatter), each with its language. Such a page, as the one
+ * on Ukraine's air alerts and power outages, exists in that language alone, and pages in the others don't link to it.
+ * Every other page exists in English first.
+ */
+const countryLanguages = { UA: 'uk' } as const satisfies Record<string, LocaleCode>;
+export type CountryCode = keyof typeof countryLanguages;
+export const countryCodes = Object.keys(countryLanguages) as CountryCode[];
+
+/** What the rules read of a page: its id in the collection, and the country it is made for, if any. */
+interface PageEntry {
+  id: string;
+  data?: { country?: CountryCode | undefined };
+}
+
 export interface PageKey {
   lang: LocaleCode;
   slug: string;
@@ -44,20 +59,31 @@ export interface Alternate {
 
 /**
  * The languages a page exists in, in the site's order of languages, each with its address; and the address that
- * stands for every other language (hreflang x-default): the English one, which every page has.
+ * stands for every other language (hreflang x-default): the English one, which every page has; for a page made for a
+ * country, its only one.
  */
 export function alternatesOf(
   langs: Iterable<LocaleCode>,
   href: (code: LocaleCode) => string,
+  country?: CountryCode,
 ): { links: Alternate[]; xDefault: string } {
   const present = new Set(langs);
-  if (!present.has(defaultLocale)) throw new Error('[pages] a page exists in English first');
+  const first = country === undefined ? defaultLocale : countryLanguages[country];
+  if (!present.has(first)) {
+    throw new Error(country === undefined ? '[pages] a page exists in English first' : `[pages] a page for ${country} exists in ${first}`);
+  }
   const links = localeCodes.filter((code) => present.has(code)).map((code) => ({ code, href: href(code) }));
-  return { links, xDefault: href(defaultLocale) };
+  return { links, xDefault: href(first) };
 }
 
-/** Every page's versions by language, under its slug; a page without its English version stops the build. */
-export function groupPages<T extends { id: string }>(entries: readonly T[]): Map<string, Map<LocaleCode, T>> {
+/** The country a page is made for, as its versions say; undefined for every other page. */
+export function countryOf(versions: ReadonlyMap<LocaleCode, PageEntry>): CountryCode | undefined {
+  return [...versions.values()].find((entry) => entry.data?.country !== undefined)?.data?.country;
+}
+
+/** Every page's versions by language, under its slug. The build stops at a page without its English version, and at a
+ * page made for a country in any language but that country's. */
+export function groupPages<T extends PageEntry>(entries: readonly T[]): Map<string, Map<LocaleCode, T>> {
   const groups = new Map<string, Map<LocaleCode, T>>();
   for (const entry of entries) {
     const { lang, slug } = pageKey(entry.id);
@@ -66,17 +92,30 @@ export function groupPages<T extends { id: string }>(entries: readonly T[]): Map
     groups.set(slug, versions);
   }
   for (const [slug, versions] of groups) {
-    if (!versions.has(defaultLocale)) {
-      throw new Error(`[pages] ${slug} has no English version: add src/content/pages/en/${slug}.md first`);
+    const country = countryOf(versions);
+    if (country !== undefined) {
+      const only = countryLanguages[country];
+      const other = [...versions.keys()].find((lang) => lang !== only);
+      if (other !== undefined) {
+        throw new Error(`[pages] ${other}/${slug}: a page for ${country} exists in ${only} alone, as src/content/pages/${only}/${slug}.md`);
+      }
+    } else if (!versions.has(defaultLocale)) {
+      throw new Error(`[pages] ${slug} has no English version: add src/content/pages/en/${slug}.md first, or set its \`country\` if it is made for one`);
     }
   }
   return groups;
 }
 
-/** The version a page in `code` links to: its own language's when there is one, else the English one. */
-export function versionFor<T>(versions: ReadonlyMap<LocaleCode, T>, code: LocaleCode): { lang: LocaleCode; entry: T } {
+/** The version a page in `code` links to: its own language's when there is one, else the English one; none to a page
+ * made for a country, unless `code` is that country's language. */
+export function versionFor<T>(
+  versions: ReadonlyMap<LocaleCode, T>,
+  code: LocaleCode,
+  country?: CountryCode,
+): { lang: LocaleCode; entry: T } | undefined {
   const own = versions.get(code);
   if (own !== undefined) return { lang: code, entry: own };
+  if (country !== undefined) return undefined;
   const english = versions.get(defaultLocale);
   if (english === undefined) throw new Error('[pages] a page exists in English first');
   return { lang: defaultLocale, entry: english };

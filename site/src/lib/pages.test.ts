@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absolute, alternatesOf, groupPages, pageKey, pagePath, versionFor } from './pages';
+import { absolute, alternatesOf, countryOf, groupPages, pageKey, pagePath, versionFor } from './pages';
 
 describe('pageKey', () => {
   it('reads the language from the folder and the slug from the file name', () => {
@@ -55,6 +55,15 @@ describe('alternatesOf', () => {
 
   it('refuses a page without English', () => {
     expect(() => alternatesOf(['de'], href)).toThrow(/English/);
+    expect(() => alternatesOf(['uk'], href)).toThrow(/English/);
+  });
+
+  it('gives a page for one country its own language alone, as x-default too', () => {
+    expect(alternatesOf(['uk'], href, 'UA')).toEqual({ links: [{ code: 'uk', href: 'https://example.com/uk/x/' }], xDefault: 'https://example.com/uk/x/' });
+  });
+
+  it('refuses a page for one country without that country’s language', () => {
+    expect(() => alternatesOf(['en'], href, 'UA')).toThrow(/UA.*uk/);
   });
 });
 
@@ -67,6 +76,25 @@ describe('groupPages', () => {
 
   it('stops at a translation whose English page is missing', () => {
     expect(() => groupPages([{ id: 'en/a' }, { id: 'de/b' }])).toThrow(/b has no English version/);
+    expect(() => groupPages([{ id: 'uk/b', data: {} }])).toThrow(/b has no English version/);
+  });
+
+  it('takes a page for one country in that country’s language alone', () => {
+    const groups = groupPages([{ id: 'en/a' }, { id: 'uk/b', data: { country: 'UA' } }]);
+    expect([...(groups.get('b')?.keys() ?? [])]).toEqual(['uk']);
+  });
+
+  it('stops at a page for one country that is in another language, alone or beside its own', () => {
+    expect(() => groupPages([{ id: 'de/b', data: { country: 'UA' } }])).toThrow(/de\/b.*UA.*uk/);
+    expect(() => groupPages([{ id: 'uk/b', data: { country: 'UA' } }, { id: 'en/b' }])).toThrow(/en\/b.*UA.*uk/);
+    expect(() => groupPages([{ id: 'uk/b' }, { id: 'en/b', data: { country: 'UA' } }])).toThrow(/en\/b.*UA.*uk/);
+  });
+});
+
+describe('countryOf', () => {
+  it('reads the country from the page’s versions, and none from a page for everyone', () => {
+    expect(countryOf(new Map([['uk', { id: 'uk/b', data: { country: 'UA' } }]] as const))).toBe('UA');
+    expect(countryOf(new Map([['en', { id: 'en/a', data: {} }], ['de', { id: 'de/a' }]] as const))).toBeUndefined();
   });
 });
 
@@ -82,5 +110,16 @@ describe('versionFor', () => {
 
   it('falls back to English otherwise', () => {
     expect(versionFor(versions, 'ja')).toEqual({ lang: 'en', entry: 'English page' });
+  });
+
+  it('refuses a page without English, whichever language asks for another', () => {
+    expect(() => versionFor(new Map([['de', 'German page']] as const), 'ja')).toThrow(/English/);
+  });
+
+  it('gives a page for one country to its own language, and nothing to the others', () => {
+    const local = new Map([['uk', 'Ukrainian page']] as const);
+    expect(versionFor(local, 'uk', 'UA')).toEqual({ lang: 'uk', entry: 'Ukrainian page' });
+    expect(versionFor(local, 'en', 'UA')).toBeUndefined();
+    expect(versionFor(local, 'de', 'UA')).toBeUndefined();
   });
 });

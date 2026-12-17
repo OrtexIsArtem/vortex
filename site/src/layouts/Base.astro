@@ -16,7 +16,7 @@ interface Props {
    * its translations, the intro that lights up the notch, and at the root the language detection. */
   guide?: {
     /** The page's address, and its versions in the languages it exists in, all absolute once the site's address is
-     * known; `xDefault` is the English one. */
+     * known; `xDefault` is the English one, or the only one of a page made for a country. */
     canonical: string;
     alternates: readonly Alternate[];
     xDefault: string;
