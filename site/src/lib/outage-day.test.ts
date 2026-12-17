@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { clock, day, momentAt, outages, readoutAt, restingMinute, slotsOf, timeAt } from './outage-day';
+
+const at = (hours: number, minutes = 0) => hours * 60 + minutes;
+
+describe('the day', () => {
+  it('has a half-hour for each of its 48', () => {
+    expect(day).toHaveLength(48);
+  });
+
+  it('has three outages', () => {
+    expect(outages(day)).toEqual([
+      { from: at(6), to: at(8, 30) },
+      { from: at(12), to: at(15, 30) },
+      { from: at(18), to: at(21) },
+    ]);
+  });
+});
+
+describe('momentAt', () => {
+  it('counts to the end of the half-hours that read the same', () => {
+    expect(momentAt(day, at(5))).toMatchObject({ isOn: true, change: at(6) });
+    expect(momentAt(day, at(12, 20))).toMatchObject({ isOn: false, change: at(15, 30) });
+  });
+
+  it('takes a change at its own minute as come', () => {
+    expect(momentAt(day, at(11, 55))).toMatchObject({ isOn: true, change: at(12) });
+    expect(momentAt(day, at(12))).toMatchObject({ isOn: false, change: at(15, 30) });
+    expect(momentAt(day, at(15, 30))).toMatchObject({ isOn: true, change: at(18) });
+  });
+
+  it('counts the yellow as on, and still tells it apart', () => {
+    expect(momentAt(day, at(8, 40))).toEqual({ state: 'maybe', isOn: true, change: at(12), possibly: null });
+  });
+
+  it('adds when the power may come instead, the end of the yellow after an outage', () => {
+    expect(momentAt(day, at(12, 20)).possibly).toBe(at(16));
+    expect(momentAt(day, at(6)).possibly).toBe(at(9));
+    // No yellow after this one.
+    expect(momentAt(slotsOf('XX..'), 0).possibly).toBeNull();
+    // Yellow to the day's end says nothing of when: the app leaves it out too (Period.lateStart).
+    expect(momentAt(slotsOf('XX~~'), 0).possibly).toBeNull();
+  });
+
+  it('has no change left once the state holds to the end of the day', () => {
+    expect(momentAt(day, at(21))).toMatchObject({ isOn: true, change: null });
+    expect(momentAt(day, at(23, 55))).toMatchObject({ isOn: true, change: null });
+  });
+});
+
+describe('readoutAt', () => {
+  it('says how long the light is off for, and when it may come instead', () => {
+    expect(readoutAt(restingMinute)).toEqual({
+      label: 'Світло буде через',
+      count: '3:10',
+      possibly: 'можливо, через 3:40',
+      status: '12:20, світла немає до 15:30',
+      value: '12:20, світла немає до 15:30, можливо, до 16:00',
+    });
+  });
+
+  it('says how long the light is on for', () => {
+    expect(readoutAt(at(16, 20))).toEqual({
+      label: 'Вимкнуть через',
+      count: '1:40',
+      possibly: null,
+      status: '16:20, світло є до 18:00',
+      value: '16:20, світло є до 18:00',
+    });
+  });
+
+  it('says so when the day has no more outages', () => {
+    expect(readoutAt(at(22, 5))).toEqual({
+      label: 'Сьогодні',
+      count: 'більше без відключень',
+      possibly: null,
+      status: '22:05, світло є',
+      value: '22:05, світло є, сьогодні більше без відключень',
+    });
+  });
+});
+
+describe('timeAt', () => {
+  it('goes from 05:00 to 23:00 in steps of five minutes, and no further', () => {
+    expect([-1, 0, 0.5, 1, 2].map((progress) => clock(timeAt(progress)))).toEqual(['05:00', '05:00', '14:00', '23:00', '23:00']);
+    expect(timeAt(0.123) % 5).toBe(0);
+  });
+});
