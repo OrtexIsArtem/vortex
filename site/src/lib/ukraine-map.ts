@@ -142,28 +142,31 @@ export type AlertLevel = 'yellow' | 'red' | 'day' | 'part';
 /** The oblast the page's example lives in: Poltava oblast, outlined as the app outlines the person's own. */
 export const ownOblast = 'UA53';
 
-/** The example's alerts: over an oblast, or over a raion, whose own level counts first. They are those of the app's tests
- * (Packages/Features/AirAlerts/Fixtures/siren-alerts-1.json), with red over Poltava raion, where the page's hromada is,
- * and yellow over more of the oblasts around it. */
+/** The example's alerts: over an oblast, or over a raion, whose own level counts first. They are the moment the page's
+ * first picture and preview image show, from the app's tests (Packages/Features/AirAlerts/Fixtures/siren-alerts-2.json):
+ * red over Poltava raion, where the page's hromada is, and yellow over the rest of its oblast. */
 const alerts: Readonly<Record<string, AlertLevel>> = {
   UA44: 'day', // Luhansk oblast
   UA01: 'day', // Crimea
   UA85: 'day', // Sevastopol
   UA14: 'red', // Donetsk oblast
-  UA63: 'red', // Kharkiv oblast
-  UA23: 'red', // Zaporizhzhia oblast
-  UA1202: 'red', // Dnipropetrovsk oblast, by raion
-  UA1208: 'part',
-  UA1210: 'red',
+  UA6302: 'red', // Kharkiv oblast, by raion
+  UA6304: 'red',
+  UA6306: 'red',
+  UA6310: 'red',
+  UA6312: 'red',
+  UA1208: 'part', // Dnipropetrovsk oblast, by raion
   UA1214: 'red',
   UA5308: 'red', // Poltava raion
   UA53: 'yellow', // the rest of Poltava oblast
-  UA5902: 'yellow', // Sumy oblast
-  UA5904: 'yellow',
-  UA5906: 'yellow',
+  UA5904: 'yellow', // Sumy oblast, by raion
+  UA5908: 'yellow',
   UA5910: 'yellow',
-  UA71: 'yellow', // Cherkasy oblast
-  UA7402: 'yellow', // Chernihiv oblast
+  UA7102: 'yellow', // Cherkasy oblast, by raion
+  UA7104: 'yellow',
+  UA7108: 'yellow',
+  UA7402: 'yellow', // Chernihiv oblast, by raion
+  UA7404: 'yellow',
   UA7406: 'yellow',
   UA7410: 'yellow',
   UA3210: 'yellow', // Kyiv oblast, its north

@@ -52,7 +52,8 @@ const tie = `M${own.x} ${own.y}L${map.width * 0.331} ${map.height * 0.68}`;
     <div class="land__card">
       <span class="land__sign"><Icon name="megaphone" size={17} /></span>
       <p>
-        <b>Полтавська громада</b><br />
+        {/* The hromada by the app's name for it, in two lines, as the app's «Ваш регіон» has it. */}
+        <b>м. Полтава та Полтавська<br />територіальна громада</b><br />
         Повітряна тривога<br />
         <small>Червоний рівень · 47 хв</small>
       </p>
@@ -288,7 +289,11 @@ const tie = `M${own.x} ${own.y}L${map.width * 0.331} ${map.height * 0.68}`;
     .city {
       font-size: 10.5px;
     }
+  }
 
+  /* The hromada's name is long: beside the land, the card keeps clear of the text on its left by being smaller up to
+     here, and below 1150 px it goes under the map. */
+  @media (max-width: 1349px) {
     .land__card {
       gap: 10px;
       padding: 10px 14px 10px 10px;
@@ -306,7 +311,7 @@ const tie = `M${own.x} ${own.y}L${map.width * 0.331} ${map.height * 0.68}`;
     }
   }
 
-  @media (max-width: 899px) {
+  @media (max-width: 1149px) {
     .land__card {
       position: static;
       margin-top: 18px;

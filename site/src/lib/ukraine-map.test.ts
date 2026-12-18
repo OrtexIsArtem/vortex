@@ -105,7 +105,7 @@ describe('the map of Ukraine', () => {
     expect(new Set(map.areas.map((area) => area.level))).toEqual(new Set(['red', 'yellow', 'day', 'part']));
     const wave = (code: string) => map.areas.find((area) => area.code === code)?.wave ?? Number.NaN;
     expect(wave('UA44')).toBeLessThan(wave('UA5308'));
-    expect(wave('UA5308')).toBeLessThan(wave('UA71'));
+    expect(wave('UA5308')).toBeLessThan(wave('UA7102'));
   });
 
   it('is light enough to be a part of the page', () => {
