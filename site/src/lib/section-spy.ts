@@ -10,3 +10,15 @@ export function sectionAt(sections: readonly Extent[], line: number): number {
   const end = sections[current]?.bottom;
   return end !== undefined && end <= line ? -1 : current;
 }
+
+/** The id a link's hash leads to. A link percent-encodes every letter outside ASCII in it, as a German or Japanese
+ * guide's headings have («#die-m%C3%B6glichkeiten…»), so the id is the hash decoded. */
+export function idOf(hash: string): string {
+  const id = hash.replace(/^#/, '');
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    // A «%» that begins no escape: the id is as written.
+    return id;
+  }
+}

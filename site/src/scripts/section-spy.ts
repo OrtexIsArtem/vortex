@@ -1,11 +1,11 @@
 // Marks the link to the section in view in each list of a page's own sections ([data-spy]): a guide's, beside its text, and
 // the menu bar's on a page that puts its sections there. Without scripts nothing is marked.
-import { sectionAt, type Extent } from '../lib/section-spy';
+import { idOf, sectionAt, type Extent } from '../lib/section-spy';
 
 const lists = [...document.querySelectorAll<HTMLElement>('[data-spy]')].map((list) => ({
   current: -1,
   entries: [...list.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].flatMap((link) => {
-    const target = document.getElementById(link.hash.slice(1));
+    const target = document.getElementById(idOf(link.hash));
     return target ? [{ link, target }] : [];
   }),
 }));
