@@ -1,7 +1,8 @@
 // The day Ukraine's page plays (components/ukraine/Light.astro): queue 5.1 in Poltava oblast on 2 December 2026, as
 // Poltavaoblenergo published it, and what the page says at any minute of it. The rules are the app's
 // (Packages/Features/Outages/docs/behavior.md): the yellow, when the power may be off, counts as on, and after an outage
-// it adds the later time the power may come. Pure: the page draws one moment of it, and its script and the tests the rest.
+// it adds the later time the power may come, until that time has come. Pure: the page draws one moment of it, and its
+// script and the tests the rest.
 
 export type SlotState = 'on' | 'off' | 'maybe';
 
@@ -30,6 +31,8 @@ export interface Moment {
   change: number | null;
   /** While the light is off: when it may come instead, the end of the yellow right after the outage. */
   possibly: number | null;
+  /** In that yellow, which counts as on: the same time, when the light may come at the latest, while it is still ahead. */
+  lateStart: number | null;
 }
 
 const isLit = (state: SlotState | undefined) => state !== 'off';
@@ -38,9 +41,10 @@ export function momentAt(slots: readonly SlotState[], minute: number): Moment {
   const slot = Math.min(Math.floor(minute / slotLength), slots.length - 1);
   const state = slots[slot] ?? 'on';
   const isOn = isLit(state);
+  const lateStart = lateStartAt(slots, slot);
   let next = slot + 1;
   while (next < slots.length && isLit(slots[next]) === isOn) next++;
-  if (next === slots.length) return { state, isOn, change: null, possibly: null };
+  if (next === slots.length) return { state, isOn, change: null, possibly: null, lateStart };
   let late = next;
   while (slots[late] === 'maybe') late++;
   return {
@@ -48,7 +52,18 @@ export function momentAt(slots: readonly SlotState[], minute: number): Moment {
     isOn,
     change: next * slotLength,
     possibly: !isOn && late > next && slots[late] === 'on' ? late * slotLength : null,
+    lateStart,
   };
+}
+
+/** The end of the yellow that `slot` is in, when that yellow begins the light's time, right after an outage or at the
+ * day's start, and ends before it: the app's Period.lateStart, which Home's «Зараз» notes as «можливо з 21:30». */
+function lateStartAt(slots: readonly SlotState[], slot: number): number | null {
+  if (slots[slot] !== 'maybe') return null;
+  let [first, end] = [slot, slot + 1];
+  while (slots[first - 1] === 'maybe') first--;
+  while (slots[end] === 'maybe') end++;
+  return (first === 0 || slots[first - 1] === 'off') && slots[end] === 'on' ? end * slotLength : null;
 }
 
 /** The day's outages, from and to in minutes. */
@@ -82,14 +97,17 @@ export interface Readout {
 
 /** What the page says at `minute` of its day, in the app's words. */
 export function readoutAt(minute: number): Readout {
-  const { isOn, change, possibly } = momentAt(day, minute);
+  const { isOn, change, possibly, lateStart } = momentAt(day, minute);
   const now = `${clock(minute)}, ${isOn ? 'світло є' : 'світла немає'}`;
+  // In the yellow right after an outage the light may come only as it ends.
+  const late = lateStart === null ? '' : `, можливо, з ${clock(lateStart)}`;
   if (change === null) {
     // The day ends with the light on.
     const rest = 'більше без відключень';
-    return { label: 'Сьогодні', count: rest, possibly: null, status: now, value: `${now}, сьогодні ${rest}` };
+    const status = `${now}${late}`;
+    return { label: 'Сьогодні', count: rest, possibly: null, status, value: `${status}, сьогодні ${rest}` };
   }
-  const status = `${now} до ${clock(change)}`;
+  const status = `${now} до ${clock(change)}${late}`;
   return {
     label: isOn ? 'Вимкнуть через' : 'Світло буде через',
     count: left(change - minute),

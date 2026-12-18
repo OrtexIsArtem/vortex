@@ -30,7 +30,27 @@ describe('momentAt', () => {
   });
 
   it('counts the yellow as on, and still tells it apart', () => {
-    expect(momentAt(day, at(8, 40))).toEqual({ state: 'maybe', isOn: true, change: at(12), possibly: null });
+    expect(momentAt(day, at(8, 40))).toEqual({ state: 'maybe', isOn: true, change: at(12), possibly: null, lateStart: at(9) });
+  });
+
+  it('in the yellow right after an outage, tells when the light may come at the latest: as the yellow ends', () => {
+    expect(momentAt(day, at(8, 40)).lateStart).toBe(at(9));
+    expect(momentAt(day, at(15, 30)).lateStart).toBe(at(16));
+    expect(momentAt(day, at(21, 25)).lateStart).toBe(at(21, 30));
+    // A yellow of an hour: the same time in both its half-hours.
+    expect(momentAt(slotsOf('X~~..'), at(0, 40)).lateStart).toBe(at(1, 30));
+    expect(momentAt(slotsOf('X~~..'), at(1, 10)).lateStart).toBe(at(1, 30));
+  });
+
+  it('has no such time once the yellow has ended, nor in a yellow that follows no outage', () => {
+    expect(momentAt(day, at(9)).lateStart).toBeNull();
+    expect(momentAt(day, at(12, 20)).lateStart).toBeNull();
+    expect(momentAt(slotsOf('..~..XX'), at(1, 10)).lateStart).toBeNull();
+  });
+
+  it('has none for a yellow alone between two outages, or to the day’s end: the app leaves it out too (Period.lateStart)', () => {
+    expect(momentAt(slotsOf('X~X.'), at(0, 40)).lateStart).toBeNull();
+    expect(momentAt(slotsOf('XX~~'), at(1, 10)).lateStart).toBeNull();
   });
 
   it('adds when the power may come instead, the end of the yellow after an outage', () => {
@@ -67,6 +87,30 @@ describe('readoutAt', () => {
       status: '16:20, світло є до 18:00',
       value: '16:20, світло є до 18:00',
     });
+  });
+
+  it('adds, in the yellow right after an outage, that the light may come only as it ends', () => {
+    expect(readoutAt(at(8, 40))).toEqual({
+      label: 'Вимкнуть через',
+      count: '3:20',
+      possibly: null,
+      status: '08:40, світло є до 12:00, можливо, з 09:00',
+      value: '08:40, світло є до 12:00, можливо, з 09:00',
+    });
+    expect(readoutAt(at(15, 40))).toMatchObject({
+      status: '15:40, світло є до 18:00, можливо, з 16:00',
+      value: '15:40, світло є до 18:00, можливо, з 16:00',
+    });
+    expect(readoutAt(at(21, 10))).toEqual({
+      label: 'Сьогодні',
+      count: 'більше без відключень',
+      possibly: null,
+      status: '21:10, світло є, можливо, з 21:30',
+      value: '21:10, світло є, можливо, з 21:30, сьогодні більше без відключень',
+    });
+    // Once the yellow has ended, the light is simply on.
+    expect(readoutAt(at(9)).status).toBe('09:00, світло є до 12:00');
+    expect(readoutAt(at(21, 30)).status).toBe('21:30, світло є');
   });
 
   it('says so when the day has no more outages', () => {
