@@ -180,18 +180,29 @@ const told = `Графік на день: світла немає ${off.slice(0,
     line-height: 1.5;
   }
 
+  /* One line, or two of about the same length, the dot before the first. */
   .light__readout .light__status {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
     margin-top: 16px;
     font-variant-numeric: tabular-nums;
+    text-wrap: balance;
   }
 
   .light__dot {
+    display: inline-block;
     width: 10px;
     height: 10px;
+    margin-right: 10px;
     border-radius: 50%;
+    vertical-align: 0.06em;
+  }
+
+  /* On a narrow phone the longest status, in the yellow right after an outage, takes two lines: the room for them is
+     always there, so the strip under it never moves while the scroll runs the day. */
+  @media (max-width: 439px) {
+    .light__readout .light__status {
+      min-height: 3.2em;
+      min-height: 2lh;
+    }
   }
 
   [data-state='on'] {

@@ -99,21 +99,22 @@ export interface Readout {
 export function readoutAt(minute: number): Readout {
   const { isOn, change, possibly, lateStart } = momentAt(day, minute);
   const now = `${clock(minute)}, ${isOn ? 'світло є' : 'світла немає'}`;
+  // A time keeps to its word, so a status that takes two lines on a phone breaks between its parts (\u00a0).
   // In the yellow right after an outage the light may come only as it ends.
-  const late = lateStart === null ? '' : `, можливо, з ${clock(lateStart)}`;
+  const late = lateStart === null ? '' : `, можливо, з\u00a0${clock(lateStart)}`;
   if (change === null) {
     // The day ends with the light on.
     const rest = 'більше без відключень';
     const status = `${now}${late}`;
     return { label: 'Сьогодні', count: rest, possibly: null, status, value: `${status}, сьогодні ${rest}` };
   }
-  const status = `${now} до ${clock(change)}${late}`;
+  const status = `${now} до\u00a0${clock(change)}${late}`;
   return {
     label: isOn ? 'Вимкнуть через' : 'Світло буде через',
     count: left(change - minute),
     possibly: possibly === null ? null : `можливо, через ${left(possibly - minute)}`,
     status,
-    value: possibly === null ? status : `${status}, можливо, до ${clock(possibly)}`,
+    value: possibly === null ? status : `${status}, можливо, до\u00a0${clock(possibly)}`,
   };
 }
 
