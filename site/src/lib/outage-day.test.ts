@@ -40,6 +40,8 @@ describe('momentAt', () => {
     // A yellow of an hour: the same time in both its half-hours.
     expect(momentAt(slotsOf('X~~..'), at(0, 40)).lateStart).toBe(at(1, 30));
     expect(momentAt(slotsOf('X~~..'), at(1, 10)).lateStart).toBe(at(1, 30));
+    // A day that begins in the yellow: the light's time starts at midnight, as the app's periods do.
+    expect(momentAt(slotsOf('~~..'), at(0, 40)).lateStart).toBe(at(1));
   });
 
   it('has no such time once the yellow has ended, nor in a yellow that follows no outage', () => {
