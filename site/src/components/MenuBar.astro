@@ -334,6 +334,20 @@ const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: l
     }
   }
 
+  /* A page's own sections and the spiral need 276 px beside ears that are always there: below 1024 px the last would
+     drop out of sight, so they move into the menu sooner. */
+  @media (max-width: 1023px) {
+    .menubar--own .menubar__nav,
+    .menubar--own .menubar__github,
+    .menubar--own .menubar__side--end > :global(.langs) {
+      display: none;
+    }
+
+    .menubar--own .menubar__menu {
+      display: block;
+    }
+  }
+
   @media (max-width: 959px) {
     /* The languages move into the menu, so the notch's ears have room beside it. */
     .menubar__nav,
@@ -372,6 +386,13 @@ const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: l
     /* The open window spans the screen: nothing of the bar peeks out beside it. */
     .menubar.has-window .menubar__side {
       visibility: hidden;
+    }
+  }
+
+  /* Below 360 px a page's own notch and ears reach over the spiral: it gives way, and the footer leads to the landing. */
+  @media (max-width: 359px) {
+    .menubar--own .menubar__brand {
+      display: none;
     }
   }
 </style>
