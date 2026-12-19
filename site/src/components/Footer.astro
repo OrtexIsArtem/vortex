@@ -177,9 +177,11 @@ const t = copy.footer;
     .footer__inner {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
 
-    /* Links a finger can hit, one row of them under another. A guide's is a line of text: as a flex box it would drop the
-       space before its language note. */
+  /* Links a finger can hit, on a phone and on any touch screen, one row of them under another. A guide's is a line of
+     text: as a flex box it would drop the space before its language note. */
+  @media (max-width: 767px), (pointer: coarse) {
     .footer__nav,
     .footer__guides ul {
       row-gap: 0;

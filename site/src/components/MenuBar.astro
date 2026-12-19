@@ -236,6 +236,14 @@ const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: l
       position: absolute;
       inset: -9px 0;
     }
+
+    /* The spiral alone is narrower than a finger too. */
+    .menubar__brand::after {
+      right: auto;
+      left: 50%;
+      width: max(100%, var(--hit));
+      transform: translateX(-50%);
+    }
   }
 
   .menubar__menu {
