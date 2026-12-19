@@ -79,6 +79,10 @@ describe('readoutAt', () => {
     });
   });
 
+  it('writes the minutes left in two digits', () => {
+    expect(readoutAt(at(20, 55)).count).toBe('0:05');
+  });
+
   it('says how long the light is on for', () => {
     expect(readoutAt(at(16, 20))).toEqual({
       label: 'Вимкнуть через',

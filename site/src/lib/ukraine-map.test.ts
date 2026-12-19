@@ -2,9 +2,10 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { drawMap, levelOf, loadTopology, simplify, ukraineMap, type Topology } from './ukraine-map';
 
-/** Every place a path goes through. The map writes each line as a start and its steps, so this walks them. */
-function walk(d: string): [number, number][][] {
-  return [...d.matchAll(/M([^Ml]+)l([^Mz]*)z?/g)].map(([, start = '', steps = '']) => {
+/** Each line a path draws, and whether it closes into a ring. The map writes a line as a start and its steps, so this
+ * walks them. */
+function lines(d: string): { points: [number, number][]; isRing: boolean }[] {
+  return [...d.matchAll(/M([^Ml]+)l([^Mz]*)(z?)/g)].map(([, start = '', steps = '', close]) => {
     const numbers = (text: string) => (text.match(/-?\d+/g) ?? []).map(Number);
     let [x = 0, y = 0] = numbers(start);
     const points: [number, number][] = [[x, y]];
@@ -14,8 +15,30 @@ function walk(d: string): [number, number][][] {
       y += moves[i + 1] ?? 0;
       points.push([x, y]);
     }
-    return points;
+    return { points, isRing: close === 'z' };
   });
+}
+
+/** Every place a path goes through, line by line. */
+const walk = (d: string) => lines(d).map((line) => line.points);
+
+/** A path's steps, each as the two places it joins, in either order, a ring's closing step too: so a border is the same
+ * edges in both its raions, whichever way each walks it. */
+function edgesOf(d: string): string[] {
+  return lines(d).flatMap(({ points, isRing }) =>
+    points.slice(0, isRing ? points.length : -1).flatMap((point, i) => {
+      const [one, other] = [String(point), String(points[(i + 1) % points.length])];
+      if (one === other) return [];
+      return [one < other ? `${one}|${other}` : `${other}|${one}`];
+    }),
+  );
+}
+
+/** How many of `paths` have each edge. */
+function owners(paths: readonly string[]): Map<string, number> {
+  const count = new Map<string, number>();
+  for (const d of paths) for (const edge of new Set(edgesOf(d))) count.set(edge, (count.get(edge) ?? 0) + 1);
+  return count;
 }
 
 describe('simplify', () => {
@@ -106,6 +129,22 @@ describe('the map of Ukraine', () => {
     const wave = (code: string) => map.areas.find((area) => area.code === code)?.wave ?? Number.NaN;
     expect(wave('UA44')).toBeLessThan(wave('UA5308'));
     expect(wave('UA5308')).toBeLessThan(wave('UA7102'));
+  });
+
+  // The raions as drawn, before their alerts gather them into areas, as the page draws them.
+  const drawn = drawMap(loadTopology(), { width: 2400, tolerance: 2 });
+
+  it('has no cracks: an edge of a raion is another raion’s too, but on the country’s border', () => {
+    const count = [...owners(drawn.raions.map((raion) => raion.d)).values()];
+    const [once, twice] = [1, 2].map((n) => count.filter((owned) => owned === n).length);
+    expect(once / (once + twice)).toBeLessThan(0.25);
+  });
+
+  it('outlines Poltava oblast, the page’s, and nothing but its border', () => {
+    const outline = edgesOf(map.own);
+    expect(outline.length).toBeGreaterThan(50);
+    const inside = owners(drawn.raions.filter((raion) => raion.id.startsWith('UA53')).map((raion) => raion.d));
+    expect(outline.filter((edge) => inside.get(edge) !== 1)).toEqual([]);
   });
 
   it('is light enough to be a part of the page', () => {
