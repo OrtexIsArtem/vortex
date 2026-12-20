@@ -90,10 +90,18 @@ const t = copy.footer;
     gap: 28px var(--gutter);
   }
 
+  /* A link as wide as its spiral and line, not its grid column: a click beside them is no click, and the focus ring
+     hugs them. */
   .footer__brand {
     display: flex;
     align-items: center;
+    justify-self: start;
     gap: 12px;
+  }
+
+  /* The spiral keeps its size when the line beside it wraps. */
+  .footer__brand :global(svg) {
+    flex: none;
   }
 
   .footer__tagline {
