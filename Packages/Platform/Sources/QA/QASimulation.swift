@@ -57,6 +57,11 @@
     var ownSleepDisabled = false
     /// How the administrator's prompt is answered: allow, cancel or fail.
     var adminPrompt = "allow"
+    /// The person types: a key was pressed just now, at every read.
+    var typing = false
+    /// Seconds since the person last touched anything; 0 while they are at the Mac.
+    var away: Double = 0
+    var mouseDown = false
 
     struct InternetScript: Codable, Equatable, Sendable {
       /// The start of the URLs it answers; of several that fit, the longest answers.
@@ -133,6 +138,9 @@
       sleepDisabled = value(.sleepDisabled, defaults.sleepDisabled)
       ownSleepDisabled = value(.ownSleepDisabled, defaults.ownSleepDisabled)
       adminPrompt = value(.adminPrompt, defaults.adminPrompt)
+      typing = value(.typing, defaults.typing)
+      away = value(.away, defaults.away)
+      mouseDown = value(.mouseDown, defaults.mouseDown)
     }
 
     /// Sets the values `sim set` names; an unknown key or a bad value is an error and changes nothing.
@@ -142,6 +150,12 @@
         func flag() throws -> Bool {
           guard let flag = Bool(value) else { throw QAError("\(key) takes true or false, not \"\(value)\"") }
           return flag
+        }
+        func seconds() throws -> Double {
+          guard let seconds = Double(value), seconds.isFinite, seconds >= 0 else {
+            throw QAError("\(key) takes seconds, not \"\(value)\"")
+          }
+          return seconds
         }
         func text() -> String? { value.isEmpty ? nil : value }
         switch key {
@@ -165,11 +179,7 @@
         case "chooseApp": copy.chooseApp = text()
         case "recognizedText": copy.recognizedText = value
         case "qrCode": copy.qrCode = value
-        case "readDelay":
-          guard let seconds = Double(value), seconds.isFinite, seconds >= 0 else {
-            throw QAError("readDelay takes seconds, not \"\(value)\"")
-          }
-          copy.readDelay = seconds
+        case "readDelay": copy.readDelay = try seconds()
         case "batteryLevel":
           guard let level = Int(value), (0...100).contains(level) else {
             throw QAError("batteryLevel takes 0 to 100, not \"\(value)\"")
@@ -186,11 +196,15 @@
             throw QAError("adminPrompt takes allow, cancel or fail, not \"\(value)\"")
           }
           copy.adminPrompt = value
+        case "typing": copy.typing = try flag()
+        case "away": copy.away = try seconds()
+        case "mouseDown": copy.mouseDown = try flag()
         default:
           throw QAError(
             "sim set knows keyboardLockRefuses, keyboardLayout, launchAtLogin, frontApp, frontTitle, frontURL, "
               + "chooseFolder, chooseApp, recognizedText, qrCode, readDelay, batteryLevel, onBattery, lidClosed, "
-              + "overheating, sleepRule, sleepDisabled, ownSleepDisabled and adminPrompt, not \(key)"
+              + "overheating, sleepRule, sleepDisabled, ownSleepDisabled, adminPrompt, typing, away and mouseDown, not "
+              + key
           )
         }
       }

@@ -18,6 +18,7 @@
       fileClient = .qa
       frontWindowClient = .qa
       hotkeyClient = .qa
+      inputActivityClient = .qa
       internetClient = .qa
       internetGate = .qa
       keyboardLockClient = .qa
@@ -202,6 +203,18 @@
       client.shortcut = { _ in nil }
       // Nor forgotten: the defaults are shared with every run and the `.check` build.
       client.reset = { hotkey in QALog.record("hotkeys", "reset", ["name": hotkey.name]) }
+      return client
+    }()
+  }
+
+  extension InputActivityClient {
+    /// What the person does comes only from `sim set typing= away= mouseDown=`: at the Mac and typing nothing until it
+    /// says otherwise, so what happens at the real Mac meanwhile changes nothing in a run.
+    static let qa: InputActivityClient = {
+      var client = InputActivityClient()
+      client.sinceLastKey = { simulation.typing ? .zero : .seconds(3600) }
+      client.sinceLastInput = { .seconds(simulation.away) }
+      client.isMouseButtonDown = { simulation.mouseDown }
       return client
     }()
   }
