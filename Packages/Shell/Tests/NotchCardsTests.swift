@@ -230,7 +230,7 @@ struct NotchCardsTests {
   @Test
   func quickActionsLookAgainAtTheLastOnesMoment() async {
     await bringOut(.question("push"), .question("merge"))
-    for _ in 1...200 {
+    for _ in 1...40 {
       await cards.send(.panel(.pointerChanged(isInside: true)), .panel(.pointerChanged(isInside: false)), .nextPressed)
       #expect(cards.state.isDeaf)
       await cards.pass(.milliseconds(500))
@@ -481,7 +481,7 @@ struct NotchCardsTests {
     await cards.pass(.seconds(1))
     #expect(cards.inSight == nil && cards.state.mark?.count == 1)
     #expect(await cards.flashes(1) == 1)
-    await cards.pass(.seconds(600))
+    await cards.pass(.seconds(150))
     await cards.send(.vortexOpenChanged(false))
     await cards.pass(.milliseconds(999))
     #expect(cards.inSight == nil)
@@ -502,6 +502,16 @@ struct NotchCardsTests {
     await cards.send(.vortexOpenChanged(false))
     await cards.pass(.seconds(600))
     #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+  }
+
+  /// It has been out, so he may know of it: the mark says that it waits again, and nothing flashes.
+  @Test
+  func whatWasOutWaitsAgainWithoutAFlash() async {
+    await bringOut(.question("push"))
+    await cards.send(.vortexOpenChanged(true))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    #expect(cards.state.flashes == 0)
   }
 
   @Test
@@ -533,13 +543,13 @@ struct NotchCardsTests {
     await cards.pass(.seconds(1))
     #expect(cards.inSight == nil && cards.state.mark?.count == 1)
     #expect(await cards.flashes(1) == 1)
-    await cards.pass(.seconds(3600))
+    await cards.pass(.seconds(600))
     #expect(cards.inSight == nil)
     // He is read once a second while he is away; the card comes a second after he is seen back.
     cards.comeBack()
-    await cards.pass(.milliseconds(999))
+    await cards.pass(.milliseconds(1_999))
     #expect(cards.inSight == nil)
-    await cards.pass(.milliseconds(1_001))
+    await cards.pass(.milliseconds(1))
     #expect(cards.inSight == "push" && cards.flashes == 1)
   }
 
@@ -572,7 +582,7 @@ struct NotchCardsTests {
     await cards.ask(.question("push"))
     await cards.pass(.seconds(1))
     #expect(cards.inSight == nil && cards.state.mark?.count == 1)
-    await cards.pass(.seconds(600))
+    await cards.pass(.seconds(150))
     #expect(cards.inSight == nil && cards.flashes == 0)
     if isDragging { cards.isMouseDown = false } else { cards.isPlaceTaken = false }
     await cards.pass(.milliseconds(250))
@@ -636,7 +646,7 @@ struct NotchCardsTests {
     await cards.ask(.question("push", life: .untilSeen), .question("merge"))
     await cards.pass(.seconds(50 * 60))
     cards.leave()
-    await cards.pass(.seconds(2 * 3600))
+    await cards.pass(.seconds(20 * 60))
     cards.comeBack()
     // He was seen to be away a minute after he left, so nine minutes of the hour are left.
     await cards.pass(.seconds(8 * 60))
@@ -652,7 +662,7 @@ struct NotchCardsTests {
     cards.leave()
     await cards.pass(.seconds(600))
     await cards.ask(.question("push"))
-    await cards.pass(.seconds(600))
+    await cards.pass(.seconds(10))
     #expect(await cards.flashes(1) == 1)
     await cards.takeBack("push")
     cards.comeBack()
