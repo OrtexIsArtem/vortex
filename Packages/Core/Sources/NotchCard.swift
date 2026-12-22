@@ -43,6 +43,27 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     }
   }
 
+  /// One of several things to choose from, as a chat in a list: full width, 44 pt. A click sends
+  /// `.pressed(card:button:)` with its id, or, with `opens`, brings out another card.
+  public struct Row: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    /// Grey, after the title.
+    public var text: String?
+    /// Grey, at the right, as "waits 3 min".
+    public var note: String?
+    /// The id of another card of this feature: the click brings that one out instead.
+    public var opens: String?
+
+    public init(id: String, title: String, text: String? = nil, note: String? = nil, opens: String? = nil) {
+      self.id = id
+      self.title = title
+      self.text = text
+      self.note = note
+      self.opens = opens
+    }
+  }
+
   /// How long the request waits for the person.
   public enum Life: Equatable, Sendable {
     /// Work stands still until the answer: only its feature takes it back.
@@ -62,6 +83,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   /// The question itself.
   public var title: String
   public var text: String?
+  /// Under the text, above the buttons; six fit.
+  public var rows: [Row]
   public var buttons: [Button]
   public var meters: [Meter]
   /// Said beside the meters, as "as of 14:05".
@@ -73,6 +96,11 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   public var isProblem: Bool
   /// It only lights the mark: nothing comes out by itself.
   public var startsInMark: Bool
+  /// The person asked for this card just now. It comes out at once, alone, whatever holds others back, over the
+  /// onboarding too; Vortex's window closes for it, and what was out folds. New requests wait until it has gone. It
+  /// stays 20 s, stops under the pointer, goes 3 s after it, and never into the mark: time, Hide, Vortex opening or an
+  /// alarm send `.ended`. Taken back by its feature it goes at once, also under the pointer.
+  public var isCalledFor: Bool
 
   public init(
     id: String,
@@ -81,13 +109,15 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     place: String? = nil,
     title: String,
     text: String? = nil,
+    rows: [Row] = [],
     buttons: [Button] = [],
     meters: [Meter] = [],
     metersNote: String? = nil,
     app: String? = nil,
     life: Life = .untilSeen,
     isProblem: Bool = false,
-    startsInMark: Bool = false
+    startsInMark: Bool = false,
+    isCalledFor: Bool = false
   ) {
     self.id = id
     self.sender = sender
@@ -95,6 +125,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     self.place = place
     self.title = title
     self.text = text
+    self.rows = rows
     self.buttons = buttons
     self.meters = meters
     self.metersNote = metersNote
@@ -102,6 +133,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     self.life = life
     self.isProblem = isProblem
     self.startsInMark = startsInMark
+    self.isCalledFor = isCalledFor
   }
 }
 

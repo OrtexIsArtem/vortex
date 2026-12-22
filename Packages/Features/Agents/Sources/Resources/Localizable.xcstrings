@@ -1,0 +1,39 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Agents" : {
+      "comment" : "The feature's name",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Агенти"
+          }
+        }
+      }
+    },
+    "Answer Claude Code right from the notch" : {
+      "comment" : "The feature's one line in the catalog",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відповідайте Claude Code просто з вирізу"
+          }
+        }
+      }
+    },
+    "When Claude stops and waits for you, a card comes out of the notch: one click answers, and the chat goes on. It also says when a long task is done or something went wrong. Works with Claude Code in the Claude app, in a terminal and in VS Code." : {
+      "comment" : "The feature's page in the catalog",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коли Claude зупиняється й чекає на вас, із вирізу виходить картка: один клік — і чат працює далі. Так само видно, коли довге завдання готове або щось пішло не так. Працює з Claude Code у програмі Claude, у терміналі та у VS Code."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

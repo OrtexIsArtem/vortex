@@ -9,6 +9,8 @@ import VortexCore
 public struct AppsClient: Sendable {
   /// Apps running now, with a Dock icon or in the menu bar, sorted by name; Vortex itself is left out.
   public var running: @Sendable () async -> [AppInfo] = { [] }
+  /// Whether the app is on this Mac, running or not.
+  public var isInstalled: @Sendable (_ bundleID: String) async -> Bool = { _ in false }
   /// Asks the user to pick an app in /Applications; nil when they cancel.
   public var choose: @Sendable () async -> AppInfo?
   /// Brings the app to the front, launching it when it is not running; with `url`, has that app open it, as a
@@ -29,6 +31,9 @@ extension AppsClient: DependencyKey {
           }
           .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
       }
+    },
+    isInstalled: { bundleID in
+      await MainActor.run { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil }
     },
     choose: {
       await withCheckedContinuation { continuation in

@@ -32,6 +32,8 @@
     var chooseFolder: String?
     /// The bundle id the app picker returns without showing; nil is Cancel.
     var chooseApp: String?
+    /// The bundle ids of the apps that are on this Mac: `sim set installedApps=<id>,<id>`.
+    var installedApps: [String] = []
     /// What text recognition finds on any image. `live` reads the image itself with Apple Vision, as plain Vortex does.
     var recognizedText = "QA text"
     /// What a QR code on any image holds; empty: no code. `live` looks for one in the image itself with Apple Vision.
@@ -125,6 +127,7 @@
       windowFrames = value(.windowFrames, defaults.windowFrames)
       chooseFolder = value(.chooseFolder, defaults.chooseFolder)
       chooseApp = value(.chooseApp, defaults.chooseApp)
+      installedApps = value(.installedApps, defaults.installedApps)
       recognizedText = value(.recognizedText, defaults.recognizedText)
       qrCode = value(.qrCode, defaults.qrCode)
       readDelay = value(.readDelay, defaults.readDelay)
@@ -177,6 +180,7 @@
         case "frontURL": copy.frontURL = text()
         case "chooseFolder": copy.chooseFolder = text()
         case "chooseApp": copy.chooseApp = text()
+        case "installedApps": copy.installedApps = value.split(separator: ",").map(String.init)
         case "recognizedText": copy.recognizedText = value
         case "qrCode": copy.qrCode = value
         case "readDelay": copy.readDelay = try seconds()
@@ -202,8 +206,9 @@
         default:
           throw QAError(
             "sim set knows keyboardLockRefuses, keyboardLayout, launchAtLogin, frontApp, frontTitle, frontURL, "
-              + "chooseFolder, chooseApp, recognizedText, qrCode, readDelay, batteryLevel, onBattery, lidClosed, "
-              + "overheating, sleepRule, sleepDisabled, ownSleepDisabled, adminPrompt, typing, away and mouseDown, not "
+              + "chooseFolder, chooseApp, installedApps, recognizedText, qrCode, readDelay, batteryLevel, onBattery, "
+              + "lidClosed, overheating, sleepRule, sleepDisabled, ownSleepDisabled, adminPrompt, typing, away and "
+              + "mouseDown, not "
               + key
           )
         }

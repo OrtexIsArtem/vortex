@@ -1,0 +1,153 @@
+import ComposableArchitecture
+import VortexPlatform
+
+// What the feature's two halves say to each other. The bridge (Bridge/) turns Claude Code's messages into events of its
+// chats, and a click back into two numbers; the feature turns events into cards and lines. The bridge knows nothing of
+// cards, the feature nothing of hooks, sockets or commands.
+
+/// One session of Claude Code.
+struct Chat: Equatable, Sendable, Identifiable {
+  enum Home: Equatable, Sendable {
+    case claudeApp
+    /// A terminal or VS Code that runs now; nil: unknown, nothing to bring forward.
+    case app(AppInfo?)
+  }
+
+  /// The session's, a UUID.
+  var id: String
+  /// The project's, its last part.
+  var folder: String
+  /// Nil until Claude Code has one.
+  var name: String?
+  var home: Home
+  /// It says at once when a wait is over, and takes answers; an old terminal doesn't.
+  var hasMod: Bool
+}
+
+/// Something a chat said.
+///
+/// - Any event may be the first of its chat, and may come twice; the second time it changes nothing. Every event carries
+///   the chat as it is now.
+/// - `began` without `wrote` before it: our answer, a timer or a background task. After our own answer `began` may come
+///   before `answer` returns.
+/// - A question is alive until `wrote`, an `ended` that isn't an answer, or an `ended` with another question. `asleep`
+///   leaves it, but it can't be answered any more.
+/// - A wait ends with `goesOn`, `wrote`, `ended`, `failed`, `asleep` or `closed`. Without the mod it may end with nothing
+///   at all.
+struct ChatEvent: Equatable, Sendable {
+  enum Kind: Equatable, Sendable {
+    /// It starts, or is back after it slept.
+    case opened
+    /// Nothing happened but that its name came.
+    case named
+    /// The person wrote in the chat itself.
+    case wrote
+    /// A turn begins, whoever began it: the person, our answer, a timer, a background task.
+    case began
+    case ended(TurnEnd)
+    /// It stands still until the person answers in the chat; again: now more is known.
+    case waits(Prompt)
+    /// That wait is over.
+    case goesOn
+    /// The turn ended with an error.
+    case failed(Failure)
+    /// The Claude app stopped its idle process; the chat is still there.
+    case asleep
+    case closed
+  }
+
+  var chat: Chat
+  var kind: Kind
+}
+
+struct TurnEnd: Equatable, Sendable {
+  /// False: the person stopped it.
+  var isAnswer: Bool
+  /// The next-step box of the Claude app.
+  var question: Question?
+  /// The box's words beside it.
+  var recap: String?
+  /// The answer's last 2,000 characters.
+  var text: String
+  /// They work on in the background and wake the chat.
+  var runningAgents: Int
+}
+
+struct Question: Equatable, Sendable {
+  /// `answer` names it by the number.
+  var number: Int
+  var title: String
+  /// None to two; the app's own actions (commit, merge…) are left out.
+  var answers: [String]
+  /// Work stands still until it is answered.
+  var isBlocking: Bool
+}
+
+/// What a chat that stands still waits for.
+enum Prompt: Equatable, Sendable {
+  case command(String, reason: String?)
+  case file(String)
+  case page(String)
+  case tool(String)
+  case plan(String)
+  case question(String, count: Int)
+  case form(server: String, message: String?, isSignIn: Bool)
+  /// Only that it waits.
+  case other
+}
+
+enum Failure: Equatable, Sendable {
+  case overloaded, signIn, payment, limit, other
+}
+
+/// A chat that is open now.
+struct OpenChat: Equatable, Sendable {
+  enum Status: Equatable, Sendable {
+    case idle, working, waiting
+  }
+
+  var chat: Chat
+  var status: Status
+  var isHeard: Bool
+}
+
+/// Claude Code's chats: what they say, and the answers to their questions.
+@DependencyClient
+struct AgentsBridge: Sendable {
+  /// Listens for as long as the stream is read.
+  var events: @Sendable () -> AsyncStream<ChatEvent> = { .finished }
+  /// True once the chat has taken the answer; false: refused, out of reach, or silent for 2 s.
+  var answer: @Sendable (_ chat: Chat.ID, _ question: Int, _ index: Int) async -> Bool = { _, _, _ in false }
+  /// Asks `claude agents --json`; nil: no answer.
+  var openChats: @Sendable () async -> [OpenChat]? = { nil }
+}
+
+/// Vortex's plugin in Claude Code: with it Claude Code is connected.
+@DependencyClient
+struct ClaudeConnection: Sendable {
+  enum Outcome: Equatable, Sendable {
+    case connected, notInstalled, tooOld, forbidden, failed
+  }
+
+  /// Takes the plugin out of Claude Code by hand, in Terminal.
+  static let removeCommand = "claude plugin marketplace remove vortex-local"
+
+  var connect: @Sendable () async -> Outcome = { .failed }
+  var disconnect: @Sendable () async -> Bool = { false }
+  /// Nil: `claude` didn't answer.
+  var isConnected: @Sendable () async -> Bool? = { nil }
+  /// Writes the plugin's files anew if this Vortex brings others.
+  var refresh: @Sendable () async -> Void
+}
+
+extension DependencyValues {
+  var agentsBridge: AgentsBridge {
+    get { self[AgentsBridge.self] }
+    set { self[AgentsBridge.self] = newValue }
+  }
+
+  var claudeConnection: ClaudeConnection {
+    get { self[ClaudeConnection.self] }
+    set { self[ClaudeConnection.self] = newValue }
+  }
+}
