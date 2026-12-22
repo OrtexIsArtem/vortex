@@ -1,0 +1,209 @@
+import ComposableArchitecture
+import Foundation
+
+/// A question a feature asks the person at the closed notch: a card with buttons that grows out of it. The feature
+/// writes it to its own entry of `@Shared(.notchCards)` and takes it back once no answer is needed. The shell alone
+/// decides when, where and how many show, draws them, and sends back what the person did (`NotchCardClient`).
+///
+/// An id taken back and written again is a new request; a card changed under the same id changes in place.
+public struct NotchCard: Equatable, Sendable, Identifiable {
+  public struct Button: Equatable, Sendable, Identifiable {
+    public enum Kind: String, Equatable, Sendable {
+      /// The white answer, at the right; one at most.
+      case main
+      /// Any other answer, left of the main one.
+      case other
+      /// Goes where the question waits, as "Open chat"; it answers nothing and stands at the left.
+      case open
+    }
+
+    public var id: String
+    public var title: String
+    public var kind: Kind
+
+    public init(id: String, title: String, kind: Kind) {
+      self.id = id
+      self.title = title
+      self.kind = kind
+    }
+  }
+
+  /// How much of something is used, as a limit: a title, a thin bar and a percentage at the card's bottom.
+  public struct Meter: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    /// 0…1; nil while it isn't known: a dash and no bar.
+    public var value: Double?
+
+    public init(id: String, title: String, value: Double? = nil) {
+      self.id = id
+      self.title = title
+      self.value = value
+    }
+  }
+
+  /// How long the request waits for the person.
+  public enum Life: Equatable, Sendable {
+    /// Work stands still until the answer: only its feature takes it back.
+    case untilAnswered
+    /// Ends as `app` comes to the front, or after an hour at the Mac.
+    case untilSeen
+  }
+
+  /// Unique within its feature.
+  public var id: String
+  /// Who asks, as "Claude".
+  public var sender: String
+  /// What it is about, as the chat's name; cut at its end when there is no room.
+  public var topic: String?
+  /// Where it is, as the project's folder; never cut.
+  public var place: String?
+  /// The question itself.
+  public var title: String
+  public var text: String?
+  public var buttons: [Button]
+  public var meters: [Meter]
+  /// Said beside the meters, as "as of 14:05".
+  public var metersNote: String?
+  /// The bundle id of the app that shows this question itself while it is in front.
+  public var app: String?
+  public var life: Life
+  /// Something went wrong: the mark at the notch has "!".
+  public var isProblem: Bool
+  /// It only lights the mark: nothing comes out by itself.
+  public var startsInMark: Bool
+
+  public init(
+    id: String,
+    sender: String,
+    topic: String? = nil,
+    place: String? = nil,
+    title: String,
+    text: String? = nil,
+    buttons: [Button] = [],
+    meters: [Meter] = [],
+    metersNote: String? = nil,
+    app: String? = nil,
+    life: Life = .untilSeen,
+    isProblem: Bool = false,
+    startsInMark: Bool = false
+  ) {
+    self.id = id
+    self.sender = sender
+    self.topic = topic
+    self.place = place
+    self.title = title
+    self.text = text
+    self.buttons = buttons
+    self.meters = meters
+    self.metersNote = metersNote
+    self.app = app
+    self.life = life
+    self.isProblem = isProblem
+    self.startsInMark = startsInMark
+  }
+}
+
+/// News that passes at the closed notch by itself, as "Done in 12 min": one or two rows and no buttons.
+///
+/// Rewritten under the same id it shows the new text; one that already ended comes again only with a changed text.
+public struct NotchLine: Equatable, Sendable, Identifiable {
+  /// Unique within its feature.
+  public var id: String
+  public var title: String
+  public var text: String?
+  public var staysFor: Duration
+  /// The higher shows first.
+  public var priority: Int
+  /// The bundle id of the app that tells this itself: the line doesn't show while it is in front.
+  public var app: String?
+
+  public init(id: String, title: String, text: String? = nil, staysFor: Duration, priority: Int = 0, app: String? = nil) {
+    self.id = id
+    self.title = title
+    self.text = text
+    self.staysFor = staysFor
+    self.priority = priority
+    self.app = app
+  }
+}
+
+/// Everything one feature asks and tells at the closed notch.
+public struct NotchCards: Equatable, Sendable {
+  public var cards: [NotchCard]
+  public var lines: [NotchLine]
+
+  public init(cards: [NotchCard] = [], lines: [NotchLine] = []) {
+    self.cards = cards
+    self.lines = lines
+  }
+}
+
+extension SharedReaderKey where Self == InMemoryKey<[FeatureID: NotchCards]>.Default {
+  /// What features ask and tell at the closed notch, keyed by feature id. A feature writes only its own entry, from its
+  /// reducer: `state.$cards.withLock { $0[Self.id] = … }`; `nil` takes all of it back.
+  public static var notchCards: Self {
+    Self[.inMemory("notchCards"), default: [:]]
+  }
+}
+
+/// What became of a feature's card or line.
+public enum NotchCardAnswer: Equatable, Sendable {
+  case pressed(card: String, button: String)
+  /// The card stopped waiting unanswered: the person hid it a second time, or its life ended.
+  case ended(card: String)
+  /// A click on a line.
+  case lineOpened(String)
+  /// The line went: it was shown, or got too old to show.
+  case lineEnded(String)
+}
+
+/// Brings the person's answers from the shell, which draws the cards, to the feature that asked: feature stores are not
+/// children of the shell's store.
+@DependencyClient
+public struct NotchCardClient: Sendable {
+  /// The answers to the feature's cards and lines from the call on. One sent while nobody listens is lost.
+  public var answers: @Sendable (_ feature: FeatureID) -> AsyncStream<NotchCardAnswer> = { _ in .finished }
+  /// The shell's alone.
+  public var send: @Sendable (_ answer: NotchCardAnswer, _ feature: FeatureID) async -> Void
+}
+
+extension NotchCardClient: DependencyKey {
+  public static let liveValue = NotchCardClient(
+    answers: { feature in NotchCardChannel.shared.answers(for: feature) },
+    send: { answer, feature in NotchCardChannel.shared.send(answer, to: feature) }
+  )
+
+  public static let testValue = NotchCardClient()
+}
+
+extension DependencyValues {
+  public var notchCardClient: NotchCardClient {
+    get { self[NotchCardClient.self] }
+    set { self[NotchCardClient.self] = newValue }
+  }
+}
+
+/// Every listener of a feature gets each of its answers from the moment it listens; nothing waits for a listener that
+/// isn't there.
+final class NotchCardChannel: Sendable {
+  static let shared = NotchCardChannel()
+
+  private let listeners = LockIsolated<[FeatureID: [UUID: AsyncStream<NotchCardAnswer>.Continuation]]>([:])
+
+  func send(_ answer: NotchCardAnswer, to feature: FeatureID) {
+    for listener in listeners.value[feature, default: [:]].values {
+      listener.yield(answer)
+    }
+  }
+
+  func answers(for feature: FeatureID) -> AsyncStream<NotchCardAnswer> {
+    let (stream, continuation) = AsyncStream.makeStream(of: NotchCardAnswer.self)
+    let id = UUID()
+    continuation.onTermination = { [listeners] _ in
+      listeners.withValue { _ = $0[feature]?.removeValue(forKey: id) }
+    }
+    listeners.withValue { $0[feature, default: [:]][id] = continuation }
+    return stream
+  }
+}

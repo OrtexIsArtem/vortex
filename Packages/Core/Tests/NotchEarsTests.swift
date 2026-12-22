@@ -38,6 +38,14 @@ struct NotchEarsTests {
     #expect(ears.menuBarText == "8:42  2")
   }
 
+  /// A word says in the menu bar what an entry's symbols say in the ears, once, before the entry's own texts.
+  @Test
+  func aWordStandsForItsSymbolsInTheMenuBar() {
+    let mark = NotchIndicator(leading: [.symbol("ellipsis.bubble"), .text("2")], trailing: [], priority: 18, word: "Waiting")
+    #expect(NotchEars(indicators: ["claude": mark, "timer": timer]).menuBarText == "Waiting  2  8:42")
+    #expect(NotchEars(indicators: ["claude": mark]).menuBarText == "Waiting  2")
+  }
+
   @Test
   func flashesOnlyWhenTheNumberGrowsInTheColorAskedFor() {
     var seen: [FeatureID: Int] = [:]

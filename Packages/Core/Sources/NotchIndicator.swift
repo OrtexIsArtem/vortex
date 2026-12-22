@@ -27,6 +27,9 @@ public struct NotchIndicator: Equatable, Sendable {
   /// The color of its symbols in the ears, as an alert's level; nil draws them as the text is drawn. The text keeps
   /// the notch's own color.
   public var tint: ColorValue?
+  /// The menu bar's word for an entry whose symbols say nothing there, as "Waiting": on a display without a notch only
+  /// texts show, beside the icon.
+  public var word: String?
 
   /// An indicator with no items shows no ears; it can still flash the notch.
   public init(
@@ -36,7 +39,8 @@ public struct NotchIndicator: Equatable, Sendable {
     flash: Int = 0,
     flashColor: ColorValue = .white,
     alarm: Int? = nil,
-    tint: ColorValue? = nil
+    tint: ColorValue? = nil,
+    word: String? = nil
   ) {
     self.leading = leading
     self.trailing = trailing
@@ -45,6 +49,7 @@ public struct NotchIndicator: Equatable, Sendable {
     self.flashColor = flashColor
     self.alarm = alarm
     self.tint = tint
+    self.word = word
   }
 }
 
@@ -61,6 +66,9 @@ public struct NotchEars: Equatable, Sendable {
   /// The color of each ear's symbols: its indicator's `tint`.
   public var leftTint: ColorValue?
   public var rightTint: ColorValue?
+  /// The word each ear's entry has for the menu bar; an entry that fills both ears says it once, at the left.
+  public var leftWord: String?
+  public var rightWord: String?
 
   public var isEmpty: Bool { left.isEmpty && right.isEmpty }
 
@@ -70,7 +78,9 @@ public struct NotchEars: Equatable, Sendable {
     leftFeature: FeatureID? = nil,
     rightFeature: FeatureID? = nil,
     leftTint: ColorValue? = nil,
-    rightTint: ColorValue? = nil
+    rightTint: ColorValue? = nil,
+    leftWord: String? = nil,
+    rightWord: String? = nil
   ) {
     self.left = left
     self.right = right
@@ -78,6 +88,8 @@ public struct NotchEars: Equatable, Sendable {
     self.rightFeature = rightFeature
     self.leftTint = leftTint
     self.rightTint = rightTint
+    self.leftWord = leftWord
+    self.rightWord = rightWord
   }
 
   public init(indicators: [FeatureID: NotchIndicator]) {
@@ -95,7 +107,8 @@ public struct NotchEars: Equatable, Sendable {
         leftFeature: id,
         rightFeature: id,
         leftTint: indicator.tint,
-        rightTint: indicator.tint
+        rightTint: indicator.tint,
+        leftWord: indicator.word
       )
     default:
       let (first, second) = (ranked[0], ranked[1])
@@ -105,7 +118,9 @@ public struct NotchEars: Equatable, Sendable {
         leftFeature: first.key,
         rightFeature: second.key,
         leftTint: first.value.tint,
-        rightTint: second.value.tint
+        rightTint: second.value.tint,
+        leftWord: first.value.word,
+        rightWord: second.value.word
       )
     }
   }
@@ -148,10 +163,10 @@ public struct NotchEars: Equatable, Sendable {
     }
   }
 
-  /// Text for the menu bar icon on displays without a notch, e.g. "8:42  2".
+  /// Text for the menu bar icon on displays without a notch, e.g. "8:42  2": each entry's word, then its texts.
   public var menuBarText: String {
-    (left + right).compactMap { item in
-      if case let .text(text) = item { text } else { nil }
+    [(leftWord, left), (rightWord, right)].flatMap { word, items in
+      [word].compactMap { $0 } + items.compactMap { if case let .text(text) = $0 { text } else { nil } }
     }
     .joined(separator: "  ")
   }
