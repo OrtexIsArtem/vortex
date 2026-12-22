@@ -245,7 +245,7 @@ struct CardButtons {
   var fromTheMain: [NotchCard.Button] { [main].compactMap { $0 } + others + [open].compactMap { $0 } }
 }
 
-/// A capsule of the design system, or a bare word, in a target 44 pt high.
+/// A capsule of the design system, or a bare word, in a target of at least 44 by 44 pt.
 private struct CardButtonStyle: ButtonStyle {
   enum Look {
     case white, quiet, text
@@ -265,7 +265,11 @@ private struct CardButtonStyle: ButtonStyle {
           .opacity(configuration.isPressed ? 0.7 : 1)
       }
     }
-    .frame(minHeight: VortexMetrics.hitTarget)
+    .frame(
+      minWidth: VortexMetrics.hitTarget, minHeight: VortexMetrics.hitTarget,
+      // A bare word, however short, begins where the texts above it do.
+      alignment: look == .text ? .leading : .center
+    )
     .contentShape(Rectangle())
   }
 }

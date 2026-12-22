@@ -328,9 +328,12 @@ extension NotchCardsFeature.State {
     }
   }
 
+  /// Not while the last one still slides in: the second click of two quick ones would miss the arrow, or hit the other.
   private mutating func turn(by step: Int, at time: Duration) {
     let ids = onCard.map(\.id)
-    guard let open, let index = ids.firstIndex(of: open.inSight), ids.indices.contains(index + step) else { return }
+    guard let open, time - open.inSightSince >= .milliseconds(250), let index = ids.firstIndex(of: open.inSight),
+      ids.indices.contains(index + step)
+    else { return }
     self.open?.turn(to: ids[index + step], at: time)
     if open.isOver { requests.remove(id: open.inSight) }
   }

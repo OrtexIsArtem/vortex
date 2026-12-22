@@ -309,6 +309,7 @@ struct NotchCardsShellTests {
     ask(.question("stop"), from: "timer")
     ask(.question("push"), lines: [.news("done")])
     look(after: .seconds(1))
+    look(after: .milliseconds(250))
     store.send(.cards(.nextPressed))
     #expect(inSight == "push")
     store.send(.cards(.panel(.pointerChanged(isInside: true))))

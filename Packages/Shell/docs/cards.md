@@ -22,7 +22,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - It hangs from the notch of the display with the pointer, or drops under the menu bar icon on a display without one; 440 pt wide, more on a wide notch or beside wide ears, and at most 380 high. New displays place it anew. It never takes the keyboard.
 - The folded requests come out with a new one, beside it in the order they came; the hidden stay in the mark. A request that comes while a card is out joins its end, and only the count changes.
 - After 20 s all of it folds. The pointer on it stops the time; once it has left, the rest goes on, at least 3 s, or exactly 3 s on a card called back. The 20 s start over as a request joins or another comes into sight.
-- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title or other buttons, and for 0.3 s after the pointer comes in; the arrows always work. For its first 0.5 s what came by itself lets clicks through to what is under it.
+- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title or other buttons, and for 0.3 s after the pointer comes in. A turn does nothing for the first 0.25 s of the 0.5, while the last one still slides. For its first 0.5 s what came by itself lets clicks through to what is under it.
 - An answer ends the request. `open` puts the whole card away: a request that waits `untilAnswered` is hidden, one `untilSeen` is over, the others fold.
 - Hide puts the request in sight into the mark; one called back from there ends. A request that joins a card called back wasn't called back itself. After an answer or Hide the oldest one left comes into sight.
 - The arrows and two fingers sideways turn the card, one request at a time, and stop at the ends.
@@ -43,6 +43,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - A line waits while Vortex is open, an alarm is unseen, nobody is at the Mac or the pointer is in its place, but only for 2 min at the Mac; while its `app` is in front it ends unseen.
 - It stays for `staysFor`; the pointer on it stops the time and leaves at least 1 s. A click opens it. Vortex opening or an alarm ends it.
 - Rewritten under its id it shows the new text and its time starts over; one that has ended comes again only with another text.
+- Every line at a place is as wide as the others, so one rewritten while it is out keeps its outline: 400 pt, more on a wide notch or beside wide ears. Longer words end in "…".
 
 ## For all of them
 - The feature hears every end but the ones it made itself (`NotchCardAnswer`). One that stops loses its cards and lines without a word.

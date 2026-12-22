@@ -47,6 +47,7 @@ struct NotchCardsTests {
   func anAnswerGoesToItsFeatureAndTheOldestLeftSlidesIn() async {
     await bringOut(.question("push"), .question("merge"), .question("tests"))
     await cards.send(.nextPressed)
+    await cards.pass(.seconds(1))
     await cards.send(.nextPressed)
     await cards.pass(.seconds(1))
     #expect(cards.inSight == "tests" && cards.position == "3 of 3")
@@ -86,9 +87,9 @@ struct NotchCardsTests {
   @Test
   func buttonsAreDeafAsTheCardComesAndAsThePointerComesIn() async {
     await cards.ask(.question("push"), .question("merge"))
-    await cards.pass(.seconds(1))
+    await cards.pass(.seconds(1.25))
     #expect(cards.state.isDeaf)
-    // The arrows never are.
+    // The arrows hear sooner.
     await cards.send(.nextPressed)
     #expect(cards.inSight == "merge")
     await cards.pass(.milliseconds(490))
@@ -153,10 +154,26 @@ struct NotchCardsTests {
     #expect(cards.position == "1 of 2")
     await cards.send(.nextPressed)
     #expect(cards.inSight == "merge" && cards.position == "2 of 2")
+    await cards.pass(.seconds(1))
     await cards.send(.nextPressed)
     #expect(cards.position == "2 of 2")
     await cards.send(.previousPressed)
     #expect(cards.inSight == "push" && cards.position == "1 of 2")
+  }
+
+  /// A double click on an arrow: at the second one the card still slides, and either arrow may be under the pointer.
+  @Test
+  func aDoubleClickOnAnArrowTurnsTheCardOnce() async {
+    await bringOut(.question("push"), .question("merge"), .question("tests"))
+    await cards.send(.nextPressed)
+    await cards.pass(.milliseconds(249))
+    await cards.send(.nextPressed)
+    #expect(cards.inSight == "merge")
+    await cards.send(.previousPressed)
+    #expect(cards.inSight == "merge")
+    await cards.pass(.milliseconds(1))
+    await cards.send(.nextPressed)
+    #expect(cards.inSight == "tests")
   }
 
   // MARK: Time

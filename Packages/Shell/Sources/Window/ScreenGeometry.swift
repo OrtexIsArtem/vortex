@@ -88,18 +88,15 @@ enum CardPlace: Equatable {
 
   var notchHeight: CGFloat { notch?.height ?? 0 }
 
-  /// A card has room at both sides of a wide notch, and wide ears lie on its straight top edge.
-  var cardWidth: CGFloat {
-    max(width(atLeast: CardMetrics.width), (notch?.width ?? 0) + CardMetrics.besideNotch)
-  }
+  var cardWidth: CGFloat { width(CardMetrics.width) }
+  /// The same whatever a line says: rewritten while it is out, it changes only its words.
+  var lineWidth: CGFloat { width(CardMetrics.lineWidth) }
 
-  /// A line takes what its words need of this.
-  var lineWidths: ClosedRange<CGFloat> { width(atLeast: CardMetrics.lineWidth)...cardWidth }
-
-  private func width(atLeast width: CGFloat) -> CGFloat {
+  /// There is room at both sides of a wide notch, and wide ears lie on the straight top edge.
+  private func width(_ width: CGFloat) -> CGFloat {
     guard case let .notch(notch, earWidth) = self else { return width }
     let ears = ScreenGeometry.earsFrame(notch: notch, earWidth: earWidth, shoulder: VortexMetrics.shoulder)
-    return max(width, ears.width + 2 * VortexMetrics.windowCornerRadius)
+    return max(width + max(0, notch.width - CardMetrics.notchWidth), ears.width + 2 * VortexMetrics.windowCornerRadius)
   }
 
   /// The panel's frame on the screen for content of this size: centered on the notch, its top edge at the top of the

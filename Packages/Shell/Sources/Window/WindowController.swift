@@ -802,10 +802,7 @@ final class WindowController: NSObject {
     indicatorsChanged()
     let pointer = NSEvent.mouseLocation
     for entry in ears.values {
-      if NSMouseInRect(pointer, entry.panel.frame, false) {
-        entry.hit.suppressHoverUntilPointerLeaves()
-      }
-      entry.hit.updateTrackingAreas()
+      entry.hit.resetHover(isPointerInside: NSMouseInRect(pointer, entry.panel.frame, false))
     }
   }
 

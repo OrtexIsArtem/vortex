@@ -138,30 +138,21 @@ private struct Slide: Transition {
 
 enum CardMetrics {
   static let width: CGFloat = 440
-  /// How much wider than the notch a card is at least.
-  static let besideNotch: CGFloat = 240
+  static let lineWidth: CGFloat = 400
+  /// What the notch has over this, a card and a line have more.
+  static let notchWidth: CGFloat = 200
   static let maxHeight: CGFloat = 380
-  static let lineWidth: CGFloat = 360
   static let padding: CGFloat = 16
 }
 
 extension CardContent {
-  /// Its size at `place`, the notch's height included: a card is as wide as the place says, a line as its words need
-  /// within what the place allows; both are as high as their text, a card up to its limit.
+  /// Its size at `place`, the notch's height included: as wide as the place says, and as high as its text up to a limit.
   @MainActor
   func size(at place: CardPlace) -> CGSize {
-    let view = CardContentView(content: self) { _ in }.padding(.top, place.notchHeight)
-    switch self {
-    case .card:
-      let limit = CGSize(width: place.cardWidth, height: CardMetrics.maxHeight)
-      let height = NSHostingController(rootView: view.frame(width: limit.width)).sizeThatFits(in: limit).height
-      return CGSize(width: limit.width, height: min(height.rounded(.up), limit.height))
-    case .line:
-      let ideal = NSHostingView(rootView: view.fixedSize()).fittingSize
-      let widths = place.lineWidths
-      return CGSize(
-        width: min(max(ideal.width.rounded(.up), widths.lowerBound), widths.upperBound), height: ideal.height.rounded(.up)
-      )
-    }
+    let width = if case .card = self { place.cardWidth } else { place.lineWidth }
+    let view = CardContentView(content: self) { _ in }.padding(.top, place.notchHeight).frame(width: width)
+    let limit = CGSize(width: width, height: CardMetrics.maxHeight)
+    let height = NSHostingController(rootView: view).sizeThatFits(in: limit).height
+    return CGSize(width: width, height: min(height.rounded(.up), limit.height))
   }
 }

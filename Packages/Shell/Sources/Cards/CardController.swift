@@ -31,8 +31,17 @@ final class CardController {
   #endif
   private var emit: (CardPanelEvent) -> Void = { _ in }
   private var finishEvents: () -> Void = {}
+  private let findPlace: @MainActor () -> (place: CardPlace, ears: NSWindow?)?
+  private let pointer: @MainActor () -> CGPoint
 
-  private init() {}
+  /// Where a card stands and where the pointer is; a test has its own.
+  init(
+    place: @escaping @MainActor () -> (place: CardPlace, ears: NSWindow?)? = { WindowController.shared.cardPlace() },
+    pointer: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation }
+  ) {
+    findPlace = place
+    self.pointer = pointer
+  }
 
   /// Call once at launch.
   func install(store: StoreOf<NotchCardsFeature>) {
@@ -54,7 +63,7 @@ final class CardController {
   /// Brings out what the state shows now, whenever it was asked to: a newer change may have been heard before.
   func present(isCalled: Bool) {
     guard let store, let shown = store.shown, let content = CardContent(store.state),
-      let (place, ears) = WindowController.shared.cardPlace()
+      let (place, ears) = findPlace()
     else { return }
     let last = out
     let size = content.size(at: place)
@@ -70,7 +79,8 @@ final class CardController {
       panel.orderFrontRegardless()
     }
     last.map(close)
-    takeClicks(after: isCalled ? .zero : .milliseconds(500))
+    // Once a panel has let clicks through, macOS gives it also those beside its outline: one that was called never does.
+    if !isCalled || WindowController.shared.isQAVisible { takeClicks(after: .milliseconds(500)) }
     pointerMoved()
     if content.id != last?.model.content.id { announce(content) }
 
@@ -128,6 +138,8 @@ final class CardController {
       guard model.size == size else { return }
       panel.setFrame(frame, display: true)
       panel.invalidateShadow()
+      // AppKit doesn't say so when a panel goes from under a still pointer.
+      self.pointerMoved()
     }
   }
 
@@ -183,7 +195,7 @@ final class CardController {
   /// Whether the pointer is where the next card or line would stand. Asked four times a second while one waits, so it is
   /// laid out only with the pointer near.
   func isPlaceTaken() -> Bool {
-    guard let store, let next = CardContent(nextIn: store.state), let (place, _) = WindowController.shared.cardPlace(),
+    guard let store, let next = CardContent(nextIn: store.state), let (place, _) = findPlace(),
       isPointer(in: place.frame(for: CGSize(width: place.cardWidth, height: CardMetrics.maxHeight)))
     else { return false }
     return isPointer(in: place.frame(for: next.size(at: place)))
@@ -194,7 +206,7 @@ final class CardController {
       if QA.isActive { return qaIsPointerInPlace }
     #endif
     // Unlike CGRect, this counts the top edge in, where a pointer pushed against the notch sits.
-    return NSMouseInRect(NSEvent.mouseLocation, frame, false)
+    return NSMouseInRect(pointer(), frame, false)
   }
 
   // MARK: - Panels

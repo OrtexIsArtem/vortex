@@ -190,11 +190,13 @@ final class NotchHitView: HoverTrackingView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-  /// After the window closes under the pointer, hovering counts again only once the pointer has left the notch. It counts
-  /// as gone at once, so a hover that has begun opens nothing.
-  func suppressHoverUntilPointerLeaves() {
-    isHoverSuppressed = true
-    onHoverChanged?(false)
+  /// The window or a card has gone. Where the pointer rests on the notch, it counts as gone at once, so a hover that has
+  /// begun opens nothing, and it counts again only once it has left. Elsewhere it counts from now on: nobody may have
+  /// said that it left while the window lay over the notch.
+  func resetHover(isPointerInside: Bool) {
+    isHoverSuppressed = isPointerInside
+    if isPointerInside { onHoverChanged?(false) }
+    updateTrackingAreas()
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? {

@@ -1271,7 +1271,7 @@ struct ShellFeatureTests {
     hit.mouseEntered(with: try pointerEvent(.mouseEntered, x: 20))
     // The window or a card went from under the pointer: a hover that has begun is over, and whatever the pointer does on
     // the notch must not open the window.
-    hit.suppressHoverUntilPointerLeaves()
+    hit.resetHover(isPointerInside: true)
     hit.mouseEntered(with: try pointerEvent(.mouseEntered, x: 30))
     hit.mouseMoved(with: try pointerEvent(.mouseMoved, x: 150))
     #expect(log == ["at 20", "in", "out"])
@@ -1280,6 +1280,18 @@ struct ShellFeatureTests {
     hit.mouseEntered(with: try pointerEvent(.mouseEntered, x: 270))
     hit.mouseMoved(with: try pointerEvent(.mouseMoved, x: 280))
     #expect(log == ["out", "at 270", "in", "at 280"])
+  }
+
+  /// A click on the notch closes a card and opens Vortex over the notch, so nobody says there that the pointer left.
+  @Test
+  func theNotchHearsTheFirstHoverAfterVortexClosedWithThePointerElsewhere() throws {
+    let hit = NotchHitView(frame: NSRect(x: 0, y: 0, width: 300, height: 32))
+    hit.resetHover(isPointerInside: true)
+    hit.resetHover(isPointerInside: false)
+    var isHovered = false
+    hit.onHoverChanged = { isHovered = $0 }
+    hit.mouseEntered(with: try pointerEvent(.mouseEntered, x: 30))
+    #expect(isHovered)
   }
 
   @Test

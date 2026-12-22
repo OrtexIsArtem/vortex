@@ -124,14 +124,13 @@ struct NotchCardLayoutTests {
     #expect(shown.clicks(down: 420).map(\.action).prefix(2) == [.hidePressed(Self.id), .nextPressed])
   }
 
+  /// Rewritten while it is out, as "Done" is into "Done: 3 chats", a line keeps its outline. One row or two, it is 44 pt
+  /// to click below the notch.
   @Test
-  func aLineIsAsWideAsItsWordsWithinItsLimits() {
-    func size(_ title: String, text: String? = nil) -> CGSize { line(title, text: text).size(at: place) }
-    #expect(size("Done").width == 360 && size(Self.huge, text: Self.huge).width == 440)
-    let title = "Done in 12 min · Fix the login tests and what they use"
-    #expect(size(title).width > 360 && size(title).width < 440)
-    // One row or two, it is 44 pt to click below the notch.
-    #expect(size("Done").height == 76 && size("Done", text: "All tests pass").height >= 76)
+  func everyLineHasTheSameSize() {
+    for line in [line("Done"), line("Done", text: "All tests pass"), line(Self.huge, text: Self.huge)] {
+      #expect(line.size(at: place) == CGSize(width: 400, height: 76))
+    }
   }
 
   /// As a second request joins, only its number shows: the text under the person's eyes stays where it is.
@@ -153,6 +152,17 @@ struct NotchCardLayoutTests {
     #expect(column.last?.points == 44)
     let y = shown.size.height - 65
     #expect(shown.clicks(across: y).map(\.action) == ["open", "no", "yes"].map(press))
+  }
+
+  /// However short its word, a button is 44 pt wide to click.
+  @Test
+  func shortAnswersAreWideEnoughToClick() {
+    let short = [("yes", NotchCard.Button.Kind.main), ("no", .other), ("open", .open)]
+      .map { NotchCard.Button(id: $0.0, title: "I", kind: $0.1) }
+    let shown = Shown(content(card(short)), at: place)
+    let row = shown.clicks(across: shown.size.height - 65)
+    #expect(row.map(\.action) == ["open", "no", "yes"].map(press))
+    #expect(row.map(\.points) == [44, 44, 44])
   }
 
   /// Too long for one row, each has a row of its own, the main one first.
