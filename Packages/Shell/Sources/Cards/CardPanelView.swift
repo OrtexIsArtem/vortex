@@ -75,6 +75,8 @@ struct CardContentView: View {
 final class CardPanelModel {
   private(set) var content: CardContent
   private(set) var stage: CardStage
+  /// Grows as two fingers turn the card: the trackpad ticks.
+  var ticks = 0
   private(set) var place: CardPlace
 
   init(content: CardContent, place: CardPlace, isOut: Bool = false) {
@@ -148,6 +150,7 @@ struct CardPanelView: View {
         .transition(CardExchange())
     }
     .environment(\.cardStage, stage)
+    .sensoryFeedback(.alignment, trigger: model.ticks)
     .animation(CardMotion.fade(isOut: stage.isOut, isAnswered: model.isAnswered)) {
       $0.opacity(stage.isOut || model.place.notch != nil && !reduceMotion ? 1 : 0)
     }

@@ -67,7 +67,8 @@ final class CardController {
     let last = out
     let model = CardPanelModel(content: content, place: place)
     let panel = Self.makePanel(
-      model: model, send: { [weak self] in self?.send($0) }, onPointer: { [weak self] in self?.pointerMoved() }
+      model: model, send: { [weak self] in self?.send($0) }, onSwipe: { [weak self] in self?.send($0, isSwipe: true) },
+      onPointer: { [weak self] in self?.pointerMoved() }
     )
     let out = Out(shown: shown, panel: panel, model: model)
     self.out = out
@@ -145,12 +146,15 @@ final class CardController {
     }
   }
 
-  /// What the person presses. The card shows an answer as taken before it goes on: the rules have had it by then, the
-  /// panel hears of it later.
-  private func send(_ action: NotchCardsFeature.Action) {
+  /// What the person presses, or asks for with two fingers. The card shows an answer as taken before it goes on: the rules
+  /// have had it by then, the panel hears of it later.
+  private func send(_ action: NotchCardsFeature.Action, isSwipe: Bool = false) {
     guard let store else { return }
+    let last = store.open?.inSight
     store.send(action)
-    if case let .buttonPressed(id, button) = action, store.open?.inSight != id { out?.model.take(button, of: id) }
+    guard store.open?.inSight != last, let model = out?.model else { return }
+    if case let .buttonPressed(id, button) = action { model.take(button, of: id) }
+    if isSwipe { model.ticks += 1 }
   }
 
   /// The panel's frame: the card's own, or with room for the edge on its way.
@@ -224,11 +228,12 @@ final class CardController {
 
   /// It never takes the keyboard, and takes the first click wherever it lands.
   static func makePanel(
-    model: CardPanelModel, send: @escaping (NotchCardsFeature.Action) -> Void, onPointer: @escaping () -> Void
+    model: CardPanelModel, send: @escaping (NotchCardsFeature.Action) -> Void,
+    onSwipe: ((NotchCardsFeature.Action) -> Void)? = nil, onPointer: @escaping () -> Void
   ) -> VortexPanel {
     let root = CardRootView()
     root.onHoverChanged = { _ in onPointer() }
-    root.onSwipe = { step in send(step < 0 ? .previousPressed : .nextPressed) }
+    root.onSwipe = { step in (onSwipe ?? send)(step < 0 ? .previousPressed : .nextPressed) }
     return VortexPanel(
       acceptsKey: false, takesFirstClick: true, root: root, content: CardPanelView(model: model, send: send)
     )
