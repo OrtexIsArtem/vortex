@@ -14,7 +14,8 @@ struct OnboardingProgress: Codable, Equatable, Sendable {
   var pendingChecks: Set<Permission> = []
   /// A single page to show once after the relaunch it started.
   var pendingSingle: Permission?
-  /// The onboarding is over: "Start using Vortex" was pressed, or a launch found nothing left to do on Done.
+  /// The onboarding is over: "Start using Vortex" or a last step's Skip was pressed, or a launch found nothing left to
+  /// do on Done.
   var completed = false
   /// Vortex relaunched during the onboarding; it never offers a second restart.
   var restarted = false

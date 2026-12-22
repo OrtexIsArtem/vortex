@@ -577,21 +577,23 @@ final class WindowController: NSObject {
 
   // MARK: - Outside clicks
 
-  /// Whether a click in another app at `time` counts as one outside a window opened at `openedAt`, both in the system's
-  /// uptime. Within a double click's time it doesn't: it may be the second click on what opened the window, as the
-  /// onboarding's last button, whose own window is gone by then.
-  nonisolated static func isOutsideClick(at time: TimeInterval, openedAt: TimeInterval) -> Bool {
-    time - openedAt > NSEvent.doubleClickInterval
+  /// Whether a click in another app at `time` counts as one outside the window. Within a double click's time of the
+  /// onboarding's window going it doesn't: it may be the second click on the button that put that window away and
+  /// opened this one. Both times are the system's uptime.
+  nonisolated static func isOutsideClick(at time: TimeInterval, onboardingHiddenAt: TimeInterval) -> Bool {
+    time - onboardingHiddenAt > NSEvent.doubleClickInterval
   }
 
   private func installOutsideClickMonitor() {
     // QA watches no clicks: `entry kind=outside` stands for one.
     guard !isQA, outsideClickMonitor == nil else { return }
     // Global monitors only see clicks in other apps; clicks in our own panels never arrive here.
-    let openedAt = ProcessInfo.processInfo.systemUptime
     outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
-      guard Self.isOutsideClick(at: event.timestamp, openedAt: openedAt) else { return }
-      MainActor.assumeIsolated { self?.emit(.clickedOutside) }
+      let time = event.timestamp
+      MainActor.assumeIsolated {
+        guard Self.isOutsideClick(at: time, onboardingHiddenAt: OnboardingWindowController.shared.hiddenAt) else { return }
+        self?.emit(.clickedOutside)
+      }
     }
   }
 

@@ -74,7 +74,8 @@
       #expect(await windowCalls.next() == "hide")
     }
 
-    /// On the last page the button reads "Start using Vortex": `start` presses it, and neither Next nor Skip shows.
+    /// On a last page with its permission on, the button reads "Start using Vortex": `start` presses it, and neither
+    /// Next nor Skip shows.
     @Test
     func startPressesTheLastPagesButton() throws {
       let last = makeStore(

@@ -26,6 +26,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
   /// Where the window was before it turned into the panel.
   private var lastFrame: CGRect?
   private var placementTask: Task<Void, Never>?
+  /// When the onboarding's window last went, in the system's uptime: see `WindowController.isOutsideClick`.
+  private(set) var hiddenAt = -TimeInterval.infinity
   private let isQA: Bool
 
   override private init() {
@@ -76,6 +78,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     placementTask?.cancel()
     window?.orderOut(nil)
     panel?.orderOut(nil)
+    hiddenAt = ProcessInfo.processInfo.systemUptime
     lastFrame = nil
     defer { appBefore = nil }
     guard restoreFront, !isQA, NSApp.isActive, let app = appBefore, !app.isTerminated else { return }

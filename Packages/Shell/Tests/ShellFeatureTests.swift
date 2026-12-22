@@ -1210,13 +1210,17 @@ struct ShellFeatureTests {
   }
 
   /// The onboarding's last button opens the window and takes its own away, so a double click on it lands its second
-  /// click in the app behind: within a double click's time of the opening, a click puts nothing away.
+  /// click in the app behind: within a double click's time of the onboarding going, a click puts nothing away.
   @Test
-  func theSecondClickOnWhatOpenedTheWindowPutsNothingAway() {
+  func theSecondClickOnTheOnboardingsLastButtonPutsNothingAway() {
     let interval = NSEvent.doubleClickInterval
-    #expect(!WindowController.isOutsideClick(at: 100, openedAt: 100))
-    #expect(!WindowController.isOutsideClick(at: 100 + interval - 0.01, openedAt: 100))
-    #expect(WindowController.isOutsideClick(at: 100 + interval + 0.01, openedAt: 100))
+    #expect(!WindowController.isOutsideClick(at: 100, onboardingHiddenAt: 100))
+    #expect(!WindowController.isOutsideClick(at: 100 + interval - 0.01, onboardingHiddenAt: 100))
+    #expect(WindowController.isOutsideClick(at: 100 + interval + 0.01, onboardingHiddenAt: 100))
+    // The onboarding's window says when it went.
+    let before = ProcessInfo.processInfo.systemUptime
+    OnboardingWindowController.shared.hide(restoreFront: false)
+    #expect(OnboardingWindowController.shared.hiddenAt >= before)
   }
 
   // MARK: - The notch's hit view
