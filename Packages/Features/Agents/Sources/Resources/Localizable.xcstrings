@@ -23,6 +23,39 @@
         }
       }
     },
+    "Couldn't send the answer" : {
+      "comment" : "A card's title: the click's answer didn't reach the chat",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося надіслати відповідь"
+          }
+        }
+      }
+    },
+    "Open %@" : {
+      "comment" : "A card's button: brings the chat's app forward, as Open iTerm2",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрити %@"
+          }
+        }
+      }
+    },
+    "Open chat" : {
+      "comment" : "A card's button: opens the chat in the Claude app",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрити чат"
+          }
+        }
+      }
+    },
     "When Claude stops and waits for you, a card comes out of the notch: one click answers, and the chat goes on. It also says when a long task is done or something went wrong. Works with Claude Code in the Claude app, in a terminal and in VS Code." : {
       "comment" : "The feature's page in the catalog",
       "localizations" : {

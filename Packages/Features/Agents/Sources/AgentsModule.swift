@@ -6,7 +6,7 @@ import VortexCore
 /// its settings page is where Claude Code is connected.
 @MainActor
 public enum AgentsModule: TablessModule {
-  public static let id: FeatureID = "agents"
+  public static let id: FeatureID = AgentsFeature.id
   public static let title = LocalizedStringResource("Agents", bundle: .atURL(Bundle.module.bundleURL))
   public static let symbol = "ellipsis.bubble"
   public static let summary = LocalizedStringResource("Answer Claude Code right from the notch", bundle: .atURL(Bundle.module.bundleURL))
@@ -22,6 +22,15 @@ public enum AgentsModule: TablessModule {
     video: Bundle.module.url(forResource: "preview", withExtension: "mov"),
     still: Bundle.module.url(forResource: "still", withExtension: "jpg")
   )
+
+  /// One store for the life of the app: the chats talk to it, not to a view.
+  static let store = Store(initialState: AgentsFeature.State()) {
+    AgentsFeature()
+  }
+
+  public static func setEnabled(_ isEnabled: Bool) {
+    store.send(isEnabled ? .started : .stopped)
+  }
 
   /// Erase Data: the plugin leaves Claude Code, if it is still there. The shell erases the settings file and the folder
   /// with the plugin's files itself.
