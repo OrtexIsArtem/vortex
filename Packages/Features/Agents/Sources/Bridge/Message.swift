@@ -1,0 +1,199 @@
+import Foundation
+import VortexPlatform
+
+/// Who speaks: what each request says of its process in the headers, in the words of Claude Code's own environment.
+struct Speaker: Equatable, Sendable {
+  /// 0 where Claude Code doesn't tell, before 2.1.214.
+  var pid: Int32
+  /// Whether a person sits there; nil where Claude Code doesn't tell.
+  var isAttended: Bool?
+  /// How it was started; nil: the mod itself, which doesn't tell.
+  var entry: String?
+  /// Its program is one of the Claude app's. A script inside a chat of the app keeps the chat's `entry`, not its program.
+  var isInTheClaudeApp: Bool
+  /// The app it runs in, if that one runs now.
+  var app: AppInfo?
+
+  init(_ headers: [String: String], program: URL?, runningApps: [AppInfo]) {
+    pid = headers["x-pid"].flatMap { Int32($0) } ?? 0
+    isAttended = ["0": false, "1": true][headers["x-attended"] ?? ""]
+    entry = headers["x-entry"].flatMap { $0.isEmpty ? nil : $0 }
+    isInTheClaudeApp = program?.path.hasPrefix(ClaudeFinder.appFolder.path + "/") == true
+    app = runningApps.first { $0.bundleID == headers["x-app"] }
+  }
+}
+
+/// What a chat of Claude Code says, read from a request and checked. All of it is only data, and anyone's: what isn't a
+/// message is nil and changes nothing, and long texts are cut.
+struct Message: Equatable, Sendable {
+  enum Event: Equatable, Sendable {
+    case hook(Hook)
+    case mod(Mod)
+  }
+
+  enum Hook: Equatable, Sendable {
+    case starts
+    /// The person's words; or a background task's, which wakes the chat in the person's place.
+    case prompt(isPersons: Bool)
+    case asks(Prompt)
+    case stops(TurnEnd)
+    case fails(Failure)
+    /// `isOther`: the person didn't end it in the chat itself.
+    case ends(isOther: Bool)
+  }
+
+  enum Mod: Equatable, Sendable {
+    case wrote
+    case turn
+    case state(isWaiting: Bool)
+    case ends(TurnEnd)
+    /// What became of a click.
+    case answered(question: Int, isSent: Bool)
+  }
+
+  var speaker: Speaker
+  var chat: Chat.ID
+  /// The project's.
+  var folder: String
+  var name: String?
+  var event: Event
+
+  init?(_ request: HTTPRequest, from speaker: Speaker) {
+    guard let body = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
+          // It goes into a link.
+          let chat = body["session_id"] as? String, UUID(uuidString: chat) != nil,
+          let folder = body["cwd"] as? String,
+          let event = request.path == "/hook" ? Hook(body).map(Event.hook) : Mod(request.path, body).map(Event.mod)
+    else { return nil }
+    self.speaker = speaker
+    self.chat = chat
+    self.folder = Chat.folder(of: folder)
+    name = Chat.name(body["session_title"] as? String, in: folder)
+    self.event = event
+  }
+}
+
+extension Chat {
+  /// The project's name: the folder's last part, or for a worktree of Claude Code's the folder it belongs to.
+  static func folder(of path: String) -> String {
+    let project = path.components(separatedBy: "/.claude/worktrees/")[0]
+    return String(URL(fileURLWithPath: project).lastPathComponent.prefix(200))
+  }
+
+  /// Nil for the stand-in that Claude Code gives a chat without a name: its folder's name and two hex digits.
+  static func name(_ name: String?, in folder: String) -> String? {
+    guard let name, !name.isEmpty else { return nil }
+    let standIn = URL(fileURLWithPath: folder).lastPathComponent + "-"
+    let isStandIn = name.hasPrefix(standIn) && name.dropFirst(standIn.count).wholeMatch(of: /[0-9a-f]{2}/) != nil
+    return isStandIn ? nil : String(name.prefix(200))
+  }
+}
+
+extension Message.Hook {
+  fileprivate init?(_ body: [String: Any]) {
+    switch body["hook_event_name"] as? String {
+    case "SessionStart":
+      self = .starts
+    case "UserPromptSubmit":
+      self = .prompt(isPersons: body.text("prompt")?.hasPrefix("<task-notification>") != true)
+    case "PermissionRequest":
+      self = .asks(Prompt(tool: body.text("tool_name") ?? "", input: body["tool_input"] as? [String: Any] ?? [:]))
+    case "Elicitation":
+      let server = body.text("mcp_server_name", 200) ?? ""
+      self = .asks(.form(server: server, message: body.text("message"), isSignIn: body.text("mode") == "url"))
+    case "Stop":
+      // A command or a watch that goes on isn't Claude's work.
+      let tasks = body["background_tasks"] as? [[String: Any]] ?? []
+      let agents = tasks.filter { !["shell", "monitor"].contains($0.text("type")) }.count
+      self = .stops(TurnEnd(isAnswer: true, text: body.end(of: "last_assistant_message"), runningAgents: agents))
+    case "StopFailure":
+      self = .fails(Failure(body.text("error") ?? "", text: body.text("last_assistant_message") ?? ""))
+    case "SessionEnd":
+      self = .ends(isOther: body.text("reason") == "other")
+    default:
+      return nil
+    }
+  }
+}
+
+extension Message.Mod {
+  fileprivate init?(_ path: String, _ body: [String: Any]) {
+    switch path {
+    case "/mod/wrote":
+      self = .wrote
+    case "/mod/turn":
+      self = .turn
+    case "/mod/state":
+      self = .state(isWaiting: body.text("status") == "waiting")
+    case "/mod/end":
+      // The hook on an error tells it better.
+      guard let reason = body.text("reason"), reason != "error" else { return nil }
+      self = .ends(
+        TurnEnd(
+          isAnswer: reason != "aborted", question: (body["question"] as? [String: Any]).flatMap(Question.init),
+          recap: body.text("recap"), text: body.end(of: "text"), runningAgents: body["agents"] as? Int ?? 0
+        )
+      )
+    case "/mod/answered":
+      guard let question = body["question"] as? Int else { return nil }
+      self = .answered(question: question, isSent: body["isSent"] as? Bool == true)
+    default:
+      return nil
+    }
+  }
+}
+
+extension Question {
+  fileprivate init?(_ body: [String: Any]) {
+    guard let number = body["number"] as? Int, let title = body.text("title") else { return nil }
+    let answers = (body["answers"] as? [String] ?? []).prefix(2).map { String($0.prefix(200)) }
+    self.init(number: number, title: title, answers: answers, isBlocking: body["isBlocking"] as? Bool == true)
+  }
+}
+
+extension Prompt {
+  /// What a tool asks to do; its bare name when its input has another shape than Claude Code's tools have.
+  fileprivate init(tool: String, input: [String: Any]) {
+    func file(_ key: String) -> Prompt? { input.text(key).map { .file(URL(fileURLWithPath: $0).lastPathComponent) } }
+    let known: Prompt? = switch tool {
+    case "Bash": input.text("command").map { .command($0, reason: input.text("description")) }
+    case "Edit", "Write": file("file_path")
+    case "NotebookEdit": file("notebook_path")
+    case "WebFetch": input.text("url").map { .page($0) }
+    case "ExitPlanMode": input.text("plan").map { .plan($0) }
+    case "AskUserQuestion":
+      (input["questions"] as? [[String: Any]]).flatMap { questions in
+        questions.first?.text("question").map { .question($0, count: questions.count) }
+      }
+    default: nil
+    }
+    // mcp__<server>__<tool>
+    let parts = tool.components(separatedBy: "__")
+    self = known ?? .tool(String((parts.count > 2 && parts[0] == "mcp" ? parts[1] : tool).prefix(200)))
+  }
+}
+
+extension Failure {
+  fileprivate init(_ error: String, text: String) {
+    self = switch error {
+    case "overloaded": .overloaded
+    case "server_error" where text.contains("529") || text.contains("verloaded"): .overloaded
+    case "authentication_failed", "oauth_org_not_allowed", "verification_required", "cloud_credential_error": .signIn
+    case "billing_error", "account_on_hold": .payment
+    case "rate_limit": .limit
+    default: .other
+    }
+  }
+}
+
+extension [String: Any] {
+  /// A text of a message's body.
+  fileprivate func text(_ key: String, _ length: Int = 2000) -> String? {
+    (self[key] as? String).map { String($0.prefix(length)) }
+  }
+
+  /// The end of an answer: what Claude says last matters most.
+  fileprivate func end(of key: String) -> String {
+    String((self[key] as? String ?? "").suffix(2000))
+  }
+}

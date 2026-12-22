@@ -1,0 +1,344 @@
+import Foundation
+import Testing
+import VortexPlatform
+
+@testable import FeatureAgents
+
+/// Real runs of Claude Code, played from Fixtures/, next to Tests/ (in the test target, SwiftPM would want them declared
+/// as resources), then the rows that no run has.
+struct ChatBookTests {
+  static let iTerm = AppInfo(bundleID: "com.googlecode.iterm2", name: "iTerm2")
+  static let claudeApp = ClaudeFinder.appFolder.appending(path: "claude-code-fixed/a/claude.app/Contents/MacOS/claude")
+  static let command = URL(fileURLWithPath: "/opt/homebrew/bin/claude")
+
+  /// What comes of a recorded run in which the Claude app runs the processes `claudeApps`.
+  func play(_ name: String, claudeApps: Set<Int32> = []) throws -> [ChatEvent] {
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../Fixtures/\(name).jsonl")
+    var book = ChatBook()
+    return try String(contentsOf: file, encoding: .utf8).split(separator: "\n").flatMap { line -> [ChatEvent] in
+      let record = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+      let path = try #require(record["path"] as? String)
+      let headers = try #require(record["headers"] as? [String: String])
+      let body = try JSONSerialization.data(withJSONObject: record["body"] ?? [:])
+      let program = Int32(headers["x-pid"] ?? "").map { claudeApps.contains($0) ? Self.claudeApp : Self.command }
+      let speaker = Speaker(headers, program: program, runningApps: [Self.iTerm])
+      let request = HTTPRequest(method: "POST", path: "/\(path)", headers: headers, body: body)
+      if path == "answers" { _ = book.hears(speaker, isMod: true) }
+      return Message(request, from: speaker).map { book.hear($0) } ?? []
+    }
+  }
+
+  /// An answer that ends a turn, whatever its words.
+  static func ended(_ question: Question? = nil, agents: Int = 0, isAnswer: Bool = true) -> ChatEvent.Kind {
+    .ended(TurnEnd(isAnswer: isAnswer, question: question, text: "", runningAgents: agents))
+  }
+
+  /// The kinds without the words of the answers.
+  func kinds(_ events: [ChatEvent]) -> [ChatEvent.Kind] {
+    events.map { event in
+      guard case var .ended(turn) = event.kind else { return event.kind }
+      (turn.text, turn.recap) = ("", nil)
+      return .ended(turn)
+    }
+  }
+
+  // MARK: - The recorded runs
+
+  @Test
+  func recordedTheClaudeApp() throws {
+    let events = try play("app-355-team", claudeApps: [5957])
+    let first = Question(number: 1, title: "Push these commits?", answers: ["Push", "Not yet"], isBlocking: false)
+    let second = Question(number: 2, title: "Again?", answers: ["Yes"], isBlocking: false)
+    #expect(kinds(events) == [
+      .opened, .wrote, .began, Self.ended(first),
+      // A click answered it.
+      .began, Self.ended(),
+      // Vortex was away for the first of these.
+      .began, Self.ended(), .wrote, .began, Self.ended(second), .asleep,
+    ])
+    #expect(events.allSatisfy { $0.chat.home == .claudeApp && $0.chat.folder == "proj" })
+    // The very first word is a hook's, and the mod speaks right after it.
+    #expect(events.map(\.chat.hasMod) == [false] + Array(repeating: true, count: events.count - 1))
+    guard case let .ended(turn) = events[3].kind else { return }
+    #expect(turn.recap == "Two commits are ready.")
+    #expect(turn.text.hasPrefix("GOT(ok)"))
+  }
+
+  @Test
+  func recordedAQuestionWithOptionsAndAScriptInside() throws {
+    let events = try play("agents-355", claudeApps: [8507])
+    #expect(kinds(events) == [
+      .opened, .wrote, .began, Self.ended(), .wrote, .began, Self.ended(),
+      .wrote, .began, .waits(.other), .waits(.question("Which color?", count: 1)), .goesOn, Self.ended(),
+      .wrote, .began, .waits(.other), .waits(.command("touch a.txt", reason: "Test command")), .goesOn, Self.ended(),
+      .wrote, .began, Self.ended(isAnswer: false), .asleep,
+    ])
+    #expect(Set(events.map(\.chat.id)).count == 1)
+  }
+
+  /// It ends its turn at once and wakes the chat when it is done; so does a command, which isn't an agent.
+  @Test
+  func recordedAnAgentInTheBackground() throws {
+    #expect(try kinds(play("bg-354", claudeApps: [7509])) == [
+      .opened, .wrote, .began, Self.ended(agents: 1), .began, Self.ended(),
+      .wrote, .began, Self.ended(), .began, Self.ended(), .asleep,
+    ])
+  }
+
+  static let command1 = Prompt.command("touch a.txt && sleep 1", reason: "Test command")
+
+  @Test
+  func recordedTheNewTerminal() throws {
+    let events = try play("term-354")
+    #expect(kinds(events) == [
+      .opened, .wrote, .began, Self.ended(),
+      .wrote, .began, .waits(.other), .waits(Self.command1), .goesOn, Self.ended(),
+      .wrote, .began, .failed(.overloaded), .closed,
+      .opened, .wrote, .began, Self.ended(), .closed,
+    ])
+    expectTwoChatsInITerm(events, untilTheClear: 14)
+  }
+
+  /// Without the mod nobody says that the command was allowed: the wait ends with the chat's next word.
+  @Test
+  func recordedTheOldTerminal() throws {
+    let events = try play("term-220")
+    #expect(kinds(events) == [
+      .opened, .wrote, .began, Self.ended(),
+      .wrote, .began, .waits(Self.command1), .goesOn, Self.ended(),
+      .wrote, .began, .failed(.overloaded), .closed,
+      .opened, .wrote, .began, Self.ended(), .closed,
+    ])
+    expectTwoChatsInITerm(events, untilTheClear: 13)
+    #expect(events.allSatisfy { !$0.chat.hasMod })
+  }
+
+  /// `/clear` closes the chat and opens another.
+  func expectTwoChatsInITerm(_ events: [ChatEvent], untilTheClear count: Int) {
+    #expect(events.allSatisfy { $0.chat.home == .app(Self.iTerm) })
+    #expect(Set(events.prefix(count).map(\.chat.id)).count == 1)
+    #expect(Set(events.dropFirst(count).map(\.chat.id)).count == 1)
+    #expect(events[0].chat.id != events[count].chat.id)
+  }
+
+  /// `claude -p` from a shell, from a chat of the app, from a terminal's chat.
+  @Test(arguments: ["life-220", "life-354"])
+  func recordedScriptsSayNothing(run: String) throws {
+    #expect(try play(run) == [])
+  }
+
+  /// 2.1.220 tells a script inside a chat of the app nothing else than the chat itself: only its program gives it away.
+  @Test
+  func anOldScriptInTheAppIsKnownByItsProgram() throws {
+    #expect(try kinds(play("life-220", claudeApps: [6357])) == [.opened, .wrote, .began, Self.ended(), .asleep])
+  }
+
+  // MARK: - The rows no run has
+
+  static let id = "0a1b2c3d-0000-4000-8000-00000000000a"
+
+  /// A hook's message; `more` is what its event brings.
+  static func hook(
+    _ event: String, _ more: [String: Any] = [:], id: String = id, cwd: String = "/Users/me/proj", pid: Int32 = 7,
+    headers: [String: String] = ["x-entry": "cli", "x-app": "com.googlecode.iterm2"], program: URL = command
+  ) -> Message? {
+    message("/hook", more.merging(["hook_event_name": event]) { $1 }, id: id, cwd: cwd, pid: pid, headers: headers, program: program)
+  }
+
+  static func mod(_ path: String, _ more: [String: Any] = [:], id: String = id, pid: Int32 = 7, program: URL = command) -> Message? {
+    message("/mod/\(path)", more, id: id, cwd: "/Users/me/proj", pid: pid, headers: ["x-attended": "1"], program: program)
+  }
+
+  static func message(
+    _ path: String, _ body: [String: Any], id: String, cwd: String, pid: Int32, headers: [String: String], program: URL
+  ) -> Message? {
+    let body = body.merging(["session_id": id, "cwd": cwd]) { $1 }
+    let request = HTTPRequest(
+      method: "POST", path: path, headers: [:], body: (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+    )
+    let headers = headers.merging(["x-pid": "\(pid)"]) { $1 }
+    return Message(request, from: Speaker(headers, program: program, runningApps: [iTerm]))
+  }
+
+  /// What comes of `messages`, one after another, in a new book.
+  func hear(_ messages: Message?...) -> [ChatEvent.Kind] {
+    var book = ChatBook()
+    return messages.flatMap { $0.map { book.hear($0) } ?? [] }.map(\.kind)
+  }
+
+  /// The mod says that it waits, a hook what for, a hundredth of a second before or after.
+  @Test
+  func detailsBeforeOrAfterTheWait() {
+    let wait = Self.mod("state", ["status": "waiting", "waitingFor": "permission prompt"])
+    let details = Self.hook("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": "ls"]])
+    let onward = Self.mod("state", ["status": "busy"])
+    let command = ChatEvent.Kind.waits(.command("ls", reason: nil))
+    #expect(hear(Self.mod("turn"), wait, details, onward) == [.began, .waits(.other), command, .goesOn])
+    #expect(hear(Self.mod("turn"), details, wait, onward) == [.began, command, .goesOn])
+    // A command that nobody had to be asked about says nothing, and nothing of it is left for the next wait.
+    #expect(hear(Self.mod("turn"), details, Self.mod("end", ["reason": "answer"]), Self.mod("turn"), wait) == [
+      .began, Self.ended(), .began, .waits(.other),
+    ])
+    // Vortex came while it waited: a hook was the first to speak.
+    #expect(hear(details, wait, onward) == [command, command, .goesOn])
+  }
+
+  /// No UUID, which would go into a link; no JSON; an event, a path or a program nobody knows; nobody sits there.
+  @Test
+  func aStrangersMessageChangesNothing() {
+    #expect(Self.hook("SessionStart", id: "../../etc") == nil)
+    #expect(Self.hook("SessionStart", id: Self.id + "&x=1") == nil)
+    #expect(Self.hook("PreToolUse") == nil)
+    #expect(Self.mod("rm") == nil)
+    let speaker = Speaker(["x-pid": "7", "x-entry": "cli"], program: nil, runningApps: [])
+    for body in ["", "{", "[]", "{}", #"{"session_id":7,"cwd":"/"}"#, #"{"session_id":"\#(Self.id)"}"#] {
+      let request = HTTPRequest(method: "POST", path: "/hook", headers: [:], body: Data(body.utf8))
+      #expect(Message(request, from: speaker) == nil)
+    }
+    for headers in [["x-entry": "cli", "x-attended": "0"], ["x-entry": "sdk-ts", "x-attended": "1"], ["x-entry": "claude-desktop"], [:]] {
+      #expect(hear(Self.hook("SessionStart", headers: headers)) == [])
+    }
+    // VS Code's chat once its mod has spoken: a script inside keeps the entry.
+    let code = ["x-entry": "claude-vscode"]
+    #expect(hear(Self.hook("SessionStart", headers: code), Self.mod("turn"), Self.hook("SessionStart", headers: code)) == [.began, .opened])
+    // What a script's mod says after its hook showed what it is.
+    #expect(hear(Self.hook("SessionStart", headers: ["x-entry": "claude-desktop"]), Self.mod("turn")) == [])
+  }
+
+  @Test
+  func everyPromptByItsTool() {
+    func prompt(_ tool: String, _ input: [String: Any] = [:]) -> [ChatEvent.Kind] {
+      hear(Self.hook("PermissionRequest", ["tool_name": tool, "tool_input": input]))
+    }
+    #expect(prompt("Bash", ["command": "git push", "description": "Send it"]) == [.waits(.command("git push", reason: "Send it"))])
+    for (tool, key) in [("Edit", "file_path"), ("Write", "file_path"), ("NotebookEdit", "notebook_path")] {
+      #expect(prompt(tool, [key: "/Users/me/proj/Login.swift"]) == [.waits(.file("Login.swift"))])
+    }
+    #expect(prompt("WebFetch", ["url": "https://example.com/a"]) == [.waits(.page("https://example.com/a"))])
+    #expect(prompt("AskUserQuestion", ["questions": [["question": "A?"], ["question": "B?"]]]) == [.waits(.question("A?", count: 2))])
+    #expect(prompt("ExitPlanMode", ["plan": "1. Look"]) == [.waits(.plan("1. Look"))])
+    #expect(prompt("mcp__github__create_issue", ["title": "x"]) == [.waits(.tool("github"))])
+    #expect(prompt("Skill") == [.waits(.tool("Skill"))])
+    // Not the shape it should have: at least the tool.
+    #expect(prompt("Bash", ["command": 7]) == [.waits(.tool("Bash"))])
+    #expect(prompt("AskUserQuestion") == [.waits(.tool("AskUserQuestion"))])
+    let form = ["mcp_server_name": "github", "message": "Who?", "mode": "form"]
+    #expect(hear(Self.hook("Elicitation", form)) == [.waits(.form(server: "github", message: "Who?", isSignIn: false))])
+    #expect(hear(Self.hook("Elicitation", form.merging(["mode": "url"]) { $1 })) == [
+      .waits(.form(server: "github", message: "Who?", isSignIn: true)),
+    ])
+  }
+
+  @Test
+  func everyFailureByItsName() {
+    func failure(_ error: String, _ text: String = "API Error") -> [ChatEvent.Kind] {
+      hear(Self.hook("StopFailure", ["error": error, "last_assistant_message": text]))
+    }
+    #expect(failure("overloaded") == [.failed(.overloaded)])
+    #expect(failure("server_error", "API Error: Repeated 529 errors") == [.failed(.overloaded)])
+    #expect(failure("server_error", "Overloaded") == [.failed(.overloaded)])
+    #expect(failure("server_error", "500") == [.failed(.other)])
+    for error in ["authentication_failed", "oauth_org_not_allowed", "verification_required", "cloud_credential_error"] {
+      #expect(failure(error) == [.failed(.signIn)])
+    }
+    for error in ["billing_error", "account_on_hold"] { #expect(failure(error) == [.failed(.payment)]) }
+    #expect(failure("rate_limit") == [.failed(.limit)])
+    for error in ["unknown", "invalid_request", "something_new"] { #expect(failure(error) == [.failed(.other)]) }
+    // The mod's word of the same end says less.
+    #expect(Self.mod("end", ["reason": "error"]) == nil)
+  }
+
+  @Test
+  func aFolderInsideAWorktree() {
+    #expect(Self.hook("SessionStart", cwd: "/Users/me/vortex/.claude/worktrees/x")?.folder == "vortex")
+    #expect(Self.hook("SessionStart", cwd: "/Users/me/vortex/.claude/worktrees/x/Packages")?.folder == "vortex")
+    #expect(Self.hook("SessionStart", cwd: "/Users/me/my proj/")?.folder == "my proj")
+  }
+
+  @Test
+  func theStandInNameIsNoName() {
+    #expect(Chat.name("proj-e4", in: "/Users/me/proj") == nil)
+    #expect(Chat.name("x-e4", in: "/Users/me/vortex/.claude/worktrees/x") == nil)
+    #expect(Chat.name("", in: "/Users/me/proj") == nil)
+    #expect(Chat.name("proj-e4x", in: "/Users/me/proj") == "proj-e4x")
+    #expect(Chat.name("Fix the login", in: "/Users/me/proj") == "Fix the login")
+    var book = ChatBook()
+    let start = Self.hook("SessionStart", ["session_title": "Fix the login"])
+    #expect(start.map { book.hear($0) }?.first?.chat.name == "Fix the login")
+    // With the mod a prompt says nothing but a new name.
+    _ = Self.mod("turn").map { book.hear($0) }
+    let renamed = Self.hook("UserPromptSubmit", ["prompt": "go", "session_title": "Login"]).map { book.hear($0) }
+    #expect(renamed?.map(\.kind) == [.named] && renamed?.first?.chat.name == "Login")
+    #expect(Self.hook("UserPromptSubmit", ["prompt": "go", "session_title": "Login"]).map { book.hear($0) } == [])
+    // The list of open chats tells the names Claude Code found by itself.
+    #expect(book.name(Self.id, "Sign in").map(\.chat.name) == ["Sign in"])
+    #expect(book.name(Self.id, "Sign in") == [])
+    #expect(book.name("a stranger", "Sign in") == [])
+  }
+
+  @Test
+  func fiftyChatsAtMost() {
+    var book = ChatBook()
+    func start(_ number: Int) -> [String] {
+      let id = String(format: "0a1b2c3d-0000-4000-8000-%012d", number)
+      let events = Self.hook("SessionStart", id: id, pid: Int32(number)).map { book.hear($0) } ?? []
+      return events.map { "\($0.kind) \($0.chat.id.suffix(2))" }
+    }
+    for number in 1...50 { #expect(start(number) == [String(format: "opened %02d", number)]) }
+    _ = start(1)
+    #expect(start(51) == ["closed 02", "opened 51"])
+    // One that is over gives way first.
+    _ = Self.hook("SessionEnd", ["reason": "other"], id: "0a1b2c3d-0000-4000-8000-000000000040", pid: 40).map { book.hear($0) }
+    #expect(start(52) == ["closed 40", "opened 52"])
+  }
+
+  /// `kill -9` and a crash say nothing: the process itself tells. The app's own chats come back; what it still says
+  /// after its end comes too late.
+  @Test
+  func aKilledProcessIsAsleepInTheAppAndClosedElsewhere() {
+    let app = ["x-entry": "claude-desktop"]
+    var book = ChatBook()
+    _ = Self.hook("SessionStart", pid: 7, headers: app, program: Self.claudeApp).map { book.hear($0) }
+    _ = Self.hook("SessionStart", id: "0a1b2c3d-0000-4000-8000-00000000000b", pid: 8).map { book.hear($0) }
+    #expect(book.processEnded(7).map(\.kind) == [.asleep])
+    #expect(book.processEnded(7) == [])
+    #expect(book.processEnded(8).map(\.kind) == [.closed])
+    #expect(Self.mod("end", ["reason": "answer"], pid: 7, program: Self.claudeApp).map { book.hear($0) } == [])
+    // Written to again, it is back in a new process.
+    #expect(Self.hook("SessionStart", pid: 9, headers: app, program: Self.claudeApp).map { book.hear($0) }?.map(\.kind) == [.opened])
+    #expect(Self.mod("turn", pid: 9, program: Self.claudeApp).map { book.hear($0) }?.map(\.kind) == [.began])
+  }
+
+  @Test
+  func withoutTheModTheAppsChatIsHeardByItsProgram() {
+    let app = ["x-entry": "claude-desktop", "x-app": "com.anthropic.claudefordesktop"]
+    let prompt: [String: Any] = ["prompt": "hello"]
+    var book = ChatBook()
+    let events = Self.hook("UserPromptSubmit", prompt, headers: app, program: Self.claudeApp).map { book.hear($0) }
+    #expect(events?.map(\.kind) == [.wrote, .began])
+    #expect(events?.first?.chat == Chat(id: Self.id, folder: "proj", home: .claudeApp, hasMod: false))
+    // A background task that ended speaks in the person's place.
+    let task: [String: Any] = ["prompt": "<task-notification>\n<task-id>1</task-id>"]
+    #expect(Self.hook("UserPromptSubmit", task, headers: app, program: Self.claudeApp).map { book.hear($0) }?.map(\.kind) == [.began])
+    let tasks = ["shell", "monitor", "subagent", "workflow"].map { ["type": $0] }
+    let stop = Self.hook("Stop", ["last_assistant_message": "Done.", "background_tasks": tasks], headers: app, program: Self.claudeApp)
+    #expect(stop.map { book.hear($0) }?.map(\.kind) == [.ended(TurnEnd(isAnswer: true, text: "Done.", runningAgents: 2))])
+  }
+
+  /// Only so much of anyone's words: the end of an answer, the start of all else.
+  @Test
+  func longTextsAreCut() {
+    let long = "a" + String(repeating: "x", count: 5000) + "z"
+    #expect(hear(Self.hook("Stop", ["last_assistant_message": long])) == [
+      .ended(TurnEnd(isAnswer: true, text: String(long.suffix(2000)), runningAgents: 0)),
+    ])
+    #expect(hear(Self.hook("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": long]])) == [
+      .waits(.command(String(long.prefix(2000)), reason: nil)),
+    ])
+    #expect(Self.hook("SessionStart", ["session_title": long])?.name?.count == 200)
+    let many: [String: Any] = ["number": 1, "title": "Which?", "answers": Array(repeating: "Yes", count: 90), "isBlocking": true]
+    #expect(hear(Self.mod("end", ["reason": "answer", "question": many])) == [
+      Self.ended(Question(number: 1, title: "Which?", answers: ["Yes", "Yes"], isBlocking: true)),
+    ])
+  }
+}
