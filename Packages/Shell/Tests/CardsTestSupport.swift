@@ -14,6 +14,8 @@ final class CardsHarness {
   private let panel = LockIsolated<[String]>([])
   private let flashed = LockIsolated(0)
   private let said = LockIsolated(0)
+  /// How many answers, orders to the panel and flashes the actions so far bring.
+  private let due = LockIsolated(0)
   private let doing = LockIsolated(Doing())
   private var asked: [FeatureID: NotchCards] = [:]
 
@@ -28,7 +30,16 @@ final class CardsHarness {
   }
 
   init() {
-    store = Store(initialState: NotchCardsFeature.State()) { [said] in
+    store = Store(initialState: NotchCardsFeature.State()) { [clock, said, due] in
+      // The rules are pure, so this is known before the effects begin.
+      Reduce { state, action in
+        var next = state
+        next.take(action, at: clock.now.offset)
+        next.settle(at: clock.now.offset)
+        let new = next.answers.count + (next.shown == state.shown ? 0 : 1) + (next.flashes == state.flashes ? 0 : 1)
+        due.withValue { $0 += new }
+        return .none
+      }
       NotchCardsFeature()
       Reduce { _, action in
         if case .personRead = action { said.withValue { $0 += 1 } }
@@ -53,7 +64,7 @@ final class CardsHarness {
     }
   }
 
-  var state: NotchCardsFeature.State { store.withState { $0 } }
+  var state: NotchCardsFeature.State { store.state }
   var inSight: String? { state.inSight?.id }
   /// The request in sight and how many there are, as the card says it: "1 of 2".
   var position: String? { state.position.map { "\($0.index) of \($0.count)" } }
@@ -179,14 +190,16 @@ final class CardsHarness {
     clock.move(to: end)
   }
 
-  /// Waits until the feature sleeps until the moment its state says, or not at all, and has read the person if it reads
-  /// him: whatever was under way has happened.
+  /// Waits until the feature sleeps until the moment its state says, or not at all, has read the person if it reads him,
+  /// and has brought all that is due: whatever was under way has happened. Effects keep no order among themselves, so what
+  /// one brings could otherwise come after what the next action's does.
   private func settle() async {
     await wait {
       let looks = [state.nextLook].compactMap { $0 }
       let isReading = state.pace != nil
       return clock.deadlines.count == looks.count + (isReading ? 1 : 0)
         && looks.allSatisfy(clock.deadlines.contains) && state.isPersonRead == isReading
+        && answers.value.values.joined().count + panel.value.count + flashed.value == due.value
     }
   }
 
