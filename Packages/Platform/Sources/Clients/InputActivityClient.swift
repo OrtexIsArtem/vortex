@@ -25,7 +25,29 @@ extension InputActivityClient: DependencyKey {
   public static let testValue = InputActivityClient()
 
   private static func since(_ type: CGEventType) -> Duration {
-    .seconds(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type))
+    let awake = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type)
+    return .seconds(LastSleep.current.timeSince(awake: awake, now: Date().timeIntervalSince1970))
+  }
+}
+
+/// When the Mac last slept, in seconds since 1970; zeros if it hasn't since it started. The window server's counters
+/// stand still meanwhile, so what came before is that much longer ago than they say.
+struct LastSleep {
+  var began: TimeInterval
+  var ended: TimeInterval
+
+  static var current: Self { Self(began: time("kern.sleeptime"), ended: time("kern.waketime")) }
+
+  /// How long ago something was that happened so many waking seconds ago.
+  func timeSince(awake: TimeInterval, now: TimeInterval) -> TimeInterval {
+    awake > now - ended ? awake + ended - began : awake
+  }
+
+  private static func time(_ name: String) -> TimeInterval {
+    var time = timeval()
+    var size = MemoryLayout<timeval>.size
+    sysctlbyname(name, &time, &size, nil, 0)
+    return TimeInterval(time.tv_sec) + TimeInterval(time.tv_usec) / 1_000_000
   }
 }
 

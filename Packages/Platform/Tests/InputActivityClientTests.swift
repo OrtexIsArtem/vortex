@@ -13,6 +13,17 @@ struct InputActivityClientTests {
     #expect(key >= .zero && input >= .zero)
     #expect(input <= key + .seconds(1))
   }
+
+  /// A closed lid is the usual way to leave a MacBook, and the window server counts none of it.
+  @Test
+  func whatCameBeforeTheMacSleptIsThatMuchLongerAgo() {
+    // It slept for ten minutes and has been awake for 100 seconds.
+    let sleep = LastSleep(began: 1_000, ended: 1_600)
+    #expect(sleep.timeSince(awake: 99, now: 1_700) == 99)
+    #expect(sleep.timeSince(awake: 130, now: 1_700) == 730)
+    // It hasn't slept since it started.
+    #expect(LastSleep(began: 0, ended: 0).timeSince(awake: 130, now: 1_700) == 130)
+  }
 }
 
 #if DEBUG
