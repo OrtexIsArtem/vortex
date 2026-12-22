@@ -29,7 +29,11 @@ enum WindowEvent: Equatable, Sendable {
   /// A click on the closed notch or on the notch of the open window; `feature` owns the ear clicked, nil on the cutout.
   case notchClicked(feature: FeatureID?)
   case fileDragEnteredNotch
+  /// An alarm began to flash at the notch, or was seen or taken back.
+  case alarmChanged(isUnseen: Bool)
   case menuBarIconClicked
+  /// A click on the text beside the menu bar icon while the mark of waiting requests is a word there.
+  case menuBarWordClicked
   case filesDroppedOnMenuBarIcon([URL])
   case pointerInsideWindowChanged(isInside: Bool)
   /// A popover or sheet came to the window, or the last one went (`VortexPanel.attachedWindows`). It may reach past the
@@ -94,7 +98,12 @@ final class WindowController: NSObject {
   /// The last alarm number seen per feature, see `NotchEars.unseenAlarm`.
   private var seenAlarms: [FeatureID: Int] = [:]
   /// Flashes the notch while an alarm is unseen; nil while none flashes.
-  private var alarmTask: Task<Void, Never>?
+  private var alarmTask: Task<Void, Never>? {
+    didSet {
+      guard (alarmTask == nil) != (oldValue == nil) else { return }
+      emit(.alarmChanged(isUnseen: alarmTask != nil))
+    }
+  }
   private static let alarmFlashesWithWindowOpen = 3
   private var indicatorsObservation: ObserveToken?
   private var outsideActivityObservation: ObserveToken?
@@ -823,9 +832,20 @@ final class WindowController: NSObject {
       item.menu = menu
       item.button?.performClick(nil)
       item.menu = nil
+    } else if let event, isOnMarksWord(event) {
+      emit(.menuBarWordClicked)
     } else {
       emit(.menuBarIconClicked)
     }
+  }
+
+  /// Whether the click is on the text beside the icon while the mark is a word there.
+  private func isOnMarksWord(_ click: NSEvent) -> Bool {
+    let mark = NotchCardsFeature.Mark.ear
+    guard currentEars.leftFeature == mark || currentEars.rightFeature == mark,
+      let button = menuBarItem?.button, let cell = button.cell as? NSButtonCell, !button.title.isEmpty
+    else { return false }
+    return button.convert(click.locationInWindow, from: nil).x >= cell.titleRect(forBounds: button.bounds).minX
   }
 
   /// Where some display has no notch, the indicators live next to the menu bar icon.

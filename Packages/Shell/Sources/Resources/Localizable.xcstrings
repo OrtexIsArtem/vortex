@@ -1552,6 +1552,17 @@
         }
       }
     },
+    "Waiting" : {
+      "comment" : "Beside the menu bar icon, on a display without a notch: a feature's request waits",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чекає"
+          }
+        }
+      }
+    },
     "Works after restart" : {
       "localizations" : {
         "uk" : {

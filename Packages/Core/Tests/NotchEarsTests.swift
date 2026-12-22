@@ -46,6 +46,20 @@ struct NotchEarsTests {
     #expect(NotchEars(indicators: ["claude": mark]).menuBarText == "Waiting  2")
   }
 
+  /// The mark of a waiting request takes its feature's ears, and so does its card, which shows none itself. The feature's
+  /// own entry still flashes and alarms.
+  @Test(arguments: [[NotchIndicator.Item.symbol("ellipsis.bubble")], []])
+  func anEntryTakesTheEarsOfTheFeatureItStandsFor(items: [NotchIndicator.Item]) {
+    let own = NotchIndicator(leading: [.symbol("sparkles")], trailing: [.text("2")], priority: 30, flash: 1, alarm: 1)
+    let mark = NotchIndicator(leading: items, trailing: [], priority: 18, insteadOf: "claude")
+    let indicators = ["claude": own, "mark": mark, "timer": timer]
+    let ears = NotchEars(indicators: indicators)
+    #expect(ears.leftFeature == (items.isEmpty ? "timer" : "mark") && ears.rightFeature == "timer")
+    var seen: [FeatureID: Int] = [:]
+    #expect(NotchEars.flash(indicators, seen: &seen) != nil)
+    #expect(NotchEars.unseenAlarm(indicators, seen: [:]) != nil)
+  }
+
   @Test
   func flashesOnlyWhenTheNumberGrowsInTheColorAskedFor() {
     var seen: [FeatureID: Int] = [:]

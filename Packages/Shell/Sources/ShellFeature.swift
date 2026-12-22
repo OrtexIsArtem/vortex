@@ -89,6 +89,8 @@ struct ShellFeature {
     var requiredPermissions = OnboardingConfig.requiredPermissions
     /// The first-run onboarding and the single permission page, in their own window.
     var onboarding: OnboardingFeature.State
+    /// What features ask and tell at the closed notch.
+    var cards = NotchCardsFeature.State()
     /// Features that bring their own onboarding step (`FeatureModule.hasOnboardingStep`), running or not.
     var stepFeatures: Set<FeatureID>
     /// An entry point used before the first status read; it is decided once the statuses are in.
@@ -179,6 +181,9 @@ struct ShellFeature {
     }
 
     var isOpen: Bool { openReason != nil }
+
+    /// Vortex's window, with or without a cover over it, or the onboarding's shows: requests at the notch wait.
+    var isVortexOpen: Bool { isOpen || onboarding.isVisible }
 
     /// Whether the pointer counts as inside the window, which a window opened in passing closes without: while it is in
     /// the window, and anywhere while a popover or sheet shows, which may reach past the window's edge.
@@ -698,6 +703,9 @@ struct ShellFeature {
     /// «Continue setup» in the menu bar menu, and QA's `onboarding open`.
     case continueSetupTapped
     case onboarding(OnboardingFeature.Action)
+    /// A feature asked or told something at the closed notch, or took it back (`@Shared(.notchCards)`).
+    case notchCardsChanged([FeatureID: NotchCards])
+    case cards(NotchCardsFeature.Action)
     /// An app came to the front, or quit: the guide panel follows System Settings.
     case appActivated(String)
     case appTerminated(String)
@@ -712,6 +720,7 @@ struct ShellFeature {
   @Dependency(\.keyboardLockClient) var keyboardLock
   @Dependency(\.launchGuard) var launchGuard
   @Dependency(\.launchAtLoginClient) var launchAtLogin
+  @Dependency(\.notchRequests) var notchRequests
   @Dependency(\.permissionPage) var permissionPage
   @Dependency(\.permissionsClient) var permissions
   @Dependency(\.settingsClient) var settingsClient
@@ -745,6 +754,9 @@ struct ShellFeature {
       Scope(state: \.onboarding, action: \.onboarding) {
         OnboardingFeature()
       }
+      Scope(state: \.cards, action: \.cards) {
+        NotchCardsFeature()
+      }
       Reduce { state, action in
         switch action {
         case .binding:
@@ -760,11 +772,18 @@ struct ShellFeature {
           state.setAdded(id, !state.isAdded(feature))
           return .none
 
-        case .onboarding:
+        case .onboarding, .cards:
           return .none
 
+        case let .notchCardsChanged(cards):
+          // Whether Vortex is open comes along, as nobody told the cards while nothing was asked.
+          return .concatenate(
+            .send(.cards(.vortexOpenChanged(state.isVortexOpen))),
+            .send(.cards(.cardsChanged(cards, stopped: state.hiddenIndicatorOwners)))
+          )
+
         case let .appActivated(bundleID):
-          return .send(.onboarding(.appActivated(bundleID)))
+          return .merge(.send(.onboarding(.appActivated(bundleID))), .send(.cards(.frontAppChanged(bundleID))))
 
         case let .appTerminated(bundleID):
           return .send(.onboarding(.appTerminated(bundleID)))
@@ -786,6 +805,7 @@ struct ShellFeature {
           state.isErasing = true
           let tabbed = state.runningFeatures.filter(\.hasTab).map(\.id)
           return .merge(
+            .send(.cards(.task)),
             .run { [
               isVisible = state.isMenuBarIconVisible,
               acceptsFiles = state.fileFeature != nil,
@@ -837,7 +857,15 @@ struct ShellFeature {
               }
             },
             .run { send in
-              for await bundleID in activeApp.activations() {
+              for await cards in await notchRequests.changes() {
+                await send(.notchCardsChanged(cards))
+              }
+            },
+            .run { send in
+              // Heard from before the front app is read, so none that comes forward meanwhile is missed.
+              let activations = activeApp.activations()
+              if let bundleID = await activeApp.frontmost() { await send(.cards(.frontAppChanged(bundleID))) }
+              for await bundleID in activations {
                 await send(.appActivated(bundleID))
               }
             },
@@ -888,8 +916,10 @@ struct ShellFeature {
           return deliver(urls, &state)
 
         case .hoverDelayElapsed:
-          guard !state.isOpen else { return .none }
+          // Over a card that is out the pointer may only be on its way to it.
+          guard !state.isOpen, state.cards.open == nil else { return .none }
           // What counts is where the pointer is now, when the delay ends.
+          if state.hoveredEar == NotchCardsFeature.Mark.ear { return callCardBack(&state) }
           return open(.hover, onEarOf: state.hoveredEar, &state)
 
         case .pointerLeaveDelayElapsed:
@@ -1254,6 +1284,17 @@ struct ShellFeature {
         )
       }
     }
+    .onChange(of: \.isVortexOpen) { _, isOpen in
+      Reduce { state, _ in
+        state.cards.isIdle ? .none : .send(.cards(.vortexOpenChanged(isOpen)))
+      }
+    }
+    .onChange(of: \.hiddenIndicatorOwners) { _, stopped in
+      Reduce { state, _ in
+        @SharedReader(.notchCards) var cards
+        return state.cards.isIdle ? .none : .send(.cards(.cardsChanged(cards, stopped: stopped)))
+      }
+    }
     .onChange(of: \.onboardingContext) { _, context in
       Reduce { state, _ in
         context.apply(to: &state.onboarding)
@@ -1509,6 +1550,7 @@ struct ShellFeature {
       return .none
 
     case let .notchClicked(feature):
+      if feature == NotchCardsFeature.Mark.ear { return callCardBack(&state) }
       switch state.openReason {
       case nil:
         guard state.settings.openOnClick else { return .none }
@@ -1530,8 +1572,14 @@ struct ShellFeature {
       }
       return open(.fileDrag, &state)
 
+    case let .alarmChanged(isUnseen):
+      return .send(.cards(.alarmChanged(isUnseen: isUnseen)))
+
     case .menuBarIconClicked:
       return state.isOpen ? close(&state) : open(.menuBarIcon, &state)
+
+    case .menuBarWordClicked:
+      return callCardBack(&state)
 
     case let .filesDroppedOnMenuBarIcon(urls):
       return deliver(urls, &state)
@@ -1590,7 +1638,9 @@ struct ShellFeature {
     case let .screensChanged(everyScreenHasNotch, anyScreenHasNotch):
       state.everyScreenHasNotch = everyScreenHasNotch
       state.hasNotchScreen = anyScreenHasNotch
-      guard let reason = state.openReason else { return .none }
+      guard let reason = state.openReason else {
+        return state.cards.shown == nil ? .none : .send(.cards(.screensChanged))
+      }
       // A window kept open under a utility's cover moves to the new screens; any other was placed for the old ones.
       return state.windowCover != nil ? .run { _ in await window.present(reason) } : close(&state)
 
@@ -1661,6 +1711,14 @@ struct ShellFeature {
       .cancel(id: CancelID.pointerLeaveClose),
       .run { _ in await window.dismiss() }
     )
+  }
+
+  /// The mark was pressed: what waits in it comes out, in place of the window if that is open. A cover keeps the window
+  /// open, and nothing comes out over it.
+  private func callCardBack(_ state: inout State) -> Effect<Action> {
+    let closing = state.isOpen ? close(&state) : .none
+    guard !state.isOpen else { return .none }
+    return .merge(closing, .send(.cards(.markPressed)))
   }
 
   /// Files dragged to the notch open the feature that takes files, without changing the remembered tab.

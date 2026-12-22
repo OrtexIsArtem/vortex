@@ -30,6 +30,9 @@ public struct NotchIndicator: Equatable, Sendable {
   /// The menu bar's word for an entry whose symbols say nothing there, as "Waiting": on a display without a notch only
   /// texts show, beside the icon.
   public var word: String?
+  /// The feature whose ears this entry takes: that one's own entry shows none meanwhile, though it still flashes and
+  /// alarms. The shell's alone, for a feature's request at the notch: the mark, or nothing while its card is out.
+  public var insteadOf: FeatureID?
 
   /// An indicator with no items shows no ears; it can still flash the notch.
   public init(
@@ -40,7 +43,8 @@ public struct NotchIndicator: Equatable, Sendable {
     flashColor: ColorValue = .white,
     alarm: Int? = nil,
     tint: ColorValue? = nil,
-    word: String? = nil
+    word: String? = nil,
+    insteadOf: FeatureID? = nil
   ) {
     self.leading = leading
     self.trailing = trailing
@@ -50,6 +54,7 @@ public struct NotchIndicator: Equatable, Sendable {
     self.alarm = alarm
     self.tint = tint
     self.word = word
+    self.insteadOf = insteadOf
   }
 }
 
@@ -93,8 +98,9 @@ public struct NotchEars: Equatable, Sendable {
   }
 
   public init(indicators: [FeatureID: NotchIndicator]) {
+    let replaced = Set(indicators.values.compactMap(\.insteadOf))
     let ranked = indicators
-      .filter { !$0.value.leading.isEmpty || !$0.value.trailing.isEmpty }
+      .filter { !replaced.contains($0.key) && (!$0.value.leading.isEmpty || !$0.value.trailing.isEmpty) }
       .sorted { $0.value.priority != $1.value.priority ? $0.value.priority > $1.value.priority : $0.key < $1.key }
     switch ranked.count {
     case 0:

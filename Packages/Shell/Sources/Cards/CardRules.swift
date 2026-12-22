@@ -76,10 +76,11 @@ extension NotchCardsFeature.State {
 
   mutating func take(_ action: NotchCardsFeature.Action, at time: Duration) {
     switch action {
-    case .task, .timePassed: break
-    case let .cardsChanged(features):
-      takeRequests(from: features, at: time)
-      takeNews(from: features, at: time)
+    case .task, .screensChanged, .timePassed: break
+    case let .cardsChanged(features, stopped):
+      let running = features.filter { !stopped.contains($0.key) }
+      takeRequests(from: running, stopped: stopped, at: time)
+      takeNews(from: running, at: time)
     case let .frontAppChanged(app): frontAppChanged(to: app, at: time)
     case let .vortexOpenChanged(isOpen): vortexOpenChanged(isOpen, at: time)
     case let .alarmChanged(isUnseen): alarmChanged(isUnseen: isUnseen, at: time)
@@ -125,14 +126,16 @@ extension NotchCardsFeature.State {
   // MARK: What features ask
 
   /// A card under a known id changes in place; one taken back and written again is a new request.
-  private mutating func takeRequests(from features: [FeatureID: NotchCards], at time: Duration) {
+  private mutating func takeRequests(
+    from features: [FeatureID: NotchCards], stopped: Set<FeatureID>, at time: Duration
+  ) {
     let asked = features.sorted { $0.key < $1.key }.flatMap { feature, entry in
       entry.cards.map { (id: Request.ID(feature: feature, card: $0.id), card: $0) }
     }
     for id in requests.ids where !asked.contains(where: { $0.id == id }) {
       if open?.inSight != id {
         requests.remove(id: id)
-      } else if open?.stay.pointerInsideSince == nil {
+      } else if open?.stay.pointerInsideSince == nil || stopped.contains(id.feature) {
         leaveSight(for: nil, at: time)
       } else {
         // Nothing changes under the pointer by itself: the person may be about to click.

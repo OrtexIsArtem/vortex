@@ -128,7 +128,10 @@ struct NotchCardsFeature {
 
   /// The mark at the notch while requests wait in it.
   struct Mark: Equatable, Sendable {
-    /// The feature whose request is the oldest in it.
+    /// The owner of its ear, which is no feature.
+    static let ear: FeatureID = "requests"
+
+    /// The feature whose request is the oldest in it: the mark takes its place in the ears.
     var owner: FeatureID
     var count: Int
     var isProblem: Bool
@@ -177,6 +180,8 @@ struct NotchCardsFeature {
     /// The time he has spent at the Mac.
     var atTheMac = Stopwatch(runsSince: .zero)
 
+    @Shared(.notchIndicators) var indicators
+
     var inSight: NotchCard? { open.flatMap { requests[id: $0.inSight]?.card } }
     /// The request in sight needs no answer any more: its buttons are off.
     var isOver: Bool { open?.isOver ?? false }
@@ -187,6 +192,9 @@ struct NotchCardsFeature {
 
     var line: NotchLine? { openLine.flatMap { news[id: $0.id]?.line } }
     var shown: Shown? { open == nil ? openLine.map { .line($0.id) } : .card }
+
+    /// Nothing is asked and nothing told: what goes on around doesn't matter.
+    var isIdle: Bool { requests.isEmpty && news.isEmpty }
 
     /// None while a card is out.
     var mark: Mark? {
@@ -200,18 +208,36 @@ struct NotchCardsFeature {
     }
     /// Lines that wait for their moment.
     var waitingNews: [News] { news.filter { !$0.isOver && $0.id != openLine?.id } }
+
+    /// What shows in the ears instead of the entry of the feature that asks: the mark, or nothing while its card is out,
+    /// as the card says the same.
+    var indicator: NotchIndicator? {
+      if let open { return NotchIndicator(leading: [], trailing: [], insteadOf: open.inSight.feature) }
+      guard let mark else { return nil }
+      return NotchIndicator(
+        leading: [.symbol(mark.isProblem ? "exclamationmark.bubble" : "ellipsis.bubble")]
+          + (mark.count > 1 ? [.text("\(mark.count)")] : []),
+        trailing: [],
+        priority: 18,
+        word: String(localized: "Waiting", bundle: .module),
+        insteadOf: mark.owner
+      )
+    }
   }
 
-  enum Action {
+  enum Action: Equatable {
     /// From launch on: hears the panel.
     case task
-    /// What features ask and tell changed.
-    case cardsChanged([FeatureID: NotchCards])
+    /// What features ask and tell changed, or which of them have stopped: those lose all of it.
+    case cardsChanged([FeatureID: NotchCards], stopped: Set<FeatureID>)
     /// The app in front, by its bundle id.
     case frontAppChanged(String?)
-    /// Vortex's window, a cover over it or the onboarding shows, or none of them any more.
+    /// Vortex's window, a cover over it or the onboarding shows, or none of them any more. The shell says so only while
+    /// something is asked (`State.isIdle`).
     case vortexOpenChanged(Bool)
     case alarmChanged(isUnseen: Bool)
+    /// Displays came or went while something is out: it is placed anew.
+    case screensChanged
     case personRead(Person)
     case panel(CardPanelEvent)
     /// A press on a button, or on Hide: each names the request it was drawn for.
@@ -238,13 +264,21 @@ struct NotchCardsFeature {
 
   var body: some ReducerOf<Self> {
     Reduce { state, action in
-      if case .task = action { return hearPanel() }
+      switch action {
+      case .task: return hearPanel()
+      case .screensChanged: return show(state)
+      default: break
+      }
       let time = elapsedTime()
       let before = state
       state.take(action, at: time)
       state.settle(at: time)
       let answers = state.answers
       state.answers = []
+      if before.indicator != state.indicator {
+        // Written here, not by an effect, which could land after a newer one's.
+        state.$indicators.withLock { [indicator = state.indicator] in $0[Mark.ear] = indicator }
+      }
       return .merge(
         send(answers),
         before.shown == state.shown ? .none : show(state),

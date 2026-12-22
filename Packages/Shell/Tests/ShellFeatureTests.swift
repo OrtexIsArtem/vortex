@@ -100,6 +100,7 @@ struct ShellFeatureTests {
       $0.isErasing = true
       change?(&$0)
     }
+    await store.receive(\.cards.task)
     await store.receive(\.erased) { $0.isErasing = false }
     await store.receive(\.launchAtLoginStatusLoaded)
     await store.receive(\.onboarding.systemSettingsNamesLoaded) { $0.onboarding.settingsNames = names }
@@ -119,6 +120,8 @@ struct ShellFeatureTests {
     store.dependencies.permissionPage.requests = { .finished }
     store.dependencies.activeAppClient.activations = { .finished }
     store.dependencies.activeAppClient.terminations = { .finished }
+    store.dependencies.activeAppClient.frontmost = { nil }
+    store.dependencies.cardPanel.events = { .finished }
     store.dependencies.systemSettingsNamesClient.names = { names }
     return names
   }
@@ -970,9 +973,12 @@ struct ShellFeatureTests {
     store.dependencies.permissionPage.requests = { .finished }
     store.dependencies.activeAppClient.activations = { .finished }
     store.dependencies.activeAppClient.terminations = { .finished }
+    store.dependencies.activeAppClient.frontmost = { nil }
+    store.dependencies.cardPanel.events = { .finished }
     store.dependencies.systemSettingsNamesClient.names = { names }
 
     await store.send(.task) { $0.isErasing = true }
+    await store.receive(\.cards.task)
     await store.receive(\.erased) { $0.isErasing = false }
     await store.receive(\.launchAtLoginStatusLoaded) { $0.launchAtLogin = .enabled }
     await store.receive(\.onboarding.systemSettingsNamesLoaded) { $0.onboarding.settingsNames = names }

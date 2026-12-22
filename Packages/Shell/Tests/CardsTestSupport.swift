@@ -73,12 +73,12 @@ final class CardsHarness {
       }
       asked[feature] = entry
     }
-    await send(.cardsChanged(asked))
+    await send(.cardsChanged(asked, stopped: []))
   }
 
   func takeBack(_ card: String, from feature: FeatureID = "claude") async {
     asked[feature]?.cards.removeAll { $0.id == card }
-    await send(.cardsChanged(asked))
+    await send(.cardsChanged(asked, stopped: []))
   }
 
   /// The same with lines of news.
@@ -87,12 +87,12 @@ final class CardsHarness {
       asked[feature, default: NotchCards()].lines.removeAll { $0.id == line.id }
       asked[feature]?.lines.append(line)
     }
-    await send(.cardsChanged(asked))
+    await send(.cardsChanged(asked, stopped: []))
   }
 
   func takeBackLine(_ line: String, from feature: FeatureID = "claude") async {
     asked[feature]?.lines.removeAll { $0.id == line }
-    await send(.cardsChanged(asked))
+    await send(.cardsChanged(asked, stopped: []))
   }
 
   /// What features heard, once there are as many answers as the test expects: an effect brings each.
