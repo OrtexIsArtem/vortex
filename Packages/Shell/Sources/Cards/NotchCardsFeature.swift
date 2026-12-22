@@ -3,11 +3,12 @@ import Foundation
 import VortexCore
 import VortexPlatform
 
-/// What features ask at the closed notch (`@Shared(.notchCards)`): when a request comes out, how long it stays and what
-/// becomes of it. One card holds every request that is out, one of them in sight; the rest wait in the mark.
+/// What features ask and tell at the closed notch (`@Shared(.notchCards)`): when it comes out, how long it stays and what
+/// becomes of it. One card holds every request that is out, one of them in sight; the rest wait in the mark. Lines of
+/// news pass one at a time, never beside a card.
 ///
 /// The rules are the state's own, apart from effects (CardRules.swift): `take` changes what an action says, then `settle`
-/// brings every request in line with the time. The effects here only carry out the difference.
+/// brings everything in line with the time. The effects here only carry out the difference.
 @Reducer
 struct NotchCardsFeature {
   /// One question of one feature.
@@ -75,19 +76,15 @@ struct NotchCardsFeature {
     var isOver = false
     /// The person called the card back from the mark; it didn't come by itself.
     let isCalled: Bool
-    private(set) var pointerInsideSince: Duration?
-    /// How long the card has been out without the pointer on it, and how long it may be.
-    private(set) var time: Stopwatch
-    private(set) var stays = Self.fullTime
+    var stay: Stay
 
-    private static let fullTime = Duration.seconds(20)
-    private static let timeAfterThePointer = Duration.seconds(3)
+    private static let length = Duration.seconds(20)
 
     init(on id: Request.ID, isCalled: Bool, at time: Duration) {
       inSight = id
       inSightSince = time
       self.isCalled = isCalled
-      self.time = Stopwatch(runsSince: time)
+      stay = Stay(Self.length, rest: isCalled ? .only(.seconds(3)) : .atLeast(.seconds(3)), at: time)
     }
 
     mutating func turn(to id: Request.ID, at time: Duration) {
@@ -98,21 +95,35 @@ struct NotchCardsFeature {
     }
 
     mutating func startOver(at time: Duration) {
-      self.time = Stopwatch(runsSince: pointerInsideSince == nil ? time : nil)
-      stays = Self.fullTime
+      stay.startOver(Self.length, at: time)
+    }
+  }
+
+  /// One line of news of one feature.
+  struct News: Equatable, Identifiable, Sendable {
+    struct ID: Hashable, Sendable {
+      var feature: FeatureID
+      var line: String
     }
 
-    mutating func pointerChanged(isInside: Bool, at time: Duration) {
-      if isInside {
-        pointerInsideSince = time
-        self.time.stop(at: time)
-      } else {
-        pointerInsideSince = nil
-        let least = self.time.read(at: time) + Self.timeAfterThePointer
-        stays = isCalled ? least : max(stays, least)
-        self.time.run(at: time)
-      }
-    }
+    let id: ID
+    let line: NotchLine
+    /// `atTheMac` as it came.
+    let cameAtTheMac: Duration
+    /// It has been, or was too old to: the same words don't come again.
+    var isOver = false
+  }
+
+  /// The line that is out.
+  struct OpenLine: Equatable, Sendable {
+    let id: News.ID
+    var stay: Stay
+  }
+
+  /// What is out at the notch: each comes in a panel of its own.
+  enum Shown: Equatable, Sendable {
+    case card
+    case line(News.ID)
   }
 
   /// The mark at the notch while requests wait in it.
@@ -134,6 +145,10 @@ struct NotchCardsFeature {
     /// What features ask, in the order it came.
     var requests: IdentifiedArrayOf<Request> = []
     var open: OpenCard?
+    /// What features tell, in the order it came.
+    var news: IdentifiedArrayOf<News> = []
+    /// Never beside a card.
+    var openLine: OpenLine?
     /// The request in sight or the pointer has only just come: an answer and Hide do nothing, as the click may be meant
     /// for what was there before.
     var isDeaf = false
@@ -170,6 +185,9 @@ struct NotchCardsFeature {
       onCard.firstIndex { $0.id == open?.inSight }.map { ($0 + 1, onCard.count) }
     }
 
+    var line: NotchLine? { openLine.flatMap { news[id: $0.id]?.line } }
+    var shown: Shown? { open == nil ? openLine.map { .line($0.id) } : .card }
+
     /// None while a card is out.
     var mark: Mark? {
       guard open == nil, let oldest = inMark.first else { return nil }
@@ -180,12 +198,14 @@ struct NotchCardsFeature {
     var inMark: [Request] {
       requests.filter { $0.phase == .folded || $0.phase == .hidden || $0.phase == .waiting && $0.isMarked }
     }
+    /// Lines that wait for their moment.
+    var waitingNews: [News] { news.filter { !$0.isOver && $0.id != openLine?.id } }
   }
 
   enum Action {
     /// From launch on: hears the panel.
     case task
-    /// What features ask changed.
+    /// What features ask and tell changed.
     case cardsChanged([FeatureID: NotchCards])
     /// The app in front, by its bundle id.
     case frontAppChanged(String?)
@@ -201,6 +221,8 @@ struct NotchCardsFeature {
     case nextPressed
     /// All that waits in the mark comes back.
     case markPressed
+    /// A click on the line that is out.
+    case linePressed(News.ID)
     /// `nextLook` has come.
     case timePassed
   }
@@ -225,7 +247,7 @@ struct NotchCardsFeature {
       state.answers = []
       return .merge(
         send(answers),
-        (before.open != nil) == (state.open != nil) ? .none : show(state.open),
+        before.shown == state.shown ? .none : show(state),
         before.flashes == state.flashes ? .none : .run { _ in await window.flash(.white) },
         before.pace == state.pace ? .none : readPerson(every: state.pace),
         lookAgain(at: state.nextLook)
@@ -251,9 +273,9 @@ struct NotchCardsFeature {
     }
   }
 
-  private func show(_ card: OpenCard?) -> Effect<Action> {
-    .run { _ in
-      if let card { await panel.present(card.isCalled) } else { await panel.dismiss() }
+  private func show(_ state: State) -> Effect<Action> {
+    .run { [isOut = state.shown != nil, isCalled = state.open?.isCalled ?? false] _ in
+      if isOut { await panel.present(isCalled) } else { await panel.dismiss() }
     }
   }
 

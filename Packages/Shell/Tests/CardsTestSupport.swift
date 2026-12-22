@@ -57,6 +57,8 @@ final class CardsHarness {
   var inSight: String? { state.inSight?.id }
   /// The request in sight and how many there are, as the card says it: "1 of 2".
   var position: String? { state.position.map { "\($0.index) of \($0.count)" } }
+  /// The line that is out.
+  var line: String? { state.line?.id }
 
   // MARK: The features
 
@@ -76,6 +78,20 @@ final class CardsHarness {
 
   func takeBack(_ card: String, from feature: FeatureID = "claude") async {
     asked[feature]?.cards.removeAll { $0.id == card }
+    await send(.cardsChanged(asked))
+  }
+
+  /// The same with lines of news.
+  func tell(_ lines: NotchLine..., from feature: FeatureID = "claude") async {
+    for line in lines {
+      asked[feature, default: NotchCards()].lines.removeAll { $0.id == line.id }
+      asked[feature]?.lines.append(line)
+    }
+    await send(.cardsChanged(asked))
+  }
+
+  func takeBackLine(_ line: String, from feature: FeatureID = "claude") async {
+    asked[feature]?.lines.removeAll { $0.id == line }
     await send(.cardsChanged(asked))
   }
 
@@ -121,6 +137,11 @@ final class CardsHarness {
   func hide(from feature: FeatureID = "claude") async {
     guard let inSight else { return }
     await send(.hidePressed(.init(feature: feature, card: inSight)))
+  }
+
+  /// Clicks a line, also one that has gone, as a view that is a moment behind would.
+  func click(_ line: String, from feature: FeatureID = "claude") async {
+    await send(.linePressed(.init(feature: feature, line: line)))
   }
 
   func pointer(isInside: Bool) async {
@@ -255,5 +276,13 @@ extension NotchCard {
   /// Something that went wrong, which only lights the mark.
   static func problem(_ id: String, app: String? = nil) -> NotchCard {
     NotchCard(id: id, sender: "Claude", title: "Claude stopped", app: app, isProblem: true, startsInMark: true)
+  }
+}
+
+extension NotchLine {
+  static func news(
+    _ id: String, title: String = "Done", staysFor: Duration = .seconds(3), priority: Int = 0, app: String? = nil
+  ) -> NotchLine {
+    NotchLine(id: id, title: title, staysFor: staysFor, priority: priority, app: app)
   }
 }

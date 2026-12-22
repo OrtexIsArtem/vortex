@@ -14,6 +14,9 @@ struct Surroundings: Equatable, Sendable {
   var isTyping = false
   /// The pointer is where the card would stand, or a mouse button is down.
   var isPlaceTaken = false
+
+  /// A line of news waits for less than a request: it asks nothing of someone who types, and its own app ends it.
+  var holdsLines: Bool { isVortexOpen || isAlarmUnseen || isAway || isPlaceTaken }
 }
 
 /// What holds a waiting request back, in the order it is checked: the rows of the table in docs/cards.md.
@@ -69,11 +72,14 @@ struct Person: Equatable, Sendable {
 
 extension NotchCardsFeature.State {
   typealias Request = NotchCardsFeature.Request
+  typealias News = NotchCardsFeature.News
 
   mutating func take(_ action: NotchCardsFeature.Action, at time: Duration) {
     switch action {
     case .task, .timePassed: break
-    case let .cardsChanged(features): takeRequests(from: features, at: time)
+    case let .cardsChanged(features):
+      takeRequests(from: features, at: time)
+      takeNews(from: features, at: time)
     case let .frontAppChanged(app): frontAppChanged(to: app, at: time)
     case let .vortexOpenChanged(isOpen): vortexOpenChanged(isOpen, at: time)
     case let .alarmChanged(isUnseen): alarmChanged(isUnseen: isUnseen, at: time)
@@ -84,10 +90,11 @@ extension NotchCardsFeature.State {
     case .previousPressed: turn(by: -1, at: time)
     case .nextPressed: turn(by: 1, at: time)
     case .markPressed: callBack(at: time)
+    case let .linePressed(id): press(id)
     }
   }
 
-  /// Brings every request in line with the rules, until nothing more changes, and notes when to look again.
+  /// Brings everything in line with the rules, until nothing more changes, and notes when to look again.
   mutating func settle(at time: Duration) {
     var look: Look
     var before: Self
@@ -106,11 +113,13 @@ extension NotchCardsFeature.State {
     for request in requests where request.card.life == .untilSeen && request.phase != .over {
       if look.hasPassed(request.cameAtTheMac + .seconds(3600), on: atTheMac) { end(request.id, at: look.time) }
     }
-    if let open, look.hasPassed(open.stays, on: open.time) { putAway(to: .folded) }
+    if let open, open.stay.isOver(&look) { putAway(to: .folded) }
+    endOldNews(&look)
     readAsNeeded(at: look.time)
     letOut(&look)
+    letLineOut(&look)
     isDeaf = !look.hasPassed(.milliseconds(500), since: open?.inSightSince)
-      || !look.hasPassed(.milliseconds(300), since: open?.pointerInsideSince)
+      || !look.hasPassed(.milliseconds(300), since: open?.stay.pointerInsideSince)
   }
 
   // MARK: What features ask
@@ -123,7 +132,7 @@ extension NotchCardsFeature.State {
     for id in requests.ids where !asked.contains(where: { $0.id == id }) {
       if open?.inSight != id {
         requests.remove(id: id)
-      } else if open?.pointerInsideSince == nil {
+      } else if open?.stay.pointerInsideSince == nil {
         leaveSight(for: nil, at: time)
       } else {
         // Nothing changes under the pointer by itself: the person may be about to click.
@@ -159,13 +168,19 @@ extension NotchCardsFeature.State {
   private mutating func vortexOpenChanged(_ isOpen: Bool, at time: Duration) {
     guard isOpen != isVortexOpen else { return }
     isVortexOpen = isOpen
-    if isOpen { putAway(to: .waiting) } else { vortexClosedAt = time }
+    if isOpen { makeWay() } else { vortexClosedAt = time }
   }
 
   private mutating func alarmChanged(isUnseen: Bool, at time: Duration) {
     guard isUnseen != (alarmSince != nil) else { return }
     alarmSince = isUnseen ? time : nil
-    if isUnseen { putAway(to: .waiting) }
+    if isUnseen { makeWay() }
+  }
+
+  /// Something else takes the notch: requests wait for their moment again, and a line has been.
+  private mutating func makeWay() {
+    putAway(to: .waiting)
+    if let openLine { end(openLine.id) }
   }
 
   private mutating func personRead(_ person: Person, at time: Duration) {
@@ -185,10 +200,10 @@ extension NotchCardsFeature.State {
     isPersonRead = true
   }
 
-  /// How often the person has to be read: often while a request waits to come out, now and then for the hour and a long
+  /// How often the person has to be read: often while something waits to come out, now and then for the hour and a long
   /// break while there is only the mark or the card, otherwise never.
   private var neededPace: Duration? {
-    if requests.contains(where: { $0.phase == .waiting }) { return .milliseconds(250) }
+    if requests.contains(where: { $0.phase == .waiting }) || !waitingNews.isEmpty { return .milliseconds(250) }
     return onCard.isEmpty && inMark.isEmpty ? nil : .seconds(60)
   }
 
@@ -253,7 +268,7 @@ extension NotchCardsFeature.State {
       requests[id: request.id]?.comeOut()
     }
     if open == nil {
-      open = .init(on: first, isCalled: false, at: time)
+      openCard(on: first, isCalled: false, at: time)
     } else {
       open?.startOver(at: time)
     }
@@ -263,7 +278,13 @@ extension NotchCardsFeature.State {
   private mutating func callBack(at time: Duration) {
     guard open == nil, let oldest = inMark.first else { return }
     for request in inMark { requests[id: request.id]?.comeOut() }
-    open = .init(on: oldest.id, isCalled: true, at: time)
+    openCard(on: oldest.id, isCalled: true, at: time)
+  }
+
+  /// A line makes way for a card at once.
+  private mutating func openCard(on id: Request.ID, isCalled: Bool, at time: Duration) {
+    if let openLine { end(openLine.id) }
+    open = .init(on: id, isCalled: isCalled, at: time)
   }
 
   /// Where a request goes that leaves the card by itself: from one called back it counts as put away by hand.
@@ -313,9 +334,9 @@ extension NotchCardsFeature.State {
   }
 
   private mutating func pointerChanged(isInside: Bool, at time: Duration) {
-    guard let open, isInside != (open.pointerInsideSince != nil) else { return }
-    self.open?.pointerChanged(isInside: isInside, at: time)
-    if open.isOver { leaveSight(for: nil, at: time) }
+    openLine?.stay.pointerChanged(isInside: isInside, at: time)
+    open?.stay.pointerChanged(isInside: isInside, at: time)
+    if isOver, !isInside { leaveSight(for: nil, at: time) }
   }
 
   // MARK: Answers
@@ -349,5 +370,54 @@ extension NotchCardsFeature.State {
       answers.append(.init(feature: id.feature, answer: .ended(card: id.card)))
     }
     leaveCard(id, for: .over, at: time)
+  }
+
+  // MARK: Lines
+
+  /// A line rewritten under its id is news again, also after it has been; the same words never are.
+  private mutating func takeNews(from features: [FeatureID: NotchCards], at time: Duration) {
+    let told = features.sorted { $0.key < $1.key }.flatMap { feature, entry in
+      entry.lines.map { (id: News.ID(feature: feature, line: $0.id), line: $0) }
+    }
+    for id in news.ids where !told.contains(where: { $0.id == id }) {
+      news.remove(id: id)
+      if openLine?.id == id { openLine = nil }
+    }
+    for (id, line) in told where news[id: id]?.line != line {
+      // One that has been is the youngest again; one that waits or is out keeps its place.
+      if news[id: id]?.isOver == true { news.remove(id: id) }
+      news.updateOrAppend(News(id: id, line: line, cameAtTheMac: atTheMac.read(at: time)))
+      if openLine?.id == id { openLine?.stay.startOver(line.staysFor, at: time) }
+    }
+  }
+
+  /// A line goes when its time is over, when it has waited two minutes, or as its own app is in front.
+  private mutating func endOldNews(_ look: inout Look) {
+    if let openLine, openLine.stay.isOver(&look) { end(openLine.id) }
+    for waiting in waitingNews where look.hasPassed(waiting.cameAtTheMac + .seconds(120), on: atTheMac) {
+      end(waiting.id)
+    }
+    for news in news where !news.isOver && news.line.app != nil && news.line.app == frontApp { end(news.id) }
+  }
+
+  /// The one that matters most comes first, then the oldest.
+  private mutating func letLineOut(_ look: inout Look) {
+    guard isPersonRead, open == nil, openLine == nil,
+      let next = waitingNews.max(by: { $0.line.priority < $1.line.priority }),
+      !surroundings(&look).holdsLines
+    else { return }
+    openLine = .init(id: next.id, stay: Stay(next.line.staysFor, rest: .atLeast(.seconds(1)), at: look.time))
+  }
+
+  private mutating func press(_ id: News.ID) {
+    guard openLine?.id == id else { return }
+    answers.append(.init(feature: id.feature, answer: .lineOpened(id.line)))
+    end(id)
+  }
+
+  private mutating func end(_ id: News.ID) {
+    news[id: id]?.isOver = true
+    if openLine?.id == id { openLine = nil }
+    answers.append(.init(feature: id.feature, answer: .lineEnded(id.line)))
   }
 }

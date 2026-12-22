@@ -28,6 +28,53 @@ struct Stopwatch: Equatable, Sendable {
   }
 }
 
+/// How long something is out at the notch. The pointer on it stops the time.
+struct Stay: Equatable, Sendable {
+  /// What is left once the pointer has gone.
+  enum Rest: Equatable, Sendable {
+    /// The rest of its time, and at least so much.
+    case atLeast(Duration)
+    /// So much and no more.
+    case only(Duration)
+  }
+
+  private(set) var pointerInsideSince: Duration?
+  private let rest: Rest
+  /// How long it has been out without the pointer on it, and how long it may be.
+  private var watch: Stopwatch
+  private var length: Duration
+
+  init(_ length: Duration, rest: Rest, at time: Duration) {
+    self.length = length
+    self.rest = rest
+    watch = Stopwatch(runsSince: time)
+  }
+
+  mutating func startOver(_ length: Duration, at time: Duration) {
+    self.length = length
+    watch = Stopwatch(runsSince: pointerInsideSince == nil ? time : nil)
+  }
+
+  mutating func pointerChanged(isInside: Bool, at time: Duration) {
+    guard isInside != (pointerInsideSince != nil) else { return }
+    if isInside {
+      pointerInsideSince = time
+      watch.stop(at: time)
+    } else {
+      pointerInsideSince = nil
+      switch rest {
+      case let .atLeast(least): length = max(length, watch.read(at: time) + least)
+      case let .only(rest): length = watch.read(at: time) + rest
+      }
+      watch.run(at: time)
+    }
+  }
+
+  func isOver(_ look: inout Look) -> Bool {
+    look.hasPassed(length, on: watch)
+  }
+}
+
 /// A look at the rules. A rule asks whether its time has passed; the first one whose time hasn't yet is when to look
 /// again, so no rule needs a timer of its own.
 struct Look {
