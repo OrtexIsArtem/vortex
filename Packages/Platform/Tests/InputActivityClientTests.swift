@@ -21,6 +21,8 @@ struct InputActivityClientTests {
     let sleep = LastSleep(began: 1_000, ended: 1_600)
     #expect(sleep.timeSince(awake: 99, now: 1_700) == 99)
     #expect(sleep.timeSince(awake: 130, now: 1_700) == 730)
+    // The clock was set back to before it woke, so how long ago that was nobody knows.
+    #expect(sleep.timeSince(awake: 0.1, now: 1_500) == 0.1)
     // It hasn't slept since it started.
     #expect(LastSleep(began: 0, ended: 0).timeSince(awake: 130, now: 1_700) == 130)
   }

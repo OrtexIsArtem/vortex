@@ -38,9 +38,10 @@ struct LastSleep {
 
   static var current: Self { Self(began: time("kern.sleeptime"), ended: time("kern.waketime")) }
 
-  /// How long ago something was that happened so many waking seconds ago.
+  /// How long ago something was that happened so many waking seconds ago. By a clock set back to before the Mac woke
+  /// nobody can say whether that was before the sleep.
   func timeSince(awake: TimeInterval, now: TimeInterval) -> TimeInterval {
-    awake > now - ended ? awake + ended - began : awake
+    now >= ended && awake > now - ended ? awake + ended - began : awake
   }
 
   private static func time(_ name: String) -> TimeInterval {
