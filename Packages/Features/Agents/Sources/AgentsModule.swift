@@ -29,6 +29,10 @@ public enum AgentsModule: TablessModule {
   }
 
   public static func setEnabled(_ isEnabled: Bool) {
+    #if DEBUG
+      // A QA run takes commands only on its own channel (VortexPlatform's `QA`): AgentsQA.swift.
+      registerQACommands()
+    #endif
     store.send(isEnabled ? .started : .stopped)
   }
 
