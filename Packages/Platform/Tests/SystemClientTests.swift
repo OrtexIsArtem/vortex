@@ -25,6 +25,23 @@ struct PowerEventsTests {
   }
 }
 
+/// Whether the display of the Mac that runs this is on or asleep.
+struct DisplaysOnTests {
+  @Test(.timeLimit(.minutes(1)))
+  func itReturnsOnceTheDisplaysAreOn() async {
+    let isOn = LockIsolated(false)
+    let wait = Task {
+      await SystemClient.liveValue.displaysOn()
+      isOn.setValue(true)
+    }
+    while !isOn.value, !Task.isCancelled {
+      NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+      await Task.yield()
+    }
+    wait.cancel()
+  }
+}
+
 struct RelaunchTests {
   @Test
   func theHelperWaitsForThisProcessThenOpensTheApp() {

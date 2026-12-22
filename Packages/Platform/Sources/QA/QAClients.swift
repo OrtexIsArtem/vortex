@@ -492,6 +492,7 @@
       // Logged, never run: no helper outlives a run to open Vortex.
       client.reopenAfterQuit = { QALog.record("system", "reopenAfterQuit") }
       client.powerEvents = { QASystem.shared.powerEvents() }
+      client.displaysOn = {}
       client.hasSleepRule = { simulation.sleepRule }
       client.setSleepRule = { change, prompt in
         let answer = simulation.adminPrompt

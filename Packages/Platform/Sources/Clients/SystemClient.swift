@@ -51,6 +51,8 @@ public struct SystemClient: Sendable {
   public var reopenAfterQuit: @Sendable () -> Void
   /// Each time the Mac goes to sleep or wakes, from now on: what stops a feature's polling, and refreshes it after.
   public var powerEvents: @Sendable () -> AsyncStream<PowerEvent> = { .finished }
+  /// Returns once the displays are on: at once, unless they sleep. What only moves on screen waits for it.
+  public var displaysOn: @Sendable () async -> Void
   /// Whether the rule is in place that lets this user turn SleepDisabled on and off without a password (`SleepRule`).
   public var hasSleepRule: @Sendable () -> Bool = { false }
   /// Changes the rule as `change` says, after macOS's own administrator prompt, which shows `prompt`. While the prompt
@@ -140,6 +142,15 @@ extension SystemClient: DependencyKey {
         }
       }
     },
+    displaysOn: {
+      let wakes = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
+      // Heard before the look at the display: a wake between the two isn't missed.
+      let (woke, continuation) = AsyncStream.makeStream(of: Void.self)
+      let listener = wakes.sink { _ in continuation.yield() }
+      defer { listener.cancel() }
+      guard CGDisplayIsAsleep(CGMainDisplayID()) != 0 else { return }
+      for await _ in woke { return }
+    },
     hasSleepRule: {
       FileManager.default.fileExists(atPath: SleepRule.path(uid: getuid()))
     },
@@ -184,7 +195,12 @@ extension SystemClient: DependencyKey {
     }
   )
 
-  public static let testValue = SystemClient()
+  /// The displays are on: what stirs on screen asks for them in any test that draws it.
+  public static let testValue = {
+    var client = SystemClient()
+    client.displaysOn = {}
+    return client
+  }()
 }
 
 /// The sudoers rule that lets this user turn SleepDisabled on and off without a password, and nothing else: a file in
