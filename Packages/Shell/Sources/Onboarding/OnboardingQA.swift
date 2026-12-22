@@ -48,7 +48,7 @@
         try need(isFlow && state.buttons.nextVisible && !state.leavingFinishes, "Next isn't shown")
         action = .nextTapped
       case "skip":
-        try need(isFlow && state.buttons.skipVisible && !state.leavingFinishes, "Skip isn't shown")
+        try need(isFlow && state.buttons.skipVisible, "Skip isn't shown")
         action = .skipTapped
       case "close":
         try need(!state.isPanel, "the panel has no close control")
@@ -62,9 +62,9 @@
       case "start":
         if isFlow, state.page == .welcome {
           action = .getStartedTapped
-        } else if isFlow, state.leavingFinishes, state.buttons.nextVisible || state.buttons.skipVisible {
-          // The last page's Next, or a step's Skip.
-          action = state.buttons.nextVisible ? .nextTapped : .skipTapped
+        } else if isFlow, state.leavingFinishes, state.buttons.nextVisible {
+          // The last page's Next.
+          action = .nextTapped
         } else {
           try need(isFlow && state.page == .done && !state.finishRestarts, "Start using Vortex isn't shown")
           action = .finishTapped
@@ -152,7 +152,7 @@
       var skipVisible: Bool
       var nextVisible: Bool
       var nextEnabled: Bool
-      /// Next, or a step's Skip, reads "Start using Vortex": leaving the page ends the onboarding.
+      /// Leaving the page ends the onboarding: Next reads "Start using Vortex".
       var leavingFinishes: Bool
       var navigationLocked: Bool
       /// Done's button: start or restartAndStart; enabled only when nothing required is missing.

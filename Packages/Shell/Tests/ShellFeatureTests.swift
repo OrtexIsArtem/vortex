@@ -1209,6 +1209,16 @@ struct ShellFeatureTests {
     }
   }
 
+  /// The onboarding's last button opens the window and takes its own away, so a double click on it lands its second
+  /// click in the app behind: within a double click's time of the opening, a click puts nothing away.
+  @Test
+  func theSecondClickOnWhatOpenedTheWindowPutsNothingAway() {
+    let interval = NSEvent.doubleClickInterval
+    #expect(!WindowController.isOutsideClick(at: 100, openedAt: 100))
+    #expect(!WindowController.isOutsideClick(at: 100 + interval - 0.01, openedAt: 100))
+    #expect(WindowController.isOutsideClick(at: 100 + interval + 0.01, openedAt: 100))
+  }
+
   // MARK: - The notch's hit view
 
   /// A pointer event at `x`, as a tracking area sends it to the view.

@@ -3,16 +3,16 @@
 ## When it shows
 - At launch, after the first status read, an onboarding that isn't completed opens at its saved page; a fresh install, or one from a release without the onboarding, opens at Welcome.
 - It lives in its own standard window, centered on the pointer's screen, about 560×620 pt, with only a close button, never in the notch window; there ⌘Q quits Vortex, Esc closes only a single page and Return presses the page's main button.
-- "Start using Vortex" completes it: the button of its last page, Done or the page before it. The window goes and the notch window opens once, on the pointer's screen; after that no launch shows the onboarding unless Vortex is blocked.
+- "Start using Vortex" completes it: the button of its last page, Done or the page before it; Skip on a last step does too. The window goes and the notch window opens once, on the pointer's screen; after that no launch shows the onboarding unless Vortex is blocked.
 - Closing it (close button or ⌘W) hides it and keeps the page; the menu bar menu then has "Continue setup", which closes the notch window and reopens it at the saved page, even over a single page.
 - "Continue setup" shows whenever the onboarding isn't completed, blocked or not; the menu bar icon shows then too, even if hidden.
 - When System Settings quits, a page that shows comes to the front in the window, and for 1 s goes back over the app macOS brings forward in its place each time that app takes the front back; never over an app the user switches to.
 
 ## Pages
-- Order: Welcome, Features (catalog.md), Basics, Accessibility, Screen Recording, Paste from Other Apps, the running features' own steps, Done, which comes only while a needed permission is off or waits for a relaunch.
-- With nothing left to do on Done, the page before it is the last: its Next, or a step's Skip, reads "Start using Vortex".
+- Order: Welcome, Features (catalog.md), Basics, Accessibility, Screen Recording, Paste from Other Apps, the running features' own steps, Done, which Next and Skip reach only while a needed permission is off or waits for a relaunch.
+- With nothing left to do on Done, the page before it is the last: its Next reads "Start using Vortex"; a step's Skip keeps its name.
 - Only permissions that added features and utilities need get rows and pages, so Accessibility's only while keyboard cleaning is added; one macOS doesn't ask for (`notNeeded`) gets none, nor one that only optional needs want (`isOptional`), which no configuration makes required.
-- A saved page that no longer exists resumes at the next page in order, else Done; a launch that would resume at Done with nothing left to do there completes the onboarding.
+- A saved page that no longer exists resumes at the next page in order, else Done; a launch that would resume at Done with nothing left to do there completes the onboarding, and "Continue setup" shows Done.
 - Welcome: the vortex animation (about 2.5 s; only its last frame with Reduce Motion), "Vortex", three lines and "Get started"; a dark backdrop in both appearances.
 - Basics: the Notifications row and "Open at login". macOS shows its notification only to Vortex's first request: after that "Turn on" the hint about it shows until the notification is answered, allowed or denied, or the status changes, for 15 s at most; a later one, as after a deny, opens System Settings without the hint.
 - "Open at login" shows on for a fresh install, and the real state for one that set it up before; in release builds the user's choice is applied on leaving Basics, never while it shows. Afterwards the switch shows and sets the real state.

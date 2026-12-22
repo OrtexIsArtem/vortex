@@ -61,7 +61,7 @@ struct OnboardingView: View {
 // MARK: - Scaffold
 
 /// A page with permissions or a feature's step: title on top, content, then Skip and Next at the bottom right. On the
-/// page that ends the onboarding the one that shows reads "Start using Vortex".
+/// page that ends the onboarding Next reads "Start using Vortex"; a step's Skip ends it too, and stays "Skip".
 struct PageScaffold<Content: View>: View {
   let store: StoreOf<OnboardingFeature>
   let title: Text
@@ -105,7 +105,7 @@ struct PageScaffold<Content: View>: View {
         Button {
           store.send(.skipTapped)
         } label: {
-          leaving(Text("Skip", bundle: .module))
+          Text("Skip", bundle: .module)
         }
         .buttonStyle(QuietCapsuleButtonStyle(height: 36, fontSize: 13))
       }
@@ -113,7 +113,7 @@ struct PageScaffold<Content: View>: View {
         Button {
           store.send(.nextTapped)
         } label: {
-          leaving(Text("Next", bundle: .module))
+          store.leavingFinishes ? Text("Start using Vortex", bundle: .module) : Text("Next", bundle: .module)
         }
         .buttonStyle(PrimaryCapsuleButtonStyle(height: 36, fontSize: 13))
         .disabled(!buttons.nextEnabled)
@@ -121,11 +121,6 @@ struct PageScaffold<Content: View>: View {
         .keyboardShortcut(.defaultAction)
       }
     }
-  }
-
-  /// What the button does: `label`, or the end of the onboarding.
-  private func leaving(_ label: Text) -> Text {
-    store.leavingFinishes ? Text("Start using Vortex", bundle: .module) : label
   }
 }
 

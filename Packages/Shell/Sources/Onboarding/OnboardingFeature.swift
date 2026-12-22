@@ -275,8 +275,8 @@ struct OnboardingFeature {
     /// Whether something is left to do on Done: a needed permission is off, or works only after a relaunch.
     var isDoneNeeded: Bool { doneRows.contains { rowState($0) != .on } }
 
-    /// Whether leaving the page shown ends the onboarding: only Done comes after it, with nothing left to do. Its Next,
-    /// or a step's Skip, reads "Start using Vortex" then.
+    /// Whether leaving the page shown ends the onboarding: only Done comes after it, with nothing left to do. Its Next
+    /// reads "Start using Vortex" then; a step's Skip keeps its name, as the step's text says to skip it.
     var leavingFinishes: Bool { nextPage == .done && !isDoneNeeded }
 
     /// Next and Skip on the page shown.

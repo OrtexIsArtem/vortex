@@ -15,12 +15,15 @@
     func makeStore(
       progress: OnboardingProgress,
       presentation: OnboardingFeature.Presentation,
+      steps: [FeatureID] = [],
       statuses: [Permission: PermissionStatus] = OnboardingNeeds.allOff
     ) -> StoreOf<ShellFeature> {
       @Shared(.permissionStatuses) var shared
       $shared.withLock { $0 = statuses }
       var state = ShellFeature.State(features: OnboardingNeeds.all, onboarding: progress)
       state.onboarding.presentation = presentation
+      state.onboarding.steps = steps
+      state.onboarding.stepOrder = steps
       return Store(initialState: state) {
         ShellFeature()
       } withDependencies: {
@@ -88,6 +91,27 @@
       #expect(throws: QAError.self) { try OnboardingQA.press("start", store: earlier) }
       try OnboardingQA.press("next", store: earlier)
       #expect(earlier.onboarding.page == .permission(.screenRecording))
+    }
+
+    /// A step on the last page keeps its Skip, as its text says to skip it; "Start using Vortex" shows once it is done.
+    @Test
+    func theLastStepIsSkippedUntilItIsDone() throws {
+      func lastStep() -> StoreOf<ShellFeature> {
+        makeStore(
+          progress: .at(.step("secrets")), presentation: .flow(.window), steps: ["secrets"], statuses: OnboardingNeeds.allOn
+        )
+      }
+      let skipped = lastStep()
+      #expect(throws: QAError.self) { try OnboardingQA.press("start", store: skipped) }
+      try OnboardingQA.press("skip", store: skipped)
+      #expect(skipped.onboarding.progress.completed)
+
+      @Shared(.onboardingStepsDone) var done
+      $done.withLock { _ = $0.insert("secrets") }
+      let connected = lastStep()
+      #expect(throws: QAError.self) { try OnboardingQA.press("skip", store: connected) }
+      try OnboardingQA.press("start", store: connected)
+      #expect(connected.onboarding.progress.completed)
     }
 
     @Test
