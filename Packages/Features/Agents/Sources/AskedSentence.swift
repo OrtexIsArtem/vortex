@@ -6,10 +6,17 @@ extension String {
     let lines = split(whereSeparator: \.isNewline)
     guard let line = lines.last(where: { !$0.allSatisfy(\.isWhitespace) }) else { return nil }
     let text = String(line).withoutMarkdown.trimmingCharacters(in: .whitespaces)
-    guard text.hasSuffix("?") else { return nil }
-    var sentence: String?
-    text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { found, _, _, _ in sentence = found }
-    return sentence?.trimmingCharacters(in: .whitespaces)
+    return text.hasSuffix("?") ? text.sentences.last : nil
+  }
+
+  var firstSentence: String? { withoutMarkdown.sentences.first }
+
+  private var sentences: [String] {
+    var sentences: [String] = []
+    enumerateSubstrings(in: startIndex..., options: .bySentences) { sentence, _, _, _ in
+      if let sentence { sentences.append(sentence.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+    return sentences
   }
 
   /// The words alone, line by line: Markdown's marks taken off.

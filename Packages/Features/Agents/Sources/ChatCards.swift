@@ -2,12 +2,20 @@ import Foundation
 import VortexCore
 
 extension AgentsFeature.State {
-  /// All that the feature asks at the notch, made anew from what the chats have said after every action: the one place
-  /// where cards are written.
+  /// The line of finished tasks, one for all chats.
+  static var doneLine: String { "done" }
+
+  /// All that the feature asks and tells at the notch, made anew from what the chats have said after every action: the
+  /// one place where cards and lines are written.
   var entry: NotchCards? {
-    let cards = chats.flatMap { chat in [questionCard(of: chat), waitCard(of: chat)].compactMap { $0 } }
-    return cards.isEmpty ? nil : NotchCards(cards: cards)
+    let cards = chats.flatMap { chat in
+      [questionCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
+    }
+    let lines = chats.compactMap { errorLine(of: $0) } + [doneLine].compactMap { $0 }
+    return cards.isEmpty && lines.isEmpty ? nil : NotchCards(cards: cards, lines: lines)
   }
+
+  // MARK: Cards
 
   private func questionCard(of chat: ChatState) -> NotchCard? {
     guard let asked = chat.question else { return nil }
@@ -43,6 +51,14 @@ extension AgentsFeature.State {
     return card
   }
 
+  private func errorCard(of chat: ChatState) -> NotchCard? {
+    guard let failed = chat.failure, failed.stage == .mark else { return nil }
+    var card = card(failed.card, of: chat, title: failed.failure.title)
+    card.isProblem = true
+    card.startsInMark = true
+    return card
+  }
+
   /// A card of this chat with nothing on it but the way there.
   private func card(_ id: String, of chat: ChatState, title: String) -> NotchCard {
     NotchCard(
@@ -54,6 +70,31 @@ extension AgentsFeature.State {
       buttons: chat.chat.wayThere.map { [NotchCard.Button(id: "open", title: $0, kind: .open)] } ?? [],
       app: app(showing: chat)
     )
+  }
+
+  // MARK: Lines
+
+  private func errorLine(of chat: ChatState) -> NotchLine? {
+    guard let failed = chat.failure, failed.stage == .line else { return nil }
+    return NotchLine(
+      id: failed.card, title: failed.failure.title, text: chat.chat.title, staysFor: .seconds(10), priority: 3,
+      app: app(showing: chat)
+    )
+  }
+
+  /// One chat, or how many have finished since the line last passed.
+  private var doneLine: NotchLine? {
+    let done = chats.filter { $0.finished != nil }
+    guard let chat = done.first, let work = chat.finished else { return nil }
+    var line = NotchLine(id: Self.doneLine, title: "", staysFor: .seconds(3), priority: 1)
+    if done.count > 1 {
+      line.title = String(localized: "Done: \(done.count) chats", bundle: .module)
+    } else {
+      line.title = String(localized: "Done in \(work.duration.text)", bundle: .module) + " · " + chat.chat.title
+      line.text = work.recap?.firstSentence
+      line.app = app(showing: chat)
+    }
+    return line
   }
 
   /// The app that shows this chat itself while it is in front. From outside one can't see which chat it shows: most
@@ -95,8 +136,38 @@ extension Prompt {
   }
 }
 
+extension Failure {
+  /// What stopped Claude, said as what to do about it where something can be done.
+  fileprivate var title: String {
+    switch self {
+    case .overloaded: String(localized: "Claude stopped: its servers are overloaded", bundle: .module)
+    case .signIn: String(localized: "Claude stopped: sign in again", bundle: .module)
+    case .payment: String(localized: "Claude stopped: a payment problem", bundle: .module)
+    case .limit: String(localized: "Claude stopped: the limit is used up", bundle: .module)
+    case .other: String(localized: "Claude stopped: an error", bundle: .module)
+    }
+  }
+}
+
+extension Duration {
+  /// In the language Vortex speaks, whatever the Mac's region: "12 min", "1 hr 2 min"; under a minute "42 sec".
+  var text: String {
+    formatted(
+      UnitsFormatStyle(
+        allowedUnits: self < .seconds(60) ? [.seconds] : [.hours, .minutes],
+        width: .condensedAbbreviated,
+        fractionalPart: .hide(rounded: .down)
+      )
+      .locale(Locale(identifier: Bundle.module.preferredLocalizations.first ?? "en"))
+    )
+  }
+}
+
 extension Chat {
   static let claudeAppID = "com.anthropic.claudefordesktop"
+
+  /// What one calls it: its name, or its folder as long as it has none.
+  var title: String { name ?? folder }
 
   /// The bundle id of the app it is in.
   var app: String? {

@@ -109,6 +109,61 @@
         }
       }
     },
+    "Claude stopped: a payment problem" : {
+      "comment" : "A line at the notch: a turn ended with an error",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude зупинився: проблема з оплатою"
+          }
+        }
+      }
+    },
+    "Claude stopped: an error" : {
+      "comment" : "A line at the notch: a turn ended with an error",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude зупинився: помилка"
+          }
+        }
+      }
+    },
+    "Claude stopped: its servers are overloaded" : {
+      "comment" : "A line at the notch: a turn ended with an error",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude зупинився: сервери перевантажені"
+          }
+        }
+      }
+    },
+    "Claude stopped: sign in again" : {
+      "comment" : "A line at the notch: a turn ended with an error",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude зупинився: увійдіть знову"
+          }
+        }
+      }
+    },
+    "Claude stopped: the limit is used up" : {
+      "comment" : "A line at the notch: a turn ended with an error",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude зупинився: ліміт вичерпано"
+          }
+        }
+      }
+    },
     "Couldn't send the answer" : {
       "comment" : "A card's title: the click's answer didn't reach the chat",
       "localizations" : {
@@ -116,6 +171,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося надіслати відповідь"
+          }
+        }
+      }
+    },
+    "Done in %@" : {
+      "comment" : "A line at the notch, how long the work took, as 12 min; the chat's name follows",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово за %@"
+          }
+        }
+      }
+    },
+    "Done: %lld chats" : {
+      "comment" : "A line at the notch: how many chats have finished, from two on",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Done: %lld chat"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Done: %lld chats"
+                }
+              }
+            }
+          }
+        },
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Готово: %lld чат"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Готово: %lld чати"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Готово: %lld чатів"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Готово: %lld чату"
+                }
+              }
+            }
           }
         }
       }

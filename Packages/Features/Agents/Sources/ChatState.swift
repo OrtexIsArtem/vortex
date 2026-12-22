@@ -6,6 +6,11 @@ struct ChatState: Equatable, Sendable, Identifiable {
   var chat: Chat
   var question: AskedQuestion?
   var wait: Wait?
+  var failure: FailedTurn?
+  /// Since when it works: from its first turn on, whoever began it, until one ends with none of its agents left.
+  var worksSince: Date?
+  /// Work the notch has yet to tell of.
+  var finished: FinishedWork?
   /// When the person last wrote in the chat itself.
   var wroteAt: Date?
   /// Its cards are numbered: the shell keeps one that was answered or ended silent, so what must come out again is
@@ -18,16 +23,21 @@ struct ChatState: Equatable, Sendable, Identifiable {
     self.chat = chat
   }
 
-  mutating func hear(_ kind: ChatEvent.Kind, at time: Date) {
+  /// `tells` says which finished work is news.
+  mutating func hear(_ kind: ChatEvent.Kind, at time: Date, tells: AgentsSettings.FinishedTasks) {
     switch kind {
     case .opened, .named, .closed: break
     case .wrote:
       question = nil
       wait = nil
+      failure = nil
+      finished = nil
       wroteAt = time
     case .began:
       // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is.
       if question?.stage == .answering || question?.stage == .notSent { question = nil }
+      failure = nil
+      worksSince = worksSince ?? time
     case let .ended(turn):
       wait = nil
       if !turn.isAnswer {
@@ -35,13 +45,24 @@ struct ChatState: Equatable, Sendable, Identifiable {
       } else if let asked = turn.asked {
         ask(asked, recap: turn.recap)
       }
+      guard turn.runningAgents == 0, let since = worksSince else { return }
+      worksSince = nil
+      let duration = Duration.seconds(time.timeIntervalSince(since))
+      if turn.isAnswer, turn.asked == nil, tells.includes(duration) {
+        finished = FinishedWork(duration: duration, recap: turn.recap)
+      }
     case let .waits(prompt):
       wait(for: prompt, since: time)
-    case .goesOn, .failed:
+    case .goesOn:
       wait = nil
+    case let .failed(failure):
+      wait = nil
+      worksSince = nil
+      if self.failure?.failure != failure { self.failure = FailedTurn(card: newCard("failed"), failure: failure) }
     case .asleep:
       question?.isAnswerable = false
       wait = nil
+      worksSince = nil
     }
   }
 
@@ -74,10 +95,18 @@ struct ChatState: Equatable, Sendable, Identifiable {
     question = asked
   }
 
+  /// The line of an error has passed unopened: the mark stays, unless the person has seen the error in its own app. Of
+  /// a used-up limit there's nothing to do but to wait.
+  mutating func errorPassed(_ card: String, isSeen: Bool) {
+    guard let failure, failure.card == card, failure.stage == .line else { return }
+    self.failure?.stage = isSeen || failure.failure == .limit ? .over : .mark
+  }
+
   /// The person is done with this card, or its time is up. What it said may still hold in the chat.
   mutating func end(_ card: String) {
     if question?.card == card { question?.stage = .over }
     if wait?.card == card { wait?.isOver = true }
+    if failure?.card == card { failure?.stage = .over }
   }
 
   private mutating func newCard(_ kind: String) -> String {
@@ -120,6 +149,27 @@ struct Wait: Equatable, Sendable {
   let since: Date
   /// The person has seen it, or its time is up: no card.
   var isOver = false
+}
+
+/// A turn that ended with an error, until the chat goes on.
+struct FailedTurn: Equatable, Sendable {
+  enum Stage: Equatable, Sendable {
+    /// It is told as news.
+    case line
+    /// The news has passed: only the mark is left of it, and the card one calls back from there.
+    case mark
+    case over
+  }
+
+  /// Its line's id, then its card's.
+  let card: String
+  let failure: Failure
+  var stage = Stage.line
+}
+
+struct FinishedWork: Equatable, Sendable {
+  var duration: Duration
+  var recap: String?
 }
 
 extension TurnEnd {

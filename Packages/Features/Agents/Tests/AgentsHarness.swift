@@ -15,15 +15,17 @@ final class AgentsHarness {
   let answers = LockIsolated<[String]>([])
   private let replies = AsyncStream.makeStream(of: Bool.self)
   let running = LockIsolated<[AppInfo]>([])
+  let frontApp = LockIsolated<String?>(nil)
   /// The apps brought forward: "<bundle id> <link>".
   let opened = LockIsolated<[String]>([])
 
   init() {
     store = TestStore(initialState: AgentsFeature.State(isRunning: true)) {
       AgentsFeature()
-    } withDependencies: { [clock, answers, replies, running, opened] in
+    } withDependencies: { [clock, answers, replies, running, frontApp, opened] in
       // The cases of one test would share it.
       $0.defaultInMemoryStorage = InMemoryStorage()
+      $0.defaultFileStorage = .inMemory
       $0.continuousClock = clock
       $0.date = DateGenerator {
         Self.start.addingTimeInterval(TestClock<Duration>.Instant().duration(to: clock.now) / .seconds(1))
@@ -32,6 +34,7 @@ final class AgentsHarness {
         answers.withValue { $0.append("\(chat) \(question) \(index)") }
         return await replies.stream.first { _ in true } ?? false
       }
+      $0.activeAppClient.frontmost = { frontApp.value }
       $0.appsClient.running = { running.value }
       $0.appsClient.open = { app, link in
         opened.withValue { $0.append([app, link?.absoluteString].compactMap { $0 }.joined(separator: " ")) }
@@ -44,9 +47,27 @@ final class AgentsHarness {
   nonisolated static let start = Date(timeIntervalSince1970: 1_766_400_000)
 
   var cards: [NotchCard] { store.state.cards[AgentsFeature.id]?.cards ?? [] }
+  var lines: [NotchLine] { store.state.cards[AgentsFeature.id]?.lines ?? [] }
+
+  func set(_ change: (inout AgentsSettings) -> Void) {
+    store.state.$settings.withLock { change(&$0) }
+  }
 
   func hear(_ kind: ChatEvent.Kind, from chat: Chat = .test()) async {
     await store.send(.heard(ChatEvent(chat: chat, kind: kind)))
+  }
+
+  /// A turn that begins now and ends after `time`.
+  func works(_ time: Duration, chat: Chat = .test(), ends: ChatEvent.Kind = .says()) async {
+    await hear(.began, from: chat)
+    await clock.advance(by: time)
+    await hear(ends, from: chat)
+  }
+
+  /// A line of an error passes unopened.
+  func passes(_ line: String) async {
+    await store.send(.notch(.lineEnded(line)))
+    await store.receive(\.errorPassed)
   }
 
   /// A click on the card's button, as the shell tells of it.

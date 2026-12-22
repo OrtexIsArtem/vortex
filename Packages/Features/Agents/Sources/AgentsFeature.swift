@@ -3,8 +3,8 @@ import Foundation
 import VortexCore
 import VortexPlatform
 
-/// Claude Code's chats at the notch: what they ask comes out as a card, and a click goes back to the chat. The feature
-/// remembers of each chat only what still matters (`ChatState`); what stands at the notch follows from that
+/// Claude Code's chats at the notch: what they ask comes out as a card, and a click goes back to the chat; what they have
+/// finished or broken on passes as a line. The feature remembers of each chat only what still matters (`ChatState`); what stands at the notch follows from that
 /// (ChatCards.swift), and when it comes out is the shell's to say.
 @Reducer
 struct AgentsFeature: Sendable {
@@ -16,6 +16,7 @@ struct AgentsFeature: Sendable {
     var isRunning = false
     /// In the order they were first heard. What they say lives here alone, in memory.
     var chats: IdentifiedArrayOf<ChatState> = []
+    @Shared(.agentsSettings) var settings
     /// What stands at the notch; the feature writes only its own entry, after every action.
     @Shared(.notchCards) var cards
   }
@@ -30,10 +31,13 @@ struct AgentsFeature: Sendable {
     case notch(NotchCardAnswer)
     /// Whether the chat took the answer the person gave on this card.
     case answered(card: String, isTaken: Bool)
+    /// The line of an error has passed unopened, and whether the chat's app was in front and showed it itself.
+    case errorPassed(card: String, isSeen: Bool)
   }
 
   private enum CancelID { case running }
 
+  @Dependency(\.activeAppClient) var activeApp
   @Dependency(\.agentsBridge) var bridge
   @Dependency(\.appsClient) var apps
   @Dependency(\.date.now) var now
@@ -62,14 +66,14 @@ struct AgentsFeature: Sendable {
 
       case let .heard(event):
         guard state.isRunning else { return .none }
-        let id = event.chat.id
         guard event.kind != .closed else {
-          state.chats.remove(id: id)
+          state.chats.remove(id: event.chat.id)
           return .none
         }
-        if state.chats[id: id] == nil { state.chats.append(ChatState(chat: event.chat)) }
-        state.chats[id: id]?.chat = event.chat
-        state.chats[id: id]?.hear(event.kind, at: now)
+        var chat = state.chats[id: event.chat.id] ?? ChatState(chat: event.chat)
+        chat.chat = event.chat
+        chat.hear(event.kind, at: now, tells: state.settings.finishedTasks)
+        state.chats.updateOrAppend(chat)
         return .none
 
       case let .notch(.pressed(card, button)):
@@ -79,7 +83,31 @@ struct AgentsFeature: Sendable {
         state.chats[id: Chat.id(ofCard: card)]?.end(card)
         return .none
 
-      case .notch(.lineOpened), .notch(.lineEnded):
+      case .notch(.lineOpened(State.doneLine)):
+        let done = state.chats.filter { $0.finished != nil }
+        guard done.count == 1, let chat = done.first else { return .none }
+        return open(chat.chat)
+
+      case .notch(.lineEnded(State.doneLine)):
+        for id in state.chats.ids { state.chats[id: id]?.finished = nil }
+        return .none
+
+      case let .notch(.lineOpened(line)):
+        let id = Chat.id(ofCard: line)
+        guard let chat = state.chats[id: id], chat.failure?.card == line else { return .none }
+        state.chats[id: id]?.end(line)
+        return open(chat.chat)
+
+      case let .notch(.lineEnded(line)):
+        let app = state.cards[Self.id]?.lines.first { $0.id == line }?.app
+        return .run { send in
+          let isSeen = if let app { await activeApp.frontmost() == app } else { false }
+          await send(.errorPassed(card: line, isSeen: isSeen))
+        }
+        .cancellable(id: CancelID.running)
+
+      case let .errorPassed(card, isSeen):
+        state.chats[id: Chat.id(ofCard: card)]?.errorPassed(card, isSeen: isSeen)
         return .none
 
       case let .answered(card, isTaken):
