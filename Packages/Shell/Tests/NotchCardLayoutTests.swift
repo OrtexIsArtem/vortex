@@ -48,8 +48,7 @@ struct NotchCardLayoutTests {
 
     init(_ content: CardContent, at place: CardPlace) {
       size = content.size(at: place)
-      let model = CardPanelModel(content: content, size: size, notch: place.cutout(width: size.width))
-      model.isExpanded = true
+      let model = CardPanelModel(content: content, place: place, isOut: true)
       let sent = LockIsolated<[Action]>([])
       self.sent = sent
       panel = CardController.makePanel(model: model, send: { action in sent.withValue { $0.append(action) } }, onPointer: {})

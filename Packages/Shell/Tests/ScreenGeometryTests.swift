@@ -224,7 +224,7 @@ struct ScreenGeometryTests {
     let frame = place.frame(for: CGSize(width: 440, height: 205))
     #expect(frame.midX == notch.midX && frame.maxY == screen.maxY)
     #expect(frame.size == CGSize(width: 460, height: 205))
-    #expect(place.cutout(width: 440) == CGRect(x: 127.5, y: 0, width: 185, height: 32))
+    #expect(place.bud(for: CGSize(width: 440, height: 205)) == CGRect(x: 127.5, y: 0, width: 185, height: 32))
     let wide = CardPlace.notch(CGRect(x: 790, y: 1137, width: 220, height: 32), earWidth: 0)
     #expect(wide.cardWidth == 460 && wide.lineWidth == 420)
     #expect(wide.frame(for: CGSize(width: 460, height: 205)).midX == 900)
@@ -242,17 +242,18 @@ struct ScreenGeometryTests {
     #expect(wide.cardWidth == 465 && wide.lineWidth == 465)
   }
 
-  /// Under the menu bar icon a card is centered as far as the screen's sides let it.
+  /// Under the menu bar icon a card is centered as far as the screen's sides let it; it grows from right under the icon.
   @Test
   func aCardUnderTheMenuBarIconStaysOnScreen() {
     let visible = CGRect(x: 0, y: 0, width: 1512, height: 957)
-    func frame(iconAt x: CGFloat) -> CGRect {
-      let place = CardPlace.menuBar(icon: CGRect(x: x, y: 957, width: 22, height: 25), visibleFrame: visible)
-      #expect(place.cardWidth == 440 && place.lineWidth == 400 && place.cutout(width: 440) == nil)
-      return place.frame(for: CGSize(width: 440, height: 173))
+    let size = CGSize(width: 440, height: 173)
+    func place(iconAt x: CGFloat) -> CardPlace {
+      .menuBar(icon: CGRect(x: x, y: 957, width: 22, height: 25), visibleFrame: visible)
     }
-    #expect(frame(iconAt: 700) == CGRect(x: 491, y: 778, width: 440, height: 173))
-    #expect(frame(iconAt: 1490).maxX == 1504)
-    #expect(frame(iconAt: 0).minX == 8)
+    #expect(place(iconAt: 700).cardWidth == 440 && place(iconAt: 700).lineWidth == 400)
+    #expect(place(iconAt: 700).frame(for: size) == CGRect(x: 491, y: 778, width: 440, height: 173))
+    #expect(place(iconAt: 700).bud(for: size) == CGRect(x: 190, y: 0, width: 60, height: 20))
+    #expect(place(iconAt: 1490).frame(for: size).maxX == 1504 && place(iconAt: 1490).bud(for: size).maxX == 440)
+    #expect(place(iconAt: 0).frame(for: size).minX == 8 && place(iconAt: 0).bud(for: size).minX == 0)
   }
 }

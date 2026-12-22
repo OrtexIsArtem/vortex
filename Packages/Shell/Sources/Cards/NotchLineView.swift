@@ -8,14 +8,21 @@ struct NotchLineView: View {
 
   var body: some View {
     Button(action: open) {
-      VStack(spacing: 2) {
-        Text(verbatim: line.title)
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(VortexColor.primaryText)
-        if let text = line.text {
-          Text(verbatim: text)
-            .font(.system(size: 11.5))
-            .foregroundStyle(VortexColor.secondaryText)
+      VStack(spacing: 0) {
+        CardRow(turn: 0) {
+          Text(verbatim: line.title)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(VortexColor.primaryText)
+            .cardWords(line.title, turn: 0)
+        }
+        CardRow(turn: 1) {
+          if let text = line.text {
+            Text(verbatim: text)
+              .font(.system(size: 11.5))
+              .foregroundStyle(VortexColor.secondaryText)
+              .padding(.top, 2)
+              .cardWords(text, turn: 1)
+          }
         }
       }
       .lineLimit(1)

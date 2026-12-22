@@ -6,31 +6,45 @@ import VortexCore
 struct NotchCardView: View {
   let page: CardPage
   let send: (NotchCardsFeature.Action) -> Void
+  @Environment(\.cardStage) private var stage
+  @Environment(\.reduceMotion) private var reduceMotion
 
   private var card: NotchCard { page.card }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      header
-      HStack(alignment: .top, spacing: 0) {
-        question
-          .padding(.top, Self.questionTop)
-        ZStack(alignment: .topTrailing) {
-          // Its place is always kept: the text doesn't move as a second request joins.
-          Color.clear.frame(width: VortexMetrics.hitTarget * 2, height: VortexMetrics.hitTarget)
-          if page.count > 1 { pager }
+      CardRow(turn: 0) { header }
+      CardRow(turn: 1) {
+        HStack(alignment: .top, spacing: 0) {
+          question
+            .padding(.top, Self.questionTop)
+            .cardWords([page.id.card, card.title, card.text ?? ""], turn: 0)
+          ZStack(alignment: .topTrailing) {
+            // Its place is always kept: the text doesn't move as a second request joins.
+            Color.clear.frame(width: VortexMetrics.hitTarget * 2, height: VortexMetrics.hitTarget)
+            if page.count > 1 { pager.cardWords("pager", turn: 0, slides: false) }
+          }
         }
       }
-      answers
-        .padding(.horizontal, CardMetrics.padding)
-        .padding(.top, 8)
-        // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
-        .padding(.bottom, card.meters.isEmpty ? 12 : 8)
-      if !card.meters.isEmpty {
-        Hairline()
-        limits
+      CardRow(turn: 2, hasAnswers: true) {
+        answers
+          // Another title or other buttons come with new ones, as they are deaf at first (`OpenCard.asksAnew`).
+          .cardWords([page.id.card, card.title] + card.buttons.flatMap { [$0.id, $0.title] }, turn: 1)
           .padding(.horizontal, CardMetrics.padding)
-          .frame(minHeight: 34)
+          .padding(.top, 8)
+          // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
+          .padding(.bottom, card.meters.isEmpty ? 12 : 8)
+      }
+      CardRow(turn: 3) {
+        if !card.meters.isEmpty {
+          VStack(spacing: 0) {
+            Hairline()
+            limits
+              .padding(.horizontal, CardMetrics.padding)
+              .frame(minHeight: 34)
+          }
+          .cardWords("limits", turn: 2, slides: false)
+        }
       }
     }
     .foregroundStyle(VortexColor.primaryText)
@@ -54,6 +68,7 @@ struct NotchCardView: View {
       }
       .accessibilityElement(children: .combine)
       .padding(.top, Self.headerDrop)
+      .cardWords([card.sender, card.topic, card.place], turn: 0)
       Spacer(minLength: 0)
       Button {
         send(.hidePressed(page.id))
@@ -98,6 +113,7 @@ struct NotchCardView: View {
       arrow("chevron.left", isOn: hasPrevious)
       Text("\(page.index) of \(page.count)", bundle: .module)
         .monospacedDigit()
+        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(page.index)))
         .foregroundStyle(VortexColor.secondaryText)
       arrow("chevron.right", isOn: hasNext)
     }
@@ -150,26 +166,32 @@ struct NotchCardView: View {
         ForEach(order.fromTheMain) { button($0, isMain: $0 == order.main, isWide: true) }
       }
     }
-    .opacity(page.isOver ? 0 : 1)
+    .animation(CardMotion.rowOut) { $0.opacity(page.isOver ? 0 : 1) }
     .disabled(page.isOver)
     .overlay {
       if page.isOver {
         Text("No answer needed any more", bundle: .module)
           .font(.system(size: 13))
           .foregroundStyle(VortexColor.secondaryText)
+          .cardWords("over", turn: 0, slides: false)
       }
     }
   }
 
+  /// The one just pressed lights up, and the others go at once.
   private func button(_ button: NotchCard.Button, isMain: Bool, isWide: Bool = false) -> some View {
-    Button {
+    let taken = stage.taken.flatMap { $0.request == page.id ? $0.button : nil }
+    let isTaken = taken == button.id
+    return Button {
       send(.buttonPressed(page.id, button: button.id))
     } label: {
       Text(verbatim: button.title)
         .lineLimit(1)
         .frame(maxWidth: isWide ? .infinity : nil)
     }
-    .buttonStyle(CardButtonStyle(look: isMain ? .white : button.kind == .open ? .text : .quiet))
+    .buttonStyle(CardButtonStyle(look: isMain ? .white : button.kind == .open ? .text : isTaken ? .white : .quiet, isTaken: isTaken))
+    .modifier(WakingAnswer(isWhite: isMain))
+    .animation(CardMotion.rowOut) { $0.opacity(taken == nil || isTaken ? 1 : 0) }
   }
 
   /// `5 hours ━━━━── 72%  Week ━━━━━━ 91%`, and the note beside them, or below where it doesn't fit.
@@ -252,6 +274,7 @@ private struct CardButtonStyle: ButtonStyle {
   }
 
   let look: Look
+  let isTaken: Bool
 
   func makeBody(configuration: Configuration) -> some View {
     Group {
@@ -261,10 +284,11 @@ private struct CardButtonStyle: ButtonStyle {
       case .text:
         configuration.label
           .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(VortexColor.secondaryText)
+          .foregroundStyle(isTaken ? VortexColor.primaryText : VortexColor.secondaryText)
           .opacity(configuration.isPressed ? 0.7 : 1)
       }
     }
+    .modifier(Press(isPressed: configuration.isPressed))
     .frame(
       minWidth: VortexMetrics.hitTarget, minHeight: VortexMetrics.hitTarget,
       // A bare word, however short, begins where the texts above it do.
@@ -272,10 +296,35 @@ private struct CardButtonStyle: ButtonStyle {
     )
     .contentShape(Rectangle())
   }
+
+  /// It gives way under the pointer and springs back.
+  private struct Press: ViewModifier {
+    let isPressed: Bool
+    @Environment(\.reduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+      content
+        .animation(.spring(response: 0.2, dampingFraction: 0.6)) { $0.scaleEffect(isPressed && !reduceMotion ? 0.95 : 1) }
+    }
+  }
+}
+
+/// The white answer reaches its full white as a click on it begins to count: the card is deaf until then.
+private struct WakingAnswer: ViewModifier {
+  let isWhite: Bool
+  @Environment(\.isCardRowIn) private var isIn
+
+  func body(content: Content) -> some View {
+    content
+      .animation(CardMotion.wake) { $0.opacity(isIn || !isWhite ? 1 : 0.45) }
+  }
 }
 
 private struct MeterBar: View {
   let value: Double
+  /// It runs up to its value as its row comes.
+  @Environment(\.isCardRowIn) private var isIn
+  @Environment(\.reduceMotion) private var reduceMotion
 
   var body: some View {
     Capsule()
@@ -283,7 +332,9 @@ private struct MeterBar: View {
       .overlay {
         Rectangle()
           .fill(VortexColor.notchText)
-          .scaleEffect(x: min(max(value, 0), 1), anchor: .leading)
+          .animation(.spring(response: 0.36, dampingFraction: 1).delay(0.14)) {
+            $0.scaleEffect(x: isIn || reduceMotion ? min(max(value, 0), 1) : 0, anchor: .leading)
+          }
       }
       .clipShape(Capsule())
       .frame(minWidth: 24, idealWidth: 24, maxWidth: .infinity)

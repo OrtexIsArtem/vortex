@@ -37,6 +37,9 @@ enum Hold: String, CaseIterable, Sendable {
 }
 
 enum CardRules {
+  /// For this long after a request has come into sight an answer and Hide do nothing.
+  static let deafTime = Duration.milliseconds(500)
+
   /// What holds the card back now; nil lets it out.
   static func hold(on card: NotchCard, in surroundings: Surroundings) -> Hold? {
     if let app = card.app, app == surroundings.frontApp { return .itsApp }
@@ -119,7 +122,7 @@ extension NotchCardsFeature.State {
     readAsNeeded(at: look.time)
     letOut(&look)
     letLineOut(&look)
-    isDeaf = !look.hasPassed(.milliseconds(500), since: open?.inSightSince)
+    isDeaf = !look.hasPassed(CardRules.deafTime, since: open?.inSightSince)
       || !look.hasPassed(.milliseconds(300), since: open?.stay.pointerInsideSince)
   }
 

@@ -1,0 +1,200 @@
+import SwiftUI
+import VortexCore
+import VortexPlatform
+
+/// How a card and a line of news move at the notch. The black goes first and what it says follows, row after row, carried
+/// down by its edge; on the way back what it says goes first. So no word is ever cut by the edge or outside it.
+///
+/// Only transforms, opacities, blurs and the outline's path move: everything has its place from the first frame on. With
+/// Reduce Motion all of it fades, in the same order.
+enum CardMotion {
+  /// The black drops out of the notch, a little too far, and settles.
+  static let drop = Spring(response: 0.28, dampingRatio: 0.76)
+  /// How far below its place the edge may go on the way.
+  static let overshoot: CGFloat = 12
+
+  /// The black goes back into the notch as soon as its rows have gone.
+  static func back(isAnswered: Bool) -> Animation {
+    .spring(response: 0.26, dampingFraction: 1).delay(isAnswered ? hold : 0.05)
+  }
+
+  /// Another request, or other words: the edge and the rows that stay move as one, up only once the old words have gone.
+  static func turn(isLower: Bool, isAnswered: Bool) -> Animation {
+    .spring(response: 0.3, dampingFraction: 0.9).delay((isLower ? 0.05 : 0) + (isAnswered ? hold : 0))
+  }
+
+  /// The black where it doesn't come out of a notch.
+  static func fade(isOut: Bool, isAnswered: Bool) -> Animation {
+    isOut ? .easeOut(duration: 0.12) : .easeIn(duration: 0.14).delay(0.08 + (isAnswered ? hold : 0))
+  }
+
+  // MARK: Rows
+
+  static let row = Spring(response: 0.3, dampingRatio: 1)
+  /// How far a row comes down with the edge, and what blurs it on the way.
+  static let rowTravel: CGFloat = 10
+  static let rowBlur: CGFloat = 3
+  static let rowOut = Animation.easeOut(duration: 0.08)
+
+  /// When the `turn`th row from the top starts: the black is there by then, or the old words have gone.
+  static func rowDelay(_ turn: Int) -> Double { 0.07 + 0.03 * Double(turn) }
+
+  static func rowIn(_ turn: Int, after delay: Double = 0) -> Animation {
+    .spring(row).delay(delay + rowDelay(turn))
+  }
+
+  // MARK: Answers
+
+  /// The answer just given stays alone on the card this long, lit, before the card goes on.
+  static let hold = 0.12
+  static let answerOut = Animation.easeOut(duration: 0.12).delay(hold)
+  /// The white one is at its full white as a click on it begins to count.
+  static let wake = Animation.easeIn(duration: CardRules.deafTime / .seconds(1))
+}
+
+/// Where a card or a line is on its way, for its black and its rows.
+struct CardStage: Equatable {
+  /// The answer the person has just given.
+  struct Taken: Equatable {
+    var request: NotchCardsFeature.Request.ID
+    var button: String
+  }
+
+  /// How large it is once it is out.
+  var size = CGSize.zero
+  /// What it grows out of, in its own coordinates: the closed notch, or a drop under the menu bar icon.
+  var bud = CGRect.zero
+  /// Out, or on its way there.
+  var isOut = true
+  /// Where the request in sight came from: 1 the right, −1 the left, 0: its words changed in place.
+  var side: CGFloat = 0
+  /// Until the card goes on to something else than what follows it.
+  var taken: Taken?
+}
+
+extension EnvironmentValues {
+  @Entry var cardStage = CardStage()
+  /// What this view stands in is there, or comes; otherwise it goes, or is still to come.
+  @Entry var isCardRowIn = true
+  /// This view's row has the answer just given.
+  @Entry fileprivate var holdsAnswer = false
+}
+
+/// The black of a card or a line: its bud at progress 0, all of it at 1. The sides get there before the edge at the
+/// bottom, so whatever that uncovers has its full width, and go last on the way back.
+struct CardOutline: Shape {
+  var progress: CGFloat
+  var size: CGSize
+  let bud: CGRect
+  /// It hangs from the top edge of the screen, with shoulders there; otherwise it has corners all around.
+  let hangs: Bool
+  /// For a hairline around it.
+  var inset: CGFloat = 0
+
+  var animatableData: AnimatablePair<CGFloat, CGSize.AnimatableData> {
+    get { AnimatablePair(progress, size.animatableData) }
+    set {
+      progress = newValue.first
+      size.animatableData = newValue.second
+    }
+  }
+
+  func path(in rect: CGRect) -> Path {
+    let sides = 1 - pow(1 - min(max(progress, 0), 1), 3)
+    let origin = rect.midX - size.width / 2
+    let left = origin + bud.minX * (1 - sides)
+    let right = origin + bud.maxX + (size.width - bud.maxX) * sides
+    let height = bud.height + (size.height - bud.height) * max(progress, 0)
+    if hangs {
+      let radius = VortexMetrics.notchCornerRadius + (VortexMetrics.windowCornerRadius - VortexMetrics.notchCornerRadius) * sides
+      return HangingShape(
+        width: right - left, height: height, cornerRadius: radius, shoulder: VortexMetrics.shoulder * sides, left: left
+      )
+      .path(in: rect)
+    }
+    let frame = CGRect(x: left, y: 0, width: right - left, height: height).insetBy(dx: inset, dy: inset)
+    let radius = min(VortexMetrics.menuBarWindowCornerRadius - inset, frame.height / 2, frame.width / 2)
+    return RoundedRectangle(cornerRadius: max(radius, 0), style: .continuous).path(in: frame)
+  }
+}
+
+/// A row of a card or a line, the `turn`th from the top: it comes after the black and goes before it. Whatever changes
+/// inside moves with the row, as the row does with the edge.
+struct CardRow<Content: View>: View {
+  let turn: Int
+  /// The person's answer is in it: that goes last.
+  var hasAnswers = false
+  @ViewBuilder let content: Content
+  @Environment(\.cardStage) private var stage
+  @Environment(\.isCardRowIn) private var isCardIn
+  @Environment(\.reduceMotion) private var reduceMotion
+
+  var body: some View {
+    let isIn = stage.isOut && isCardIn
+    let holds = hasAnswers && stage.taken != nil
+    // The group moves a stack, not views that come and go.
+    VStack(spacing: 0) { content }
+      .geometryGroup()
+      .environment(\.isCardRowIn, isIn || holds)
+      .environment(\.holdsAnswer, holds)
+      .animation(isIn ? CardMotion.rowIn(turn) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
+        $0.blur(radius: isIn || holds || reduceMotion ? 0 : CardMotion.rowBlur)
+          .opacity(isIn ? 1 : 0)
+          .offset(y: isIn || holds || reduceMotion ? 0 : -CardMotion.rowTravel)
+      }
+  }
+}
+
+extension View {
+  /// What a row says: with another `id` something else is said, which slides in from the side of the next request, or
+  /// takes the old one's place, as that goes.
+  func cardWords(_ id: some Hashable, turn: Int, slides: Bool = true) -> some View {
+    self.id(id).transition(CardWords(turn: turn, slides: slides))
+  }
+}
+
+private struct CardWords: Transition {
+  let turn: Int
+  let slides: Bool
+
+  func body(content: Content, phase: TransitionPhase) -> some View {
+    content.modifier(Slide(phase: phase, turn: turn, slides: slides))
+  }
+
+  private struct Slide: ViewModifier {
+    let phase: TransitionPhase
+    let turn: Int
+    let slides: Bool
+    /// Read as it moves: what leaves goes the way the next one comes.
+    @Environment(\.cardStage) private var stage
+    @Environment(\.isCardRowIn) private var isRowIn
+    @Environment(\.holdsAnswer) private var holdsAnswer
+    @Environment(\.reduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+      let isIn = phase.isIdentity
+      let holds = holdsAnswer && phase == .didDisappear
+      content
+        .environment(\.isCardRowIn, isRowIn && (isIn || holds))
+        .geometryGroup()
+        .animation(isIn ? CardMotion.rowIn(turn, after: stage.taken == nil ? 0 : CardMotion.hold) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
+          $0.blur(radius: isIn || reduceMotion ? 0 : CardMotion.rowBlur)
+            .opacity(isIn ? 1 : 0)
+            // As far as it stands from the card's side: it never gets there.
+            .offset(x: reduceMotion || !slides ? 0 : -phase.value * stage.side * CardMetrics.padding)
+        }
+    }
+  }
+}
+
+/// With Reduce Motion a card doesn't grow or shrink: one of another height comes in its place, and that goes once it is
+/// covered.
+struct CardExchange: Transition {
+  func body(content: Content, phase: TransitionPhase) -> some View {
+    content
+      .environment(\.isCardRowIn, phase.isIdentity)
+      .animation(phase == .didDisappear ? .easeIn(duration: 0.1).delay(0.12) : .easeOut(duration: 0.12)) {
+        $0.opacity(phase.isIdentity ? 1 : 0)
+      }
+  }
+}

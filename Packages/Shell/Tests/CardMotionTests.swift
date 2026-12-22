@@ -1,0 +1,82 @@
+import SwiftUI
+import Testing
+import VortexCore
+
+@testable import VortexShell
+
+/// How a card and a line move: what is ahead of what. The pictures of it are for the eye.
+@MainActor
+struct CardMotionTests {
+  static let place = CardPlace.notch(CGRect(x: 0, y: 0, width: 185, height: 32), earWidth: 0)
+
+  /// The black a moment after it began to drop.
+  func black(_ size: CGSize, at time: Double) -> CGRect {
+    let progress = CardMotion.drop.value(target: 1.0, time: time)
+    let outline = CardOutline(progress: progress, size: size, bud: Self.place.bud(for: size), hangs: true)
+    return outline.path(in: CGRect(origin: .zero, size: size)).boundingRect
+  }
+
+  /// At every moment whatever shows of a row lies inside the black: at a card's bottom the answers or the limits, at its
+  /// sides the row that comes first, under a line's title its second row. A word is seen from 2 % on, its blur with it.
+  @Test(arguments: [(440, 205, 3, 10), (440, 205, 2, 16), (440, 110, 2, 16), (440, 380, 3, 10), (460, 380, 2, 16), (400, 76, 1, 6), (400, 76, 0, 22)])
+  func theBlackIsAheadOfEveryRow(width: CGFloat, height: CGFloat, turn: Int, room: CGFloat) {
+    let size = CGSize(width: width, height: height)
+    for time in stride(from: 0, through: 0.6, by: 1.0 / 120) {
+      let black = black(size, at: time)
+      for (turn, isLast) in [(turn, true), (0, false)] {
+        let shown = CardMotion.row.value(target: 1.0, time: max(time - CardMotion.rowDelay(turn), 0))
+        guard shown > 0.02 else { continue }
+        let blur = CardMotion.rowBlur * (1 - shown)
+        if isLast { #expect(height - room - CardMotion.rowTravel * (1 - shown) + blur < black.maxY, "\(Int(time * 1000)) ms") }
+        #expect(black.minX < CardMetrics.padding - blur && black.maxX > width - CardMetrics.padding + blur, "\(Int(time * 1000)) ms")
+      }
+    }
+  }
+
+  /// The edge overshoots, and the panel has room for that.
+  @Test
+  func thePanelHasRoomForTheEdge() {
+    let size = CGSize(width: 440, height: CardMetrics.maxHeight)
+    let lowest = stride(from: 0, through: 1, by: 1.0 / 120).map { black(size, at: $0).maxY }.max() ?? 0
+    #expect(lowest > size.height + 2 && lowest < size.height + CardMotion.overshoot)
+  }
+
+  // MARK: What a panel shows
+
+  func page(_ id: String, _ index: Int, of count: Int, title: String = "Push?") -> CardContent {
+    let card = NotchCard(id: id, sender: "Claude", title: title, buttons: [.init(id: "yes", title: "Yes", kind: .main)])
+    return .card(CardPage(id: .init(feature: "claude", card: id), card: card, index: index, count: count))
+  }
+
+  func show(_ content: CardContent, in model: CardPanelModel) {
+    model.show(content, size: content.size(at: Self.place))
+  }
+
+  /// The next request comes from the right and the one before from the left; other words stay where they are.
+  @Test
+  func aRequestComesFromItsSide() {
+    let model = CardPanelModel(content: page("a", 1, of: 2), place: Self.place)
+    show(page("b", 2, of: 2), in: model)
+    #expect(model.stage.side == 1)
+    show(page("b", 2, of: 2, title: "Push it all?"), in: model)
+    #expect(model.stage.side == 0)
+    show(page("a", 1, of: 2), in: model)
+    #expect(model.stage.side == -1)
+  }
+
+  /// An answer is felt while the card goes, or while the next request comes; after that it is forgotten.
+  @Test
+  func anAnswerIsFeltOnce() {
+    let last = CardPanelModel(content: page("a", 1, of: 1), place: Self.place, isOut: true)
+    last.take("yes", of: .init(feature: "claude", card: "a"))
+    last.goBack()
+    #expect(last.isAnswered && last.stage.taken?.button == "yes")
+
+    let model = CardPanelModel(content: page("a", 1, of: 2), place: Self.place, isOut: true)
+    model.take("yes", of: .init(feature: "claude", card: "a"))
+    show(page("b", 1, of: 1), in: model)
+    #expect(!model.isAnswered && model.stage.taken?.button == "yes")
+    model.goBack()
+    #expect(model.stage.taken == nil)
+  }
+}

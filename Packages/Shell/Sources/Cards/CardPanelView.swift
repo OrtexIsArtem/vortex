@@ -69,68 +69,103 @@ struct CardContentView: View {
   }
 }
 
-/// What one panel at the notch shows, and how far its outline has grown.
+/// What one panel at the notch shows, and where it is on its way.
 @MainActor
 @Observable
 final class CardPanelModel {
-  var content: CardContent
-  /// The content's size, without the shoulders of the outline, which follows it.
-  var size: CGSize
-  /// Where the closed notch cuts into it, see `WindowPresentationModel.notch`.
-  let notch: CGRect?
-  var isExpanded = false
-  /// Where the request in sight came from: 1 the right, −1 the left.
-  var side: CGFloat = 1
+  private(set) var content: CardContent
+  private(set) var stage: CardStage
+  let place: CardPlace
 
-  init(content: CardContent, size: CGSize, notch: CGRect?) {
+  init(content: CardContent, place: CardPlace, isOut: Bool = false) {
     self.content = content
-    self.size = size
-    self.notch = notch
+    self.place = place
+    let size = content.size(at: place)
+    stage = CardStage(size: size, bud: place.bud(for: size), isOut: isOut)
+  }
+
+  /// The answer to the request in sight has just been given.
+  var isAnswered: Bool { stage.taken.map { content.id == AnyHashable($0.request) } ?? false }
+
+  func comeOut() {
+    stage.isOut = true
+  }
+
+  func goBack() {
+    forgetOldAnswer()
+    stage.isOut = false
+  }
+
+  func show(_ content: CardContent, size: CGSize) {
+    forgetOldAnswer()
+    if case let (.card(page), .card(last)) = (content, self.content), page.id != last.id {
+      stage.side = page.index < last.index ? -1 : 1
+    } else {
+      stage.side = 0
+    }
+    self.content = content
+    stage.size = size
+    stage.bud = place.bud(for: size)
+  }
+
+  /// The person has pressed a button of the request in sight, and the rules took it.
+  func take(_ button: String, of request: NotchCardsFeature.Request.ID) {
+    stage.taken = .init(request: request, button: button)
+  }
+
+  private func forgetOldAnswer() {
+    if !isAnswered { stage.taken = nil }
   }
 }
 
-/// A card or a line in the outline that grows out of the notch, or drops under the menu bar icon as the window does.
-/// Black in both themes: it is a part of the notch.
+/// A card or a line, black in both themes: it is a part of the notch.
 struct CardPanelView: View {
   let model: CardPanelModel
   let send: (NotchCardsFeature.Action) -> Void
   @Environment(\.reduceMotion) private var reduceMotion
 
   var body: some View {
-    let size = model.size
-    let shoulder = model.notch == nil ? 0 : VortexMetrics.shoulder
-
+    let stage = model.stage
+    let goesHome = model.isAnswered && !stage.isOut && !reduceMotion
     ZStack(alignment: .top) {
-      CardContentView(content: model.content, send: send)
-        // The notch's height at the top stays free of anything to press.
-        .padding(.top, model.notch?.height ?? 0)
-        .frame(width: size.width, height: size.height, alignment: .top)
-        // Rewritten, its texts take their new place at once and only the outline moves; they would show through each other.
-        .animation(nil, value: model.content)
-        // Slides as one: without this the buttons would stand in their place from the start.
-        .geometryGroup()
-        .id(model.content.id)
-        .transition(Slide(model: model, isReduced: reduceMotion))
+      CardBlack(stage: stage, hangs: model.place.notch != nil)
+        // Its place doesn't hang on the panel's height, which follows the card's.
+        .overlay(alignment: .top) {
+          CardContentView(content: model.content, send: send)
+            // The notch's height at the top stays free of anything to press.
+            .padding(.top, model.place.notchHeight)
+            .frame(width: stage.size.width, height: CardMetrics.maxHeight, alignment: .top)
+            // The answer goes into the notch with the edge: in proportion to it, so it never leaves the black.
+            .scaleEffect(
+              goesHome ? stage.bud.height / stage.size.height : 1, anchor: UnitPoint(x: stage.bud.midX / stage.size.width, y: 0)
+            )
+        }
+        .id(reduceMotion ? stage.size.height : 0)
+        .transition(CardExchange())
     }
-    .fadesInWindow(model.isExpanded, reduceMotion: reduceMotion)
-    .frame(width: size.width + shoulder * 2, height: size.height, alignment: .top)
-    .background(VortexColor.notch)
-    .windowOutline(notch: model.notch, isExpanded: model.isExpanded, reduceMotion: reduceMotion)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .environment(\.cardStage, stage)
+    .animation(CardMotion.fade(isOut: stage.isOut, isAnswered: model.isAnswered)) {
+      $0.opacity(stage.isOut || model.place.notch != nil && !reduceMotion ? 1 : 0)
+    }
     .environment(\.colorScheme, .dark)
   }
 }
 
-/// The next request comes in from its side as the last one leaves at the other. With Reduce Motion they fade.
-private struct Slide: Transition {
-  /// Read as it moves: the one that leaves goes the way the next one comes.
-  let model: CardPanelModel
-  let isReduced: Bool
+/// It grows out of the notch, or fades in at its full size with Reduce Motion.
+struct CardBlack: View {
+  let stage: CardStage
+  let hangs: Bool
+  @Environment(\.reduceMotion) private var reduceMotion
 
-  func body(content: Content, phase: TransitionPhase) -> some View {
-    content
-      .offset(x: isReduced ? 0 : -phase.value * model.side * model.size.width)
-      .opacity(isReduced && !phase.isIdentity ? 0 : 1)
+  var body: some View {
+    ZStack {
+      if !hangs { outline().fill(VortexColor.line) }
+      outline(inset: hangs ? 0 : 1).fill(VortexColor.notch)
+    }
+  }
+
+  private func outline(inset: CGFloat = 0) -> CardOutline {
+    CardOutline(progress: stage.isOut || reduceMotion ? 1 : 0, size: stage.size, bud: stage.bud, hangs: hangs, inset: inset)
   }
 }
 

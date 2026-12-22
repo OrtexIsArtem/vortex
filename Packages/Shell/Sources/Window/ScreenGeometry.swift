@@ -113,9 +113,16 @@ enum CardPlace: Equatable {
     }
   }
 
-  /// Where the notch cuts into content this wide, as `ScreenGeometry.notchCutout` says it of the window.
-  func cutout(width: CGFloat) -> CGRect? {
-    notch.map { CGRect(x: (width - $0.width) / 2, y: 0, width: $0.width, height: $0.height) }
+  /// What content of this size grows out of, in its own coordinates: the closed notch, or a drop right under the icon.
+  func bud(for size: CGSize) -> CGRect {
+    switch self {
+    case let .notch(notch, _):
+      return CGRect(x: (size.width - notch.width) / 2, y: 0, width: notch.width, height: notch.height)
+    case let .menuBar(icon, _):
+      let drop = CGSize(width: 60, height: 20)
+      let x = icon.midX - frame(for: size).minX - drop.width / 2
+      return CGRect(origin: CGPoint(x: min(max(x, 0), size.width - drop.width), y: 0), size: drop)
+    }
   }
 }
 

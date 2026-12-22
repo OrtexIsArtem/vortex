@@ -16,7 +16,6 @@ final class CardController {
   /// A panel that is out, and what it was brought out for.
   private struct Out {
     let shown: NotchCardsFeature.Shown
-    let place: CardPlace
     let panel: VortexPanel
     let model: CardPanelModel
   }
@@ -66,13 +65,14 @@ final class CardController {
       let (place, ears) = findPlace()
     else { return }
     let last = out
-    let size = content.size(at: place)
-    let model = CardPanelModel(content: content, size: size, notch: place.cutout(width: size.width))
-    let panel = Self.makePanel(model: model, send: { store.send($0) }, onPointer: { [weak self] in self?.pointerMoved() })
-    let out = Out(shown: shown, place: place, panel: panel, model: model)
+    let model = CardPanelModel(content: content, place: place)
+    let panel = Self.makePanel(
+      model: model, send: { [weak self] in self?.send($0) }, onPointer: { [weak self] in self?.pointerMoved() }
+    )
+    let out = Out(shown: shown, panel: panel, model: model)
     self.out = out
     isPointerInside = nil
-    panel.setFrame(frame(for: size, at: place), display: true)
+    panel.setFrame(frame(for: model.stage.size, at: place, isMoving: true), display: true)
     if let ears {
       panel.order(.below, relativeTo: ears.windowNumber)
     } else {
@@ -80,22 +80,32 @@ final class CardController {
     }
     last.map(close)
     // Once a panel has let clicks through, macOS gives it also those beside its outline: one that was called never does.
-    if !isCalled || WindowController.shared.isQAVisible { takeClicks(after: .milliseconds(500)) }
+    if !isCalled || WindowController.shared.isQAVisible { takeClicks(after: CardRules.deafTime) }
     pointerMoved()
     if content.id != last?.model.content.id { announce(content) }
 
     // Grows on the next run loop turn, after the notch's outline has been drawn once.
     Task {
       guard self.out?.panel === panel else { return }
-      animate(WindowMotion.opening) {
-        model.isExpanded = true
+      animate(.spring(CardMotion.drop)) {
+        model.comeOut()
       } completion: {
-        // Out of the notch it has no shadow, as the window has none; under the menu bar icon the shadow lifts it.
-        guard self.out?.panel === panel, place.notch == nil else { return }
-        panel.hasShadow = true
-        panel.invalidateShadow()
+        self.fit(out)
       }
     }
+  }
+
+  /// The outline is still: the panel is as large as the card again. Out of the notch it has no shadow, as the window has
+  /// none; under the menu bar icon the shadow lifts it.
+  private func fit(_ out: Out) {
+    guard self.out?.panel === out.panel else { return }
+    out.panel.setFrame(frame(for: out.model.stage.size, at: out.model.place), display: true)
+    if out.model.place.notch == nil {
+      out.panel.hasShadow = true
+      out.panel.invalidateShadow()
+    }
+    // AppKit doesn't say so when a panel goes from under a still pointer.
+    pointerMoved()
   }
 
   func dismiss() {
@@ -107,12 +117,12 @@ final class CardController {
     WindowController.shared.resetNotchHover()
   }
 
-  /// The outline goes back into the notch, then its panel. On its way it takes no clicks.
+  /// The outline goes back into the notch, then its panel goes. On its way it takes no clicks.
   private func close(_ out: Out) {
     out.panel.ignoresMouseEvents = true
     out.panel.hasShadow = false
-    animate(WindowMotion.closing) {
-      out.model.isExpanded = false
+    animate(CardMotion.back(isAnswered: out.model.isAnswered)) {
+      out.model.goBack()
     } completion: {
       out.panel.close()
     }
@@ -125,36 +135,37 @@ final class CardController {
     let (panel, model) = (out.panel, out.model)
     guard content != model.content else { return }
     if content.id != model.content.id { announce(content) }
-    if case let (.card(page), .card(last)) = (content, model.content) {
-      model.side = page.index < last.index ? -1 : 1
-    }
-    let size = content.size(at: out.place)
-    let frame = frame(for: size, at: out.place)
-    panel.setFrame(panel.frame.union(frame), display: true)
-    animate(WindowMotion.opening) {
-      model.content = content
-      model.size = size
+    let last = model.stage.size
+    let size = content.size(at: model.place)
+    panel.setFrame(panel.frame.union(frame(for: size, at: model.place, isMoving: true)), display: true)
+    animate(CardMotion.turn(isLower: size.height < last.height, isAnswered: model.isAnswered)) {
+      model.show(content, size: size)
     } completion: {
-      guard model.size == size else { return }
-      panel.setFrame(frame, display: true)
-      panel.invalidateShadow()
-      // AppKit doesn't say so when a panel goes from under a still pointer.
-      self.pointerMoved()
+      if model.stage.size == size { self.fit(out) }
     }
   }
 
-  private func frame(for size: CGSize, at place: CardPlace) -> CGRect {
-    let frame = place.frame(for: size)
+  /// What the person presses. The card shows an answer as taken before it goes on: the rules have had it by then, the
+  /// panel hears of it later.
+  private func send(_ action: NotchCardsFeature.Action) {
+    guard let store else { return }
+    store.send(action)
+    if case let .buttonPressed(id, button) = action, store.open?.inSight != id { out?.model.take(button, of: id) }
+  }
+
+  /// The panel's frame: the card's own, or with room for the edge on its way.
+  private func frame(for size: CGSize, at place: CardPlace, isMoving: Bool = false) -> CGRect {
+    let frame = place.frame(for: CGSize(width: size.width, height: size.height + (isMoving ? CardMotion.overshoot : 0)))
     #if DEBUG
       if WindowController.shared.isOffscreenQA { return QA.offscreen(frame) }
     #endif
     return frame
   }
 
-  /// A QA run that shows nothing doesn't animate either.
+  /// `completion` comes once the last of it is still. A QA run that shows nothing doesn't animate either.
   private func animate(_ animation: Animation, _ change: () -> Void, completion: @escaping () -> Void) {
     guard WindowController.shared.isOffscreenQA else {
-      withAnimation(animation, change, completion: completion)
+      withAnimation(animation, completionCriteria: .removed, change, completion: completion)
       return
     }
     var transaction = Transaction()

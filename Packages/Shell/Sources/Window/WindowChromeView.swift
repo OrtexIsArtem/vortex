@@ -87,7 +87,7 @@ struct WindowChromeView: View {
   }
 }
 
-/// What the window and the cards at the notch share as they come and go.
+/// How the window comes and goes.
 extension View {
   /// The content shows once its outline has room for it, and goes before the outline does.
   func fadesInWindow(_ isExpanded: Bool, reduceMotion: Bool) -> some View {
@@ -110,7 +110,7 @@ extension View {
   }
 }
 
-/// How the window and the cards at the notch come and go: with a spring, or a fade where motion is reduced.
+/// How the window comes and goes: with a spring, or a fade where motion is reduced.
 @MainActor
 enum WindowMotion {
   static var opening: Animation {
