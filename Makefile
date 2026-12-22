@@ -33,7 +33,7 @@ install: ## Build a release, put it in /Applications and open it: for daily use,
 test: ## Run package tests
 	swift test --package-path Packages
 
-check: ## The network only through InternetClient and Keys' MCP server, commands only in Keys; each feature's catalog media under 1.5 MB
+check: ## The network only through InternetClient, LocalSocketClient and Keys' MCP server, commands only in Keys; each feature's catalog media under 1.5 MB
 	./scripts/check-no-network.sh
 	./scripts/check-catalog-media.sh
 

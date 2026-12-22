@@ -4,7 +4,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
 
 ## Stack
 - Swift 6 language mode with strict concurrency. SwiftUI and The Composable Architecture 1.x, pinned; don't move to 2.0 until it is stable.
-- macOS 14+, Apple silicon only. No analytics, no auto-updates. Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys.
+- macOS 14+, Apple silicon only. No analytics, no auto-updates. Vortex goes online only for features you add that say so, only to the hosts they list, and through commands you allow in Keys. It listens in two places, both only on this Mac: Keys' MCP server with its token, and the socket file of Agents, which only this user's programs can open.
 - XcodeGen: project.yml is the source of truth for Vortex.xcodeproj. Never hand-edit the .xcodeproj. Change project.yml, run `make project`, and commit both.
 - Signing comes from Config/Local.xcconfig, which git ignores. Never commit a team ID.
 - All modules live in the local package Packages/ (VortexKit, see Packages/Package.swift).
@@ -14,7 +14,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
 - `make build`: compile the app without signing, into build/ and as `io.github.ortexisartem.vortex.check`, so it never replaces the signed app.
 - `make test`: run the package tests.
 - `make install`: build a release, put it in /Applications and open it. It's for daily use, because a debug run from Xcode ends when the Mac sleeps. It replaces the user's running Vortex, so never run it unless asked.
-- `make check`: allows network APIs only in Platform's InternetClient and Keys' MCP server, and processes only in Platform's CommandClient and SystemClient. It also runs as a build phase.
+- `make check`: allows network APIs only in Platform's InternetClient and LocalSocketClient and in Keys' MCP server, and processes only in Platform's CommandClient and SystemClient. It also runs as a build phase.
 - `make hooks`: run `make check` and the package tests before every push.
 - `scripts/strings.py <Localizable.xcstrings> <entries.json>`: add keys with their uk translations to a String Catalog.
 - QA mode (`--qa <name>`, `scripts/qa`) runs an isolated debug copy. See App/docs/README.md. Never drive or relaunch the user's own running Vortex.

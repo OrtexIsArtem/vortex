@@ -14,4 +14,4 @@
 - VortexCore: `FeatureModule`, `DataFolder`, `database`, `databaseIsOnDisk`, `@Shared(.fileStorage)`, `@Shared(.notchIndicators)`, design system (`PermissionRows`); `@SharedReader(.permissionStatuses)` and `permissionPage.open` for the Notifications row.
 - VortexPlatform: `PermissionsClient.refresh` when the settings section appears, `SystemClient.relaunch` for "Restart Vortex", `FileClient.open` for claude.com/claude-code, `FileClient.info` to check the `claude` it runs.
 - VortexPlatform: `KeychainClient` (values, token), `CommandClient` (the user's shell with the terminal's environment), `PasteboardClient` (copies, concealed where secret), `NotificationClient` (a notification per request, its presses by notification id, taken back by id prefix).
-- The network (Network.framework), which `make check` allows only in MCP/MCPServer.swift and its test, by exact path, for the server on the loopback.
+- The network (Network.framework), which `make check` allows here only in MCP/MCPServer.swift and its test, by exact path, for the server on the loopback; VortexPlatform's `HTTPRequest` and `HTTPResponse` read and write its HTTP.

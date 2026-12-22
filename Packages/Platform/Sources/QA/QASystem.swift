@@ -180,6 +180,38 @@
       return listeners.count
     }
 
+    // MARK: - Calls of local programs
+
+    private let localCallListeners = LockIsolated<[UUID: AsyncStream<LocalCall>.Continuation]>([:])
+
+    /// Calls at the socket file: only those `sim call` makes. A run opens no socket.
+    func localCalls() -> AsyncStream<LocalCall> {
+      AsyncStream { continuation in
+        let id = UUID()
+        localCallListeners.withValue { $0[id] = continuation }
+        continuation.onTermination = { _ in QASystem.shared.localCallListeners.withValue { $0[id] = nil } }
+      }
+    }
+
+    func call(_ request: HTTPRequest) -> Int {
+      let listeners = localCallListeners.value.values
+      @Sendable func log(_ event: String, _ detail: [String: String]) {
+        let from = ["path": request.path, "pid": request.headers["x-pid"] ?? ""]
+        QALog.record("localSocket", event, from.merging(detail) { $1 })
+      }
+      log("call", ["listeners": "\(listeners.count)"])
+      let call = LocalCall(
+        request: request,
+        answer: { log("answer", ["status": "\($0.status)"]) },
+        hold: {
+          let (closed, end) = AsyncStream.makeStream(of: Never.self)
+          return LocalLine(send: { log("line", ["line": $0]) }, closed: { for await _ in closed {} }, close: { end.finish() })
+        }
+      )
+      listeners.forEach { $0.yield(call) }
+      return listeners.count
+    }
+
     // MARK: - The battery, the lid and the heat
 
     private let simulationListeners = LockIsolated<[UUID: @Sendable (QASimulation) -> Void]>([:])
@@ -223,16 +255,18 @@
     /// `sim shell clear` forgets the scripts. `sim internet url=<start> [status=<code>] [file=<fixture>]
     /// [headers=<Name: value; …>]` scripts the answer to requests whose URL starts so, in place of a script for the same
     /// start, the body read from the run's fixtures folder at each request; `sim internet clear` forgets them.
-    /// `sim sleep` and `sim wake` put the Mac to sleep and wake it, for whoever listens.
+    /// `sim sleep` and `sim wake` put the Mac to sleep and wake it, for whoever listens. `sim call path=<path> [pid=]
+    /// [attended=] [entry=] [app=] [file=<fixture>]` is a program's call at the socket file, its body the file's in the
+    /// run's fixtures folder and the rest its `x-…` headers; the log shows the answer, and each line said on a held one.
     @MainActor
     func simulate(_ arguments: [String: String]) throws -> Any? {
       var values = arguments
-      let actions = ["set", "copy", "press", "shell", "internet", "sleep", "wake"].filter { values[$0] == "" }
-      guard actions.count <= 1 else { throw QAError("sim takes one of set, copy, press, shell, internet, sleep or wake") }
+      let actions = ["set", "copy", "press", "shell", "internet", "call", "sleep", "wake"].filter { values[$0] == "" }
+      guard actions.count <= 1 else { throw QAError("sim takes one of set, copy, press, shell, internet, call, sleep or wake") }
       actions.first.map { values[$0] = nil }
       switch actions.first {
       case nil:
-        guard values.isEmpty else { throw QAError("sim takes set, copy, press, shell, internet, sleep or wake") }
+        guard values.isEmpty else { throw QAError("sim takes set, copy, press, shell, internet, call, sleep or wake") }
         return QAState.json(QASimulation.current.value)
 
       case "internet":
@@ -246,6 +280,10 @@
           simulation.internetScripts.append(script)
         }
         return QAState.json(QASimulation.current.value.internetScripts)
+
+      case "call":
+        guard call(try Self.localCall(from: values)) > 0 else { throw QAError("nothing listens at the socket file") }
+        return nil
 
       case "sleep":
         return ["listeners": power(.willSleep)]
@@ -349,6 +387,22 @@
         headers[name] = header[header.index(after: colon)...].trimmingCharacters(in: .whitespaces)
       }
       return QASimulation.InternetScript(url: url, status: status ?? 200, headers: headers, file: values["file"])
+    }
+
+    static func localCall(from values: [String: String]) throws -> HTTPRequest {
+      guard let path = values["path"], path.hasPrefix("/") else {
+        throw QAError("sim call needs path=</path> [pid=] [attended=] [entry=] [app=] [file=]")
+      }
+      var body = Data()
+      if let file = values["file"] {
+        guard let data = QAPaths.fixture(file).flatMap({ FileManager.default.contents(atPath: $0.path) }) else {
+          throw QAError("file= takes a file in the run's fixtures folder, by its path there, not \(file)")
+        }
+        body = data
+      }
+      var headers: [String: String] = [:]
+      for name in ["pid", "attended", "entry", "app"] { headers["x-\(name)"] = values[name] }
+      return HTTPRequest(method: "POST", path: path, headers: headers, body: body)
     }
 
     // MARK: - Apps in front

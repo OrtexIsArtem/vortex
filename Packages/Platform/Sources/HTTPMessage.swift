@@ -1,41 +1,48 @@
 import Foundation
 
-/// An HTTP/1.1 request, as much of it as the MCP server reads.
-struct HTTPRequest: Equatable, Sendable {
-  var method: String
-  var path: String
+/// An HTTP/1.1 request, as much of it as Vortex's two listeners read: Keys' MCP server and the socket file.
+public struct HTTPRequest: Equatable, Sendable {
+  public var method: String
+  public var path: String
   /// Names lowercased.
-  var headers: [String: String]
-  var body: Data
+  public var headers: [String: String]
+  public var body: Data
+
+  public init(method: String, path: String, headers: [String: String], body: Data) {
+    self.method = method
+    self.path = path
+    self.headers = headers
+    self.body = body
+  }
 
   /// Bodies past this are refused.
-  static let maxBody = 1 << 20
+  public static let maxBody = 1 << 20
   /// The request line and headers past this are refused.
-  static let maxHead = 16 * 1024
+  public static let maxHead = 16 * 1024
 
-  enum Parsed: Equatable {
+  public enum Parsed: Equatable, Sendable {
     case incomplete
     case invalid
     case complete(HTTPRequest)
   }
 
   /// The request line and headers, once they have all come: what is checked before any of the body is read.
-  struct Head: Equatable {
-    var method: String
-    var path: String
+  public struct Head: Equatable, Sendable {
+    public var method: String
+    public var path: String
     /// Names lowercased.
-    var headers: [String: String]
+    public var headers: [String: String]
     /// Where the body starts.
-    var end: Int
+    public var end: Int
   }
 
-  enum ParsedHead: Equatable {
+  public enum ParsedHead: Equatable, Sendable {
     case incomplete
     case invalid
     case complete(Head)
   }
 
-  static func head(_ data: Data) -> ParsedHead {
+  public static func head(_ data: Data) -> ParsedHead {
     let bytes = [UInt8](data.prefix(maxHead + 4))
     guard let end = bytes.firstRange(of: [13, 10, 13, 10]) else {
       return data.count > maxHead ? .invalid : .incomplete
@@ -53,8 +60,10 @@ struct HTTPRequest: Equatable, Sendable {
     return .complete(Head(method: String(start[0]), path: String(start[1]), headers: headers, end: end.upperBound))
   }
 
-  /// The request at the start of `data`, once all of it has come.
-  static func parse(_ data: Data) -> Parsed {
+  /// The request at the start of `data`, once all of it has come. A chunked body never says how long it is, so what
+  /// goes on past every limit is no request.
+  public static func parse(_ data: Data) -> Parsed {
+    guard data.count <= maxHead + maxBody + 64 * 1024 else { return .invalid }
     let head: Head
     switch Self.head(data) {
     case .incomplete: return .incomplete
@@ -105,17 +114,19 @@ struct HTTPRequest: Equatable, Sendable {
   }
 }
 
-/// What the MCP server sends back; the connection closes after it.
-struct HTTPResponse: Equatable, Sendable {
-  var status: Int
-  var headers: [String: String] = [:]
-  var body = Data()
+/// What Vortex sends back; the connection closes after it.
+public struct HTTPResponse: Equatable, Sendable {
+  public var status: Int
+  public var headers: [String: String]
+  public var body: Data
 
-  static func json(_ value: JSONValue, status: Int = 200, headers: [String: String] = [:]) -> HTTPResponse {
-    HTTPResponse(status: status, headers: headers.merging(["Content-Type": "application/json"]) { $1 }, body: value.data)
+  public init(status: Int, headers: [String: String] = [:], body: Data = Data()) {
+    self.status = status
+    self.headers = headers
+    self.body = body
   }
 
-  var serialized: Data {
+  public var serialized: Data {
     var head = "HTTP/1.1 \(status) \(Self.reason(status))\r\n"
     for (name, value) in headers.sorted(by: { $0.key < $1.key }) {
       head += "\(name): \(value)\r\n"

@@ -2,6 +2,7 @@ import ComposableArchitecture
 import Foundation
 import Network
 import os
+import VortexPlatform
 
 /// The MCP server: what the feature asks of it.
 @DependencyClient
@@ -209,11 +210,7 @@ actor MCPServer {
     }
     switch HTTPRequest.parse(buffer) {
     case .incomplete:
-      if isComplete || buffer.count > HTTPRequest.maxHead + HTTPRequest.maxBody + 64 * 1024 {
-        finish(connection, with: isComplete ? nil : HTTPResponse(status: 400))
-      } else {
-        receive(connection, buffer: buffer)
-      }
+      if isComplete { finish(connection) } else { receive(connection, buffer: buffer) }
     case .invalid:
       finish(connection, with: HTTPResponse(status: 400))
     case let .complete(request):

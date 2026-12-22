@@ -1,8 +1,8 @@
 #!/bin/sh
 # Vortex goes online only for features you add that say so, and only to the hosts they list: every request goes through
-# Platform's InternetClient, which lets a running feature reach the hosts it declares and nothing else. The only other
-# network code is Keys' MCP server, which listens on this Mac's loopback. Commands, which can reach the network too, run
-# only in Keys.
+# Platform's InternetClient, which lets a running feature reach the hosts it declares and nothing else. Vortex listens in
+# two places, both only on this Mac: Keys' MCP server with its token, and the socket file of Agents, which only this
+# user's programs can open (Platform's LocalSocketClient). Commands, which can reach the network too, run only in Keys.
 #
 # A grep reads names, not values: it can't tell a web address held in a variable from a file's, as in
 # `Data(contentsOf: url)` or `url.lines`. Review covers those.
@@ -23,15 +23,15 @@ network="$network"'|CFSocket|CFStream|CF(Read|Write)Stream|CFHTTP|CFHost|getStre
 network="$network"'|(^|[^A-Za-z0-9_.]|Darwin\.|Glibc\.|Foundation\.)(socket|getaddrinfo|gethostbyname)\(|(^|[^A-Za-z0-9_.]|Foundation\.)Host\((name|address):'
 network="$network"'|NetService|SCNetworkReachability|WebSocket|AsyncImage|LinkPresentation|LPMetadataProvider|WebKit|WKWebView'
 network="$network"'|MapKit|CLGeocoder|contentsOf: *(URL(\.init)?|\.init)\(string:|do shell script'
-# By exact path: the internet client and its test, Keys' MCP server and its test.
-allowed='^Packages/(Platform/(Sources/Clients/InternetClient|Tests/InternetClientTests)|Features/Secrets/(Sources/MCP/MCPServer|Tests/MCPServerTests))\.swift:'
+# By exact path: the internet client, the socket file and Keys' MCP server, each with its test.
+allowed='^Packages/(Platform/(Sources/Clients/(InternetClient|LocalSocketClient)|Tests/(InternetClientTests|LocalSocketClientTests))|Features/Secrets/(Sources/MCP/MCPServer|Tests/MCPServerTests))\.swift:'
 # AppleScript's shell starts a process, so it may run where processes start, in SystemClient (below): there it runs as
 # root after macOS's administrator prompt, the one way an app shows that prompt (Stay Awake's sleep rule).
 shell='^Packages/Platform/Sources/Clients/SystemClient\.swift:[0-9]+:.*do shell script'
 matches=$({ search "$network"; search -i 'urlsession'; } | grep -vE "$allowed" | grep -vE "$shell" || true)
 
 if [ -n "$matches" ]; then
-  echo "error: network APIs are allowed only in Platform's InternetClient and Keys' MCP server; a feature goes online through InternetClient:" >&2
+  echo "error: network APIs are allowed only in Platform's InternetClient and LocalSocketClient and in Keys' MCP server; a feature goes online through InternetClient:" >&2
   echo "$matches" >&2
   exit 1
 fi
@@ -98,4 +98,4 @@ if [ -n "$processes$live$commands" ]; then
   exit 1
 fi
 
-echo "OK: the network only through InternetClient and Keys' MCP server, commands only in Keys"
+echo "OK: the network only through InternetClient, LocalSocketClient and Keys' MCP server, commands only in Keys"

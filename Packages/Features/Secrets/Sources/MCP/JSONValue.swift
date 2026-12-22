@@ -1,4 +1,5 @@
 import Foundation
+import VortexPlatform
 
 /// Any JSON: the MCP messages Claude sends and the answers to them.
 enum JSONValue: Codable, Equatable, Sendable {
@@ -76,4 +77,10 @@ extension JSONValue: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, Ex
   init(integerLiteral value: Int) { self = .number(Double(value)) }
   init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
   init(dictionaryLiteral elements: (String, JSONValue)...) { self = .object(Dictionary(elements) { $1 }) }
+}
+
+extension HTTPResponse {
+  static func json(_ value: JSONValue, status: Int = 200, headers: [String: String] = [:]) -> HTTPResponse {
+    HTTPResponse(status: status, headers: headers.merging(["Content-Type": "application/json"]) { $1 }, body: value.data)
+  }
 }

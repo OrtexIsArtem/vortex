@@ -33,7 +33,7 @@ For daily use, run `make install` instead of a debug session. A debug session en
 | `make build` | compile the app without signing, into `build/`, under a bundle id of its own |
 | `make install` | build a release, put it in /Applications and open it |
 | `make test` | run the package tests |
-| `make check` | network code only in Platform's internet client and Keys' MCP server, and processes only in Platform's command and system clients |
+| `make check` | network code only in Platform's internet and local socket clients and in Keys' MCP server, and processes only in Platform's command and system clients |
 | `make hooks` | run `make check` and the tests before every push |
 | `make install-cli` | link the `vortex` command (`vortex shelf add <files>`) into /opt/homebrew/bin |
 
@@ -43,7 +43,7 @@ For daily use, run `make install` instead of a debug session. A debug session en
 | App | App/ | the entry point: starts the shell |
 | VortexShell | Packages/Shell | the notch window, menu bar icon, sidebar, settings, onboarding, the utilities dock and the window covers |
 | VortexCore | Packages/Core | contracts between the shell and features (including the permissions they need), notch indicators, the database, the design system |
-| VortexPlatform | Packages/Platform | system clients:<br>• hotkeys, pasteboard, files, Quick Look<br>• screen capture, text recognition<br>• keychain, commands in the user's shell<br>• the internet, sleep and wake<br>• permissions, login item, QA mode |
+| VortexPlatform | Packages/Platform | system clients:<br>• hotkeys, pasteboard, files, Quick Look<br>• screen capture, text recognition<br>• keychain, commands in the user's shell<br>• the internet, a socket file for this user's programs, sleep and wake<br>• permissions, login item, QA mode |
 | FeatureRegistry | Packages/Features/Registry | the features the app ships, in sidebar order, and Home's first layouts |
 | FeatureHome | Packages/Features/Home | Home: lays out the widgets the features hand over |
 | FeatureTimer | Packages/Features/Timer | one timer at a time, with the countdown in the notch |
@@ -77,7 +77,7 @@ Read the module's README first. When a change contradicts a line in these docs, 
    - a feature's tables go in the shared database, named `<id>_…`, with migrations `<id>.v1`, `<id>.v2`…; a test in the feature proves it (`migrator.names()`, see `_Template`), as Erase Data finds them by the id;
    - its settings go in `<id>.json`, its files in its folder (`dataFolder`);
    - whatever it keeps elsewhere (keychain items, its own shortcuts) its `eraseData()` deletes.
-10. A feature reaches the internet only through Platform's `InternetClient`, and only the hosts it declares (see "A feature that goes online"); the only other network code is Keys' MCP server, on this Mac's loopback. Processes start only in Platform's `CommandClient` and `SystemClient`. `make check` fails the build otherwise.
+10. A feature reaches the internet only through Platform's `InternetClient`, and only the hosts it declares (see "A feature that goes online"); the only other network code listens, in two places, both only on this Mac: Keys' MCP server with its token, and the socket file of Agents (`LocalSocketClient`), which only this user's programs can open. Processes start only in Platform's `CommandClient` and `SystemClient`. `make check` fails the build otherwise.
 
 ## The catalog
 Users add features from the catalog; a feature that isn't added runs no code. Describe yours in its module:

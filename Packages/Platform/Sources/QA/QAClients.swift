@@ -24,6 +24,7 @@
       keyboardLockClient = .qa
       keychainClient = .qa
       launchAtLoginClient = .qa
+      localSocketClient = .qa
       notificationClient = .qa
       pasteboardClient = .qa
       permissionsClient = QAPermissions.client
@@ -343,6 +344,15 @@
       }
       client.isSetUp = { simulation.launchAtLoginSetUp }
       client.openSystemSettings = { QALog.record("launchAtLogin", "openSystemSettings") }
+      return client
+    }()
+  }
+
+  extension LocalSocketClient {
+    /// No socket: only `sim call` calls, and what Vortex answers, and the lines it says on a call it holds, are logged.
+    static let qa: LocalSocketClient = {
+      var client = LocalSocketClient()
+      client.calls = { _ in QASystem.shared.localCalls() }
       return client
     }()
   }
