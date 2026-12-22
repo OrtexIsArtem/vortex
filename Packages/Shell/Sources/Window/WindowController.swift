@@ -733,7 +733,7 @@ final class WindowController: NSObject {
   }
 
   /// Lights the notch up in the color, with a glow that spreads past its edges, then hides the glow again.
-  private func flash(_ color: ColorValue) {
+  func flash(_ color: ColorValue) {
     flashGeneration += 1
     let current = flashGeneration
     let isWindowOpen = mainPanel?.isVisible == true

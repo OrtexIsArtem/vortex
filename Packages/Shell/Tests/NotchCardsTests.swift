@@ -226,6 +226,19 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil)
   }
 
+  /// Of two actions one right after the other, the second one's moment counts, whichever effect begins first.
+  @Test
+  func quickActionsLookAgainAtTheLastOnesMoment() async {
+    await bringOut(.question("push"), .question("merge"))
+    for _ in 1...200 {
+      await cards.send(.panel(.pointerChanged(isInside: true)), .panel(.pointerChanged(isInside: false)), .nextPressed)
+      #expect(cards.state.isDeaf)
+      await cards.pass(.milliseconds(500))
+      #expect(!cards.state.isDeaf)
+      await cards.send(.previousPressed)
+    }
+  }
+
   // MARK: Hide and the mark
 
   @Test
@@ -336,6 +349,24 @@ struct NotchCardsTests {
     #expect(!cards.state.isOver && cards.state.requests.count == 2)
   }
 
+  /// Its feature took it back itself, so it hears nothing more of it, however the request goes.
+  @Test(arguments: [false, true])
+  func aRequestTakenBackIsNotSaidToHaveEnded(hides: Bool) async {
+    await bringOut(.question("push", life: .untilSeen, app: "claude"))
+    await cards.pass(.seconds(20))
+    await cards.send(.markPressed)
+    await cards.pointer(isInside: true)
+    await cards.pass(.seconds(1))
+    await cards.takeBack("push")
+    #expect(cards.state.isOver)
+    if hides { await cards.hide() } else { await cards.send(.frontAppChanged("claude")) }
+    #expect(cards.inSight == nil && cards.state.requests.isEmpty)
+    await bringOut(.question("merge", life: .untilSeen, app: "claude"))
+    await cards.send(.frontAppChanged("safari"))
+    await cards.send(.frontAppChanged("claude"))
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "merge")]])
+  }
+
   /// As limits do every few seconds: new words, and nothing else new.
   @Test
   func aRewrittenCardKeepsItsPlaceAndItsTime() async {
@@ -373,5 +404,293 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil)
     await cards.pass(.seconds(1))
     #expect(cards.inSight == "push" && !cards.state.isOver)
+  }
+
+  // MARK: Waiting for its moment
+
+  @Test
+  func itsAppInFrontOnlyLightsTheMarkAfterThirtySeconds() async {
+    await cards.send(.frontAppChanged("claude"))
+    await cards.ask(.question("push", life: .untilSeen, app: "claude"))
+    await cards.pass(.milliseconds(30_999))
+    #expect(cards.inSight == nil && cards.state.mark == nil)
+    await cards.pass(.milliseconds(1))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    // The app is in front as it was: it hasn't come forward.
+    await cards.send(.frontAppChanged("claude"))
+    await cards.pass(.seconds(600))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1 && cards.flashes == 0)
+  }
+
+  @Test
+  func leavingItsAppEarlyLightsTheMarkAtOnce() async {
+    await cards.send(.frontAppChanged("claude"))
+    await cards.ask(.question("push", app: "claude"))
+    await cards.pass(.seconds(10))
+    await cards.send(.frontAppChanged("safari"))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    await cards.pass(.seconds(600))
+    #expect(cards.inSight == nil)
+    // It went there by itself, so it comes along with a new one.
+    await bringOut(.question("merge"))
+    #expect(cards.position == "2 of 2")
+  }
+
+  /// Also a problem says nothing at the notch while the app that shows it is in front.
+  @Test
+  func aProblemWaitsForItsAppToo() async {
+    await cards.send(.frontAppChanged("claude"))
+    await cards.ask(.problem("limits", app: "claude"))
+    await cards.pass(.seconds(10))
+    #expect(cards.state.mark == nil)
+    await cards.send(.frontAppChanged("safari"))
+    #expect(cards.state.mark?.isProblem == true)
+    await bringOut(.question("push"))
+    #expect(cards.position == "1 of 1")
+  }
+
+  /// Its app shows it: what was only to be seen is over, wherever it is; what work waits for leaves the card for the mark.
+  @Test
+  func itsAppComingForwardEndsWhatWasOnlyToBeSeen() async {
+    await cards.ask(.question("new", life: .untilSeen, app: "claude"))
+    await cards.send(.frontAppChanged("claude"))
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "new")]])
+    await cards.send(.frontAppChanged("safari"))
+    await bringOut(
+      .question("hidden", life: .untilSeen, app: "claude"),
+      .question("out", life: .untilSeen, app: "claude"),
+      .question("push", app: "claude"),
+      .question("other", life: .untilSeen, app: "xcode")
+    )
+    await cards.hide()
+    #expect(cards.inSight == "out" && cards.position == "1 of 3")
+    await cards.send(.frontAppChanged("claude"))
+    #expect(
+      await cards.answers(3)
+        == ["claude": [.ended(card: "new"), .ended(card: "hidden"), .ended(card: "out")]]
+    )
+    #expect(cards.inSight == "other" && cards.position == "1 of 1")
+    await cards.pass(.seconds(20))
+    #expect(cards.state.mark?.count == 2)
+  }
+
+  @Test
+  func anOpenVortexHoldsItUntilASecondAfterItCloses() async {
+    await cards.send(.vortexOpenChanged(true))
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    #expect(await cards.flashes(1) == 1)
+    await cards.pass(.seconds(600))
+    await cards.send(.vortexOpenChanged(false))
+    await cards.pass(.milliseconds(999))
+    #expect(cards.inSight == nil)
+    await cards.pass(.milliseconds(1))
+    #expect(cards.inSight == "push")
+    // Opened over the card it puts it away, and the card comes back as it did the first time, without another flash.
+    await cards.send(.vortexOpenChanged(false))
+    #expect(cards.inSight == "push")
+    await cards.send(.vortexOpenChanged(true))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    await cards.send(.vortexOpenChanged(false))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == "push" && cards.flashes == 1)
+    // One called back counts as put away by hand.
+    await cards.pass(.seconds(20))
+    await cards.send(.markPressed)
+    await cards.send(.vortexOpenChanged(true))
+    await cards.send(.vortexOpenChanged(false))
+    await cards.pass(.seconds(600))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+  }
+
+  @Test
+  func anAlarmHoldsItSixtySecondsAtMost() async {
+    await cards.send(.alarmChanged(isUnseen: true))
+    await cards.ask(.question("push"))
+    await cards.pass(.milliseconds(59_999))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    await cards.pass(.milliseconds(1))
+    #expect(cards.inSight == "push" && cards.flashes == 0)
+  }
+
+  @Test
+  func anAlarmPutsAnOpenCardAwayAndItComesBack() async {
+    await bringOut(.question("push"))
+    await cards.send(.alarmChanged(isUnseen: true))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    await cards.pass(.seconds(10))
+    #expect(cards.inSight == nil)
+    await cards.send(.alarmChanged(isUnseen: false))
+    #expect(cards.inSight == "push" && cards.flashes == 0)
+  }
+
+  @Test
+  func awayLightsTheMarkFlashesOnceAndWaitsHoweverLong() async {
+    cards.leave()
+    await cards.pass(.seconds(60))
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    #expect(await cards.flashes(1) == 1)
+    await cards.pass(.seconds(3600))
+    #expect(cards.inSight == nil)
+    // He is read once a second while he is away; the card comes a second after he is seen back.
+    cards.comeBack()
+    await cards.pass(.milliseconds(999))
+    #expect(cards.inSight == nil)
+    await cards.pass(.milliseconds(1_001))
+    #expect(cards.inSight == "push" && cards.flashes == 1)
+  }
+
+  @Test
+  func typingHoldsItUntilAPauseAndLightsTheMarkAfterFiveSeconds() async {
+    cards.startTyping()
+    await cards.ask(.question("push"))
+    await cards.pass(.milliseconds(5_999))
+    #expect(cards.inSight == nil && cards.state.mark == nil)
+    await cards.pass(.milliseconds(1))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    await cards.pass(.seconds(60))
+    cards.stopTyping()
+    await cards.pass(.milliseconds(999))
+    #expect(cards.inSight == nil)
+    // The pause is seen at the next reading, a quarter of a second later at most.
+    await cards.pass(.milliseconds(251))
+    #expect(cards.inSight == "push" && cards.flashes == 0)
+    // On a card that is out a new one takes no place and stops nobody.
+    cards.startTyping()
+    await cards.ask(.question("merge"))
+    await cards.pass(.seconds(1))
+    #expect(cards.position == "1 of 2")
+  }
+
+  /// The pointer where the card would stand, or a mouse button held down, as while something is dragged.
+  @Test(arguments: [false, true])
+  func aPointerInItsPlaceHoldsIt(isDragging: Bool) async {
+    if isDragging { cards.isMouseDown = true } else { cards.isPlaceTaken = true }
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    await cards.pass(.seconds(600))
+    #expect(cards.inSight == nil && cards.flashes == 0)
+    if isDragging { cards.isMouseDown = false } else { cards.isPlaceTaken = false }
+    await cards.pass(.milliseconds(250))
+    #expect(cards.inSight == "push")
+    // On a card that is out a new one takes no more place.
+    if isDragging { cards.isMouseDown = true } else { cards.isPlaceTaken = true }
+    await cards.ask(.question("merge"))
+    await cards.pass(.seconds(1))
+    #expect(cards.position == "1 of 2")
+  }
+
+  /// With only the mark he is read once a minute: a new request waits until he is read again.
+  @Test
+  func whatHeDidUpToAMinuteAgoLetsNothingOut() async {
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(30))
+    cards.startTyping()
+    await cards.ask(.question("merge"))
+    await cards.pass(.seconds(2))
+    #expect(cards.inSight == nil)
+  }
+
+  /// The mark brings all of it back whatever would hold it.
+  @Test
+  func theMarkCallsThemWhateverHoldsThem() async {
+    cards.isPlaceTaken = true
+    await cards.send(.alarmChanged(isUnseen: true))
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(1))
+    #expect(cards.state.mark?.count == 1)
+    await cards.send(.markPressed)
+    #expect(cards.inSight == "push")
+    await cards.pass(.seconds(10))
+    #expect(cards.inSight == "push")
+  }
+
+  // MARK: Long absences
+
+  /// He leaves right after a reading, which with only the mark there comes once a minute.
+  @Test(arguments: [299, 300])
+  func afterALongBreakWhatFoldedComesOnceMore(seconds: Int) async {
+    await bringOut(.question("push"), .question("merge"))
+    await cards.hide()
+    await cards.pass(.milliseconds(59_500))
+    #expect(cards.state.mark?.count == 2)
+    for isFirst in [true, false] {
+      cards.leave()
+      await cards.pass(.seconds(seconds))
+      cards.comeBack()
+      await cards.pass(.seconds(2))
+      // Once, and never the hidden one.
+      #expect(cards.position == (isFirst && seconds == 300 ? "1 of 1" : nil))
+      #expect(cards.inSight == (isFirst && seconds == 300 ? "merge" : nil))
+      await cards.pass(.seconds(118))
+      #expect(cards.inSight == nil && cards.state.mark?.count == 2)
+    }
+  }
+
+  @Test
+  func theHourCountsOnlyWhileHeIsAtTheMac() async {
+    await cards.ask(.question("push", life: .untilSeen), .question("merge"))
+    await cards.pass(.seconds(50 * 60))
+    cards.leave()
+    await cards.pass(.seconds(2 * 3600))
+    cards.comeBack()
+    // He was seen to be away a minute after he left, so nine minutes of the hour are left.
+    await cards.pass(.seconds(8 * 60))
+    #expect(cards.state.requests.map(\.phase) == [.folded, .folded])
+    await cards.pass(.seconds(60))
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "push")]])
+    #expect(cards.state.mark?.count == 1)
+  }
+
+  /// Nobody read him once nobody asked, so he may have been back for hours.
+  @Test
+  func whetherHeWasAwayIsForgottenOnceNobodyAsks() async {
+    cards.leave()
+    await cards.pass(.seconds(600))
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(600))
+    #expect(await cards.flashes(1) == 1)
+    await cards.takeBack("push")
+    cards.comeBack()
+    await cards.pass(.seconds(3600))
+    await cards.ask(.question("merge", life: .untilSeen))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == "merge" && cards.flashes == 1)
+    // The hour counts again too.
+    await cards.pass(.seconds(3599))
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "merge")]])
+  }
+
+  @Test
+  func heIsReadOnlyAsOftenAsNeeded() async {
+    await cards.pass(.seconds(600))
+    #expect(cards.readings == 0)
+    // At once and every quarter of a second while one waits to come out; only what changes is said.
+    cards.isPlaceTaken = true
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(10))
+    #expect(cards.readings == 37 && cards.readingsSaid == 1)
+    cards.isPlaceTaken = false
+    await cards.pass(.seconds(30))
+    #expect(cards.state.mark?.count == 1)
+    // Once a minute with only the mark.
+    var before = cards.readings
+    await cards.pass(.seconds(600))
+    #expect(cards.readings - before == 10)
+    // Every second while he is away.
+    cards.leave()
+    await cards.pass(.seconds(120))
+    before = cards.readings
+    await cards.pass(.seconds(60))
+    #expect(cards.readings - before == 60)
+    // Never once nothing is asked.
+    await cards.takeBack("push")
+    before = cards.readings
+    await cards.pass(.seconds(600))
+    #expect(cards.readings == before)
   }
 }

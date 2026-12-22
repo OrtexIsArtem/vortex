@@ -9,6 +9,8 @@ struct CardPanelClient: Sendable {
   /// person called back takes a click at once.
   var present: @Sendable (_ isCalled: Bool) async -> Void
   var dismiss: @Sendable () async -> Void
+  /// The pointer is where the card would stand.
+  var isPlaceTaken: @Sendable () async -> Bool = { false }
 }
 
 enum CardPanelEvent: Equatable, Sendable {
@@ -17,7 +19,9 @@ enum CardPanelEvent: Equatable, Sendable {
 
 extension CardPanelClient: DependencyKey {
   /// Draws nothing until the panel comes.
-  static let liveValue = CardPanelClient(events: { .finished }, present: { _ in }, dismiss: {})
+  static let liveValue = CardPanelClient(
+    events: { .finished }, present: { _ in }, dismiss: {}, isPlaceTaken: { false }
+  )
 
   static let testValue = CardPanelClient()
 }

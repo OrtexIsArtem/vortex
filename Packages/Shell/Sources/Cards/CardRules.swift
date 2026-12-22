@@ -1,0 +1,353 @@
+import ComposableArchitecture
+import Foundation
+import VortexCore
+
+/// What goes on around a request that waits to come out.
+struct Surroundings: Equatable, Sendable {
+  /// The bundle id of the app in front.
+  var frontApp: String?
+  /// Vortex's window, a cover over it or the onboarding shows.
+  var isVortexOpen = false
+  /// An alarm flashes at the notch and nobody has seen it.
+  var isAlarmUnseen = false
+  var isAway = false
+  var isTyping = false
+  /// The pointer is where the card would stand, or a mouse button is down.
+  var isPlaceTaken = false
+}
+
+/// What holds a waiting request back, in the order it is checked: the rows of the table in docs/cards.md.
+enum Hold: String, CaseIterable, Sendable {
+  case itsApp, vortexOpen, alarm, away, typing, placeTaken
+
+  /// How long it holds a request back before that goes into the mark.
+  var timeToMark: Duration {
+    switch self {
+    case .itsApp: .seconds(30)
+    case .typing: .seconds(5)
+    case .vortexOpen, .alarm, .away, .placeTaken: .zero
+    }
+  }
+
+  /// The notch flashes too, once, for a request that was never out.
+  var flashes: Bool { self == .vortexOpen || self == .away }
+}
+
+enum CardRules {
+  /// What holds the card back now; nil lets it out.
+  static func hold(on card: NotchCard, in surroundings: Surroundings) -> Hold? {
+    if let app = card.app, app == surroundings.frontApp { return .itsApp }
+    if surroundings.isVortexOpen { return .vortexOpen }
+    if surroundings.isAlarmUnseen { return .alarm }
+    if surroundings.isAway { return .away }
+    if surroundings.isTyping { return .typing }
+    if surroundings.isPlaceTaken { return .placeTaken }
+    return nil
+  }
+}
+
+/// What the person is doing, as far as a request waits for it.
+struct Person: Equatable, Sendable {
+  enum Presence: Sendable {
+    case here
+    /// Nobody has touched the Mac for a minute.
+    case away
+    /// Nor for five.
+    case longAway
+
+    init(sinceLastInput: Duration) {
+      self = sinceLastInput < .seconds(60) ? .here : sinceLastInput < .seconds(300) ? .away : .longAway
+    }
+  }
+
+  var presence = Presence.here
+  var isTyping = false
+  var isPlaceTaken = false
+}
+
+// MARK: - The rules
+
+extension NotchCardsFeature.State {
+  typealias Request = NotchCardsFeature.Request
+
+  mutating func take(_ action: NotchCardsFeature.Action, at time: Duration) {
+    switch action {
+    case .task, .timePassed: break
+    case let .cardsChanged(features): takeRequests(from: features, at: time)
+    case let .frontAppChanged(app): frontAppChanged(to: app, at: time)
+    case let .vortexOpenChanged(isOpen): vortexOpenChanged(isOpen, at: time)
+    case let .alarmChanged(isUnseen): alarmChanged(isUnseen: isUnseen, at: time)
+    case let .personRead(person): personRead(person, at: time)
+    case let .panel(.pointerChanged(isInside)): pointerChanged(isInside: isInside, at: time)
+    case let .buttonPressed(id, button): press(button, of: id, at: time)
+    case let .hidePressed(id): hide(id, at: time)
+    case .previousPressed: turn(by: -1, at: time)
+    case .nextPressed: turn(by: 1, at: time)
+    case .markPressed: callBack(at: time)
+    }
+  }
+
+  /// Brings every request in line with the rules, until nothing more changes, and notes when to look again.
+  mutating func settle(at time: Duration) {
+    var look: Look
+    var before: Self
+    repeat {
+      before = self
+      look = Look(at: time)
+      settle(&look)
+    } while self != before
+    nextLook = look.next
+  }
+
+  private mutating func settle(_ look: inout Look) {
+    for request in requests where request.phase == .new && look.hasPassed(.seconds(1), since: request.cameAt) {
+      requests[id: request.id]?.phase = .waiting
+    }
+    for request in requests where request.card.life == .untilSeen && request.phase != .over {
+      if look.hasPassed(request.cameAtTheMac + .seconds(3600), on: atTheMac) { end(request.id, at: look.time) }
+    }
+    if let open, look.hasPassed(open.stays, on: open.time) { putAway(to: .folded) }
+    readAsNeeded(at: look.time)
+    letOut(&look)
+    isDeaf = !look.hasPassed(.milliseconds(500), since: open?.inSightSince)
+      || !look.hasPassed(.milliseconds(300), since: open?.pointerInsideSince)
+  }
+
+  // MARK: What features ask
+
+  /// A card under a known id changes in place; one taken back and written again is a new request.
+  private mutating func takeRequests(from features: [FeatureID: NotchCards], at time: Duration) {
+    let asked = features.sorted { $0.key < $1.key }.flatMap { feature, entry in
+      entry.cards.map { (id: Request.ID(feature: feature, card: $0.id), card: $0) }
+    }
+    for id in requests.ids where !asked.contains(where: { $0.id == id }) {
+      if open?.inSight != id {
+        requests.remove(id: id)
+      } else if open?.pointerInsideSince == nil {
+        leaveSight(for: nil, at: time)
+      } else {
+        // Nothing changes under the pointer by itself: the person may be about to click.
+        open?.isOver = true
+      }
+    }
+    for (id, card) in asked {
+      if isOver, open?.inSight == id { leaveSight(for: nil, at: time) }
+      if requests[id: id] == nil {
+        requests.append(Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time)))
+      } else {
+        requests[id: id]?.card = card
+      }
+    }
+  }
+
+  // MARK: What goes on around
+
+  /// The app shows its question itself now: what was only to be seen is over, and what work waits for folds.
+  private mutating func frontAppChanged(to app: String?, at time: Duration) {
+    guard app != frontApp else { return }
+    frontApp = app
+    guard let app else { return }
+    for request in requests where request.card.app == app && request.phase != .over {
+      if request.card.life == .untilSeen {
+        end(request.id, at: time)
+      } else if request.phase == .out {
+        leaveCard(request.id, for: phaseOffTheCard(.folded), at: time)
+      }
+    }
+  }
+
+  private mutating func vortexOpenChanged(_ isOpen: Bool, at time: Duration) {
+    guard isOpen != isVortexOpen else { return }
+    isVortexOpen = isOpen
+    if isOpen { putAway(to: .waiting) } else { vortexClosedAt = time }
+  }
+
+  private mutating func alarmChanged(isUnseen: Bool, at time: Duration) {
+    guard isUnseen != (alarmSince != nil) else { return }
+    alarmSince = isUnseen ? time : nil
+    if isUnseen { putAway(to: .waiting) }
+  }
+
+  private mutating func personRead(_ person: Person, at time: Duration) {
+    if person.presence != .here {
+      atTheMac.stop(at: time)
+    } else if self.person.presence != .here {
+      atTheMac.run(at: time)
+      backSince = time
+      // What folded by itself comes out once more after a long break, once.
+      if self.person.presence == .longAway {
+        for request in requests where request.phase == .folded && !request.cameOnceMore {
+          requests[id: request.id]?.waitOnceMore()
+        }
+      }
+    }
+    self.person = person
+    isPersonRead = true
+  }
+
+  /// How often the person has to be read: often while a request waits to come out, now and then for the hour and a long
+  /// break while there is only the mark or the card, otherwise never.
+  private var neededPace: Duration? {
+    if requests.contains(where: { $0.phase == .waiting }) { return .milliseconds(250) }
+    return onCard.isEmpty && inMark.isEmpty ? nil : .seconds(60)
+  }
+
+  /// As the pace changes he is read anew: what he did up to a minute ago lets nothing out.
+  private mutating func readAsNeeded(at time: Duration) {
+    guard neededPace != pace else { return }
+    pace = neededPace
+    isPersonRead = false
+    if pace == nil {
+      person = Person()
+      backSince = nil
+      atTheMac.run(at: time)
+    }
+  }
+
+  /// A card that is out covers its place already, so typing and the pointer hold back nothing more.
+  private func surroundings(_ look: inout Look) -> Surroundings {
+    Surroundings(
+      frontApp: frontApp,
+      isVortexOpen: isVortexOpen || !look.hasPassed(.seconds(1), since: vortexClosedAt),
+      isAlarmUnseen: !look.hasPassed(.seconds(60), since: alarmSince),
+      isAway: person.presence != .here || !look.hasPassed(.seconds(1), since: backSince),
+      isTyping: person.isTyping && open == nil,
+      isPlaceTaken: person.isPlaceTaken && open == nil
+    )
+  }
+
+  /// What waits comes out once nothing holds it back.
+  private mutating func letOut(_ look: inout Look) {
+    guard isPersonRead, requests.contains(where: { $0.phase == .waiting }) else { return }
+    let surroundings = surroundings(&look)
+    var free: [Request.ID] = []
+    for var request in requests where request.phase == .waiting {
+      let hold = CardRules.hold(on: request.card, in: surroundings)
+      let itsAppShowedIt = request.held?.by == .itsApp
+      if hold != request.held?.by { request.held = hold.map { .init(by: $0, since: look.time) } }
+      let isLong = request.held.map { look.hasPassed($0.by.timeToMark, since: $0.since) } ?? false
+      if hold == .itsApp ? isLong : itsAppShowedIt || request.card.startsInMark {
+        // It doesn't come out by itself: its app showed it, or it was meant for the mark alone.
+        request.phase = request.card.startsInMark ? .hidden : .folded
+      } else if let hold {
+        if isLong { request.isMarked = true }
+        if hold.flashes, request.mayFlash {
+          request.mayFlash = false
+          flashes += 1
+        }
+      } else {
+        free.append(request.id)
+      }
+      requests[id: request.id] = request
+    }
+    comeOut(free, at: look.time)
+  }
+
+  // MARK: The open card
+
+  /// Requests join the end of the card that is out, or open one on the first of them, with the folded ones beside it in
+  /// the order they came. The hidden stay in the mark.
+  private mutating func comeOut(_ ids: [Request.ID], at time: Duration) {
+    guard let first = ids.first else { return }
+    for request in requests where ids.contains(request.id) || open == nil && request.phase == .folded {
+      requests[id: request.id]?.comeOut()
+    }
+    if open == nil {
+      open = .init(on: first, isCalled: false, at: time)
+    } else {
+      open?.startOver(at: time)
+    }
+  }
+
+  /// All that waits in the mark comes back, the oldest in sight.
+  private mutating func callBack(at time: Duration) {
+    guard open == nil, let oldest = inMark.first else { return }
+    for request in inMark { requests[id: request.id]?.comeOut() }
+    open = .init(on: oldest.id, isCalled: true, at: time)
+  }
+
+  /// Where a request goes that leaves the card by itself: from one called back it counts as put away by hand.
+  private func phaseOffTheCard(_ phase: Request.Phase) -> Request.Phase {
+    open?.isCalled == true ? .hidden : phase
+  }
+
+  /// The card goes, and what is left on it into `phase`.
+  private mutating func putAway(to phase: Request.Phase) {
+    guard let open else { return }
+    if open.isOver { requests.remove(id: open.inSight) }
+    let phase = phaseOffTheCard(phase)
+    for request in onCard { requests[id: request.id]?.phase = phase }
+    self.open = nil
+  }
+
+  /// One request goes into `phase`, wherever it is.
+  private mutating func leaveCard(_ id: Request.ID, for phase: Request.Phase, at time: Duration) {
+    if open?.inSight == id {
+      leaveSight(for: phase, at: time)
+    } else {
+      requests[id: id]?.phase = phase
+    }
+  }
+
+  /// The request in sight leaves the card for `phase`, or for good with nil or if its feature took it back. The oldest
+  /// one left comes into sight; the card goes with the last.
+  private mutating func leaveSight(for phase: Request.Phase?, at time: Duration) {
+    guard let open else { return }
+    if let phase, !open.isOver {
+      requests[id: open.inSight]?.phase = phase
+    } else {
+      requests.remove(id: open.inSight)
+    }
+    if let oldest = onCard.first {
+      self.open?.turn(to: oldest.id, at: time)
+    } else {
+      self.open = nil
+    }
+  }
+
+  private mutating func turn(by step: Int, at time: Duration) {
+    let ids = onCard.map(\.id)
+    guard let open, let index = ids.firstIndex(of: open.inSight), ids.indices.contains(index + step) else { return }
+    self.open?.turn(to: ids[index + step], at: time)
+    if open.isOver { requests.remove(id: open.inSight) }
+  }
+
+  private mutating func pointerChanged(isInside: Bool, at time: Duration) {
+    guard let open, isInside != (open.pointerInsideSince != nil) else { return }
+    self.open?.pointerChanged(isInside: isInside, at: time)
+    if open.isOver { leaveSight(for: nil, at: time) }
+  }
+
+  // MARK: Answers
+
+  private mutating func press(_ button: String, of id: Request.ID, at time: Duration) {
+    guard open?.inSight == id, !isDeaf, !isOver, let card = inSight,
+      let button = card.buttons.first(where: { $0.id == button })
+    else { return }
+    answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button.id)))
+    if button.kind == .open {
+      requests[id: id]?.phase = card.life == .untilAnswered ? .hidden : .over
+      putAway(to: .folded)
+    } else {
+      leaveSight(for: .over, at: time)
+    }
+  }
+
+  /// "Later": the request waits in the mark. On a card called back it is the second time, and it is over.
+  private mutating func hide(_ id: Request.ID, at time: Duration) {
+    guard let open, open.inSight == id, !isDeaf else { return }
+    if open.isCalled {
+      end(id, at: time)
+    } else {
+      leaveSight(for: .hidden, at: time)
+    }
+  }
+
+  /// A request stops waiting unanswered. Its feature hears of it, unless it took the request back itself.
+  private mutating func end(_ id: Request.ID, at time: Duration) {
+    if !(isOver && open?.inSight == id) {
+      answers.append(.init(feature: id.feature, answer: .ended(card: id.card)))
+    }
+    leaveCard(id, for: .over, at: time)
+  }
+}

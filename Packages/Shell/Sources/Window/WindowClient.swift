@@ -20,6 +20,8 @@ struct WindowClient: Sendable {
   var holdKeyboard: @Sendable (_ isHeld: Bool) async -> Void
   /// Features whose notch indicators don't show: those that don't run. Keys that are no feature's id always show.
   var setHiddenIndicatorOwners: @Sendable (_ owners: Set<FeatureID>) async -> Void
+  /// Lights the notch up once, with a glow past its edges.
+  var flash: @Sendable (_ color: ColorValue) async -> Void
 }
 
 extension WindowClient: DependencyKey {
@@ -32,7 +34,8 @@ extension WindowClient: DependencyKey {
     setMenuBarIconVisible: { isVisible in await WindowController.shared.setMenuBarIconVisible(isVisible) },
     setAcceptsFiles: { acceptsFiles in await WindowController.shared.setAcceptsFiles(acceptsFiles) },
     holdKeyboard: { isHeld in await WindowController.shared.holdKeyboard(isHeld) },
-    setHiddenIndicatorOwners: { owners in await WindowController.shared.setHiddenIndicatorOwners(owners) }
+    setHiddenIndicatorOwners: { owners in await WindowController.shared.setHiddenIndicatorOwners(owners) },
+    flash: { color in await WindowController.shared.flash(color) }
   )
 
   static let testValue = WindowClient()

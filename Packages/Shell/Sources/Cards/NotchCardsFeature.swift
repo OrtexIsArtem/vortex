@@ -1,12 +1,13 @@
 import ComposableArchitecture
 import Foundation
 import VortexCore
+import VortexPlatform
 
 /// What features ask at the closed notch (`@Shared(.notchCards)`): when a request comes out, how long it stays and what
 /// becomes of it. One card holds every request that is out, one of them in sight; the rest wait in the mark.
 ///
-/// The rules are the state's own, apart from effects: `take` changes what an action says, then `settle` brings every
-/// request in line with the time. The effects here only carry out the difference.
+/// The rules are the state's own, apart from effects (CardRules.swift): `take` changes what an action says, then `settle`
+/// brings every request in line with the time. The effects here only carry out the difference.
 @Reducer
 struct NotchCardsFeature {
   /// One question of one feature.
@@ -31,10 +32,38 @@ struct NotchCardsFeature {
       case over
     }
 
+    /// What holds it back while it waits, and since when.
+    struct Held: Equatable, Sendable {
+      var by: Hold
+      var since: Duration
+    }
+
     let id: ID
     var card: NotchCard
     let cameAt: Duration
+    /// `atTheMac` as it came.
+    let cameAtTheMac: Duration
     var phase = Phase.new
+    var held: Held?
+    /// The mark counts it also while it waits.
+    var isMarked = false
+    /// The notch hasn't flashed for it, and it was never out.
+    var mayFlash = true
+    var cameOnceMore = false
+
+    mutating func comeOut() {
+      phase = .out
+      isMarked = true
+      mayFlash = false
+    }
+
+    /// The person is back after a long break.
+    mutating func waitOnceMore() {
+      phase = .waiting
+      held = nil
+      isMarked = true
+      cameOnceMore = true
+    }
   }
 
   /// The card that is out.
@@ -112,6 +141,26 @@ struct NotchCardsFeature {
     var nextLook: Duration?
     /// Answers the reducer is about to send.
     var answers: [Answer] = []
+    /// How often the notch has flashed for a request.
+    var flashes = 0
+
+    /// The bundle id of the app in front.
+    var frontApp: String?
+    /// Vortex's window, a cover over it or the onboarding shows.
+    var isVortexOpen = false
+    var vortexClosedAt: Duration?
+    /// Since when an alarm has been flashing at the notch unseen.
+    var alarmSince: Duration?
+    /// How often the person is read now; nil: not at all.
+    var pace: Duration?
+    /// The last reading.
+    var person = Person()
+    /// He has been read since `pace` changed.
+    var isPersonRead = false
+    /// When he came back to the Mac.
+    var backSince: Duration?
+    /// The time he has spent at the Mac.
+    var atTheMac = Stopwatch(runsSince: .zero)
 
     var inSight: NotchCard? { open.flatMap { requests[id: $0.inSight]?.card } }
     /// The request in sight needs no answer any more: its buttons are off.
@@ -127,8 +176,10 @@ struct NotchCardsFeature {
       return Mark(owner: oldest.id.feature, count: inMark.count, isProblem: inMark.contains { $0.card.isProblem })
     }
 
-    private var onCard: [Request] { requests.filter { $0.phase == .out } }
-    private var inMark: [Request] { requests.filter { $0.phase == .folded || $0.phase == .hidden } }
+    var onCard: [Request] { requests.filter { $0.phase == .out } }
+    var inMark: [Request] {
+      requests.filter { $0.phase == .folded || $0.phase == .hidden || $0.phase == .waiting && $0.isMarked }
+    }
   }
 
   enum Action {
@@ -136,6 +187,12 @@ struct NotchCardsFeature {
     case task
     /// What features ask changed.
     case cardsChanged([FeatureID: NotchCards])
+    /// The app in front, by its bundle id.
+    case frontAppChanged(String?)
+    /// Vortex's window, a cover over it or the onboarding shows, or none of them any more.
+    case vortexOpenChanged(Bool)
+    case alarmChanged(isUnseen: Bool)
+    case personRead(Person)
     case panel(CardPanelEvent)
     /// A press on a button, or on Hide: each names the request it was drawn for.
     case buttonPressed(Request.ID, button: String)
@@ -148,25 +205,29 @@ struct NotchCardsFeature {
     case timePassed
   }
 
-  private enum CancelID { case panel, time }
+  private enum CancelID { case panel, person, time }
 
   @Dependency(\.cardPanel) var panel
   @Dependency(\.continuousClock) var clock
   @Dependency(\.elapsedTime) var elapsedTime
+  @Dependency(\.inputActivityClient) var inputActivity
   @Dependency(\.notchCardClient) var notchCards
+  @Dependency(\.windowClient) var window
 
   var body: some ReducerOf<Self> {
     Reduce { state, action in
       if case .task = action { return hearPanel() }
       let time = elapsedTime()
-      let wasOpen = state.open != nil
+      let before = state
       state.take(action, at: time)
       state.settle(at: time)
       let answers = state.answers
       state.answers = []
       return .merge(
         send(answers),
-        wasOpen == (state.open != nil) ? .none : show(state.open),
+        (before.open != nil) == (state.open != nil) ? .none : show(state.open),
+        before.flashes == state.flashes ? .none : .run { _ in await window.flash(.white) },
+        before.pace == state.pace ? .none : readPerson(every: state.pace),
         lookAgain(at: state.nextLook)
       )
     }
@@ -196,161 +257,41 @@ struct NotchCardsFeature {
     }
   }
 
+  /// Reads what the person is doing, at once and then at this pace, every second while he is away, and says what changed.
+  /// The clock runs on while the Mac sleeps, so he is read as it wakes, before he has touched anything.
+  private func readPerson(every pace: Duration?) -> Effect<Action> {
+    guard let pace else { return .cancel(id: CancelID.person) }
+    return .run { send in
+      var last: Person?
+      while !Task.isCancelled {
+        let isPlaceTaken = await panel.isPlaceTaken()
+        let person = Person(
+          presence: .init(sinceLastInput: inputActivity.sinceLastInput()),
+          isTyping: inputActivity.sinceLastKey() < .seconds(1),
+          isPlaceTaken: isPlaceTaken || inputActivity.isMouseButtonDown()
+        )
+        if person != last { await send(.personRead(person)) }
+        last = person
+        try await clock.sleep(for: person.presence == .here ? pace : .seconds(1))
+      }
+    }
+    .replacing(CancelID.person)
+  }
+
   private func lookAgain(at moment: Duration?) -> Effect<Action> {
     guard let moment else { return .cancel(id: CancelID.time) }
     return .run { send in
       try await clock.sleep(for: moment - elapsedTime())
       await send(.timePassed)
     }
-    .cancellable(id: CancelID.time, cancelInFlight: true)
+    .replacing(CancelID.time)
   }
 }
 
-// MARK: - The rules
-
-extension NotchCardsFeature.State {
-  typealias Request = NotchCardsFeature.Request
-
-  mutating func take(_ action: NotchCardsFeature.Action, at time: Duration) {
-    switch action {
-    case .task, .timePassed: break
-    case let .cardsChanged(features): takeRequests(from: features, at: time)
-    case let .panel(.pointerChanged(isInside)): pointerChanged(isInside: isInside, at: time)
-    case let .buttonPressed(id, button): press(button, of: id, at: time)
-    case let .hidePressed(id): hide(id, at: time)
-    case .previousPressed: turn(by: -1, at: time)
-    case .nextPressed: turn(by: 1, at: time)
-    case .markPressed: callBack(at: time)
-    }
-  }
-
-  /// Brings every request in line with the rules, until nothing more changes, and notes when to look again.
-  mutating func settle(at time: Duration) {
-    var look: Look
-    var before: Self
-    repeat {
-      before = self
-      look = Look(at: time)
-      settle(&look)
-    } while self != before
-    nextLook = look.next
-  }
-
-  private mutating func settle(_ look: inout Look) {
-    for request in requests where request.phase == .new && look.hasPassed(.seconds(1), since: request.cameAt) {
-      requests[id: request.id]?.phase = request.card.startsInMark ? .hidden : .waiting
-    }
-    if let open, look.hasPassed(open.stays, on: open.time) { putAway(to: .folded) }
-    comeOut(requests.filter { $0.phase == .waiting }.map(\.id), at: look.time)
-    isDeaf = !look.hasPassed(.milliseconds(500), since: open?.inSightSince)
-      || !look.hasPassed(.milliseconds(300), since: open?.pointerInsideSince)
-  }
-
-  // MARK: What features ask
-
-  /// A card under a known id changes in place; one taken back and written again is a new request.
-  private mutating func takeRequests(from features: [FeatureID: NotchCards], at time: Duration) {
-    let asked = features.sorted { $0.key < $1.key }.flatMap { feature, entry in
-      entry.cards.map { (id: Request.ID(feature: feature, card: $0.id), card: $0) }
-    }
-    for id in requests.ids where !asked.contains(where: { $0.id == id }) {
-      if open?.inSight != id {
-        requests.remove(id: id)
-      } else if open?.pointerInsideSince == nil {
-        leaveSight(for: nil, at: time)
-      } else {
-        // Nothing changes under the pointer by itself: the person may be about to click.
-        open?.isOver = true
-      }
-    }
-    for (id, card) in asked {
-      if isOver, open?.inSight == id { leaveSight(for: nil, at: time) }
-      if requests[id: id] == nil {
-        requests.append(Request(id: id, card: card, cameAt: time))
-      } else {
-        requests[id: id]?.card = card
-      }
-    }
-  }
-
-  // MARK: The open card
-
-  /// Requests join the end of the card that is out, or open one on the first of them, with the folded ones beside it in
-  /// the order they came. The hidden stay in the mark.
-  private mutating func comeOut(_ ids: [Request.ID], at time: Duration) {
-    guard let first = ids.first else { return }
-    for id in ids { requests[id: id]?.phase = .out }
-    if open == nil {
-      for request in requests where request.phase == .folded { requests[id: request.id]?.phase = .out }
-      open = .init(on: first, isCalled: false, at: time)
-    } else {
-      open?.startOver(at: time)
-    }
-  }
-
-  /// All that waits in the mark comes back, the oldest in sight.
-  private mutating func callBack(at time: Duration) {
-    guard open == nil, let oldest = inMark.first else { return }
-    for request in inMark { requests[id: request.id]?.phase = .out }
-    open = .init(on: oldest.id, isCalled: true, at: time)
-  }
-
-  /// The card goes, and what is left on it into `phase`; what was called back counts as put away by hand.
-  private mutating func putAway(to phase: Request.Phase) {
-    guard let open else { return }
-    if open.isOver { requests.remove(id: open.inSight) }
-    for request in onCard { requests[id: request.id]?.phase = open.isCalled ? .hidden : phase }
-    self.open = nil
-  }
-
-  /// The request in sight leaves the card for `phase`, or for good with nil or if its feature took it back. The oldest
-  /// one left comes into sight; the card goes with the last.
-  private mutating func leaveSight(for phase: Request.Phase?, at time: Duration) {
-    guard let open else { return }
-    if let phase, !open.isOver {
-      requests[id: open.inSight]?.phase = phase
-    } else {
-      requests.remove(id: open.inSight)
-    }
-    if let oldest = onCard.first {
-      self.open?.turn(to: oldest.id, at: time)
-    } else {
-      self.open = nil
-    }
-  }
-
-  private mutating func turn(by step: Int, at time: Duration) {
-    let ids = onCard.map(\.id)
-    guard let open, let index = ids.firstIndex(of: open.inSight), ids.indices.contains(index + step) else { return }
-    self.open?.turn(to: ids[index + step], at: time)
-    if open.isOver { requests.remove(id: open.inSight) }
-  }
-
-  private mutating func pointerChanged(isInside: Bool, at time: Duration) {
-    guard let open, isInside != (open.pointerInsideSince != nil) else { return }
-    self.open?.pointerChanged(isInside: isInside, at: time)
-    if open.isOver { leaveSight(for: nil, at: time) }
-  }
-
-  // MARK: What the person presses
-
-  private mutating func press(_ button: String, of id: Request.ID, at time: Duration) {
-    guard open?.inSight == id, !isDeaf, !isOver, let card = inSight,
-      let button = card.buttons.first(where: { $0.id == button })
-    else { return }
-    answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button.id)))
-    if button.kind == .open {
-      requests[id: id]?.phase = card.life == .untilAnswered ? .hidden : .over
-      putAway(to: .folded)
-    } else {
-      leaveSight(for: .over, at: time)
-    }
-  }
-
-  /// "Later": the request waits in the mark. On a card called back it is the second time, and it is over.
-  private mutating func hide(_ id: Request.ID, at time: Duration) {
-    guard let open, open.inSight == id, !isDeaf else { return }
-    if open.isCalled, !open.isOver { answers.append(.init(feature: id.feature, answer: .ended(card: id.card))) }
-    leaveSight(for: open.isCalled ? .over : .hidden, at: time)
+extension Effect {
+  /// `cancellable(id:cancelInFlight:)` that holds for actions one right after the other. A `run` effect takes its id only
+  /// as its task begins, so the older of two may begin last and cancel the newer; a publisher takes it as it is returned.
+  fileprivate func replacing(_ id: some Hashable & Sendable) -> Self {
+    .publisher { _EffectPublisher(self) }.cancellable(id: id, cancelInFlight: true)
   }
 }

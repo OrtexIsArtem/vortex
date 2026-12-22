@@ -58,7 +58,8 @@ struct Look {
 }
 
 extension DependencyValues {
-  /// The time the cards' rules count in: `continuousClock`'s, from a start of its own. A test gives its own clock's.
+  /// The time the cards' rules count in, from a start of its own. It stands still while the Mac sleeps: a card that was
+  /// out as the lid closed has the rest of its time when it opens. A test gives its own clock's.
   var elapsedTime: @Sendable () -> Duration {
     get { self[ElapsedTimeKey.self] }
     set { self[ElapsedTimeKey.self] = newValue }
@@ -67,7 +68,7 @@ extension DependencyValues {
 
 private enum ElapsedTimeKey: DependencyKey {
   static let liveValue: @Sendable () -> Duration = {
-    let start = ContinuousClock.now
+    let start = SuspendingClock.now
     return { start.duration(to: .now) }
   }()
 

@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import Testing
 import VortexCore
 
 @testable import VortexShell
@@ -11,14 +12,41 @@ final class CardsHarness {
   private let clock = ManualClock()
   private let answers = LockIsolated<[FeatureID: [NotchCardAnswer]]>([:])
   private let panel = LockIsolated<[String]>([])
+  private let flashed = LockIsolated(0)
+  private let said = LockIsolated(0)
+  private let doing = LockIsolated(Doing())
   private var asked: [FeatureID: NotchCards] = [:]
 
+  /// What the person does, as macOS would tell it.
+  private struct Doing {
+    var leftAt: Duration?
+    var isTyping = false
+    var lastKeyAt: Duration?
+    var isPlaceTaken = false
+    var isMouseDown = false
+    var readings = 0
+  }
+
   init() {
-    store = Store(initialState: NotchCardsFeature.State()) {
+    store = Store(initialState: NotchCardsFeature.State()) { [said] in
       NotchCardsFeature()
-    } withDependencies: { [clock, answers, panel] in
+      Reduce { _, action in
+        if case .personRead = action { said.withValue { $0 += 1 } }
+        return .none
+      }
+    } withDependencies: { [clock, answers, panel, flashed, doing] in
       $0.continuousClock = clock
       $0.elapsedTime = { clock.now.offset }
+      $0.inputActivityClient.sinceLastInput = {
+        doing.withValue { $0.readings += 1 }
+        return doing.value.leftAt.map { clock.now.offset - $0 } ?? .zero
+      }
+      $0.inputActivityClient.sinceLastKey = { [doing] in
+        doing.value.isTyping ? .zero : doing.value.lastKeyAt.map { clock.now.offset - $0 } ?? .seconds(3600)
+      }
+      $0.inputActivityClient.isMouseButtonDown = { doing.value.isMouseDown }
+      $0.cardPanel.isPlaceTaken = { doing.value.isPlaceTaken }
+      $0.windowClient.flash = { _ in flashed.withValue { $0 += 1 } }
       $0.notchCardClient.send = { answer, feature in answers.withValue { $0[feature, default: []].append(answer) } }
       $0.cardPanel.present = { isCalled in panel.withValue { $0.append(isCalled ? "present called" : "present") } }
       $0.cardPanel.dismiss = { panel.withValue { $0.append("dismiss") } }
@@ -59,6 +87,31 @@ final class CardsHarness {
 
   // MARK: The person
 
+  /// He has gone from the Mac, and is back.
+  func leave() { doing.withValue { $0.leftAt = clock.now.offset } }
+  func comeBack() { doing.withValue { $0.leftAt = nil } }
+
+  func startTyping() { doing.withValue { $0.isTyping = true } }
+  func stopTyping() {
+    doing.withValue {
+      $0.isTyping = false
+      $0.lastKeyAt = clock.now.offset
+    }
+  }
+
+  var isPlaceTaken: Bool {
+    get { doing.value.isPlaceTaken }
+    set { doing.withValue { $0.isPlaceTaken = newValue } }
+  }
+  var isMouseDown: Bool {
+    get { doing.value.isMouseDown }
+    set { doing.withValue { $0.isMouseDown = newValue } }
+  }
+
+  /// How often he has been read, and how often the rules heard of it.
+  var readings: Int { doing.value.readings }
+  var readingsSaid: Int { said.value }
+
   /// Presses a button of the request in sight, or of another, as a view that is a moment behind would.
   func press(_ button: String, on card: String? = nil, from feature: FeatureID = "claude") async {
     guard let card = card ?? inSight else { return }
@@ -80,10 +133,18 @@ final class CardsHarness {
     return panel.value
   }
 
+  /// How often the notch has flashed; and the same once it has as often as the test expects.
+  var flashes: Int { flashed.value }
+  func flashes(_ count: Int) async -> Int {
+    await wait { flashed.value >= count }
+    return flashed.value
+  }
+
   // MARK: Time
 
-  func send(_ action: NotchCardsFeature.Action) async {
-    store.send(action)
+  /// Sends actions one right after the other, before any effect of theirs begins.
+  func send(_ actions: NotchCardsFeature.Action...) async {
+    for action in actions { store.send(action) }
     await settle()
   }
 
@@ -97,14 +158,28 @@ final class CardsHarness {
     clock.move(to: end)
   }
 
-  /// Waits until the feature sleeps until the moment its state says, or not at all: whatever was under way has happened.
+  /// Waits until the feature sleeps until the moment its state says, or not at all, and has read the person if it reads
+  /// him: whatever was under way has happened.
   private func settle() async {
-    await wait { clock.deadlines == [state.nextLook].compactMap { $0 } }
+    await wait {
+      let looks = [state.nextLook].compactMap { $0 }
+      let isReading = state.pace != nil
+      return clock.deadlines.count == looks.count + (isReading ? 1 : 0)
+        && looks.allSatisfy(clock.deadlines.contains) && state.isPersonRead == isReading
+    }
   }
 
   /// A test past its time limit is cancelled, and nothing else would end the wait.
   private func wait(until condition: () -> Bool) async {
-    while !condition(), !Task.isCancelled { await Task.yield() }
+    while !condition() {
+      if Task.isCancelled {
+        Issue.record(
+          "now \(clock.now.offset), sleeps until \(clock.deadlines), next look \(String(describing: state.nextLook)), pace \(String(describing: state.pace)), read \(state.isPersonRead)"
+        )
+        return
+      }
+      await Task.yield()
+    }
   }
 }
 
@@ -159,7 +234,9 @@ final class ManualClock: Clock, Sendable {
 
 extension NotchCard {
   /// A question with two answers and the way to its chat.
-  static func question(_ id: String, text: String? = nil, life: Life = .untilAnswered) -> NotchCard {
+  static func question(
+    _ id: String, text: String? = nil, life: Life = .untilAnswered, app: String? = nil
+  ) -> NotchCard {
     NotchCard(
       id: id,
       sender: "Claude",
@@ -170,12 +247,13 @@ extension NotchCard {
         Button(id: "no", title: "Not yet", kind: .other),
         Button(id: "yes", title: "Yes, push", kind: .main),
       ],
+      app: app,
       life: life
     )
   }
 
   /// Something that went wrong, which only lights the mark.
-  static func problem(_ id: String) -> NotchCard {
-    NotchCard(id: id, sender: "Claude", title: "Claude stopped", isProblem: true, startsInMark: true)
+  static func problem(_ id: String, app: String? = nil) -> NotchCard {
+    NotchCard(id: id, sender: "Claude", title: "Claude stopped", app: app, isProblem: true, startsInMark: true)
   }
 }
