@@ -1231,6 +1231,17 @@ struct ShellFeature {
         return .none
       }
     }
+    .onChange(of: \.onboarding.progress.completed) { _, isCompleted in
+      Reduce { state, _ in
+        guard isCompleted else { return .none }
+        // And so is its end, at launch too, where no window closes.
+        state.settings.featuresChosen = true
+        // The end shows where Vortex lives: the notch window opens on the display the user is on, as the "Open Vortex"
+        // shortcut opens it. Not over a page that waited for the same relaunch, nor in place of a window already open.
+        guard !state.isOpen, !state.onboarding.isVisible else { return .none }
+        return open(.hotkey, &state)
+      }
+    }
     .onChange(of: \.runningFeatures) { old, new in
       Reduce { state, _ in
         // Home hears of the widgets even when only the order changed: its panel lists them in sidebar order.

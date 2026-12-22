@@ -131,6 +131,16 @@
         }
       }
     },
+    "Almost ready" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Майже готово"
+          }
+        }
+      }
+    },
     "Already on in System Settings? Turn it off and on again." : {
       "localizations" : {
         "uk" : {

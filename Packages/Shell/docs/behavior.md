@@ -7,7 +7,7 @@
 - Hovering or clicking the cutout itself, or the ear of a feature that doesn't run or of a utility, which has no tab, opens the last tab.
 - A hover counts where the pointer is when the delay ends: moving from an ear onto the cutout, or onto the other ear, before then changes the tab it opens.
 - Clicking the notch of a window that opened by hover keeps it open, as if the click had opened it.
-- The menu bar icon and the "Open Vortex" shortcut open and close the window.
+- The menu bar icon and the "Open Vortex" shortcut open and close the window; the end of the onboarding opens it once, as the shortcut does.
 - A feature's shortcut opens the window on its tab, or switches to it; pressed again on that tab, it closes the window.
 - A utility action's shortcut runs it as its button in the dock does: the window first as the action needs it (closed: an open window closes, then it runs; open; or as it is), and nothing while a utility's cover or the erase question holds the window open. While the action's permission reads `notGranted`, its page opens instead and the window doesn't open first; an open one closes.
 - Dragging files, images, links or text to the notch opens the window on the first running feature that accepts files; with no such feature nothing happens.

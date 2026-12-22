@@ -185,7 +185,7 @@ struct OnboardingFeature {
     var missingRequired: [Permission] { catalog.missingRequired(statuses) }
 
     /// Every page of this onboarding, in order. A permission macOS doesn't ask for here has no page, nor one only
-    /// optional needs want.
+    /// optional needs want. Done is passed over with nothing left to do there (`leavingFinishes`).
     var pages: [OnboardingPage] {
       var pages: [OnboardingPage] = [.welcome]
       if !choosable.isEmpty { pages.append(.features) }
@@ -265,6 +265,20 @@ struct OnboardingFeature {
       return .optional
     }
 
+    /// Where Next and Skip lead: back to Done from a page opened from one of its rows, otherwise the next page.
+    var nextPage: OnboardingPage {
+      if progress.returnToDone { return .done }
+      let pages = pages
+      return pages.firstIndex(of: page).map { pages[min($0 + 1, pages.count - 1)] } ?? .done
+    }
+
+    /// Whether something is left to do on Done: a needed permission is off, or works only after a relaunch.
+    var isDoneNeeded: Bool { doneRows.contains { rowState($0) != .on } }
+
+    /// Whether leaving the page shown ends the onboarding: only Done comes after it, with nothing left to do. Its Next,
+    /// or a step's Skip, reads "Start using Vortex" then.
+    var leavingFinishes: Bool { nextPage == .done && !isDoneNeeded }
+
     /// Next and Skip on the page shown.
     var buttons: Buttons {
       let page = page
@@ -337,10 +351,15 @@ struct OnboardingFeature {
       return settingsOpened.contains(permission) || progress.granted[permission] != nil
     }
 
+    /// Whether a launch ends the onboarding: it would resume at Done with nothing left to do, as after "Restart and
+    /// start".
+    var endsAtLaunch: Bool { !progress.completed && page == .done && !isDoneNeeded }
+
     /// Whether the window shows at launch: the onboarding isn't done, Vortex is blocked, a page waits for this
     /// relaunch, or an update dropped a permission.
     var showsAtLaunch: Bool {
-      !progress.completed || !missingRequired.isEmpty || progress.pendingSingle != nil || !lostInUpdate.isEmpty
+      (!progress.completed && !endsAtLaunch) || !missingRequired.isEmpty || progress.pendingSingle != nil
+        || !lostInUpdate.isEmpty
     }
 
     /// What Done's hint says.
@@ -549,6 +568,7 @@ struct OnboardingFeature {
         // After an update, the pages of the permissions macOS dropped: checked once per version, before it is recorded.
         let lost = state.lostInUpdate.filter { $0 != pending }
         state.recordLaunch()
+        if state.endsAtLaunch { state.progress.completed = true }
         let saved = save(state)
         // Blocked first: the blocking page opens by itself at launch, before a page waiting for this relaunch.
         if !state.missingRequired.isEmpty { return .merge(saved, showBlocking(activate: true, &state)) }
@@ -577,13 +597,11 @@ struct OnboardingFeature {
         guard state.isFlow, state.page == .done, !state.isNavigationLocked, !state.isRelaunching, state.finishEnabled
         else { return .none }
         if state.finishRestarts {
-          // Done shows again after the relaunch, with fresh statuses; the onboarding isn't completed yet.
+          // The launch after it ends the onboarding (`endsAtLaunch`), or shows Done again if something still reads off.
           state.progress.restarted = true
           return relaunch(&state)
         }
-        state.progress.completed = true
-        state.progress.returnToDone = false
-        return .concatenate(save(state), hide(&state, restoreFront: false))
+        return finish(&state)
 
       case let .turnOnTapped(permission):
         // A checkbox that is on, ↻ included, does nothing.
@@ -790,21 +808,22 @@ struct OnboardingFeature {
 
   // MARK: - Navigation
 
-  /// Next or Skip: back to Done when the page was opened from it, otherwise the next page.
+  /// Next or Skip: back to Done when the page was opened from it, otherwise the next page, or the end.
   private func leave(_ state: inout State) -> Effect<Action> {
-    let page = state.page
+    let next = state.nextPage
+    let finishes = state.leavingFinishes
     var effects: [Effect<Action>] = []
-    if page == .basics { effects.append(applyLoginItemChoice(&state)) }
-    let next: OnboardingPage
-    if state.progress.returnToDone {
-      state.progress.returnToDone = false
-      next = .done
-    } else {
-      let pages = state.pages
-      next = pages.firstIndex(of: page).map { pages[min($0 + 1, pages.count - 1)] } ?? .done
-    }
-    effects.append(go(to: next, &state))
+    if state.page == .basics { effects.append(applyLoginItemChoice(&state)) }
+    state.progress.returnToDone = false
+    effects.append(finishes ? finish(&state) : go(to: next, &state))
     return .merge(effects)
+  }
+
+  /// The end: the window goes, and the shell opens the notch window once `completed` is on.
+  private func finish(_ state: inout State) -> Effect<Action> {
+    state.progress.completed = true
+    state.progress.returnToDone = false
+    return .concatenate(save(state), hide(&state, restoreFront: false))
   }
 
   /// Shows `page` in the window, saving it at once and holding the navigation buttons for 300 ms.

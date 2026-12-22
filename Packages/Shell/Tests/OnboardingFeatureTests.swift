@@ -541,6 +541,127 @@ struct OnboardingFeatureTests {
     #expect(store.state.page == .done)
   }
 
+  /// Every permission on, and the pasteboard as macOS reads it once allowed: Done would only repeat that.
+  static let allSet: [Permission: PermissionStatus] = [
+    .notifications: .granted, .accessibility: .granted, .screenRecording: .granted, .pasteboard: .notNeeded,
+  ]
+
+  /// With nothing off and nothing waiting for a relaunch, the page before Done ends the onboarding itself.
+  @Test
+  func theLastPageEndsTheOnboardingWhenDoneHasNothingToDo() async {
+    let store = makeStore(progress: .at(.permission(.accessibility)), statuses: Self.allSet)
+    await store.send(.launched)
+    // Screen Recording's page comes next.
+    #expect(!store.state.leavingFinishes)
+    await go(store, .nextTapped)
+    #expect(store.state.page == .permission(.screenRecording))
+    #expect(store.state.leavingFinishes)
+    await store.send(.nextTapped)
+    #expect(store.state.progress.completed)
+    #expect(store.state.presentation == .hidden)
+    #expect(saved.value.last?.completed == true)
+    #expect(!saved.value.contains { $0.page == "done" })
+    #expect(await windowCalls.next() == "window+activate")
+    #expect(await windowCalls.next() == "hide")
+  }
+
+  /// A permission skipped on an earlier page, or one that waits for a relaunch, brings Done up as before.
+  @Test
+  func doneStillComesWhileAPermissionIsOffOrWaitsForARelaunch() async {
+    var statuses = Self.allSet
+    statuses[.accessibility] = .notGranted
+    let skipped = makeStore(progress: .at(.permission(.screenRecording)), statuses: statuses)
+    await skipped.send(.launched)
+    #expect(!skipped.state.leavingFinishes)
+    await go(skipped, .nextTapped)
+    #expect(skipped.state.page == .done)
+    #expect(!skipped.state.progress.completed)
+
+    statuses = Self.allSet
+    statuses[.screenRecording] = .grantedAfterRestart
+    let waiting = makeStore(progress: .at(.permission(.screenRecording)), statuses: statuses)
+    await waiting.send(.launched)
+    #expect(!waiting.state.leavingFinishes)
+    await go(waiting, .nextTapped)
+    #expect(waiting.state.page == .done)
+    #expect(waiting.state.finishRestarts)
+  }
+
+  /// A feature's own step can be left undone: on the last page its Skip ends the onboarding too.
+  @Test
+  func skippingTheLastStepEndsTheOnboarding() async {
+    let store = makeStore(progress: .at(.step("secrets")), steps: ["secrets"], statuses: Self.allSet)
+    await store.send(.launched)
+    #expect(store.state.buttons == .init(nextVisible: false, nextEnabled: false, skipVisible: true))
+    #expect(store.state.leavingFinishes)
+    await store.send(.skipTapped)
+    #expect(store.state.progress.completed)
+    #expect(store.state.presentation == .hidden)
+  }
+
+  /// A page opened from one of Done's rows goes back to Done while something is still off; once that was the last, the
+  /// page ends the onboarding.
+  @Test
+  func aPageOpenedFromDoneEndsTheOnboardingOnceNothingIsLeft() async {
+    var statuses = Self.allSet
+    statuses[.accessibility] = .notGranted
+    let store = makeStore(progress: .at(.done), statuses: statuses)
+    await store.send(.launched)
+    await go(store, .doneRowTapped(.accessibility))
+    #expect(!store.state.leavingFinishes)
+    await go(store, .skipTapped)
+    #expect(store.state.page == .done)
+    await go(store, .doneRowTapped(.accessibility))
+    await change(store) { $0[.accessibility] = .granted }
+    // Screen Recording's page would come next in order, but the user has been there.
+    #expect(store.state.leavingFinishes)
+    await store.send(.nextTapped)
+    #expect(store.state.progress.completed)
+    #expect(!store.state.progress.returnToDone)
+  }
+
+  /// Leaving Basics applies "Open at login" even when it is the last page.
+  @Test
+  func basicsAsTheLastPageStillAppliesOpenAtLogin() async {
+    let store = makeStore(
+      progress: .at(.basics), features: [OnboardingNeeds.home, OnboardingNeeds.timer], statuses: Self.allSet,
+      appliesLoginItem: true
+    )
+    await store.send(.launched)
+    #expect(store.state.leavingFinishes)
+    await store.send(.nextTapped)
+    #expect(store.state.progress.completed)
+    #expect(await nextLoginChange() == "firstLaunch:registered")
+  }
+
+  /// After "Restart and start", or the relaunch that let the pasteboard's page go, a launch has nothing left to show: it
+  /// ends the onboarding. With something still off, Done shows.
+  @Test
+  func aLaunchAtDoneWithNothingLeftEndsTheOnboarding() async {
+    var restarted = OnboardingProgress.at(.done)
+    restarted.restarted = true
+    var pasteboard = OnboardingProgress.at(.permission(.pasteboard))
+    pasteboard.pendingChecks = [.pasteboard]
+    for progress in [restarted, pasteboard] {
+      let store = makeStore(progress: progress, statuses: Self.allSet)
+      #expect(!store.state.showsAtLaunch)
+      await store.send(.launched)
+      #expect(store.state.progress.completed)
+      #expect(store.state.presentation == .hidden)
+      #expect(saved.value.last?.completed == true)
+      #expect(windowCalls.all.isEmpty)
+    }
+
+    var statuses = Self.allSet
+    statuses[.pasteboard] = .notGranted
+    let off = makeStore(progress: restarted, statuses: statuses)
+    #expect(off.state.showsAtLaunch)
+    await off.send(.launched)
+    #expect(off.state.page == .done)
+    #expect(off.state.presentation == .flow(.window))
+    #expect(!off.state.progress.completed)
+  }
+
   @Test
   func doneWaitsForEveryRequiredPermission() async {
     let store = makeStore(progress: .at(.done), required: [.accessibility])

@@ -45,10 +45,10 @@
       let action: OnboardingFeature.Action
       switch name {
       case "next":
-        try need(isFlow && state.buttons.nextVisible, "Next isn't shown")
+        try need(isFlow && state.buttons.nextVisible && !state.leavingFinishes, "Next isn't shown")
         action = .nextTapped
       case "skip":
-        try need(isFlow && state.buttons.skipVisible, "Skip isn't shown")
+        try need(isFlow && state.buttons.skipVisible && !state.leavingFinishes, "Skip isn't shown")
         action = .skipTapped
       case "close":
         try need(!state.isPanel, "the panel has no close control")
@@ -62,6 +62,9 @@
       case "start":
         if isFlow, state.page == .welcome {
           action = .getStartedTapped
+        } else if isFlow, state.leavingFinishes, state.buttons.nextVisible || state.buttons.skipVisible {
+          // The last page's Next, or a step's Skip.
+          action = state.buttons.nextVisible ? .nextTapped : .skipTapped
         } else {
           try need(isFlow && state.page == .done && !state.finishRestarts, "Start using Vortex isn't shown")
           action = .finishTapped
@@ -149,6 +152,8 @@
       var skipVisible: Bool
       var nextVisible: Bool
       var nextEnabled: Bool
+      /// Next, or a step's Skip, reads "Start using Vortex": leaving the page ends the onboarding.
+      var leavingFinishes: Bool
       var navigationLocked: Bool
       /// Done's button: start or restartAndStart; enabled only when nothing required is missing.
       var finish: String
@@ -207,6 +212,7 @@
         skipVisible = buttons.skipVisible
         nextVisible = buttons.nextVisible
         nextEnabled = buttons.nextEnabled
+        leavingFinishes = state.leavingFinishes
         navigationLocked = state.isNavigationLocked
         finish = state.finishRestarts ? "restartAndStart" : "start"
         finishEnabled = state.finishEnabled

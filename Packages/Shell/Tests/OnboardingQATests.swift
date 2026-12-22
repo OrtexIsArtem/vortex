@@ -28,7 +28,13 @@
         $0.onboardingWindow.present = { [windowCalls] mode, _ in windowCalls.record(mode.rawValue) }
         $0.onboardingWindow.hide = { [windowCalls] _ in windowCalls.record("hide") }
         $0.permissionsClient.setFrequentChecks = { _ in }
+        $0.permissionsClient.refresh = {}
         $0.systemClient.relaunch = {}
+        $0.continuousClock = TestClock()
+        $0.settingsClient.save = { _ in }
+        $0.windowClient.setSize = { _ in }
+        $0.windowClient.present = { _ in }
+        $0.windowClient.setMenuBarIconVisible = { _ in }
       }
     }
 
@@ -63,6 +69,25 @@
       try OnboardingQA.press("later", store: waiting)
       #expect(waiting.onboarding.presentation == .hidden)
       #expect(await windowCalls.next() == "hide")
+    }
+
+    /// On the last page the button reads "Start using Vortex": `start` presses it, and neither Next nor Skip shows.
+    @Test
+    func startPressesTheLastPagesButton() throws {
+      let last = makeStore(
+        progress: .at(.permission(.pasteboard)), presentation: .flow(.window), statuses: OnboardingNeeds.allOn
+      )
+      #expect(throws: QAError.self) { try OnboardingQA.press("next", store: last) }
+      #expect(throws: QAError.self) { try OnboardingQA.press("skip", store: last) }
+      try OnboardingQA.press("start", store: last)
+      #expect(last.onboarding.progress.completed)
+      // Before it, the button is Next.
+      let earlier = makeStore(
+        progress: .at(.permission(.accessibility)), presentation: .flow(.window), statuses: OnboardingNeeds.allOn
+      )
+      #expect(throws: QAError.self) { try OnboardingQA.press("start", store: earlier) }
+      try OnboardingQA.press("next", store: earlier)
+      #expect(earlier.onboarding.page == .permission(.screenRecording))
     }
 
     @Test

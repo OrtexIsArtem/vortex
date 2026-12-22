@@ -227,6 +227,57 @@ struct ShellOnboardingTests {
     #expect(done.state.openReason == .hotkey)
   }
 
+  /// The end of the onboarding shows where Vortex lives: the notch window opens by itself, where the "Open Vortex"
+  /// shortcut would open it, and only then.
+  @Test
+  func theNotchWindowOpensOnceTheOnboardingEnds() async {
+    let store = makeStore(progress: .at(.done), statuses: nil)
+    await launch(store, OnboardingNeeds.allOff)
+    #expect(store.state.onboarding.presentation == .flow(.window))
+    #expect(store.state.openReason == nil)
+    // The onboarding's window coming closes the notch window, as at any launch.
+    #expect(await notchWindow.next() == "dismiss")
+    await store.send(.onboarding(.finishTapped))
+    #expect(store.state.onboarding.presentation == .hidden)
+    #expect(store.state.openReason == .hotkey)
+    #expect(await notchWindow.next() == "present:hotkey")
+
+    // The next launch opens nothing.
+    let next = makeStore(progress: store.state.onboarding.progress, statuses: nil)
+    await launch(next, OnboardingNeeds.allOff)
+    #expect(next.state.openReason == nil)
+  }
+
+  /// A launch with nothing left on Done, as after "Restart and start", ends the onboarding and opens the window, and the
+  /// chosen features run. A window opened before the first read stays as it is.
+  @Test
+  func aLaunchThatEndsTheOnboardingOpensTheNotchWindow() async {
+    let store = makeStore(progress: .at(.done), statuses: nil, featuresChosen: false)
+    await launch(store, OnboardingNeeds.allOn)
+    #expect(store.state.onboarding.progress.completed)
+    #expect(store.state.onboarding.presentation == .hidden)
+    #expect(store.state.openReason == .hotkey)
+    #expect(store.state.settings.featuresChosen)
+
+    let opened = makeStore(progress: .at(.done), statuses: nil)
+    await opened.send(.menuOpenTapped)
+    await launch(opened, OnboardingNeeds.allOn)
+    #expect(opened.state.openReason == .menuBarIcon)
+    #expect(notchWindow.all.filter { $0 == "dismiss" }.isEmpty)
+  }
+
+  /// A page that waited for the same relaunch shows instead of the window.
+  @Test
+  func aPageWaitingForTheRelaunchShowsInsteadOfTheNotchWindow() async {
+    var progress = OnboardingProgress.at(.done)
+    progress.pendingSingle = .screenRecording
+    let store = makeStore(progress: progress, statuses: nil)
+    await launch(store, OnboardingNeeds.allOn)
+    #expect(store.state.onboarding.progress.completed)
+    #expect(store.state.onboarding.single?.permission == .screenRecording)
+    #expect(store.state.openReason == nil)
+  }
+
   @Test
   func aPageRequestClosesTheNotchWindowFirst() async {
     let store = makeStore()

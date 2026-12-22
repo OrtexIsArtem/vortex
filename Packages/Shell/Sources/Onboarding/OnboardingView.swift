@@ -60,7 +60,8 @@ struct OnboardingView: View {
 
 // MARK: - Scaffold
 
-/// A page with permissions or a feature's step: title on top, content, then Skip and Next at the bottom right.
+/// A page with permissions or a feature's step: title on top, content, then Skip and Next at the bottom right. On the
+/// page that ends the onboarding the one that shows reads "Start using Vortex".
 struct PageScaffold<Content: View>: View {
   let store: StoreOf<OnboardingFeature>
   let title: Text
@@ -104,7 +105,7 @@ struct PageScaffold<Content: View>: View {
         Button {
           store.send(.skipTapped)
         } label: {
-          Text("Skip", bundle: .module)
+          leaving(Text("Skip", bundle: .module))
         }
         .buttonStyle(QuietCapsuleButtonStyle(height: 36, fontSize: 13))
       }
@@ -112,7 +113,7 @@ struct PageScaffold<Content: View>: View {
         Button {
           store.send(.nextTapped)
         } label: {
-          Text("Next", bundle: .module)
+          leaving(Text("Next", bundle: .module))
         }
         .buttonStyle(PrimaryCapsuleButtonStyle(height: 36, fontSize: 13))
         .disabled(!buttons.nextEnabled)
@@ -120,6 +121,11 @@ struct PageScaffold<Content: View>: View {
         .keyboardShortcut(.defaultAction)
       }
     }
+  }
+
+  /// What the button does: `label`, or the end of the onboarding.
+  private func leaving(_ label: Text) -> Text {
+    store.leavingFinishes ? Text("Start using Vortex", bundle: .module) : label
   }
 }
 
@@ -480,7 +486,7 @@ struct DonePage: View {
   /// The title, a row per permission and the hint, as the page lays them out above its button.
   var column: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text("You're all set", bundle: .module)
+      title
         .font(.system(size: 26, weight: .semibold))
         .foregroundStyle(VortexColor.primaryText)
         .padding(.top, 52)
@@ -497,6 +503,11 @@ struct DonePage: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 18)
     }
+  }
+
+  /// The page comes only with something left to do; the title says so until it's done.
+  private var title: Text {
+    store.state.isDoneNeeded ? Text("Almost ready", bundle: .module) : Text("You're all set", bundle: .module)
   }
 
   @ViewBuilder
