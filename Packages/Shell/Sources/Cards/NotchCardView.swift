@@ -8,6 +8,7 @@ struct NotchCardView: View {
   let send: (NotchCardsFeature.Action) -> Void
   @Environment(\.cardStage) private var stage
   @Environment(\.reduceMotion) private var reduceMotion
+  @State private var questionHeight = VortexMetrics.hitTarget
 
   private var card: NotchCard { page.card }
 
@@ -25,13 +26,14 @@ struct NotchCardView: View {
             if page.count > 1 { pager.cardWords("pager", turn: 0, slides: false) }
           }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
       }
       CardRow(turn: 2, hasAnswers: true) {
         answers
           // Another title or other buttons come with new ones, as they are deaf at first (`OpenCard.asksAnew`).
           .cardWords([page.id.card, card.title] + card.buttons.flatMap { [$0.id, $0.title] }, turn: 1)
           .padding(.horizontal, CardMetrics.padding)
-          .padding(.top, 8)
+          .padding(.top, Self.answersTop)
           // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
           .padding(.bottom, card.meters.isEmpty ? 12 : 8)
       }
@@ -192,7 +194,16 @@ struct NotchCardView: View {
     .buttonStyle(CardButtonStyle(look: isMain ? .white : button.kind == .open ? .text : isTaken ? .white : .quiet, isTaken: isTaken))
     .modifier(WakingAnswer(isWhite: isMain))
     .animation(CardMotion.rowOut) { $0.opacity(taken == nil || isTaken ? 1 : 0) }
+    .overlay(alignment: isWide ? .topTrailing : .top) {
+      if isMain {
+        CardBuddy(mood: taken != nil ? .glad : card.isProblem ? .worried : .waiting, isNeeded: !page.isOver, edge: mainTop)
+          .padding(.trailing, isWide ? CardBuddy.besideWords : 0)
+      }
+    }
   }
+
+  /// The upper edge of the white capsule on the card, below the notch.
+  private var mainTop: CGFloat { Self.headerHeight + questionHeight + Self.answersTop + Self.capsuleInset }
 
   /// `5 hours ━━━━── 72%  Week ━━━━━━ 91%`, and the note beside them, or below where it doesn't fit.
   private var limits: some View {
@@ -242,6 +253,9 @@ struct NotchCardView: View {
   private static let headerDrop: CGFloat = 8
   /// From the header's row to the question's first line.
   private static let questionTop: CGFloat = 3
+  /// From the question to the answers' targets, and from a target's edge to its capsule.
+  private static let answersTop: CGFloat = 8
+  fileprivate static let capsuleInset: CGFloat = 4
   /// More than within a meter.
   private static let betweenMeters: CGFloat = 10
 }
@@ -306,6 +320,33 @@ private struct CardButtonStyle: ButtonStyle {
       content
         .animation(.spring(response: 0.2, dampingFraction: 0.6)) { $0.scaleEffect(isPressed && !reduceMotion ? 0.95 : 1) }
     }
+  }
+}
+
+/// The one who waits stands on the white button, under the arrows, where nothing else is. It comes last, looks where the
+/// pointer is and is glad of an answer, whichever it is.
+private struct CardBuddy: View {
+  let mood: NotchBuddyView.Mood
+  let isNeeded: Bool
+  /// What it stands on, from the top of the card below the notch.
+  let edge: CGFloat
+  @Environment(CardPanelModel.self) private var panel: CardPanelModel?
+  @Environment(\.isCardRowIn) private var isRowIn
+
+  private static let height: CGFloat = 22
+  /// Its middle stands so far from the card's side, over the middle of a short button.
+  private static let fromSide: CGFloat = 60
+  /// On a button as wide as the card it stands beside the button's words.
+  static let besideWords = fromSide - CardMetrics.padding - height / 2
+
+  var body: some View {
+    WaitingBuddy(mood: mood, gaze: gaze, height: Self.height, isOut: isRowIn && isNeeded)
+      .offset(y: NotchCardView.capsuleInset - Self.height)
+  }
+
+  private var gaze: CGVector {
+    guard let panel, let pointer = panel.pointer else { return .zero }
+    return CGVector(from: CGPoint(x: panel.stage.size.width - Self.fromSide, y: edge - Self.height / 2), to: pointer)
   }
 }
 

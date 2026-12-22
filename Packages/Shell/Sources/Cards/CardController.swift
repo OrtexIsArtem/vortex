@@ -233,6 +233,7 @@ final class CardController {
   ) -> VortexPanel {
     let root = CardRootView()
     root.onHoverChanged = { _ in onPointer() }
+    root.onPointerMoved = { [weak root] point in model.movePointer(to: point, in: root?.bounds.width ?? 0) }
     root.onSwipe = { step in (onSwipe ?? send)(step < 0 ? .previousPressed : .nextPressed) }
     return VortexPanel(
       acceptsKey: false, takesFirstClick: true, root: root, content: CardPanelView(model: model, send: send)
@@ -242,9 +243,25 @@ final class CardController {
 
 /// Under a card's views: hears the pointer, and two fingers sideways.
 private final class CardRootView: HoverTrackingView {
+  /// Where the pointer is, from the top left corner; nil once it has gone.
+  var onPointerMoved: ((CGPoint?) -> Void)?
   /// 1 to the next request, −1 to the one before.
   var onSwipe: ((Int) -> Void)?
   private var swipe = Swipe()
+
+  override var trackingOptions: NSTrackingArea.Options {
+    super.trackingOptions.union(.mouseMoved)
+  }
+
+  override func mouseMoved(with event: NSEvent) {
+    let point = convert(event.locationInWindow, from: nil)
+    onPointerMoved?(CGPoint(x: point.x, y: bounds.height - point.y))
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    super.mouseExited(with: event)
+    onPointerMoved?(nil)
+  }
 
   override func scrollWheel(with event: NSEvent) {
     let step = swipe.step(event.phase, by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))

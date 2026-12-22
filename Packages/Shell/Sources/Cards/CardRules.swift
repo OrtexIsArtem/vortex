@@ -122,6 +122,7 @@ extension NotchCardsFeature.State {
     readAsNeeded(at: look.time)
     letOut(&look)
     letLineOut(&look)
+    letMarkSleep(&look)
     isDeaf = !look.hasPassed(CardRules.deafTime, since: open?.inSightSince)
       || !look.hasPassed(.milliseconds(300), since: open?.stay.pointerInsideSince)
   }
@@ -345,6 +346,18 @@ extension NotchCardsFeature.State {
     openLine?.stay.pointerChanged(isInside: isInside, at: time)
     open?.stay.pointerChanged(isInside: isInside, at: time)
     if isOver, !isInside { leaveSight(for: nil, at: time) }
+  }
+
+  // MARK: The mark
+
+  /// The one who waits falls asleep once nothing in the mark has changed for two minutes, and wakes as something does.
+  private mutating func letMarkSleep(_ look: inout Look) {
+    let ids = mark == nil ? [] : inMark.map(\.id)
+    if ids != marked {
+      marked = ids
+      markedSince = look.time
+    }
+    isMarkAsleep = !ids.isEmpty && look.hasPassed(.seconds(120), since: markedSince)
   }
 
   // MARK: Answers

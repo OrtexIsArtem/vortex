@@ -75,6 +75,8 @@ struct CardContentView: View {
 final class CardPanelModel {
   private(set) var content: CardContent
   private(set) var stage: CardStage
+  /// Where the pointer is, from the content's top left corner below the notch; nil off the panel.
+  private(set) var pointer: CGPoint?
   /// Grows as two fingers turn the card: the trackpad ticks.
   var ticks = 0
   private(set) var place: CardPlace
@@ -122,6 +124,12 @@ final class CardPanelModel {
   private func forgetOldAnswer() {
     if !isAnswered { stage.taken = nil }
   }
+
+  /// `point` is in the panel, `width` wide, from its top left corner.
+  func movePointer(to point: CGPoint?, in width: CGFloat) {
+    let shoulder = (width - stage.size.width) / 2
+    pointer = point.map { CGPoint(x: $0.x - shoulder, y: $0.y - place.notchHeight) }
+  }
 }
 
 /// A card or a line, black in both themes: it is a part of the notch.
@@ -150,6 +158,7 @@ struct CardPanelView: View {
         .transition(CardExchange())
     }
     .environment(\.cardStage, stage)
+    .environment(model)
     .sensoryFeedback(.alignment, trigger: model.ticks)
     .animation(CardMotion.fade(isOut: stage.isOut, isAnswered: model.isAnswered)) {
       $0.opacity(stage.isOut || model.place.notch != nil && !reduceMotion ? 1 : 0)

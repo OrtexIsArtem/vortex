@@ -43,6 +43,9 @@ enum CardMotion {
     .spring(row).delay(delay + rowDelay(turn))
   }
 
+  /// The one who waits comes last, once there is a button to stand on.
+  static let buddyDelay = 0.25
+
   // MARK: Ears
 
   /// The black of ears that make way for a card stays this long: the card grows out of it and covers it.

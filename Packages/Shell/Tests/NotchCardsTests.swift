@@ -566,6 +566,28 @@ struct NotchCardsTests {
     #expect(cards.position == "1 of 1")
   }
 
+  /// The one who waits falls asleep over a mark in which nothing changes, and no timer is left for it. It wakes as
+  /// something does; a problem worries it, however long.
+  @Test
+  func theOneWhoWaitsFallsAsleepAfterTwoMinutes() async {
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(21))
+    #expect(cards.state.mark?.mood == .waiting)
+    await cards.pass(.milliseconds(119_900))
+    #expect(cards.state.mark?.mood == .waiting && cards.state.nextLook != nil)
+    await cards.pass(.milliseconds(100))
+    #expect(cards.state.mark?.mood == .asleep && cards.state.nextLook == nil)
+    await cards.ask(.problem("limits"))
+    await cards.pass(.seconds(1))
+    #expect(cards.state.mark?.mood == .worried)
+    await cards.pass(.seconds(600))
+    #expect(cards.state.mark?.mood == .worried)
+    await cards.takeBack("limits")
+    #expect(cards.state.mark?.mood == .waiting)
+    await cards.send(.markPressed)
+    #expect(cards.state.mark == nil && !cards.state.isMarkAsleep)
+  }
+
   /// Its app shows it: what was only to be seen is over, wherever it is; what work waits for leaves the card for the mark.
   @Test
   func itsAppComingForwardEndsWhatWasOnlyToBeSeen() async {

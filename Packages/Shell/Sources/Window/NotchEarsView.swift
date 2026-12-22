@@ -32,11 +32,11 @@ struct NotchEarsView: View {
       shoulder: hasEars ? VortexMetrics.shoulder : 0
     )
     HStack(spacing: 0) {
-      EarItems(items: model.ears.left, tint: model.ears.leftTint)
+      EarItems(items: model.ears.left, tint: model.ears.leftTint, isMark: model.ears.leftFeature == NotchCardsFeature.Mark.ear)
         .frame(width: model.earWidth)
       Color.clear
         .frame(width: model.notchSize.width)
-      EarItems(items: model.ears.right, tint: model.ears.rightTint)
+      EarItems(items: model.ears.right, tint: model.ears.rightTint, isMark: model.ears.rightFeature == NotchCardsFeature.Mark.ear)
         .frame(width: model.earWidth)
     }
     .frame(height: model.notchSize.height)
@@ -61,16 +61,23 @@ private struct EarItems: View {
   let items: [NotchIndicator.Item]
   /// The color of the symbols, as an alert's level; the text keeps the notch's own.
   let tint: ColorValue?
+  /// The mark of requests that wait: the one who waits stands on the notch's lower edge in place of its symbol.
+  let isMark: Bool
 
   var body: some View {
     HStack(spacing: EarsMetrics.spacing) {
       ForEach(Array(items.enumerated()), id: \.offset) { _, item in
         switch item {
         case let .symbol(name):
-          Image(systemName: name)
-            .font(EarsMetrics.font)
-            .frame(width: EarsMetrics.iconWidth)
-            .foregroundStyle(tint?.color ?? VortexColor.notchText)
+          if isMark, let mood = NotchBuddyView.Mood(symbol: name) {
+            WaitingBuddy(mood: mood, height: EarsMetrics.iconWidth)
+              .frame(maxHeight: .infinity, alignment: .bottom)
+          } else {
+            Image(systemName: name)
+              .font(EarsMetrics.font)
+              .frame(width: EarsMetrics.iconWidth)
+              .foregroundStyle(tint?.color ?? VortexColor.notchText)
+          }
         case let .text(text):
           Text(verbatim: text)
             .font(EarsMetrics.font)

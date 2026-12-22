@@ -145,6 +145,11 @@ struct NotchCardsFeature {
     var owner: FeatureID
     var count: Int
     var isProblem: Bool
+    /// Nothing in it has changed for two minutes.
+    var isAsleep = false
+
+    /// Of the one who waits with the person.
+    var mood: NotchBuddyView.Mood { isProblem ? .worried : isAsleep ? .asleep : .waiting }
   }
 
   /// What a feature is to hear.
@@ -171,6 +176,10 @@ struct NotchCardsFeature {
     var answers: [Answer] = []
     /// How often the notch has flashed for a request.
     var flashes = 0
+    /// What waits in the mark, and since when it has been the same.
+    var marked: [Request.ID] = []
+    var markedSince: Duration?
+    var isMarkAsleep = false
 
     /// The bundle id of the app in front.
     var frontApp: String?
@@ -210,7 +219,9 @@ struct NotchCardsFeature {
     /// None while a card is out.
     var mark: Mark? {
       guard open == nil, let oldest = inMark.first else { return nil }
-      return Mark(owner: oldest.id.feature, count: inMark.count, isProblem: inMark.contains { $0.card.isProblem })
+      return Mark(
+        owner: oldest.id.feature, count: inMark.count, isProblem: inMark.contains { $0.card.isProblem }, isAsleep: isMarkAsleep
+      )
     }
 
     var onCard: [Request] { requests.filter { $0.phase == .out } }
@@ -228,8 +239,7 @@ struct NotchCardsFeature {
       if let open { return NotchIndicator(leading: [], trailing: [], insteadOf: open.inSight.feature) }
       guard let mark else { return nil }
       return NotchIndicator(
-        leading: [.symbol(mark.isProblem ? "exclamationmark.bubble" : "ellipsis.bubble")]
-          + (mark.count > 1 ? [.text("\(mark.count)")] : []),
+        leading: [.symbol(mark.mood.symbol)] + (mark.count > 1 ? [.text("\(mark.count)")] : []),
         trailing: [],
         priority: 18,
         word: String(localized: "Waiting", bundle: .module),
