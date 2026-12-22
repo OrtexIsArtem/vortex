@@ -266,6 +266,19 @@ struct ShellOnboardingTests {
     #expect(notchWindow.all.filter { $0 == "dismiss" }.isEmpty)
   }
 
+  /// The window's events begin by telling which displays there are, and that may come after the launch opened the window:
+  /// it stays. A display that comes or goes later closes it, as any window.
+  @Test
+  func theDisplaysReadAtLaunchLeaveTheWindowOpen() async {
+    let store = makeStore(progress: .at(.done), statuses: nil)
+    await launch(store, OnboardingNeeds.allOn)
+    await store.send(.window(.screensRead(everyScreenHasNotch: false, anyScreenHasNotch: false)))
+    #expect(store.state.openReason == .hotkey)
+    #expect(!store.state.everyScreenHasNotch && !store.state.hasNotchScreen)
+    await store.send(.window(.screensChanged(everyScreenHasNotch: true, anyScreenHasNotch: true)))
+    #expect(store.state.openReason == nil)
+  }
+
   /// A page that waited for the same relaunch shows instead of the window.
   @Test
   func aPageWaitingForTheRelaunchShowsInsteadOfTheNotchWindow() async {

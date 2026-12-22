@@ -1198,6 +1198,17 @@ struct ShellFeatureTests {
     #expect(controller.responds(to: #selector(NSDraggingDestination.performDragOperation(_:))))
   }
 
+  /// The window's events begin with the displays there are, told as a read: a change would close the window.
+  @Test
+  func theWindowsEventsBeginWithTheDisplaysThereAre() async {
+    var events = WindowController.shared.events().makeAsyncIterator()
+    let first = await events.next()
+    guard case .screensRead = first else {
+      Issue.record("the events began with \(String(describing: first))")
+      return
+    }
+  }
+
   // MARK: - The notch's hit view
 
   /// A pointer event at `x`, as a tracking area sends it to the view.

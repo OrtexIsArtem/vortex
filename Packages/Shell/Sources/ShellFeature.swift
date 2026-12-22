@@ -1581,6 +1581,12 @@ struct ShellFeature {
       }
       return close(&state)
 
+    case let .screensRead(everyScreenHasNotch, anyScreenHasNotch):
+      // Nothing came or went: a window the launch opened before this stays.
+      state.everyScreenHasNotch = everyScreenHasNotch
+      state.hasNotchScreen = anyScreenHasNotch
+      return .none
+
     case let .screensChanged(everyScreenHasNotch, anyScreenHasNotch):
       state.everyScreenHasNotch = everyScreenHasNotch
       state.hasNotchScreen = anyScreenHasNotch

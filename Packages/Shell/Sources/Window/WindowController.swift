@@ -39,7 +39,9 @@ enum WindowEvent: Equatable, Sendable {
   case outsideActivityChanged(isActive: Bool)
   case clickedOutside
   case escapePressed
-  /// Sent when the events start and whenever displays change. `anyScreenHasNotch`: some display has one.
+  /// The displays there are, sent once as the events start. `anyScreenHasNotch`: some display has one.
+  case screensRead(everyScreenHasNotch: Bool, anyScreenHasNotch: Bool)
+  /// Sent whenever displays change.
   case screensChanged(everyScreenHasNotch: Bool, anyScreenHasNotch: Bool = true)
   /// During keyboard cleaning, a key got past the lock's tap and went down in Vortex, which drops it.
   case keyPressedWhileHeld(KeyboardKey)
@@ -194,7 +196,7 @@ final class WindowController: NSObject {
     finishEvents()
     emit = { continuation.yield($0) }
     finishEvents = { continuation.finish() }
-    continuation.yield(.screensChanged(everyScreenHasNotch: everyScreenHasNotch, anyScreenHasNotch: anyScreenHasNotch))
+    continuation.yield(.screensRead(everyScreenHasNotch: everyScreenHasNotch, anyScreenHasNotch: anyScreenHasNotch))
     if isQA {
       qaHasEventsSubscriber = true
       qaOnEventsSubscribed?()
