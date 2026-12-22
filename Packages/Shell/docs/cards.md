@@ -32,7 +32,8 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - While a card is out, its feature shows nothing in the ears. While a card or a line is out, hovering the notch opens nothing.
 
 ## The mark
-- It counts the folded, the hidden and the waiting requests that went into it; there is none while a card is out. "!" when one of them is a problem (`isProblem`).
+- It counts the folded, the hidden and the waiting requests that went into it; there is none while a card is out.
+- The one who waits with the person stands in it: awake, asleep once nothing in the mark has changed for 2 min, worried when one of them is a problem (`isProblem`). In the indicator a symbol stands for each mood.
 - It stands in the ears instead of the entry of the feature whose request is the oldest in it (`NotchIndicator.insteadOf`), whose flashes and alarms go on; on displays without a notch it is a word beside the menu bar icon.
 - A click on it, or hovering it while "Open on hover" is on, calls all of them back whatever holds them, the oldest in sight; an open window closes first. As long as a card called back doesn't hear its answers yet, a click on the notch does nothing either: it was meant for the mark, which hovering has just taken away.
 - Requests that folded by themselves come out once more, once, when the person comes back after 5 min or more. One called back counts as hidden by hand from then on.
@@ -44,6 +45,15 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - It stays for `staysFor`; the pointer on it stops the time and leaves at least 1 s. A click opens it. Vortex opening or an alarm ends it.
 - Rewritten under its id it shows the new text and its time starts over; one that has ended comes again only with another text.
 - Every line at a place is as wide as the others, so one rewritten while it is out keeps its outline: 400 pt, more on a wide notch or beside wide ears. Longer words end in "…".
+
+## How they move
+- The black comes first and its words follow, row after row; on the way back the words go first. No word is ever cut by the edge or outside the black (CardMotionTests).
+- The black grows out of the closed notch with its ears and goes back into the ears of that moment; what a card takes from the ears fades as it comes, and what comes back waits for the black.
+- The white button is at its full white as answers begin to count. The answer pressed lights up and stays alone for 0.12 s, then the card goes back or turns.
+- On the card the one who waits stands on the white button: it comes last, looks where the pointer is, is glad of an answer and goes back with the card. It takes no clicks and no room, and VoiceOver doesn't see it.
+- Turning the card with two fingers ticks the trackpad.
+- With Reduce Motion nothing grows, slides or blinks: everything fades, in the same order.
+- Only transforms, opacities, blurs and the outline move, never the layout. Nothing runs while a card or the mark stands still, but for a blink every 4–8 s, and none asleep, worried or with the display off.
 
 ## For all of them
 - The feature hears every end but the ones it made itself (`NotchCardAnswer`). One that stops loses its cards and lines without a word.
