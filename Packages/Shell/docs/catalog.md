@@ -16,7 +16,7 @@
 ## The catalog
 - The puzzle-piece icon above Settings opens the catalog in the large window.
 - The icon has a dot while a feature or a utility is new, stopped after a crash, or waiting in safe mode.
-- Added comes first, in the user's order, then Can add, the recommended ones first, both of features with a tab; an empty section doesn't show, and with nothing to add the catalog says "Everything is added".
+- Added comes first, in the user's order, then Can add, the recommended ones first, both of features: one without a tab (`TablessModule`, as Agents) stands with them here, in Settings › Features and on the Features page; an empty section doesn't show, and with nothing to add the catalog says "Everything is added".
 - "Utilities" comes last: every utility, added or not, in the user's order, each a compact row in one card: symbol, name, one line, its badges, and a switch at the end. On, the switch adds it as Add does (saved at once, a trial, the list stays; one with a setup step not done goes to its page); off, it removes it as Remove does, with Undo. A paused utility's switch doesn't move.
 - A card: symbol, name, one line, and the badges Recommended (Can add only), New, Beta, its country (`country`'s label, as "For Ukraine"), Internet (it goes online), Stopped or Paused, on as many lines as they need, the cards of a section as tall as the tallest; an added card has the yellow dot of a permission that is off.
 - Coming into the catalog marks every feature seen; the new ones keep "New" until the user leaves it.

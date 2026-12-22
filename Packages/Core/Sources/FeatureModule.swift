@@ -3,18 +3,21 @@ import SwiftUI
 /// Stable identifier of a feature: used in settings, for the sidebar order and as the prefix of its database tables.
 public typealias FeatureID = String
 
-/// What a module is to the user: a feature, with a tab of its own, or a utility, which does one clear thing and has no
-/// tab. The module's type says which (`FeatureModule` or `UtilityModule`), and the kind is the one source of whether it
-/// has a tab (`hasTab`).
+/// What a module is to the user: a feature, with a tab of its own or without one, or a utility, which does one clear
+/// thing and has no tab. The module's type says which (`FeatureModule`, `TablessModule` or `UtilityModule`), and the
+/// kind is the one source of whether it has a tab (`hasTab`).
 public enum FeatureKind: String, Sendable, Equatable, CaseIterable {
   /// A tab in the sidebar: a plain `FeatureModule`, which must make it.
   case feature
+  /// A feature that needs no tab, as one that lives at the closed notch. The catalog, Settings › Features and the
+  /// onboarding list it among the features.
+  case tabless
   /// One clear action and no tab: it shows itself through its utility actions (`FeatureModule.makeUtilityActions()`),
   /// which Home's utilities button offers, its own shortcut, its settings and the notch. The catalog and Settings ›
   /// Features list utilities as a group of their own.
   case utility
 
-  /// Only a feature has a tab.
+  /// Only a plain feature has a tab.
   public var hasTab: Bool { self == .feature }
 }
 
@@ -37,7 +40,7 @@ public protocol FeatureModule {
   /// enabled feature that accepts files gets them.
   static var acceptsFileDrops: Bool { get }
   /// Content of the feature's sidebar tab. It stays mounted while the window is closed, so work that should
-  /// run only while it is visible goes into `.task(id: isWindowOpen)`. A utility (`UtilityModule`) has none.
+  /// run only while it is visible goes into `.task(id: isWindowOpen)`. A `TablessModule` has none, nor does a utility.
   static func makeTab() -> AnyView
   /// The feature's own section in Settings › Features, if it has settings.
   static func makeSettings() -> AnyView?
@@ -102,10 +105,11 @@ public protocol FeatureModule {
 }
 
 extension FeatureModule {
-  /// A feature, with a tab in the sidebar, unless its type is a `UtilityModule`, which has none. Taken from the type, so
-  /// no module can say otherwise; the shell reads it from the descriptor.
+  /// A feature, with a tab in the sidebar, unless its type is a `UtilityModule` or a `TablessModule`, which have none.
+  /// Taken from the type, so no module can say otherwise; the shell reads it from the descriptor.
   public static var kind: FeatureKind {
-    self is any UtilityModule.Type ? .utility : .feature
+    if self is any UtilityModule.Type { return .utility }
+    return self is any TablessModule.Type ? .tabless : .feature
   }
 
   public static var acceptsFileDrops: Bool { false }
@@ -157,17 +161,21 @@ extension FeatureModule {
   }
 }
 
-/// A utility: a module that does one clear thing and has no tab (`FeatureKind.utility`). It shows itself only through
-/// what it offers elsewhere: its utility actions (`makeUtilityActions()`) on Home's utilities button and from their
-/// shortcuts, its settings, its cover over the window, the notch. The shell gives it no sidebar icon, no Open on its
-/// catalog page and no shortcut that opens a tab, and never calls `makeTab()`, which a utility doesn't write.
+/// A feature without a tab (`FeatureKind.tabless`). The shell gives it no sidebar icon, no Open on its catalog page and
+/// no shortcut that opens a tab, and never calls `makeTab()`, which it doesn't write.
 @MainActor
-public protocol UtilityModule: FeatureModule {}
+public protocol TablessModule: FeatureModule {}
 
-extension UtilityModule {
-  /// A utility has no tab: the shell never asks it for one.
+extension TablessModule {
+  /// It has no tab: the shell never asks it for one.
   public static func makeTab() -> AnyView { AnyView(EmptyView()) }
 }
+
+/// A utility: a module that does one clear thing and has no tab (`FeatureKind.utility`). It shows itself only through
+/// what it offers elsewhere: its utility actions (`makeUtilityActions()`) on Home's utilities button and from their
+/// shortcuts, its settings, its cover over the window, the notch.
+@MainActor
+public protocol UtilityModule: TablessModule {}
 
 /// Plain description of a feature, safe to keep in reducer state.
 public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
@@ -242,6 +250,6 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     self.preview = preview
   }
 
-  /// Whether the module has a tab in the sidebar: a feature does, a utility doesn't (`kind`).
+  /// Whether the module has a tab in the sidebar, as its `kind` says.
   public var hasTab: Bool { kind.hasTab }
 }

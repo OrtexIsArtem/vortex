@@ -1,3 +1,4 @@
+import FeatureAgents
 import FeatureAirAlerts
 import FeatureClipboard
 import FeatureHome
@@ -23,6 +24,7 @@ public enum FeatureRegistry {
     TasksModule.self,
     ClipboardModule.self,
     ShelfModule.self,
+    AgentsModule.self,
     SecretsModule.self,
     AirAlertsModule.self,
     OutagesModule.self,

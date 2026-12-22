@@ -41,8 +41,19 @@ private enum PlainModule: FeatureModule {
   static func makeTab() -> AnyView { AnyView(EmptyView()) }
 }
 
-/// A utility: one clear action, offered by Home's utilities button, its settings and the notch, so it makes no tab at
-/// all. Its type says so; it declares no kind.
+/// A feature that shows itself at the notch and in its settings, so it makes no tab at all. Its type says so; it
+/// declares no kind.
+@MainActor
+private enum SampleTabless: TablessModule {
+  static let id: FeatureID = "tabless"
+  static let title: LocalizedStringResource = "Tabless"
+  static let symbol = "ellipsis.bubble"
+  static let summary: LocalizedStringResource = "Tabless"
+  static let details: LocalizedStringResource = "Tabless"
+  static let author = "@someone"
+}
+
+/// A utility: one clear action, offered by Home's utilities button, its settings and the notch. It makes no tab either.
 @MainActor
 private enum SampleUtility: UtilityModule {
   static let id: FeatureID = "utility"
@@ -80,19 +91,22 @@ struct FeatureDescriptorTests {
     #expect(PlainModule.descriptor.internetAccess == nil && PlainModule.descriptor.country == nil)
   }
 
-  /// The type is the kind: a `FeatureModule` is a feature, which must make its tab, and a `UtilityModule` a utility,
-  /// which makes none. Its kind alone says whether it has a tab, and the shell reads both from the descriptor.
+  /// The type is the kind: a `FeatureModule` is a feature, which must make its tab, a `TablessModule` a feature that
+  /// makes none, and a `UtilityModule` a utility, which makes none either. Its kind alone says whether it has a tab, and
+  /// the shell reads both from the descriptor.
   @Test
   func theTypeIsTheKind() {
     #expect(PlainModule.kind == .feature && PlainModule.descriptor.kind == .feature)
     #expect(PlainModule.descriptor.hasTab && SampleModule.descriptor.hasTab)
+    #expect(SampleTabless.kind == .tabless && SampleTabless.descriptor.kind == .tabless)
+    #expect(!SampleTabless.descriptor.hasTab)
     #expect(SampleUtility.kind == .utility && SampleUtility.descriptor.kind == .utility)
     #expect(!SampleUtility.descriptor.hasTab)
     // Through the protocol, as the shell and the registry see a module.
-    let modules: [any FeatureModule.Type] = [PlainModule.self, SampleUtility.self]
-    #expect(modules.map { $0.kind } == [.feature, .utility])
+    let modules: [any FeatureModule.Type] = [PlainModule.self, SampleTabless.self, SampleUtility.self]
+    #expect(modules.map { $0.kind } == [.feature, .tabless, .utility])
     #expect(FeatureDescriptor(id: "plain", title: "Plain", symbol: "circle").kind == .feature)
     #expect(!FeatureDescriptor(id: "tool", title: "Tool", symbol: "wrench", kind: .utility).hasTab)
-    #expect(FeatureKind.feature.hasTab && !FeatureKind.utility.hasTab)
+    #expect(FeatureKind.allCases.filter(\.hasTab) == [.feature])
   }
 }

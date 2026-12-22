@@ -4,7 +4,7 @@
 - Hovering the notch opens the window after the hover delay (0.3 s by default); leaving the notch earlier cancels it. Not while a card or a line is out there; over the mark of waiting requests it calls them back, as a click does (cards.md).
 - Clicking the notch opens the window at once; clicking it again closes it.
 - Hovering or clicking an ear of the closed notch opens the window on that indicator's feature (the timer's ear on the Timer tab), without changing the remembered tab.
-- Hovering or clicking the cutout itself, or the ear of a feature that doesn't run or of a utility, which has no tab, opens the last tab.
+- Hovering or clicking the cutout itself, or the ear of a feature that doesn't run or has no tab, opens the last tab.
 - A hover counts where the pointer is when the delay ends: moving from an ear onto the cutout, or onto the other ear, before then changes the tab it opens.
 - Clicking the notch of a window that opened by hover keeps it open, as if the click had opened it.
 - The menu bar icon and the "Open Vortex" shortcut open and close the window; the end of the onboarding opens it once, as the shortcut does.
@@ -21,7 +21,7 @@
 - Esc closes a window that has keyboard focus; with the utilities dock out it puts the dock away first, and on a feature's page, in the catalog or in Settings › Features it goes back to the list first.
 - A click in another app closes the window when "Close on click outside" is on, but not within a double click's time of the onboarding's window going: it may be the second click on its last button.
 - A window opened by hover or by dragging files closes after the leave delay (0.5 s by default) once the pointer leaves it, if "Close when the pointer leaves" is on; coming back cancels. A popover or sheet of Vortex's is part of the window, even past its edge: while one shows, the pointer counts as inside, and a click in another app still closes both.
-- Connecting or disconnecting a display closes the window.
+- Connecting or disconnecting a display closes the window. So does a card the person calls for (`NotchCard.isCalledFor`, cards.md), which comes out in its place; only as it comes, and not while a cover or the erase question holds the window.
 - While something is dragged out of the window, Quick Look shows its files, the folder picker is open or a menu of Vortex shows, the window stays open; afterwards the usual rules apply.
 - After the window or a card goes from under the pointer, hovering the notch counts again only once the pointer has left it.
 
@@ -50,7 +50,7 @@
 ## Settings
 - Settings › Features lists the running features in sidebar order, then the running utilities under "Utilities", each a row with its symbol, name and a chevron; with none, "Features you add with settings show them here".
 - A row there has the yellow dot of the feature's sidebar icon, by the same rule and with the same tooltip; a click on it opens the page, as on the row.
-- A row opens the feature's page: "‹ Features", its name, the shortcut that opens Vortex on its tab, or a utility's shortcuts of its actions, each captioned with what it does, then its own settings with their permission rows, and last, for a feature that goes online, Internet: its hosts and its last request's time, read as the page shows (`InternetGate.lastRequest`); "‹ Features" and Esc go back to the list.
+- A row opens the feature's page: "‹ Features", its name, the shortcut that opens Vortex on its tab, if it has one, and those of its utility actions, each captioned with what it does, then its own settings with their permission rows, and last, for a feature that goes online, Internet: its hosts and its last request's time, read as the page shows (`InternetGate.lastRequest`); "‹ Features" and Esc go back to the list.
 - Settings remembers the open page while the app runs, as it remembers the segment; once that feature stops running, the list shows.
 - Choosing another language asks for a relaunch; Restart relaunches Vortex. If Vortex hasn't quit within about 10 s, it isn't opened again.
 - The menu bar icon cannot be hidden while a display without a notch is connected or while neither hover nor click opens Vortex; on displays without a notch the indicators appear next to it as text, where a click calls waiting requests back while their mark is a word there (cards.md).

@@ -100,7 +100,7 @@ struct FeatureRegistryTests {
     for module in FeatureRegistry.all {
       guard let access = module.internetAccess else { continue }
       #expect(!module.isRecommended && !module.isBuiltIn && !migrated.contains(module.id), "\(module.id)")
-      #expect(module.kind == .feature, "\(module.id) is a utility that goes online")
+      #expect(module.kind != .utility, "\(module.id) is a utility that goes online")
       #expect(!access.hosts.isEmpty, "\(module.id) declares no host")
       for host in access.hosts {
         let isPlainName = !host.name.isEmpty && host.name == host.name.lowercased()
@@ -110,10 +110,12 @@ struct FeatureRegistryTests {
     }
   }
 
-  /// The utilities, which have no tab, come in the catalog's order: keyboard cleaning, Screen Text, then Stay Awake.
+  /// The utilities, which have no tab, come in the catalog's order: keyboard cleaning, Screen Text, then Stay Awake. The
+  /// one feature without a tab is Agents.
   @Test
   func theUtilitiesAreKeyboardCleaningScreenTextAndStayAwake() {
     #expect(FeatureRegistry.all.filter { $0.kind == .utility }.map { $0.id } == ["keyboard", "screentext", "keepawake"])
+    #expect(FeatureRegistry.all.filter { $0.kind == .tabless }.map { $0.id } == ["agents"])
   }
 
   /// Erase Data can reach every shipped feature's settings file and folder, and nothing of another feature's: each

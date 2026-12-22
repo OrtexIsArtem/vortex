@@ -32,10 +32,10 @@ struct OnboardingFeature {
     /// The Features page's first group, on a Mac in a country some of its features are made for: those features, under
     /// the country's label. Empty elsewhere, where the page has no header but "Utilities".
     var countryFeatures: [FeatureDescriptor] { choosable.filter { $0.isMade(for: macCountry) } }
-    /// Then the other features with a tab, under "For everyone" after the country's group.
-    var choosableFeatures: [FeatureDescriptor] { choosable.filter { $0.hasTab && !$0.isMade(for: macCountry) } }
+    /// Then the other features, under "For everyone" after the country's group.
+    var choosableFeatures: [FeatureDescriptor] { choosable.filter { $0.kind != .utility && !$0.isMade(for: macCountry) } }
     /// Last, "Utilities".
-    var choosableUtilities: [FeatureDescriptor] { choosable.filter { !$0.hasTab && !$0.isMade(for: macCountry) } }
+    var choosableUtilities: [FeatureDescriptor] { choosable.filter { $0.kind == .utility && !$0.isMade(for: macCountry) } }
     @SharedReader(.permissionStatuses) var statuses
     @SharedReader(.onboardingStepsDone) var stepsDone
     /// Whether the window shows, what, and as the full window or the guide panel.

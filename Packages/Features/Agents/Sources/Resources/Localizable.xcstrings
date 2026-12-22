@@ -33,6 +33,17 @@
           }
         }
       }
+    },
+    "Your settings and the plugin's files; nothing your chats say." : {
+      "comment" : "What the feature keeps, on its page in the catalog",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваші параметри й файли плагіна; нічого з ваших чатів."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

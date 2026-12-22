@@ -236,15 +236,15 @@ struct ShellFeature {
     }
 
     /// Settings › Features: the running features with something to set, in sidebar order. That is every one: a feature
-    /// with a tab has its tab's shortcut, and a utility the shortcuts of its utility actions, which its page shows before
+    /// with a tab has its tab's shortcut, and any other the shortcuts of its utility actions, which its page shows before
     /// the module's own settings (`makeSettings()`).
     var settingsFeatures: [FeatureDescriptor] {
       runningFeatures
     }
 
-    /// Settings › Features as its list shows them: the features with a tab, then the utilities as a group of their own.
+    /// Settings › Features as its list shows them: the features, then the utilities as a group of their own.
     var settingsGroups: (features: [FeatureDescriptor], utilities: [FeatureDescriptor]) {
-      (settingsFeatures.filter(\.hasTab), settingsFeatures.filter { !$0.hasTab })
+      (settingsFeatures.filter { $0.kind != .utility }, settingsFeatures.filter { $0.kind == .utility })
     }
 
     /// The running utility actions of a feature that have a shortcut, which its page in Settings › Features records first:
@@ -253,8 +253,8 @@ struct ShellFeature {
       utilityActions.filter { $0.feature == id && $0.shortcut != nil }
     }
 
-    /// The buttons of Home's utilities dock: the running utility actions in catalog order, those of features with a tab
-    /// first, then the utilities', each in the user's order.
+    /// The buttons of Home's utilities dock: the running utility actions in catalog order, those of features first, then
+    /// the utilities', each in the user's order.
     var dockActions: [UtilityActionInfo] {
       let utilities = Set(features.filter { $0.kind == .utility }.map(\.id))
       return utilityActions.filter { !utilities.contains($0.feature) } + utilityActions.filter { utilities.contains($0.feature) }
@@ -399,14 +399,14 @@ struct ShellFeature {
       orderedFeatures.filter { !$0.isBuiltIn }
     }
 
-    /// The catalog's "Added" section: the features with a tab the user added. Utilities have a section of their own.
+    /// The catalog's "Added" section: the features the user added. Utilities have a section of their own.
     var catalogAdded: [FeatureDescriptor] {
-      catalogFeatures.filter { $0.hasTab && isAdded($0) }
+      catalogFeatures.filter { $0.kind != .utility && isAdded($0) }
     }
 
-    /// The catalog's "Can add" section: the features with a tab not added, the recommended ones first.
+    /// The catalog's "Can add" section: the features not added, the recommended ones first.
     var catalogAvailable: [FeatureDescriptor] {
-      let available = features.filter { !$0.isBuiltIn && $0.hasTab && !isAdded($0) }
+      let available = features.filter { !$0.isBuiltIn && $0.kind != .utility && !isAdded($0) }
       return available.filter(\.isRecommended) + available.filter { !$0.isRecommended }
     }
 
@@ -777,10 +777,21 @@ struct ShellFeature {
           return .none
 
         case let .notchCardsChanged(cards):
+          let stopped = state.hiddenIndicatorOwners
+          // A card the person has just called for comes out in place of the open window.
+          let isCalledFor = cards.contains { feature, entry in
+            !stopped.contains(feature) && entry.cards.contains {
+              $0.isCalledFor && state.cards.requests[id: .init(feature: feature, card: $0.id)] == nil
+            }
+          }
+          let closing = isCalledFor && state.isOpen ? close(&state) : .none
           // Whether Vortex is open comes along, as nobody told the cards while nothing was asked.
-          return .concatenate(
-            .send(.cards(.vortexOpenChanged(state.isVortexOpen))),
-            .send(.cards(.cardsChanged(cards, stopped: state.hiddenIndicatorOwners)))
+          return .merge(
+            closing,
+            .concatenate(
+              .send(.cards(.vortexOpenChanged(state.isVortexOpen))),
+              .send(.cards(.cardsChanged(cards, stopped: stopped)))
+            )
           )
 
         case let .appActivated(bundleID):
