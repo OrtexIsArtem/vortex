@@ -5,7 +5,7 @@ extension AgentsFeature.State {
   /// All that the feature asks at the notch, made anew from what the chats have said after every action: the one place
   /// where cards are written.
   var entry: NotchCards? {
-    let cards = chats.compactMap { questionCard(of: $0) }
+    let cards = chats.flatMap { chat in [questionCard(of: chat), waitCard(of: chat)].compactMap { $0 } }
     return cards.isEmpty ? nil : NotchCards(cards: cards)
   }
 
@@ -30,6 +30,19 @@ extension AgentsFeature.State {
     return card
   }
 
+  private func waitCard(of chat: ChatState) -> NotchCard? {
+    guard let wait = chat.wait, !wait.isOver else { return nil }
+    var card = card(wait.card, of: chat, title: wait.prompt.title)
+    card.text = wait.prompt.text
+    if chat.chat.hasMod {
+      card.life = .untilAnswered
+    } else {
+      // Nobody tells when he answers there: the card ends as he goes there.
+      card.app = chat.chat.app
+    }
+    return card
+  }
+
   /// A card of this chat with nothing on it but the way there.
   private func card(_ id: String, of chat: ChatState, title: String) -> NotchCard {
     NotchCard(
@@ -49,6 +62,36 @@ extension AgentsFeature.State {
     guard let app = chat.chat.app else { return nil }
     let last = chats.filter { $0.chat.app == app }.compactMap(\.wroteAt).max()
     return chat.wroteAt == last ? app : nil
+  }
+}
+
+extension Prompt {
+  /// What Claude wants, as a question or a word on what it waits for.
+  fileprivate var title: String {
+    switch self {
+    case .command: String(localized: "Run a command?", bundle: .module)
+    case let .file(path): String(localized: "Edit \((path as NSString).lastPathComponent)?", bundle: .module)
+    case .page: String(localized: "Open a web page?", bundle: .module)
+    case let .tool(name): String(localized: "Use \(name)?", bundle: .module)
+    case .plan: String(localized: "The plan is ready", bundle: .module)
+    case let .question(question, _): question
+    case let .form(server, _, isSignIn: false): String(localized: "\(server) asks you to fill in a form", bundle: .module)
+    case let .form(server, _, isSignIn: true): String(localized: "\(server) asks you to sign in", bundle: .module)
+    case .other: String(localized: "Claude is waiting in the chat", bundle: .module)
+    }
+  }
+
+  /// What one should know before going to the chat.
+  fileprivate var text: String? {
+    switch self {
+    case let .command(command, reason): reason ?? command
+    case let .page(address): address
+    case let .plan(plan):
+      plan.withoutMarkdown.split(whereSeparator: \.isNewline).prefix(3).joined(separator: "\n")
+    case let .question(_, count): count > 1 ? String(localized: "\(count) questions", bundle: .module) : nil
+    case let .form(_, message, _): message
+    case .file, .tool, .other: nil
+    }
   }
 }
 

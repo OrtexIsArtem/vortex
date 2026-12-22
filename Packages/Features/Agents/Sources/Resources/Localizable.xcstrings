@@ -1,6 +1,81 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ asks you to fill in a form" : {
+      "comment" : "A card's title: a tool, as github, waits for a form",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ просить заповнити форму"
+          }
+        }
+      }
+    },
+    "%@ asks you to sign in" : {
+      "comment" : "A card's title: a tool, as github, waits for a sign-in",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ просить увійти"
+          }
+        }
+      }
+    },
+    "%lld questions" : {
+      "comment" : "Under a card's title, Claude's first question: how many wait in the chat, from two on",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld question"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld questions"
+                }
+              }
+            }
+          }
+        },
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld запитання"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld запитання"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld запитань"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld запитання"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Agents" : {
       "comment" : "The feature's name",
       "localizations" : {
@@ -23,6 +98,17 @@
         }
       }
     },
+    "Claude is waiting in the chat" : {
+      "comment" : "A card's title: it isn't known what for",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude чекає в чаті"
+          }
+        }
+      }
+    },
     "Couldn't send the answer" : {
       "comment" : "A card's title: the click's answer didn't reach the chat",
       "localizations" : {
@@ -30,6 +116,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося надіслати відповідь"
+          }
+        }
+      }
+    },
+    "Edit %@?" : {
+      "comment" : "A card's title: Claude waits for a permission to change this file",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Змінити %@?"
           }
         }
       }
@@ -45,6 +142,17 @@
         }
       }
     },
+    "Open a web page?" : {
+      "comment" : "A card's title: Claude waits for a permission",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрити вебсторінку?"
+          }
+        }
+      }
+    },
     "Open chat" : {
       "comment" : "A card's button: opens the chat in the Claude app",
       "localizations" : {
@@ -52,6 +160,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відкрити чат"
+          }
+        }
+      }
+    },
+    "Run a command?" : {
+      "comment" : "A card's title: Claude waits in the chat for a permission",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виконати команду?"
+          }
+        }
+      }
+    },
+    "The plan is ready" : {
+      "comment" : "A card's title: Claude waits for a word on its plan",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "План готовий"
+          }
+        }
+      }
+    },
+    "Use %@?" : {
+      "comment" : "A card's title: Claude waits for a permission to use this tool, as github",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скористатися %@?"
           }
         }
       }

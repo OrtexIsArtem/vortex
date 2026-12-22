@@ -5,6 +5,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   /// As its last event told.
   var chat: Chat
   var question: AskedQuestion?
+  var wait: Wait?
   /// When the person last wrote in the chat itself.
   var wroteAt: Date?
   /// Its cards are numbered: the shell keeps one that was answered or ended silent, so what must come out again is
@@ -19,21 +20,28 @@ struct ChatState: Equatable, Sendable, Identifiable {
 
   mutating func hear(_ kind: ChatEvent.Kind, at time: Date) {
     switch kind {
-    case .opened, .named, .waits, .goesOn, .failed, .closed: break
+    case .opened, .named, .closed: break
     case .wrote:
       question = nil
+      wait = nil
       wroteAt = time
     case .began:
       // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is.
       if question?.stage == .answering || question?.stage == .notSent { question = nil }
     case let .ended(turn):
+      wait = nil
       if !turn.isAnswer {
         question = nil
       } else if let asked = turn.asked {
         ask(asked, recap: turn.recap)
       }
+    case let .waits(prompt):
+      wait(for: prompt, since: time)
+    case .goesOn, .failed:
+      wait = nil
     case .asleep:
       question?.isAnswerable = false
+      wait = nil
     }
   }
 
@@ -44,6 +52,15 @@ struct ChatState: Equatable, Sendable, Identifiable {
       self.question?.isAnswerable = true
     } else {
       self.question = AskedQuestion(card: newCard("question"), question: question, recap: recap)
+    }
+  }
+
+  /// First the chat may say only that it waits, then what for: that is one wait. Any other prompt is another one.
+  private mutating func wait(for prompt: Prompt, since time: Date) {
+    if let known = wait?.prompt, known == .other || prompt == .other || known == prompt {
+      if prompt != .other { wait?.prompt = prompt }
+    } else {
+      wait = Wait(card: newCard("wait"), prompt: prompt, since: time)
     }
   }
 
@@ -60,6 +77,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   /// The person is done with this card, or its time is up. What it said may still hold in the chat.
   mutating func end(_ card: String) {
     if question?.card == card { question?.stage = .over }
+    if wait?.card == card { wait?.isOver = true }
   }
 
   private mutating func newCard(_ kind: String) -> String {
@@ -93,6 +111,15 @@ struct AskedQuestion: Equatable, Sendable {
   /// False once the chat has slept: the question is still in it, but nobody there would hear the answer.
   var isAnswerable = true
   var stage = Stage.asked
+}
+
+/// What a chat stands still for, until the person answers in it.
+struct Wait: Equatable, Sendable {
+  let card: String
+  var prompt: Prompt
+  let since: Date
+  /// The person has seen it, or its time is up: no card.
+  var isOver = false
 }
 
 extension TurnEnd {
