@@ -12,7 +12,7 @@ struct CardMotionTests {
   /// The black a moment after it began to drop.
   func black(_ size: CGSize, at time: Double) -> CGRect {
     let progress = CardMotion.drop.value(target: 1.0, time: time)
-    let outline = CardOutline(progress: progress, size: size, bud: Self.place.bud(for: size), hangs: true)
+    let outline = CardOutline(progress: progress, size: size, bud: Self.place.bud(for: size), hasEars: false, hangs: true)
     return outline.path(in: CGRect(origin: .zero, size: size)).boundingRect
   }
 
@@ -39,6 +39,26 @@ struct CardMotionTests {
     let size = CGSize(width: 440, height: CardMetrics.maxHeight)
     let lowest = stride(from: 0, through: 1, by: 1.0 / 120).map { black(size, at: $0).maxY }.max() ?? 0
     #expect(lowest > size.height + 2 && lowest < size.height + CardMotion.overshoot)
+  }
+
+  /// The card's black begins and ends as the closed notch is drawn then, with its ears or without: nothing shows as one
+  /// takes the other's place.
+  @Test(arguments: [0, 44], [0, 61])
+  func theCardGoesFromTheClosedNotchAndBackIntoIt(earWidth: CGFloat, laterEarWidth: CGFloat) {
+    let size = CGSize(width: 440, height: 205)
+    func bud(of stage: CardStage) -> CGRect {
+      let outline = CardOutline(progress: 0, size: size, bud: stage.bud, hasEars: stage.hasEars, hangs: true)
+      return outline.path(in: CGRect(origin: .zero, size: size)).boundingRect
+    }
+    func closedNotch(earWidth: CGFloat) -> CGRect {
+      let notch = CGRect(x: (size.width - 185) / 2, y: 0, width: 185, height: 32)
+      return ScreenGeometry.earsFrame(notch: notch, earWidth: earWidth, shoulder: VortexMetrics.shoulder)
+    }
+    let model = CardPanelModel(content: page("a", 1, of: 1), place: Self.place.with(earWidth: earWidth))
+    #expect(bud(of: model.stage) == closedNotch(earWidth: earWidth))
+    model.comeOut()
+    model.goBack(earWidth: laterEarWidth)
+    #expect(bud(of: model.stage) == closedNotch(earWidth: laterEarWidth))
   }
 
   // MARK: What a panel shows
@@ -69,14 +89,14 @@ struct CardMotionTests {
   func anAnswerIsFeltOnce() {
     let last = CardPanelModel(content: page("a", 1, of: 1), place: Self.place, isOut: true)
     last.take("yes", of: .init(feature: "claude", card: "a"))
-    last.goBack()
+    last.goBack(earWidth: 0)
     #expect(last.isAnswered && last.stage.taken?.button == "yes")
 
     let model = CardPanelModel(content: page("a", 1, of: 2), place: Self.place, isOut: true)
     model.take("yes", of: .init(feature: "claude", card: "a"))
     show(page("b", 1, of: 1), in: model)
     #expect(!model.isAnswered && model.stage.taken?.button == "yes")
-    model.goBack()
+    model.goBack(earWidth: 0)
     #expect(model.stage.taken == nil)
   }
 }

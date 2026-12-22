@@ -225,6 +225,7 @@ struct ScreenGeometryTests {
     #expect(frame.midX == notch.midX && frame.maxY == screen.maxY)
     #expect(frame.size == CGSize(width: 460, height: 205))
     #expect(place.bud(for: CGSize(width: 440, height: 205)) == CGRect(x: 127.5, y: 0, width: 185, height: 32))
+    #expect(place.with(earWidth: 50).bud(for: CGSize(width: 440, height: 205)) == CGRect(x: 77.5, y: 0, width: 285, height: 32))
     let wide = CardPlace.notch(CGRect(x: 790, y: 1137, width: 220, height: 32), earWidth: 0)
     #expect(wide.cardWidth == 460 && wide.lineWidth == 420)
     #expect(wide.frame(for: CGSize(width: 460, height: 205)).midX == 900)

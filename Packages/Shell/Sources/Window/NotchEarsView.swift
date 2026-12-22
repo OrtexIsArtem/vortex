@@ -106,7 +106,7 @@ enum EarsMetrics {
   static let padding: CGFloat = 14
   static let spacing: CGFloat = 6
   static let iconWidth: CGFloat = 16
-  static let cornerRadius: CGFloat = 14
+  nonisolated static let cornerRadius: CGFloat = 14
   static let font = Font.system(size: 13, weight: .medium).monospacedDigit()
   private static let measuringFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
 

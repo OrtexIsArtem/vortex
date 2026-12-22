@@ -43,6 +43,13 @@ enum CardMotion {
     .spring(row).delay(delay + rowDelay(turn))
   }
 
+  // MARK: Ears
+
+  /// The black of ears that make way for a card stays this long: the card grows out of it and covers it.
+  static let earsStay = Duration.milliseconds(150)
+  /// What comes back to the ears as a card goes waits for its black.
+  static let earsIn = Animation.easeOut(duration: 0.15).delay(0.2)
+
   // MARK: Answers
 
   /// The answer just given stays alone on the card this long, lit, before the card goes on.
@@ -64,6 +71,8 @@ struct CardStage: Equatable {
   var size = CGSize.zero
   /// What it grows out of, in its own coordinates: the closed notch, or a drop under the menu bar icon.
   var bud = CGRect.zero
+  /// The closed notch has ears, and so another outline.
+  var hasEars = false
   /// Out, or on its way there.
   var isOut = true
   /// Where the request in sight came from: 1 the right, −1 the left, 0: its words changed in place.
@@ -86,6 +95,7 @@ struct CardOutline: Shape {
   var progress: CGFloat
   var size: CGSize
   let bud: CGRect
+  let hasEars: Bool
   /// It hangs from the top edge of the screen, with shoulders there; otherwise it has corners all around.
   let hangs: Bool
   /// For a hairline around it.
@@ -106,9 +116,10 @@ struct CardOutline: Shape {
     let right = origin + bud.maxX + (size.width - bud.maxX) * sides
     let height = bud.height + (size.height - bud.height) * max(progress, 0)
     if hangs {
-      let radius = VortexMetrics.notchCornerRadius + (VortexMetrics.windowCornerRadius - VortexMetrics.notchCornerRadius) * sides
+      let radius = hasEars ? EarsMetrics.cornerRadius : VortexMetrics.notchCornerRadius
       return HangingShape(
-        width: right - left, height: height, cornerRadius: radius, shoulder: VortexMetrics.shoulder * sides, left: left
+        width: right - left, height: height, cornerRadius: radius + (VortexMetrics.windowCornerRadius - radius) * sides,
+        shoulder: VortexMetrics.shoulder * (hasEars ? 1 : sides), left: left
       )
       .path(in: rect)
     }

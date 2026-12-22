@@ -75,13 +75,13 @@ struct CardContentView: View {
 final class CardPanelModel {
   private(set) var content: CardContent
   private(set) var stage: CardStage
-  let place: CardPlace
+  private(set) var place: CardPlace
 
   init(content: CardContent, place: CardPlace, isOut: Bool = false) {
     self.content = content
     self.place = place
     let size = content.size(at: place)
-    stage = CardStage(size: size, bud: place.bud(for: size), isOut: isOut)
+    stage = CardStage(size: size, bud: place.bud(for: size), hasEars: place.hasEars, isOut: isOut)
   }
 
   /// The answer to the request in sight has just been given.
@@ -91,8 +91,12 @@ final class CardPanelModel {
     stage.isOut = true
   }
 
-  func goBack() {
+  /// Back into the notch, with the ears it has by now.
+  func goBack(earWidth: CGFloat) {
     forgetOldAnswer()
+    place = place.with(earWidth: earWidth)
+    stage.bud = place.bud(for: stage.size)
+    stage.hasEars = place.hasEars
     stage.isOut = false
   }
 
@@ -165,7 +169,10 @@ struct CardBlack: View {
   }
 
   private func outline(inset: CGFloat = 0) -> CardOutline {
-    CardOutline(progress: stage.isOut || reduceMotion ? 1 : 0, size: stage.size, bud: stage.bud, hangs: hangs, inset: inset)
+    CardOutline(
+      progress: stage.isOut || reduceMotion ? 1 : 0, size: stage.size, bud: stage.bud, hasEars: stage.hasEars, hangs: hangs,
+      inset: inset
+    )
   }
 }
 

@@ -88,6 +88,8 @@ final class WindowController: NSObject {
   private var mainPanel: VortexPanel?
   private var ears: [CGDirectDisplayID: Ears] = [:]
   private var currentEars = NotchEars()
+  /// A request's card is out: its entry takes the ears of the feature that asks, and says nothing.
+  private var isCardOut = false
   /// The feature whose ear the pointer is over, as the shell last heard it: nil on the cutout and while the pointer is
   /// away. A move is reported only when this changes; it starts over when the pointer leaves the notch, as in the shell.
   private var pointerEar: FeatureID?
@@ -500,7 +502,7 @@ final class WindowController: NSObject {
         let icon = CGRect(x: 1_000, y: 900, width: 22, height: 24)
         let visible = CGRect(x: 0, y: 0, width: 1_440, height: 900)
         let hasNotch = QA.screens.first == .notch
-        return (hasNotch ? .notch(notch, earWidth: EarsMetrics.earWidth(for: currentEars)) : .menuBar(icon: icon, visibleFrame: visible), nil)
+        return (hasNotch ? .notch(notch, earWidth: earWidth) : .menuBar(icon: icon, visibleFrame: visible), nil)
       }
     #endif
     guard let screen = pointerScreen else { return nil }
@@ -634,6 +636,9 @@ final class WindowController: NSObject {
 
   // MARK: - Closed notch
 
+  /// Of each ear, at every notch; 0 without any.
+  var earWidth: CGFloat { EarsMetrics.earWidth(for: currentEars) }
+
   private func rebuildEars() {
     ears.values.forEach {
       $0.panel.orderOut(nil)
@@ -692,7 +697,7 @@ final class WindowController: NSObject {
   }
 
   private func layOut(_ entry: Ears) {
-    let earWidth = EarsMetrics.earWidth(for: currentEars)
+    let earWidth = earWidth
     entry.model.ears = currentEars
     entry.model.earWidth = earWidth
     let shoulder = earWidth > 0 ? VortexMetrics.shoulder : 0
@@ -715,15 +720,24 @@ final class WindowController: NSObject {
 
   private func indicatorsChanged() {
     let newEars = NotchEars(indicators: indicators)
-    if newEars != currentEars {
-      // The countdown changes every second; the panels change size only when the ears get wider or narrower.
-      let isResized = EarsMetrics.earWidth(for: newEars) != EarsMetrics.earWidth(for: currentEars)
-      currentEars = newEars
-      if isResized {
-        ears.values.forEach(layOut)
-      } else {
-        ears.values.forEach { $0.model.ears = newEars }
+    let wasCardOut = isCardOut
+    isCardOut = indicators[NotchCardsFeature.Mark.ear]?.leading.isEmpty == true
+    // What a card takes from the ears fades as it comes, and what comes back as it goes waits for its black.
+    let fade = isCardOut == wasCardOut ? nil : isCardOut ? CardMotion.rowOut : CardMotion.earsIn
+    for entry in ears.values where entry.model.ears != newEars {
+      withAnimation(fade) { entry.model.ears = newEars }
+    }
+    if newEars != currentEars, isCardOut, !wasCardOut, !ears.isEmpty {
+      // The card grows out of the ears that make way for it: they are as wide until it covers them.
+      Task {
+        try? await Task.sleep(for: CardMotion.earsStay)
+        indicatorsChanged()
       }
+    } else if newEars != currentEars {
+      // The countdown changes every second; the panels change size only when the ears get wider or narrower.
+      let lastWidth = earWidth
+      currentEars = newEars
+      if earWidth != lastWidth { ears.values.forEach(layOut) }
       updateMenuBarTitle()
     }
     if let color = NotchEars.flash(indicators, seen: &seenFlashes) {
@@ -916,7 +930,7 @@ final class WindowController: NSObject {
       let model = EarsModel()
       model.notchSize = qaNotchSize
       model.ears = currentEars
-      model.earWidth = EarsMetrics.earWidth(for: currentEars)
+      model.earWidth = earWidth
       let shoulder = model.earWidth > 0 ? VortexMetrics.shoulder : 0
       let size = CGSize(width: model.notchSize.width + (model.earWidth + shoulder) * 2, height: model.notchSize.height)
       let window = qaEarsSnapshot ?? {

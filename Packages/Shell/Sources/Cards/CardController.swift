@@ -112,9 +112,9 @@ final class CardController {
     // Something else has come out since: its panel takes this one's place.
     guard let out, store?.shown == nil else { return }
     self.out = nil
-    close(out)
-    // The pointer may rest on the notch: that opens nothing by itself.
+    // The pointer may rest on the notch: that opens nothing by itself. The ears are those the card goes back into by then.
     WindowController.shared.resetNotchHover()
+    close(out)
   }
 
   /// The outline goes back into the notch, then its panel goes. On its way it takes no clicks.
@@ -122,7 +122,7 @@ final class CardController {
     out.panel.ignoresMouseEvents = true
     out.panel.hasShadow = false
     animate(CardMotion.back(isAnswered: out.model.isAnswered)) {
-      out.model.goBack()
+      out.model.goBack(earWidth: WindowController.shared.earWidth)
     } completion: {
       out.panel.close()
     }

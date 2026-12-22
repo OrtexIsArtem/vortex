@@ -113,16 +113,27 @@ enum CardPlace: Equatable {
     }
   }
 
-  /// What content of this size grows out of, in its own coordinates: the closed notch, or a drop right under the icon.
+  /// What content of this size grows out of, in its own coordinates: the closed notch with its ears, or a drop right
+  /// under the icon.
   func bud(for size: CGSize) -> CGRect {
     switch self {
-    case let .notch(notch, _):
-      return CGRect(x: (size.width - notch.width) / 2, y: 0, width: notch.width, height: notch.height)
+    case let .notch(notch, earWidth):
+      let width = notch.width + earWidth * 2
+      return CGRect(x: (size.width - width) / 2, y: 0, width: width, height: notch.height)
     case let .menuBar(icon, _):
       let drop = CGSize(width: 60, height: 20)
       let x = icon.midX - frame(for: size).minX - drop.width / 2
       return CGRect(origin: CGPoint(x: min(max(x, 0), size.width - drop.width), y: 0), size: drop)
     }
+  }
+
+  var hasEars: Bool {
+    if case let .notch(_, earWidth) = self { earWidth > 0 } else { false }
+  }
+
+  /// The same place, with the ears its notch has now.
+  func with(earWidth: CGFloat) -> CardPlace {
+    if case let .notch(notch, _) = self { .notch(notch, earWidth: earWidth) } else { self }
   }
 }
 
