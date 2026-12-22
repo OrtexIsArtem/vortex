@@ -23,6 +23,17 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "comment" : "On a card at the notch: which of the requests that wait is in sight",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld з %2$lld"
+          }
+        }
+      }
+    },
     "%lld of %lld features chosen" : {
       "comment" : "Onboarding: the Features page's footer",
       "localizations" : {
@@ -555,6 +566,17 @@
         }
       }
     },
+    "Hide" : {
+      "comment" : "On a card at the notch: later, the request waits",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сховати"
+          }
+        }
+      }
+    },
     "Hover over the notch to open Vortex, or click its icon in the menu bar." : {
       "localizations" : {
         "uk" : {
@@ -732,6 +754,16 @@
         }
       }
     },
+    "Next request" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наступний запит"
+          }
+        }
+      }
+    },
     "Next, Vortex asks for: %@" : {
       "comment" : "Onboarding: the Features page's footer; the argument lists permissions",
       "localizations" : {
@@ -739,6 +771,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Далі Vortex попросить: %@"
+          }
+        }
+      }
+    },
+    "No answer needed any more" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відповідь уже не потрібна"
           }
         }
       }
@@ -990,6 +1032,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Призупинено розробником"
+          }
+        }
+      }
+    },
+    "Previous request" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попередній запит"
           }
         }
       }

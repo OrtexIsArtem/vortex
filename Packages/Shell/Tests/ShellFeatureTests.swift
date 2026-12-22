@@ -1268,11 +1268,14 @@ struct ShellFeatureTests {
     var log: [String] = []
     hit.onPointerMoved = { log.append("at \(Int($0.x))") }
     hit.onHoverChanged = { log.append($0 ? "in" : "out") }
-    // The window closed under the pointer: whatever the pointer does on the notch must not open it again.
+    hit.mouseEntered(with: try pointerEvent(.mouseEntered, x: 20))
+    // The window or a card went from under the pointer: a hover that has begun is over, and whatever the pointer does on
+    // the notch must not open the window.
     hit.suppressHoverUntilPointerLeaves()
     hit.mouseEntered(with: try pointerEvent(.mouseEntered, x: 30))
     hit.mouseMoved(with: try pointerEvent(.mouseMoved, x: 150))
-    #expect(log.isEmpty)
+    #expect(log == ["at 20", "in", "out"])
+    log = []
     hit.mouseExited(with: try pointerEvent(.mouseExited, x: 150))
     hit.mouseEntered(with: try pointerEvent(.mouseEntered, x: 270))
     hit.mouseMoved(with: try pointerEvent(.mouseMoved, x: 280))

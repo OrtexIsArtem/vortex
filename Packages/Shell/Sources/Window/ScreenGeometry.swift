@@ -38,6 +38,10 @@ enum ScreenGeometry {
     return CGRect(x: x, y: screenFrame.maxY - content.height, width: width, height: content.height)
   }
 
+  /// Between the menu bar and what drops from it, and between that and the visible area's sides.
+  static let menuBarGap: CGFloat = 6
+  static let menuBarMargin: CGFloat = 8
+
   /// The window under the menu bar icon on screens without a notch, kept inside the visible area: the regular window
   /// is centered under the icon, the large one keeps its left edge and grows right as far as there is room. The
   /// sidebar's second column (`sidebarExtra`) widens either by half a column at each side, so the regular one stays
@@ -47,8 +51,8 @@ enum ScreenGeometry {
     visibleFrame: CGRect,
     size: WindowSize,
     sidebarExtra: CGFloat = 0,
-    gap: CGFloat = 6,
-    margin: CGFloat = 8
+    gap: CGFloat = menuBarGap,
+    margin: CGFloat = menuBarMargin
   ) -> CGRect {
     let regular = WindowSize.regular.size.width + sidebarExtra
     let regularX = min(max(anchor.midX - regular / 2, visibleFrame.minX + margin), visibleFrame.maxX - margin - regular)
@@ -68,6 +72,53 @@ enum ScreenGeometry {
   static func earsFrame(notch: CGRect, earWidth: CGFloat, shoulder: CGFloat) -> CGRect {
     guard earWidth > 0 else { return notch }
     return notch.insetBy(dx: -(earWidth + shoulder), dy: 0)
+  }
+}
+
+/// Where a card or a line of news comes out on a display.
+enum CardPlace: Equatable {
+  /// Hanging from the closed notch, each of whose ears is `earWidth` wide.
+  case notch(CGRect, earWidth: CGFloat)
+  /// Under the menu bar icon, on a display without a notch.
+  case menuBar(icon: CGRect, visibleFrame: CGRect)
+
+  var notch: CGRect? {
+    if case let .notch(notch, _) = self { notch } else { nil }
+  }
+
+  var notchHeight: CGFloat { notch?.height ?? 0 }
+
+  /// A card has room at both sides of a wide notch, and wide ears lie on its straight top edge.
+  var cardWidth: CGFloat {
+    max(width(atLeast: CardMetrics.width), (notch?.width ?? 0) + CardMetrics.besideNotch)
+  }
+
+  /// A line takes what its words need of this.
+  var lineWidths: ClosedRange<CGFloat> { width(atLeast: CardMetrics.lineWidth)...cardWidth }
+
+  private func width(atLeast width: CGFloat) -> CGFloat {
+    guard case let .notch(notch, earWidth) = self else { return width }
+    let ears = ScreenGeometry.earsFrame(notch: notch, earWidth: earWidth, shoulder: VortexMetrics.shoulder)
+    return max(width, ears.width + 2 * VortexMetrics.windowCornerRadius)
+  }
+
+  /// The panel's frame on the screen for content of this size: centered on the notch, its top edge at the top of the
+  /// screen, with the shoulders on both sides; or centered under the icon as far as the visible area allows.
+  func frame(for size: CGSize) -> CGRect {
+    switch self {
+    case let .notch(notch, _):
+      let width = size.width + 2 * VortexMetrics.shoulder
+      return CGRect(x: notch.midX - width / 2, y: notch.maxY - size.height, width: width, height: size.height)
+    case let .menuBar(icon, visible):
+      let right = visible.maxX - ScreenGeometry.menuBarMargin - size.width
+      let x = min(max(icon.midX - size.width / 2, visible.minX + ScreenGeometry.menuBarMargin), right)
+      return CGRect(x: x, y: visible.maxY - ScreenGeometry.menuBarGap - size.height, width: size.width, height: size.height)
+    }
+  }
+
+  /// Where the notch cuts into content this wide, as `ScreenGeometry.notchCutout` says it of the window.
+  func cutout(width: CGFloat) -> CGRect? {
+    notch.map { CGRect(x: (width - $0.width) / 2, y: 0, width: $0.width, height: $0.height) }
   }
 }
 

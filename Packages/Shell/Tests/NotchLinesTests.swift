@@ -88,6 +88,8 @@ struct NotchLinesTests {
     await cards.tell(.news("done", priority: 1), .news("tests", priority: 1), from: "claude")
     await cards.tell(.news("limit", priority: 2), from: "keys")
     await cards.tell(.news("threshold"), from: "claude")
+    // One rewritten while it waits keeps its place.
+    await cards.tell(.news("done", title: "Done: 2 chats", priority: 1), from: "claude")
     cards.isPlaceTaken = false
     var seen: [String] = []
     while seen.count < 4, !Task.isCancelled {

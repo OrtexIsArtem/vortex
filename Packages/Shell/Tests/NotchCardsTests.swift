@@ -226,6 +226,38 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil)
   }
 
+  /// The time that starts over stands still under the pointer too.
+  @Test
+  func turnedUnderThePointerItStays() async {
+    await bringOut(.question("push"), .question("merge"))
+    await cards.pointer(isInside: true)
+    await cards.send(.nextPressed)
+    await cards.pass(.seconds(600))
+    #expect(cards.inSight == "merge")
+    await cards.pointer(isInside: false)
+    await cards.pass(.milliseconds(19_900))
+    #expect(cards.inSight == "merge")
+    await cards.pass(.milliseconds(100))
+    #expect(cards.inSight == nil)
+  }
+
+  /// A panel says where the pointer is as it comes out, also when it only takes the place of one on another display.
+  @Test
+  func toHearAgainWhereThePointerIsChangesNothing() async {
+    await bringOut(.question("push"))
+    await cards.pointer(isInside: true)
+    await cards.pass(.milliseconds(300))
+    await cards.pointer(isInside: true)
+    #expect(!cards.state.isDeaf)
+    await cards.pointer(isInside: false)
+    await cards.pass(.seconds(19))
+    await cards.pointer(isInside: false)
+    #expect(cards.inSight == "push")
+    // Half a second had passed before the pointer came.
+    await cards.pass(.milliseconds(500))
+    #expect(cards.inSight == nil)
+  }
+
   /// Of two actions one right after the other, the second one's moment counts, whichever effect begins first.
   @Test
   func quickActionsLookAgainAtTheLastOnesMoment() async {

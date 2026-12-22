@@ -18,9 +18,11 @@ enum CardPanelEvent: Equatable, Sendable {
 }
 
 extension CardPanelClient: DependencyKey {
-  /// Draws nothing until the panel comes.
   static let liveValue = CardPanelClient(
-    events: { .finished }, present: { _ in }, dismiss: {}, isPlaceTaken: { false }
+    events: { await CardController.shared.events() },
+    present: { isCalled in await CardController.shared.present(isCalled: isCalled) },
+    dismiss: { await CardController.shared.dismiss() },
+    isPlaceTaken: { await CardController.shared.isPlaceTaken() }
   )
 
   static let testValue = CardPanelClient()

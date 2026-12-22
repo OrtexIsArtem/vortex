@@ -1,0 +1,287 @@
+import SwiftUI
+import VortexCore
+
+/// A request on the card at the notch: who asks and about what, the question, its answers and the limits. Every press
+/// names the request it was drawn for.
+struct NotchCardView: View {
+  let page: CardPage
+  let send: (NotchCardsFeature.Action) -> Void
+
+  private var card: NotchCard { page.card }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      header
+      HStack(alignment: .top, spacing: 0) {
+        question
+          .padding(.top, Self.questionTop)
+        ZStack(alignment: .topTrailing) {
+          // Its place is always kept: the text doesn't move as a second request joins.
+          Color.clear.frame(width: VortexMetrics.hitTarget * 2, height: VortexMetrics.hitTarget)
+          if page.count > 1 { pager }
+        }
+      }
+      answers
+        .padding(.horizontal, CardMetrics.padding)
+        .padding(.top, 8)
+        // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
+        .padding(.bottom, card.meters.isEmpty ? 12 : 8)
+      if !card.meters.isEmpty {
+        Hairline()
+        limits
+          .padding(.horizontal, CardMetrics.padding)
+          .frame(minHeight: 34)
+      }
+    }
+    .foregroundStyle(VortexColor.primaryText)
+  }
+
+  // MARK: The rows
+
+  /// `Claude · Fix the login tests · vortex`, the middle one cut first, and Hide.
+  private var header: some View {
+    HStack(spacing: 0) {
+      HStack(spacing: 0) {
+        Text(verbatim: card.sender)
+          .layoutPriority(2)
+        if let topic = card.topic {
+          Text(verbatim: " · \(topic)")
+        }
+        if let place = card.place {
+          Text(verbatim: " · \(place)")
+            .layoutPriority(1)
+        }
+      }
+      .accessibilityElement(children: .combine)
+      .padding(.top, Self.headerDrop)
+      Spacer(minLength: 0)
+      Button {
+        send(.hidePressed(page.id))
+      } label: {
+        Text("Hide", bundle: .module)
+          .padding(.trailing, CardMetrics.padding)
+          .padding(.top, Self.headerDrop)
+          .frame(minWidth: 64, minHeight: Self.headerHeight, alignment: .trailing)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .fixedSize()
+    }
+    .font(.system(size: 12))
+    .foregroundStyle(VortexColor.secondaryText)
+    .lineLimit(1)
+    .padding(.leading, CardMetrics.padding)
+  }
+
+  private var question: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(verbatim: card.title)
+        .font(.system(size: 15, weight: .semibold))
+        .layoutPriority(1)
+      if let text = card.text {
+        Text(verbatim: text)
+          .font(.system(size: 13))
+          .foregroundStyle(VortexColor.secondaryText)
+      }
+    }
+    .lineLimit(3)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.leading, CardMetrics.padding)
+  }
+
+  /// `‹ 1 of 2 ›` beside the question's first line. Its left half goes back and its right half on, each 44 pt to click at
+  /// least, right below Hide; at an end the arrow is dim.
+  private var pager: some View {
+    HStack(spacing: 7) {
+      arrow("chevron.left", isOn: hasPrevious)
+      Text("\(page.index) of \(page.count)", bundle: .module)
+        .monospacedDigit()
+        .foregroundStyle(VortexColor.secondaryText)
+      arrow("chevron.right", isOn: hasNext)
+    }
+    .font(.system(size: 12, weight: .medium))
+    .lineLimit(1)
+    .padding(.top, Self.questionTop + 1)
+    .padding(.trailing, CardMetrics.padding)
+    .frame(minWidth: VortexMetrics.hitTarget * 2, minHeight: VortexMetrics.hitTarget, alignment: .topTrailing)
+    .fixedSize()
+    .overlay {
+      HStack(spacing: 0) {
+        half(Text("Previous request", bundle: .module), .previousPressed, isOn: hasPrevious)
+        half(Text("Next request", bundle: .module), .nextPressed, isOn: hasNext)
+      }
+    }
+  }
+
+  private var hasPrevious: Bool { page.index > 1 }
+  private var hasNext: Bool { page.index < page.count }
+
+  private func arrow(_ symbol: String, isOn: Bool) -> some View {
+    Image(systemName: symbol)
+      .foregroundStyle(isOn ? VortexColor.primaryText : VortexColor.track)
+      .accessibilityHidden(true)
+  }
+
+  private func half(_ label: Text, _ action: NotchCardsFeature.Action, isOn: Bool) -> some View {
+    Button {
+      send(action)
+    } label: {
+      Color.clear.contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(!isOn)
+    .accessibilityLabel(label)
+  }
+
+  /// The answers in a row, or one under another where they don't fit one. A request that is over says so in their place,
+  /// so nothing moves under the pointer.
+  private var answers: some View {
+    let order = CardButtons(card.buttons)
+    return ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) {
+        if let open = order.open { button(open, isMain: false) }
+        Spacer(minLength: 0)
+        ForEach(order.others) { button($0, isMain: false) }
+        if let main = order.main { button(main, isMain: true) }
+      }
+      VStack(spacing: 0) {
+        ForEach(order.fromTheMain) { button($0, isMain: $0 == order.main, isWide: true) }
+      }
+    }
+    .opacity(page.isOver ? 0 : 1)
+    .disabled(page.isOver)
+    .overlay {
+      if page.isOver {
+        Text("No answer needed any more", bundle: .module)
+          .font(.system(size: 13))
+          .foregroundStyle(VortexColor.secondaryText)
+      }
+    }
+  }
+
+  private func button(_ button: NotchCard.Button, isMain: Bool, isWide: Bool = false) -> some View {
+    Button {
+      send(.buttonPressed(page.id, button: button.id))
+    } label: {
+      Text(verbatim: button.title)
+        .lineLimit(1)
+        .frame(maxWidth: isWide ? .infinity : nil)
+    }
+    .buttonStyle(CardButtonStyle(look: isMain ? .white : button.kind == .open ? .text : .quiet))
+  }
+
+  /// `5 hours ━━━━── 72%  Week ━━━━━━ 91%`, and the note beside them, or below where it doesn't fit.
+  private var limits: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 6) {
+        meters
+        note
+          .padding(.leading, Self.betweenMeters)
+          .layoutPriority(1)
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 6) { meters }
+        note
+      }
+      .padding(.vertical, 9)
+    }
+    .font(.system(size: 11))
+    .foregroundStyle(VortexColor.secondaryText)
+    .lineLimit(1)
+  }
+
+  /// All in one row, so the bars share equally what the words leave.
+  private var meters: some View {
+    ForEach(card.meters) { meter in
+      let percent = meter.value.map { Text($0, format: .percent.precision(.fractionLength(0))) }
+      Text(verbatim: meter.title)
+        .padding(.leading, meter == card.meters.first ? 0 : Self.betweenMeters)
+        .layoutPriority(1)
+        .accessibilityValue(percent ?? Text(verbatim: ""))
+      if let value = meter.value { MeterBar(value: value) }
+      (percent ?? Text(verbatim: "–"))
+        .monospacedDigit()
+        .layoutPriority(2)
+        .accessibilityHidden(true)
+    }
+  }
+
+  @ViewBuilder private var note: some View {
+    if let note = card.metersNote { Text(verbatim: note) }
+  }
+
+  // MARK: Gaps
+
+  /// Hide's target, right below the notch.
+  private static let headerHeight: CGFloat = 40
+  /// How far the header's text stands below the middle of its row, for the room above it to equal the sides'.
+  private static let headerDrop: CGFloat = 8
+  /// From the header's row to the question's first line.
+  private static let questionTop: CGFloat = 3
+  /// More than within a meter.
+  private static let betweenMeters: CGFloat = 10
+}
+
+/// The order a card's buttons stand in. Without an answer among them the white one is `open`.
+struct CardButtons {
+  let main: NotchCard.Button?
+  /// Left of the main one.
+  let others: [NotchCard.Button]
+  /// At the left.
+  let open: NotchCard.Button?
+
+  init(_ buttons: [NotchCard.Button]) {
+    let open = buttons.first { $0.kind == .open }
+    others = buttons.filter { $0.kind == .other }
+    let main = buttons.first { $0.kind == .main }
+    let isOpenMain = main == nil && others.isEmpty
+    self.main = isOpenMain ? open : main
+    self.open = isOpenMain ? nil : open
+  }
+
+  /// One under another.
+  var fromTheMain: [NotchCard.Button] { [main].compactMap { $0 } + others + [open].compactMap { $0 } }
+}
+
+/// A capsule of the design system, or a bare word, in a target 44 pt high.
+private struct CardButtonStyle: ButtonStyle {
+  enum Look {
+    case white, quiet, text
+  }
+
+  let look: Look
+
+  func makeBody(configuration: Configuration) -> some View {
+    Group {
+      switch look {
+      case .white: PrimaryCapsuleButtonStyle(height: 36, fontSize: 13).makeBody(configuration: configuration)
+      case .quiet: QuietCapsuleButtonStyle(height: 36, fontSize: 13).makeBody(configuration: configuration)
+      case .text:
+        configuration.label
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(VortexColor.secondaryText)
+          .opacity(configuration.isPressed ? 0.7 : 1)
+      }
+    }
+    .frame(minHeight: VortexMetrics.hitTarget)
+    .contentShape(Rectangle())
+  }
+}
+
+private struct MeterBar: View {
+  let value: Double
+
+  var body: some View {
+    Capsule()
+      .fill(VortexColor.notchTrack)
+      .overlay {
+        Rectangle()
+          .fill(VortexColor.notchText)
+          .scaleEffect(x: min(max(value, 0), 1), anchor: .leading)
+      }
+      .clipShape(Capsule())
+      .frame(minWidth: 24, idealWidth: 24, maxWidth: .infinity)
+      .frame(height: 3)
+      .accessibilityHidden(true)
+  }
+}

@@ -403,11 +403,8 @@ extension NotchCardsFeature.State {
     for news in news where !news.isOver && news.line.app != nil && news.line.app == frontApp { end(news.id) }
   }
 
-  /// The one that matters most comes first, then the oldest.
   private mutating func letLineOut(_ look: inout Look) {
-    guard isPersonRead, open == nil, openLine == nil,
-      let next = waitingNews.max(by: { $0.line.priority < $1.line.priority }),
-      !surroundings(&look).holdsLines
+    guard isPersonRead, open == nil, openLine == nil, let next = nextNews, !surroundings(&look).holdsLines
     else { return }
     openLine = .init(id: next.id, stay: Stay(next.line.staysFor, rest: .atLeast(.seconds(1)), at: look.time))
   }

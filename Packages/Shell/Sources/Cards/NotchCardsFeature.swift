@@ -208,6 +208,8 @@ struct NotchCardsFeature {
     }
     /// Lines that wait for their moment.
     var waitingNews: [News] { news.filter { !$0.isOver && $0.id != openLine?.id } }
+    /// The one that matters most comes first, then the oldest.
+    var nextNews: News? { waitingNews.max { $0.line.priority < $1.line.priority } }
 
     /// What shows in the ears instead of the entry of the feature that asks: the mark, or nothing while its card is out,
     /// as the card says the same.

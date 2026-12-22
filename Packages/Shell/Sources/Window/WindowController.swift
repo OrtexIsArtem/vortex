@@ -134,9 +134,9 @@ final class WindowController: NSObject {
   private let isQA: Bool
   /// A visible QA run (`--qa-visible`): the ears, the window and the flashes show and animate where plain Vortex puts
   /// them, to record a demo, but the pointer passes through them. As in any run, commands stand for the user.
-  private let isQAVisible: Bool
+  let isQAVisible: Bool
   /// A QA run that shows nothing: the window opens off the displays, without animation (`qaPlacement`).
-  private var isOffscreenQA: Bool { isQA && !isQAVisible }
+  var isOffscreenQA: Bool { isQA && !isQAVisible }
   /// The screen the open window is on, where a change of size places it.
   private var shownScreen: NSScreen?
   /// The last change of size and where the pointer was then, until the pointer moves: a leave it caused isn't one.
@@ -255,7 +255,7 @@ final class WindowController: NSObject {
     // Expand on the next run loop turn, after the collapsed state has been drawn once.
     Task { @MainActor [weak self] in
       guard let self, self.generation == current else { return }
-      withAnimation(self.openAnimation) {
+      withAnimation(WindowMotion.opening) {
         self.presentation.isExpanded = true
       } completion: { [weak self] in
         // Out of the notch the window has no shadow: macOS draws a light rim along a window's shadow, which shows
@@ -278,7 +278,7 @@ final class WindowController: NSObject {
       return
     }
     panel.hasShadow = false
-    withAnimation(closeAnimation) {
+    withAnimation(WindowMotion.closing) {
       presentation.isExpanded = false
     } completion: { [weak self] in
       guard let self, self.generation == current else { return }
@@ -327,11 +327,11 @@ final class WindowController: NSObject {
       panel.setFrame(placement.frame, display: true)
       panel.contentView?.updateTrackingAreas()
     }
-    if isOffscreenQA || reduceMotion {
+    if isOffscreenQA || ReduceMotion.isOn {
       withoutAnimation { presentation.shownWidth = width }
       finish()
     } else {
-      withAnimation(openAnimation) {
+      withAnimation(WindowMotion.opening) {
         presentation.shownWidth = width
       } completion: {
         finish()
@@ -466,7 +466,6 @@ final class WindowController: NSObject {
   private func placement(for reason: OpenReason) -> Placement? {
     if isOffscreenQA { return qaPlacement(for: reason) }
     let pointer = NSEvent.mouseLocation
-    let pointerScreen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
     let screen: NSScreen? = switch reason {
     case .hover, .click, .fileDrag:
       NSScreen.screens.first { $0.notchRect != nil && NSMouseInRect(pointer, $0.frame, false) }
@@ -479,6 +478,36 @@ final class WindowController: NSObject {
     }
     guard let screen else { return nil }
     return placement(on: screen)
+  }
+
+  /// The display with the pointer.
+  private var pointerScreen: NSScreen? {
+    NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+  }
+
+  /// The menu bar icon on the screen, or where one would be.
+  private func menuBarIcon(on screen: NSScreen) -> CGRect {
+    menuBarItem?.button?.window.flatMap { $0.screen == screen ? $0.frame : nil }
+      ?? CGRect(x: screen.visibleFrame.maxX - 60, y: screen.visibleFrame.maxY, width: 1, height: 1)
+  }
+
+  /// Where a card or a line comes out: on the display with the pointer, at its notch or under the menu bar icon. `ears`
+  /// is the notch's own panel, which stays above. A QA run's pointer is on the main display it pretends to have.
+  func cardPlace() -> (place: CardPlace, ears: NSWindow?)? {
+    #if DEBUG
+      if isOffscreenQA {
+        let notch = CGRect(origin: .zero, size: qaNotchSize)
+        let icon = CGRect(x: 1_000, y: 900, width: 22, height: 24)
+        let visible = CGRect(x: 0, y: 0, width: 1_440, height: 900)
+        let hasNotch = QA.screens.first == .notch
+        return (hasNotch ? .notch(notch, earWidth: EarsMetrics.earWidth(for: currentEars)) : .menuBar(icon: icon, visibleFrame: visible), nil)
+      }
+    #endif
+    guard let screen = pointerScreen else { return nil }
+    if let ears = ears[screen.displayID] {
+      return (.notch(ears.notch, earWidth: ears.model.earWidth), ears.panel)
+    }
+    return (.menuBar(icon: menuBarIcon(on: screen), visibleFrame: screen.visibleFrame), nil)
   }
 
   /// Where the window goes on the screen: out of its notch, or under the menu bar icon on a screen without one.
@@ -499,11 +528,12 @@ final class WindowController: NSObject {
         screen: screen
       )
     }
-    let iconFrame = menuBarItem?.button?.window.flatMap { $0.screen == screen ? $0.frame : nil }
-    let anchor = iconFrame ?? CGRect(x: screen.visibleFrame.maxX - 60, y: screen.visibleFrame.maxY, width: 1, height: 1)
     return Placement(
       frame: ScreenGeometry.menuBarWindowFrame(
-        anchor: anchor, visibleFrame: screen.visibleFrame, size: size, sidebarExtra: presentation.sidebarExtra
+        anchor: menuBarIcon(on: screen),
+        visibleFrame: screen.visibleFrame,
+        size: size,
+        sidebarExtra: presentation.sidebarExtra
       ),
       notch: nil,
       screen: screen
@@ -548,16 +578,6 @@ final class WindowController: NSObject {
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction, change)
-  }
-
-  private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-
-  private var openAnimation: Animation {
-    reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.82)
-  }
-
-  private var closeAnimation: Animation {
-    reduceMotion ? .easeIn(duration: 0.12) : .spring(response: 0.26, dampingFraction: 1)
   }
 
   /// Tracking areas say nothing while a drag runs; once the activity ends, the pointer may be anywhere.
@@ -630,6 +650,8 @@ final class WindowController: NSObject {
         // The shell forgets the ear when the pointer leaves, so this does too.
         if !isInside { self?.pointerEar = nil }
         self?.emit(.notchHoverChanged(isInside: isInside))
+        // The notch is a part of the card that hangs from it.
+        CardController.shared.pointerMoved()
       }
       hit.onPointerPresent = { [weak self] in self?.seeAlarms() }
       hit.onPointerMoved = { [weak self, weak hit] point in
@@ -765,9 +787,11 @@ final class WindowController: NSObject {
     }
   }
 
-  /// When the window closes under the pointer, the notch would report hover at once and open it again.
+  /// When the window or a card goes from under the pointer, the notch would report hover at once and open the window.
   /// Tracking starts over, and hover counts only after the pointer has left the notch.
-  private func resetNotchHover() {
+  func resetNotchHover() {
+    // An ear that comes back as a card goes may come under the pointer: it counts too.
+    indicatorsChanged()
     let pointer = NSEvent.mouseLocation
     for entry in ears.values {
       if NSMouseInRect(pointer, entry.panel.frame, false) {

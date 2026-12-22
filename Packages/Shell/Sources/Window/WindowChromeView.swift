@@ -1,6 +1,7 @@
 import Observation
 import SwiftUI
 import VortexCore
+import VortexPlatform
 
 /// State the window chrome animates: where the window is anchored, its size and whether it is expanded.
 @MainActor
@@ -54,19 +55,11 @@ struct WindowChromeView: View {
       .environment(\.notchCutout, notch)
       .environment(\.sidebarColumns, model.sidebarColumns)
       .environment(\.isWindowOpen, isExpanded)
-      .opacity(isExpanded ? 1 : 0)
-      .animation(isExpanded ? .easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.1) : .easeIn(duration: 0.1), value: isExpanded)
+      .fadesInWindow(isExpanded, reduceMotion: reduceMotion)
       .padding(.leading, shoulder)
       // The window as drawn: as wide as `shownWidth`, which catches up with a new size.
       .frame(width: model.shownWidth + shoulder * 2, height: size.height, alignment: .topLeading)
       .background(VortexColor.windowBackground)
-      .clipShape(WindowShape(progress: reduceMotion || isExpanded ? 1 : 0, notch: notch))
-      .overlay {
-        if notch == nil {
-          RoundedRectangle(cornerRadius: VortexMetrics.menuBarWindowCornerRadius, style: .continuous)
-            .strokeBorder(VortexColor.line)
-        }
-      }
       .overlay(alignment: .topLeading) {
         if let notch {
           // A button rather than a tap gesture: in a window opened by hover, which has no keyboard focus yet, the first
@@ -89,10 +82,43 @@ struct WindowChromeView: View {
           .padding(.leading, shoulder + notch.minX)
         }
       }
+      .windowOutline(notch: notch, isExpanded: isExpanded, reduceMotion: reduceMotion)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+/// What the window and the cards at the notch share as they come and go.
+extension View {
+  /// The content shows once its outline has room for it, and goes before the outline does.
+  func fadesInWindow(_ isExpanded: Bool, reduceMotion: Bool) -> some View {
+    opacity(isExpanded ? 1 : 0)
+      .animation(isExpanded ? .easeOut(duration: 0.2).delay(reduceMotion ? 0 : 0.1) : .easeIn(duration: 0.1), value: isExpanded)
+  }
+
+  /// The outline that grows out of the notch, where `notch` cuts into the content; nil drops it under the menu bar.
+  func windowOutline(notch: CGRect?, isExpanded: Bool, reduceMotion: Bool) -> some View {
+    clipShape(WindowShape(progress: reduceMotion || isExpanded ? 1 : 0, notch: notch))
+      .overlay {
+        if notch == nil {
+          RoundedRectangle(cornerRadius: VortexMetrics.menuBarWindowCornerRadius, style: .continuous)
+            .strokeBorder(VortexColor.line)
+        }
+      }
       // Out of the notch the shape itself animates; otherwise (and with Reduce Motion) the window fades.
       .scaleEffect(notch == nil && !isExpanded && !reduceMotion ? 0.96 : 1, anchor: .top)
       .opacity(isExpanded || (notch != nil && !reduceMotion) ? 1 : 0)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+/// How the window and the cards at the notch come and go: with a spring, or a fade where motion is reduced.
+@MainActor
+enum WindowMotion {
+  static var opening: Animation {
+    ReduceMotion.isOn ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.82)
+  }
+
+  static var closing: Animation {
+    ReduceMotion.isOn ? .easeIn(duration: 0.12) : .spring(response: 0.26, dampingFraction: 1)
   }
 }
 

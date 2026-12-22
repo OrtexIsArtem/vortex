@@ -211,4 +211,48 @@ struct ScreenGeometryTests {
     #expect(frame.width == notch.width + 2 * (60 + 10))
     #expect(frame.midX == notch.midX)
   }
+
+  // MARK: Cards and lines of news
+
+  /// A card hangs from the middle of the notch, its top edge at the top of the screen, its shoulders beside it. On a wide
+  /// notch it is wider.
+  @Test
+  func aCardHangsFromTheMiddleOfTheNotch() {
+    let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)
+    let place = CardPlace.notch(notch, earWidth: 0)
+    #expect(place.cardWidth == 440 && place.lineWidths == 360...440)
+    let frame = place.frame(for: CGSize(width: 440, height: 205))
+    #expect(frame.midX == notch.midX && frame.maxY == screen.maxY)
+    #expect(frame.size == CGSize(width: 460, height: 205))
+    #expect(place.cutout(width: 440) == CGRect(x: 127.5, y: 0, width: 185, height: 32))
+    let wide = CardPlace.notch(CGRect(x: 790, y: 1137, width: 220, height: 32), earWidth: 0)
+    #expect(wide.cardWidth == 460 && wide.lineWidths == 360...460)
+    #expect(wide.frame(for: CGSize(width: 460, height: 205)).midX == 900)
+  }
+
+  /// The ears that stay above a card lie on the straight part of its top edge, however wide they are.
+  @Test
+  func wideEarsWidenACard() {
+    let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)
+    // A running timer's leave a card as it is; a line makes room for them.
+    let timer = CardPlace.notch(notch, earWidth: 80)
+    #expect(timer.cardWidth == 440 && timer.lineWidths == 425...440)
+    let wide = CardPlace.notch(notch, earWidth: 100)
+    #expect(ScreenGeometry.earsFrame(notch: notch, earWidth: 100, shoulder: 10).width == 405)
+    #expect(wide.cardWidth == 465 && wide.lineWidths == 465...465)
+  }
+
+  /// Under the menu bar icon a card is centered as far as the screen's sides let it.
+  @Test
+  func aCardUnderTheMenuBarIconStaysOnScreen() {
+    let visible = CGRect(x: 0, y: 0, width: 1512, height: 957)
+    func frame(iconAt x: CGFloat) -> CGRect {
+      let place = CardPlace.menuBar(icon: CGRect(x: x, y: 957, width: 22, height: 25), visibleFrame: visible)
+      #expect(place.cardWidth == 440 && place.lineWidths == 360...440 && place.cutout(width: 440) == nil)
+      return place.frame(for: CGSize(width: 440, height: 173))
+    }
+    #expect(frame(iconAt: 700) == CGRect(x: 491, y: 778, width: 440, height: 173))
+    #expect(frame(iconAt: 1490).maxX == 1504)
+    #expect(frame(iconAt: 0).minX == 8)
+  }
 }
