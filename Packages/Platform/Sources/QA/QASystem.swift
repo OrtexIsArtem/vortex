@@ -183,6 +183,8 @@
     // MARK: - Calls of local programs
 
     private let localCallListeners = LockIsolated<[UUID: AsyncStream<LocalCall>.Continuation]>([:])
+    /// The processes that said they are chats of the Claude app.
+    let claudeAppProcesses = LockIsolated<Set<String>>([])
 
     /// Calls at the socket file: only those `sim call` makes. A run opens no socket.
     func localCalls() -> AsyncStream<LocalCall> {
@@ -200,6 +202,9 @@
         QALog.record("localSocket", event, from.merging(detail) { $1 })
       }
       log("call", ["listeners": "\(listeners.count)"])
+      if request.headers["x-entry"] == "claude-desktop", let pid = request.headers["x-pid"] {
+        claudeAppProcesses.withValue { _ = $0.insert(pid) }
+      }
       let call = LocalCall(
         request: request,
         answer: { log("answer", ["status": "\($0.status)"]) },

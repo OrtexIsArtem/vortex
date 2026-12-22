@@ -45,7 +45,7 @@ struct ClaudeCodeStepTests {
 
   /// What `pathCommand` prints in the user's shell: whatever a startup file printed first, then the marked PATH.
   static func shellPATH(_ path: String, printedBefore: String = "") -> CommandClient.Output {
-    let marker = SecretsFeature.pathMarker
+    let marker = ClaudeFinder.pathMarker
     return CommandClient.Output(exitCode: 0, stdout: Data("\(printedBefore)\(marker)\n\(path)\n\(marker)\n".utf8))
   }
 
@@ -108,7 +108,7 @@ struct ClaudeCodeStepTests {
   /// The check asks the shell only for its PATH, in plain commands zsh, bash and fish all run.
   @Test
   func theCheckIsPlainCommandsEveryShellRuns() {
-    let check = SecretsFeature.pathCommand
+    let check = ClaudeFinder.pathCommand
     #expect(check == "echo __vortex_claude_path__; printenv PATH; echo __vortex_claude_path__")
     // No sh-only syntax: fish has no do/done, then/fi, { …; } or ||.
     for syntax in ["do ", "done", "then", "fi", "{", "||", "&&", "$("] {
@@ -120,26 +120,26 @@ struct ClaudeCodeStepTests {
   /// without both markers there is no PATH.
   @Test
   func theMarkedPathIsReadFromEveryShellsOutput() {
-    let marker = SecretsFeature.pathMarker
+    let marker = ClaudeFinder.pathMarker
     let path = "/Users/me/.local/bin:/opt/homebrew/bin:/usr/bin:/bin"
     // zsh and bash: `echo` and `printenv` print lines; fish prints the PATH list joined by colons for `printenv` too.
-    #expect(SecretsFeature.markedPath("\(marker)\n\(path)\n\(marker)\n") == path)
+    #expect(ClaudeFinder.markedPath("\(marker)\n\(path)\n\(marker)\n") == path)
     // A greeting from .zshenv or config.fish, and a CRLF line end.
-    #expect(SecretsFeature.markedPath("Welcome back\nalias claude=/x/claude\n\(marker)\r\n\(path)\r\n\(marker)\r\n") == path)
+    #expect(ClaudeFinder.markedPath("Welcome back\nalias claude=/x/claude\n\(marker)\r\n\(path)\r\n\(marker)\r\n") == path)
     // An unset PATH: `printenv` prints nothing.
-    #expect(SecretsFeature.markedPath("\(marker)\n\(marker)\n") == "")
+    #expect(ClaudeFinder.markedPath("\(marker)\n\(marker)\n") == "")
     // Not ours: one marker, none, or more than a line between them.
-    #expect(SecretsFeature.markedPath("\(marker)\n\(path)\n") == nil)
-    #expect(SecretsFeature.markedPath("/opt/homebrew/bin/claude\n") == nil)
-    #expect(SecretsFeature.markedPath("\(marker)\n/a\n/b\n\(marker)\n") == nil)
-    #expect(SecretsFeature.markedPath("x\(marker)\n\(path)\n\(marker)\n") == nil)
+    #expect(ClaudeFinder.markedPath("\(marker)\n\(path)\n") == nil)
+    #expect(ClaudeFinder.markedPath("/opt/homebrew/bin/claude\n") == nil)
+    #expect(ClaudeFinder.markedPath("\(marker)\n/a\n/b\n\(marker)\n") == nil)
+    #expect(ClaudeFinder.markedPath("x\(marker)\n\(path)\n\(marker)\n") == nil)
   }
 
   /// Only absolute PATH entries count, then the installers' places; each candidate is an absolute path named `claude`.
   @Test
   func candidatesAreAbsolutePathsNamedClaude() {
     let home = URL(fileURLWithPath: "/Users/me", isDirectory: true)
-    let candidates = SecretsFeature.claudeCandidates(path: "/usr/bin:.:bin:~/bin::/opt/homebrew/bin/:/usr/bin", home: home)
+    let candidates = ClaudeFinder.claudeCandidates(path: "/usr/bin:.:bin:~/bin::/opt/homebrew/bin/:/usr/bin", home: home)
     #expect(candidates.map(\.path) == [
       "/usr/bin/claude", "/opt/homebrew/bin/claude", "/Users/me/.local/bin/claude", "/Users/me/.claude/local/claude",
       "/usr/local/bin/claude",
@@ -185,7 +185,7 @@ struct ClaudeCodeStepTests {
     await store.send(.connectTapped)
     await store.receive(\.connectFinished) { $0.connect = .added }
     #expect(runs.value.count == 2)
-    #expect(runs.value[1].command.hasPrefix("\(SecretsFeature.shellQuoted(local)) mcp remove --scope user vortex"))
+    #expect(runs.value[1].command.hasPrefix("\(ClaudeFinder.shellQuoted(local)) mcp remove --scope user vortex"))
     #expect(runs.value[1].environment == [SecretsFeature.tokenVariable: Self.token])
     #expect(!runs.value[1].command.contains(Self.token))
   }
@@ -201,8 +201,8 @@ struct ClaudeCodeStepTests {
 
   @Test
   func shellQuotingKeepsAPathOneWord() {
-    #expect(SecretsFeature.shellQuoted("/a b/claude") == "'/a b/claude'")
-    #expect(SecretsFeature.shellQuoted("/it's/claude") == "'/it'\\''s/claude'")
+    #expect(ClaudeFinder.shellQuoted("/a b/claude") == "'/a b/claude'")
+    #expect(ClaudeFinder.shellQuoted("/it's/claude") == "'/it'\\''s/claude'")
   }
 
   var isStepDone: Bool {
@@ -217,7 +217,7 @@ struct ClaudeCodeStepTests {
     await store.send(.connectTapped) { $0.connect = .running }
     await store.receive(\.connectFinished) { $0.connect = .added }
     #expect(runs.value.count == 2)
-    #expect(runs.value[0].command == SecretsFeature.pathCommand)
+    #expect(runs.value[0].command == ClaudeFinder.pathCommand)
     #expect(runs.value[0].environment.isEmpty)
     #expect(runs.value[1].command.contains("'/opt/homebrew/bin/claude' mcp add --transport http --scope user vortex http://127.0.0.1:47823/mcp"))
     // The token is in the environment only: never in the command, which logs and QA show.

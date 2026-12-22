@@ -2,7 +2,8 @@
 # Vortex goes online only for features you add that say so, and only to the hosts they list: every request goes through
 # Platform's InternetClient, which lets a running feature reach the hosts it declares and nothing else. Vortex listens in
 # two places, both only on this Mac: Keys' MCP server with its token, and the socket file of Agents, which only this
-# user's programs can open (Platform's LocalSocketClient). Commands, which can reach the network too, run only in Keys.
+# user's programs can open (Platform's LocalSocketClient). Commands, which can reach the network too, run only in Keys,
+# but for the six of `claude` that Platform's ClaudeCodeClient knows.
 #
 # A grep reads names, not values: it can't tell a web address held in a variable from a file's, as in
 # `Data(contentsOf: url)` or `url.lines`. Review covers those.
@@ -80,7 +81,7 @@ if [ -n "$testable" ]; then
 fi
 
 # A command can reach the network (curl), so processes start only in the two Platform clients made for it, and
-# commands run only in Keys.
+# commands run only in Keys and, a fixed few of `claude` alone, in Platform's ClaudeCodeClient.
 processes=$(search '(^|[^A-Za-z0-9_])(Process(\(|\.run)|NSTask|posix_spawn)' |
   grep -vE '^Packages/Platform/(Sources/Clients/(CommandClient|SystemClient)|Tests/CommandClientTests)\.swift:' || true)
 # The live command client is reached only in its own file and its tests.
@@ -88,14 +89,14 @@ live=$(search 'CommandClient\.liveValue' |
   grep -vE '^Packages/Platform/(Sources/Clients/CommandClient|Tests/CommandClientTests)\.swift:' || true)
 # QA mode's stand-in runs nothing: in QAClients.swift only its declaration and taking the client's place may name it.
 commands=$(search '(^|[^A-Za-z0-9_])(commandClient|CommandClient([^A-Za-z0-9_]|$))' |
-  grep -vE '^Packages/Platform/(Sources/Clients/(CommandClient|SystemClient)|Tests/CommandClientTests)\.swift:' |
+  grep -vE '^Packages/Platform/(Sources/Clients/(CommandClient|SystemClient|ClaudeCodeClient)|Tests/(Command|ClaudeCode)ClientTests)\.swift:' |
   grep -vE '^Packages/Features/Secrets/' |
   grep -vE '^Packages/Platform/Sources/QA/QAClients\.swift:[0-9]+:[[:space:]]*(extension CommandClient \{|commandClient = \.qa)[[:space:]]*$' || true)
 
 if [ -n "$processes$live$commands" ]; then
-  echo "error: processes start only in Platform's CommandClient and SystemClient, and commands run only in Packages/Features/Secrets:" >&2
+  echo "error: processes start only in Platform's CommandClient and SystemClient, and commands run only in Packages/Features/Secrets and Platform's ClaudeCodeClient:" >&2
   printf '%s\n' "$processes" "$live" "$commands" | grep -v '^$' >&2
   exit 1
 fi
 
-echo "OK: the network only through InternetClient, LocalSocketClient and Keys' MCP server, commands only in Keys"
+echo "OK: the network only through InternetClient, LocalSocketClient and Keys' MCP server, commands only in Keys and ClaudeCodeClient"

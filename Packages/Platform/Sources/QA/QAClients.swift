@@ -14,6 +14,7 @@
       activeAppClient = .qa
       appInstallClient = .qa
       appsClient = .qa
+      claudeCodeClient = .qa
       commandClient = .qa
       fileClient = .qa
       frontWindowClient = .qa
@@ -94,6 +95,26 @@
       client.open = { bundleID, url in
         QALog.record("apps", "open", ["bundleID": bundleID, "url": url?.absoluteString ?? ""])
       }
+      return client
+    }()
+  }
+
+  extension ClaudeCodeClient {
+    /// `claude` is where the simulation says, and `sim shell` answers its commands. A process runs a program of the Claude
+    /// app when `sim call` said so (`entry=claude-desktop`); as none is real, none ends.
+    static let qa: ClaudeCodeClient = {
+      let inTheApp = ClaudeFinder.appFolder.appending(path: "claude-code/2.1.355/qa/claude.app/Contents/MacOS/claude")
+      var client = ClaudeCodeClient()
+      client.copies = {
+        switch simulation.claude {
+        case "command": [URL(fileURLWithPath: "/opt/homebrew/bin/claude")]
+        case "app": [inTheApp]
+        default: []
+        }
+      }
+      client.run = { await liveValue.run($0, $1) }
+      client.program = { QASystem.shared.claudeAppProcesses.value.contains("\($0)") ? inTheApp : nil }
+      client.ended = { _ in for await _ in AsyncStream<Never>.never {} }
       return client
     }()
   }

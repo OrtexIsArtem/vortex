@@ -34,6 +34,8 @@
     var chooseApp: String?
     /// The bundle ids of the apps that are on this Mac: `sim set installedApps=<id>,<id>`.
     var installedApps: [String] = []
+    /// Where Claude Code is: `command` (the user's own), `app` (the copy inside the Claude app) or `none`.
+    var claude = "command"
     /// What text recognition finds on any image. `live` reads the image itself with Apple Vision, as plain Vortex does.
     var recognizedText = "QA text"
     /// What a QR code on any image holds; empty: no code. `live` looks for one in the image itself with Apple Vision.
@@ -128,6 +130,7 @@
       chooseFolder = value(.chooseFolder, defaults.chooseFolder)
       chooseApp = value(.chooseApp, defaults.chooseApp)
       installedApps = value(.installedApps, defaults.installedApps)
+      claude = value(.claude, defaults.claude)
       recognizedText = value(.recognizedText, defaults.recognizedText)
       qrCode = value(.qrCode, defaults.qrCode)
       readDelay = value(.readDelay, defaults.readDelay)
@@ -181,6 +184,11 @@
         case "chooseFolder": copy.chooseFolder = text()
         case "chooseApp": copy.chooseApp = text()
         case "installedApps": copy.installedApps = value.split(separator: ",").map(String.init)
+        case "claude":
+          guard ["command", "app", "none"].contains(value) else {
+            throw QAError("claude takes command, app or none, not \"\(value)\"")
+          }
+          copy.claude = value
         case "recognizedText": copy.recognizedText = value
         case "qrCode": copy.qrCode = value
         case "readDelay": copy.readDelay = try seconds()
@@ -206,7 +214,7 @@
         default:
           throw QAError(
             "sim set knows keyboardLockRefuses, keyboardLayout, launchAtLogin, frontApp, frontTitle, frontURL, "
-              + "chooseFolder, chooseApp, installedApps, recognizedText, qrCode, readDelay, batteryLevel, onBattery, "
+              + "chooseFolder, chooseApp, installedApps, claude, recognizedText, qrCode, readDelay, batteryLevel, onBattery, "
               + "lidClosed, overheating, sleepRule, sleepDisabled, ownSleepDisabled, adminPrompt, typing, away and "
               + "mouseDown, not "
               + key

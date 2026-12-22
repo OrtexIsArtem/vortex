@@ -18,7 +18,7 @@ struct SecretsEraseTests {
       $0.keychainClient.delete = { service, account in deleted.withValue { $0.append("\(service)/\(account)") } }
       $0.commandClient.run = { command, _, _, _ in
         commands.withValue { $0.append(command) }
-        let marker = SecretsFeature.pathMarker
+        let marker = ClaudeFinder.pathMarker
         return CommandClient.Output(exitCode: 0, stdout: Data("\(marker)\n/opt/tools\n\(marker)\n".utf8), stderr: Data(), timedOut: false)
       }
       $0.fileClient.info = { url in
@@ -53,6 +53,6 @@ struct SecretsEraseTests {
       await SecretsModule.eraseData()
     }
     #expect(deleted.value.count == 2)
-    #expect(commands.value == [SecretsFeature.pathCommand])
+    #expect(commands.value == [ClaudeFinder.pathCommand])
   }
 }

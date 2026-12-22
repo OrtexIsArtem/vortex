@@ -14,7 +14,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
 - `make build`: compile the app without signing, into build/ and as `io.github.ortexisartem.vortex.check`, so it never replaces the signed app.
 - `make test`: run the package tests.
 - `make install`: build a release, put it in /Applications and open it. It's for daily use, because a debug run from Xcode ends when the Mac sleeps. It replaces the user's running Vortex, so never run it unless asked.
-- `make check`: allows network APIs only in Platform's InternetClient and LocalSocketClient and in Keys' MCP server, and processes only in Platform's CommandClient and SystemClient. It also runs as a build phase.
+- `make check`: allows network APIs only in Platform's InternetClient and LocalSocketClient and in Keys' MCP server, processes only in Platform's CommandClient and SystemClient, and commands only in Keys and ClaudeCodeClient. It also runs as a build phase.
 - `make hooks`: run `make check` and the package tests before every push.
 - `scripts/strings.py <Localizable.xcstrings> <entries.json>`: add keys with their uk translations to a String Catalog.
 - QA mode (`--qa <name>`, `scripts/qa`) runs an isolated debug copy. See App/docs/README.md. Never drive or relaunch the user's own running Vortex.
