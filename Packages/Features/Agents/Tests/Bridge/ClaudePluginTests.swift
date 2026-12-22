@@ -1,0 +1,71 @@
+import Foundation
+import Testing
+
+@testable import FeatureAgents
+
+/// The files that Vortex writes and Claude Code runs.
+struct ClaudePluginTests {
+  static let hooksFile = "vortex-notch/hooks/hooks.json"
+
+  struct Hooks: Decodable {
+    struct Group: Decodable { var hooks: [Hook] }
+
+    struct Hook: Decodable {
+      var type: String
+      var command: String
+      var timeout: Int
+      var async: Bool?
+    }
+
+    var hooks: [String: [Group]]
+    var modules: [String]
+  }
+
+  func hooks(socket: String = "/s") throws -> [String: Hooks.Hook] {
+    let file = try #require(ClaudePlugin(socket: socket).files()[Self.hooksFile])
+    return try JSONDecoder().decode(Hooks.self, from: file).hooks.compactMapValues { $0.first?.hooks.first }
+  }
+
+  /// Vortex gone or hung, a hook still ends by itself, before Claude Code would have to stop it, prints nothing and
+  /// never fails; and Claude Code doesn't wait for it, but at a chat's end.
+  @Test
+  func everyHookIsSilentAndEndsByItself() throws {
+    let hooks = try hooks()
+    #expect(hooks.keys.sorted() == [
+      "Elicitation", "PermissionRequest", "SessionEnd", "SessionStart", "Stop", "StopFailure", "UserPromptSubmit",
+    ])
+    for (event, hook) in hooks {
+      let isEnd = event == "SessionEnd"
+      #expect(hook.type == "command")
+      #expect(hook.command.hasPrefix("/usr/bin/curl -q -s -m \(isEnd ? 1 : 2) -o /dev/null "))
+      #expect(hook.command.hasSuffix(" http://vortex/hook || true"))
+      #expect(hook.timeout == (isEnd ? 2 : 3))
+      #expect(hook.async == (isEnd ? nil : true))
+    }
+  }
+
+  /// Allowing and denying is the person's, in the chat: nothing Vortex writes knows how to.
+  @Test
+  func noHookAnswers() throws {
+    for (path, file) in try ClaudePlugin(socket: "/s").files() {
+      let text = String(decoding: file, as: UTF8.self).lowercased()
+      for word in ["decision", "allow", "deny"] {
+        #expect(!text.contains(word), "\(path) says \(word)")
+      }
+    }
+  }
+
+  @Test
+  func anySocketPathSurvivesTheShellAndJSON() throws {
+    let path = #"/Users/it's "me" $HOME/a b"#
+    let word = #"'/Users/it'\''s "me" $HOME/a b'"#
+    for hook in try hooks(socket: path).values {
+      #expect(hook.command.contains(" --unix-socket \(word) "))
+    }
+    let mod = try Mod(socket: path)
+    #expect(mod.value("SOCKET") == path)
+    mod.run("hooks['session.start']({})")
+    #expect(mod.value("spawned[0].slice(0, 2).join(' ')") == "/bin/sh -c")
+    #expect(mod.value("spawned[0][2]")?.contains(" --unix-socket \(word) ") == true)
+  }
+}
