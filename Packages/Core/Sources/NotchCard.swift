@@ -5,7 +5,8 @@ import Foundation
 /// writes it to its own entry of `@Shared(.notchCards)` and takes it back once no answer is needed. The shell alone
 /// decides when, where and how many show, draws them, and sends back what the person did (`NotchCardClient`).
 ///
-/// An id taken back and written again is a new request; a card changed under the same id changes in place.
+/// An id taken back and written again is a new request; a card changed under the same id changes in place. One that was
+/// answered or ended stays silent until it is taken back: to ask again, its feature gives the request another id.
 public struct NotchCard: Equatable, Sendable, Identifiable {
   public struct Button: Equatable, Sendable, Identifiable {
     public enum Kind: String, Equatable, Sendable {

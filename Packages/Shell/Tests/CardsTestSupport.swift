@@ -256,12 +256,12 @@ final class ManualClock: Clock, Sendable {
 extension NotchCard {
   /// A question with two answers and the way to its chat.
   static func question(
-    _ id: String, text: String? = nil, life: Life = .untilAnswered, app: String? = nil
+    _ id: String, title: String = "Push two commits?", text: String? = nil, life: Life = .untilAnswered, app: String? = nil
   ) -> NotchCard {
     NotchCard(
       id: id,
       sender: "Claude",
-      title: "Push two commits?",
+      title: title,
       text: text,
       buttons: [
         Button(id: "open", title: "Open chat", kind: .open),

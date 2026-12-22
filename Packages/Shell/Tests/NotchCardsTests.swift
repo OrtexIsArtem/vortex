@@ -297,6 +297,45 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.mark == nil)
   }
 
+  /// The card was called back, but not the request that joined it: its first Hide means "later" as any other's.
+  @Test
+  func theFirstHideOfWhatJoinedACalledCardLeavesItInTheMark() async {
+    await bringOut(.question("push"))
+    await cards.hide()
+    await cards.send(.markPressed)
+    await bringOut(.question("merge"))
+    #expect(cards.inSight == "push" && cards.position == "1 of 2")
+    await cards.press("yes")
+    await cards.pass(.seconds(1))
+    await cards.hide()
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    await cards.send(.markPressed)
+    await cards.pass(.seconds(1))
+    await cards.hide()
+    #expect(cards.state.mark == nil)
+    #expect(await cards.answers(2) == ["claude": [.pressed(card: "push", button: "yes"), .ended(card: "merge")]])
+  }
+
+  /// Nor does it count as put away by hand when it goes by itself: it comes back, alone or with the next one.
+  @Test(arguments: [false, true])
+  func whatJoinedACalledCardComesBackByItself(vortexOpens: Bool) async {
+    await bringOut(.question("push"))
+    await cards.hide()
+    await cards.send(.markPressed)
+    await bringOut(.question("merge"))
+    #expect(cards.inSight == "push" && cards.position == "1 of 2")
+    if vortexOpens {
+      await cards.send(.vortexOpenChanged(true), .vortexOpenChanged(false))
+      await cards.pass(.seconds(1))
+      #expect(cards.inSight == "merge" && cards.position == "1 of 1")
+    } else {
+      await cards.pass(.seconds(20))
+      #expect(cards.inSight == nil && cards.state.mark?.count == 2)
+      await bringOut(.question("tests"))
+      #expect(cards.inSight == "tests" && cards.position == "2 of 2")
+    }
+  }
+
   @Test
   func theMarkCallsAllOfThemBackTheOldestInSight() async {
     await bringOut(.question("push"), .question("merge"), .question("tests"))
@@ -419,10 +458,39 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.mark?.count == 2)
   }
 
+  /// The click may be meant for the question that was there, so another one, or other answers, are deaf at first. Its
+  /// time goes on, and what changes out of sight is nothing to him.
+  @Test
+  func anotherQuestionUnderTheSameIDIsDeafAtFirst() async {
+    await cards.ask(.question("push"), .question("merge"))
+    await cards.pass(.seconds(10))
+    await cards.ask(.question("merge", title: "Merge now?"))
+    #expect(!cards.state.isDeaf)
+    var other = NotchCard.question("push", title: "Delete the branch?")
+    await cards.ask(other)
+    await cards.press("yes")
+    await cards.pass(.milliseconds(499))
+    await cards.press("yes")
+    #expect(cards.inSight == "push")
+    await cards.pass(.milliseconds(1))
+    #expect(!cards.state.isDeaf)
+    other.buttons.removeLast()
+    await cards.ask(other)
+    #expect(cards.state.isDeaf)
+    await cards.pass(.milliseconds(10_499))
+    #expect(cards.inSight == "push")
+    await cards.pass(.milliseconds(1))
+    #expect(cards.inSight == nil)
+  }
+
   @Test
   func writtenAgainAfterItWasTakenBackItIsNew() async {
     await bringOut(.question("push"))
     await cards.press("yes")
+    // Without that it stays silent, whatever it says.
+    await cards.ask(.question("push", title: "It didn't arrive"))
+    await cards.pass(.seconds(60))
+    #expect(cards.inSight == nil && cards.state.mark == nil)
     await cards.takeBack("push")
     await cards.ask(.question("push"))
     #expect(cards.inSight == nil)
@@ -536,6 +604,20 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.mark?.count == 1)
   }
 
+  /// Its app had shown it for 30 s, and it came along with another one: from then on it waits as that one does.
+  @Test
+  func onceOutItWaitsAsTheOthersDo() async {
+    await cards.send(.frontAppChanged("claude"))
+    await cards.ask(.question("push", app: "claude"))
+    await cards.pass(.seconds(31))
+    await cards.send(.frontAppChanged("safari"))
+    await bringOut(.question("merge"))
+    #expect(cards.position == "2 of 2")
+    await cards.send(.vortexOpenChanged(true), .vortexOpenChanged(false))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == "push" && cards.position == "1 of 2")
+  }
+
   /// It has been out, so he may know of it: the mark says that it waits again, and nothing flashes.
   @Test
   func whatWasOutWaitsAgainWithoutAFlash() async {
@@ -564,7 +646,25 @@ struct NotchCardsTests {
     await cards.pass(.seconds(10))
     #expect(cards.inSight == nil)
     await cards.send(.alarmChanged(isUnseen: false))
+    await cards.pass(.milliseconds(999))
+    #expect(cards.inSight == nil)
+    await cards.pass(.milliseconds(1))
     #expect(cards.inSight == "push" && cards.flashes == 0)
+  }
+
+  /// He sees an alarm by pointing at the notch, and the card would stand right there. The last reading was before that.
+  @Test
+  func pointingAtTheNotchToSeeAnAlarmBringsNoCardOutUnderThePointer() async {
+    await bringOut(.question("push"))
+    await cards.send(.alarmChanged(isUnseen: true))
+    await cards.pass(.milliseconds(5_100))
+    cards.isPlaceTaken = true
+    await cards.send(.alarmChanged(isUnseen: false))
+    await cards.pass(.seconds(10))
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    cards.isPlaceTaken = false
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == "push")
   }
 
   @Test

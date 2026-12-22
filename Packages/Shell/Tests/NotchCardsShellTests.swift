@@ -49,6 +49,7 @@ struct NotchCardsShellTests {
       $0.onboardingWindow.present = { _, _ in }
       $0.onboardingWindow.hide = { _ in }
       $0.permissionsClient.refresh = {}
+      $0.permissionsClient.request = { _ in }
       $0.permissionsClient.setFrequentChecks = { _ in }
       $0.settingsClient.save = { _ in }
       $0.systemClient.applyTheme = { _ in }
@@ -121,6 +122,25 @@ struct NotchCardsShellTests {
     #expect(!store.isOpen)
     // On the card it says the same as in the ears, so there claude shows nothing.
     #expect(NotchEars(indicators: indicators).isEmpty)
+  }
+
+  /// Hovering the mark has called the card just before the click meant for the mark, and another ear stands there now.
+  @Test
+  func aClickOnTheMarkRightAfterHoveringItOpensNothing() {
+    $indicators.withLock {
+      $0["timer"] = NotchIndicator(leading: [.progress(0.5)], trailing: [.text("8:42")], priority: 10)
+    }
+    fold()
+    #expect(NotchEars(indicators: indicators).leftFeature == NotchCardsFeature.Mark.ear)
+    hover(on: NotchCardsFeature.Mark.ear)
+    #expect(NotchEars(indicators: indicators).leftFeature == "timer")
+    look(after: .milliseconds(499))
+    click(on: "timer")
+    #expect(inSight == "push" && !store.isOpen)
+    // Once he has had the time to see the card, the ear is the timer's.
+    look(after: .milliseconds(1))
+    click(on: "timer")
+    #expect(store.isOpen && store.selectedTab == .feature("timer"))
   }
 
   @Test
@@ -217,6 +237,19 @@ struct NotchCardsShellTests {
     #expect(inSight == nil && store.isOpen && store.selectedTab == .feature("timer"))
   }
 
+  /// There it holds a line of news instead. The mark beside the line still calls the card.
+  @Test
+  func hoverOpensNothingWhileALineIsOut() {
+    fold()
+    ask(.question("push"), lines: [.news("done", staysFor: .seconds(10))])
+    look(after: .zero)
+    hover(on: nil)
+    hover(on: "timer")
+    #expect(store.cards.line?.id == "done" && !store.isOpen)
+    hover(on: NotchCardsFeature.Mark.ear)
+    #expect(inSight == "push" && !store.isOpen)
+  }
+
   /// Whatever opens it: the window, on which a file may be dropped, or the onboarding's page.
   @Test(arguments: [
     ShellFeature.Action.window(.notchClicked(feature: nil)), .openHotkeyPressed, .window(.fileDragEnteredNotch),
@@ -235,6 +268,24 @@ struct NotchCardsShellTests {
     #expect(inSight == nil)
     look(after: .milliseconds(1))
     #expect(inSight == "push")
+  }
+
+  /// The panel that guides to a permission steps aside for another app: nothing of Vortex shows then.
+  @Test
+  func aGuidePanelHoldsARequestOnlyWhileItShows() {
+    store.send(.permissionStatusesChanged(OnboardingNeeds.allOff))
+    store.send(.permissionPageRequested(.accessibility))
+    store.send(.onboarding(.turnOnTapped(.accessibility)))
+    store.send(.appActivated("com.apple.systempreferences"))
+    ask(.question("push"))
+    look(after: .seconds(1))
+    look(after: .seconds(1))
+    #expect(inSight == nil && store.cards.mark?.count == 1)
+    store.send(.appActivated("com.apple.Safari"))
+    look(after: .seconds(1))
+    #expect(inSight == "push")
+    store.send(.appActivated("com.apple.systempreferences"))
+    #expect(inSight == nil)
   }
 
   /// Nobody asked as it opened: the first request learns of it.
@@ -281,7 +332,7 @@ struct NotchCardsShellTests {
     look(after: .seconds(1))
     #expect(store.cards.requests.map(\.held?.by) == [.alarm, .itsApp])
     store.send(.window(.alarmChanged(isUnseen: false)))
-    look(after: .zero)
+    look(after: .seconds(1))
     #expect(inSight == "push")
   }
 

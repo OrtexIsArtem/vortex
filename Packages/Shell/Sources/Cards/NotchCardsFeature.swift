@@ -51,9 +51,12 @@ struct NotchCardsFeature {
     /// The notch hasn't flashed for it, and it was never out.
     var mayFlash = true
     var cameOnceMore = false
+    /// The person has called it back from the mark: Hide ends it now, and going by itself counts as put away by hand.
+    var isCalled = false
 
     mutating func comeOut() {
       phase = .out
+      held = nil
       isMarked = true
       mayFlash = false
     }
@@ -65,6 +68,9 @@ struct NotchCardsFeature {
       isMarked = true
       cameOnceMore = true
     }
+
+    /// Where it goes as it leaves the card by itself.
+    func phaseOffTheCard(_ phase: Phase) -> Phase { isCalled ? .hidden : phase }
   }
 
   /// The card that is out.
@@ -97,6 +103,9 @@ struct NotchCardsFeature {
     mutating func startOver(at time: Duration) {
       stay.startOver(Self.length, at: time)
     }
+
+    /// Its feature put another question in the place of the one in sight: a click may still be meant for that one.
+    mutating func asksAnew(at time: Duration) { inSightSince = time }
   }
 
   /// One line of news of one feature.
@@ -167,8 +176,9 @@ struct NotchCardsFeature {
     /// Vortex's window, a cover over it or the onboarding shows.
     var isVortexOpen = false
     var vortexClosedAt: Duration?
-    /// Since when an alarm has been flashing at the notch unseen.
+    /// Since when an alarm has been flashing at the notch unseen, and when one last ended.
     var alarmSince: Duration?
+    var alarmEndedAt: Duration?
     /// How often the person is read now; nil: not at all.
     var pace: Duration?
     /// The last reading.

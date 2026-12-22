@@ -8,34 +8,34 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 | What holds it, checked in this order | It goes into the mark | The notch flashes | Until |
 | --- | --- | --- | --- |
 | Its app (`app`) is in front | after 30 s, or as the app leaves the front, and doesn't come out by itself any more | – | – |
-| Vortex's window, a utility's cover or the onboarding shows | at once | once, if it was never out | 1 s after that has gone |
-| An alarm flashes at the notch, unseen | at once | – | it is seen, 60 s at most |
+| Vortex's window, a utility's cover or the onboarding shows (not its guide panel that stepped aside) | at once | once, if it was never out | 1 s after that has gone |
+| An alarm flashes at the notch, unseen | at once | – | 1 s after it is seen, 60 s at most |
 | Nobody has touched the Mac for 60 s | at once | once, if it was never out | 1 s after the person is back |
 | A key went down less than 1 s ago | after 5 s | – | a pause of 1 s |
 | The pointer is where the card would stand, or a mouse button is down | at once | – | the place is free |
 
 - One with `startsInMark` goes straight into the mark and never comes out by itself; while its app is in front it is silent as any other.
 - What the person does is read every 0.25 s while something waits to come out, every second while they are away, every minute while there is only the mark or a card, and never without requests and lines.
-- Rewritten under its id a request changes in place: no new time and no new coming. Taken back and written again it is a new one.
+- Rewritten under its id a request changes in place: no new time and no new coming, and one that is over stays silent. Taken back and written again it is a new one.
 
 ## The card
 - It hangs from the notch of the display with the pointer, or drops under the menu bar icon on a display without one; 440 pt wide, more on a wide notch or beside wide ears, and at most 380 high. New displays place it anew. It never takes the keyboard.
 - The folded requests come out with a new one, beside it in the order they came; the hidden stay in the mark. A request that comes while a card is out joins its end, and only the count changes.
 - After 20 s all of it folds. The pointer on it stops the time; once it has left, the rest goes on, at least 3 s, or exactly 3 s on a card called back. The 20 s start over as a request joins or another comes into sight.
-- An answer, `open` and Hide do nothing for 0.5 s after the card comes out or another request comes into sight, and for 0.3 s after the pointer comes in; the arrows always work. For its first 0.5 s what came by itself lets clicks through to what is under it.
+- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title or other buttons, and for 0.3 s after the pointer comes in; the arrows always work. For its first 0.5 s what came by itself lets clicks through to what is under it.
 - An answer ends the request. `open` puts the whole card away: a request that waits `untilAnswered` is hidden, one `untilSeen` is over, the others fold.
-- Hide puts the request in sight into the mark; on a card called back it ends the request. After an answer or Hide the oldest one left comes into sight.
+- Hide puts the request in sight into the mark; one called back from there ends. A request that joins a card called back wasn't called back itself. After an answer or Hide the oldest one left comes into sight.
 - The arrows and two fingers sideways turn the card, one request at a time, and stop at the ends.
 - A request its feature takes back goes at once; one in sight under the pointer stays with its buttons off, "No answer needed any more", until the pointer leaves, the card turns or Hide.
-- Vortex opening or an alarm puts the card away, and its requests wait again; those of a card called back are hidden.
+- Vortex opening or an alarm puts the card away, and its requests wait again; those called back are hidden.
 - Its app coming to the front ends a request `untilSeen`, wherever it is, and folds one `untilAnswered` that is out.
-- While a card is out, its feature shows nothing in the ears and hovering the notch opens nothing.
+- While a card is out, its feature shows nothing in the ears. While a card or a line is out, hovering the notch opens nothing.
 
 ## The mark
 - It counts the folded, the hidden and the waiting requests that went into it; there is none while a card is out. "!" when one of them is a problem (`isProblem`).
 - It stands in the ears instead of the entry of the feature whose request is the oldest in it (`NotchIndicator.insteadOf`), whose flashes and alarms go on; on displays without a notch it is a word beside the menu bar icon.
-- A click on it, or hovering it while "Open on hover" is on, calls all of them back whatever holds them, the oldest in sight; an open window closes first.
-- Requests that folded by themselves come out once more, once, when the person comes back after 5 min or more. Those of a card called back count as hidden by hand.
+- A click on it, or hovering it while "Open on hover" is on, calls all of them back whatever holds them, the oldest in sight; an open window closes first. As long as a card called back doesn't hear its answers yet, a click on the notch does nothing either: it was meant for the mark, which hovering has just taken away.
+- Requests that folded by themselves come out once more, once, when the person comes back after 5 min or more. One called back counts as hidden by hand from then on.
 - A request `untilSeen` ends after an hour at the Mac.
 
 ## Lines

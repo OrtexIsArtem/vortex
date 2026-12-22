@@ -182,8 +182,9 @@ struct ShellFeature {
 
     var isOpen: Bool { openReason != nil }
 
-    /// Vortex's window, with or without a cover over it, or the onboarding's shows: requests at the notch wait.
-    var isVortexOpen: Bool { isOpen || onboarding.isVisible }
+    /// Vortex's window, with or without a cover over it, or the onboarding's shows: requests at the notch wait. A guide
+    /// panel that stepped aside for another app doesn't show.
+    var isVortexOpen: Bool { isOpen || onboarding.isVisible && !onboarding.isPanelHidden }
 
     /// Whether the pointer counts as inside the window, which a window opened in passing closes without: while it is in
     /// the window, and anywhere while a popover or sheet shows, which may reach past the window's edge.
@@ -920,6 +921,8 @@ struct ShellFeature {
           guard !state.isOpen, state.cards.open == nil else { return .none }
           // What counts is where the pointer is now, when the delay ends.
           if state.hoveredEar == NotchCardsFeature.Mark.ear { return callCardBack(&state) }
+          // A line of news stays for as long as the pointer does.
+          guard state.cards.openLine == nil else { return .none }
           return open(.hover, onEarOf: state.hoveredEar, &state)
 
         case .pointerLeaveDelayElapsed:
@@ -1551,6 +1554,8 @@ struct ShellFeature {
 
     case let .notchClicked(feature):
       if feature == NotchCardsFeature.Mark.ear { return callCardBack(&state) }
+      // Hovering the mark has only just called the card: the click was meant for the mark, whatever is there now.
+      if state.cards.open?.isCalled == true, state.cards.isDeaf { return .none }
       switch state.openReason {
       case nil:
         guard state.settings.openOnClick else { return .none }

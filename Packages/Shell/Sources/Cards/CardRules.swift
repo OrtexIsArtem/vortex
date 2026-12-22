@@ -144,10 +144,11 @@ extension NotchCardsFeature.State {
     }
     for (id, card) in asked {
       if isOver, open?.inSight == id { leaveSight(for: nil, at: time) }
-      if requests[id: id] == nil {
-        requests.append(Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time)))
-      } else {
+      if let last = requests[id: id]?.card {
         requests[id: id]?.card = card
+        if open?.inSight == id, card.title != last.title || card.buttons != last.buttons { open?.asksAnew(at: time) }
+      } else {
+        requests.append(Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time)))
       }
     }
   }
@@ -163,7 +164,7 @@ extension NotchCardsFeature.State {
       if request.card.life == .untilSeen {
         end(request.id, at: time)
       } else if request.phase == .out {
-        leaveCard(request.id, for: phaseOffTheCard(.folded), at: time)
+        leaveCard(request.id, for: request.phaseOffTheCard(.folded), at: time)
       }
     }
   }
@@ -177,7 +178,7 @@ extension NotchCardsFeature.State {
   private mutating func alarmChanged(isUnseen: Bool, at time: Duration) {
     guard isUnseen != (alarmSince != nil) else { return }
     alarmSince = isUnseen ? time : nil
-    if isUnseen { makeWay() }
+    if isUnseen { makeWay() } else { alarmEndedAt = time }
   }
 
   /// Something else takes the notch: requests wait for their moment again, and a line has been.
@@ -222,12 +223,13 @@ extension NotchCardsFeature.State {
     }
   }
 
+  /// What ends holds for a second more: pointing at the notch ends an alarm, and the reading of the pointer comes later.
   /// A card that is out covers its place already, so typing and the pointer hold back nothing more.
   private func surroundings(_ look: inout Look) -> Surroundings {
     Surroundings(
       frontApp: frontApp,
       isVortexOpen: isVortexOpen || !look.hasPassed(.seconds(1), since: vortexClosedAt),
-      isAlarmUnseen: !look.hasPassed(.seconds(60), since: alarmSince),
+      isAlarmUnseen: !look.hasPassed(.seconds(60), since: alarmSince) || !look.hasPassed(.seconds(1), since: alarmEndedAt),
       isAway: person.presence != .here || !look.hasPassed(.seconds(1), since: backSince),
       isTyping: person.isTyping && open == nil,
       isPlaceTaken: person.isPlaceTaken && open == nil
@@ -280,7 +282,10 @@ extension NotchCardsFeature.State {
   /// All that waits in the mark comes back, the oldest in sight.
   private mutating func callBack(at time: Duration) {
     guard open == nil, let oldest = inMark.first else { return }
-    for request in inMark { requests[id: request.id]?.comeOut() }
+    for request in inMark {
+      requests[id: request.id]?.comeOut()
+      requests[id: request.id]?.isCalled = true
+    }
     openCard(on: oldest.id, isCalled: true, at: time)
   }
 
@@ -290,17 +295,11 @@ extension NotchCardsFeature.State {
     open = .init(on: id, isCalled: isCalled, at: time)
   }
 
-  /// Where a request goes that leaves the card by itself: from one called back it counts as put away by hand.
-  private func phaseOffTheCard(_ phase: Request.Phase) -> Request.Phase {
-    open?.isCalled == true ? .hidden : phase
-  }
-
   /// The card goes, and what is left on it into `phase`.
   private mutating func putAway(to phase: Request.Phase) {
     guard let open else { return }
     if open.isOver { requests.remove(id: open.inSight) }
-    let phase = phaseOffTheCard(phase)
-    for request in onCard { requests[id: request.id]?.phase = phase }
+    for request in onCard { requests[id: request.id]?.phase = request.phaseOffTheCard(phase) }
     self.open = nil
   }
 
@@ -357,10 +356,10 @@ extension NotchCardsFeature.State {
     }
   }
 
-  /// "Later": the request waits in the mark. On a card called back it is the second time, and it is over.
+  /// "Later": the request waits in the mark. For one called back from there it is the second time, and it is over.
   private mutating func hide(_ id: Request.ID, at time: Duration) {
-    guard let open, open.inSight == id, !isDeaf else { return }
-    if open.isCalled {
+    guard open?.inSight == id, !isDeaf else { return }
+    if requests[id: id]?.isCalled == true {
       end(id, at: time)
     } else {
       leaveSight(for: .hidden, at: time)

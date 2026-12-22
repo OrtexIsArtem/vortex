@@ -1,7 +1,7 @@
 # Behavior
 
 ## Opening
-- Hovering the notch opens the window after the hover delay (0.3 s by default); leaving the notch earlier cancels it. Not while a card is out there; over the mark of waiting requests it calls them back, as a click does (cards.md).
+- Hovering the notch opens the window after the hover delay (0.3 s by default); leaving the notch earlier cancels it. Not while a card or a line is out there; over the mark of waiting requests it calls them back, as a click does (cards.md).
 - Clicking the notch opens the window at once; clicking it again closes it.
 - Hovering or clicking an ear of the closed notch opens the window on that indicator's feature (the timer's ear on the Timer tab), without changing the remembered tab.
 - Hovering or clicking the cutout itself, or the ear of a feature that doesn't run or of a utility, which has no tab, opens the last tab.
