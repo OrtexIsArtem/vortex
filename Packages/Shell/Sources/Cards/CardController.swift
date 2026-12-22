@@ -26,6 +26,9 @@ final class CardController {
   private var out: Out?
   /// Whether the pointer is on the panel, as the feature last heard; nil: it hasn't heard of this panel yet.
   private var isPointerInside: Bool?
+  #if DEBUG
+    private var qaIsPointerInPlace = false
+  #endif
   private var emit: (CardPanelEvent) -> Void = { _ in }
   private var finishEvents: () -> Void = {}
 
@@ -187,8 +190,11 @@ final class CardController {
   }
 
   private func isPointer(in frame: CGRect) -> Bool {
+    #if DEBUG
+      if QA.isActive { return qaIsPointerInPlace }
+    #endif
     // Unlike CGRect, this counts the top edge in, where a pointer pushed against the notch sits.
-    NSMouseInRect(NSEvent.mouseLocation, frame, false)
+    return NSMouseInRect(NSEvent.mouseLocation, frame, false)
   }
 
   // MARK: - Panels
@@ -238,3 +244,18 @@ struct Swipe {
     return travelled.width < 0 ? 1 : -1
   }
 }
+
+#if DEBUG
+  // MARK: - QA mode
+
+  extension CardController {
+    /// What is out, for `snapshot window=card`.
+    var qaPanel: NSWindow? { out?.panel }
+
+    /// Where the pretended pointer is: on what is out, or where the next would stand, or away from both.
+    func qaMovePointer(isInPlace: Bool) {
+      qaIsPointerInPlace = isInPlace
+      pointerMoved()
+    }
+  }
+#endif

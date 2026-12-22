@@ -30,7 +30,7 @@ A macOS utility that lives in the notch and the menu bar. Setup, commands, the m
    Removing a feature means deleting its folder and those lines, and its widgets in Features/Registry's HomeLayouts.swift; everything else must still build.
 4. If nobody fulfils a contract, the caller hides the control.
 5. System APIs go only through clients in VortexPlatform, so every feature can be tested with substituted clients. That covers the pasteboard, screenshots, files, Keychain, hotkeys, permissions and the internet.
-6. The notch window and the menu bar icon belong to the shell; features never open or close the window. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)` from its reducer.
+6. The notch window and the menu bar icon belong to the shell; features never open or close the window. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)` from its reducer. A question to the person goes to `@Shared(.notchCards)` the same way; the shell decides when it shows.
 7. A feature asks for a macOS permission only through `PermissionPage`, and declares what it needs in `permissionNeeds`.
 8. A feature starts and stops its background work in `FeatureModule.setEnabled`. Its tab stays mounted while the window is closed, so work that should run only while visible goes into `.task(id: isWindowOpen)`.
 9. Each module declares its own shortcuts (`extension Hotkey { static let x = Hotkey("x") }`), listens with `HotkeyClient.presses`, and puts `HotkeyRecorder` in its own settings. A utility action's shortcut is the exception: the module only names it in the action, and the shell records it on the module's page and listens for it.

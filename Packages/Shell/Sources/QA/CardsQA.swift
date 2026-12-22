@@ -1,0 +1,123 @@
+#if DEBUG
+  import ComposableArchitecture
+  import Foundation
+  import VortexCore
+  import VortexPlatform
+
+  /// Cards and lines of news at the closed notch in a QA run: the samples stand for a feature that asks and tells, the
+  /// `card` command for it and for the person. Their panel opens off the displays without animation, as the window does.
+  @MainActor
+  enum CardsQA {
+    static func install(store: StoreOf<NotchCardsFeature>) {
+      QA.registerWindow(id: "card", mode: { store.shown.map { $0 == .card ? "card" : "line" } }) {
+        CardController.shared.qaPanel
+      }
+      QA.registerState(section: "cards") { State(store.state) }
+      QA.register(command: "card") { arguments in try perform(arguments, store: store) }
+      // What a feature hears of its cards and lines goes to the run's log.
+      @Dependency(\.notchCardClient) var notchCards
+      let answers = notchCards.answers(CardSamples.feature)
+      Task {
+        for await answer in answers { QA.log("cards", "\(answer)") }
+      }
+    }
+
+    /// `card sample=<1–4>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–4>|a|b`: its feature
+    /// takes it back; `card press=<button id>|hide|previous|next|line`: a click on what shows, a line being one button;
+    /// `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both.
+    static func perform(_ arguments: [String: String], store: StoreOf<NotchCardsFeature>) throws {
+      let cards = CardSamples.cards.map(\.id)
+      let lines = CardSamples.lines.map(\.id)
+      if let id = arguments["sample"], cards.contains(id) {
+        CardSamples.show(id)
+      } else if let id = arguments["line"], lines.contains(id) {
+        CardSamples.show(id)
+      } else if let id = arguments["remove"], (cards + lines).contains(id) {
+        CardSamples.takeBack(id)
+      } else if let control = arguments["press"] {
+        store.send(try press(control, in: store.state))
+      } else if let place = arguments["pointer"], ["in", "out"].contains(place) {
+        CardController.shared.qaMovePointer(isInPlace: place == "in")
+      } else {
+        throw QAError(
+          "card takes sample=<1–4>, line=a|b, remove=<1–4>|a|b, press=<button id>|hide|previous|next|line or pointer=in|out"
+        )
+      }
+    }
+
+    /// What a click on a control does. Only what shows can be pressed.
+    static func press(_ control: String, in state: NotchCardsFeature.State) throws -> NotchCardsFeature.Action {
+      if control == "line" {
+        guard let line = state.openLine else { throw QAError("no line is out") }
+        return .linePressed(line.id)
+      }
+      guard let id = state.open?.inSight, let position = state.position else { throw QAError("no card is out") }
+      switch control {
+      case "hide":
+        return .hidePressed(id)
+      case "previous", "next":
+        let isOn = control == "previous" ? position.index > 1 : position.index < position.count
+        guard isOn else { throw QAError("no arrow to press: the card shows \(position.index) of \(position.count)") }
+        return control == "previous" ? .previousPressed : .nextPressed
+      default:
+        let buttons = state.isOver ? [] : state.inSight?.buttons.map(\.id) ?? []
+        guard buttons.contains(control) else {
+          throw QAError("no button \(control); the card has \(buttons.isEmpty ? "none" : buttons.joined(separator: ", "))")
+        }
+        return .buttonPressed(id, button: control)
+      }
+    }
+
+    /// The cards in the state dump.
+    struct State: Encodable {
+      /// Every request in the order it came: "<id> <phase>", then " held=<what holds it back>" and " marked", as the mark
+      /// counts it, while it waits.
+      var requests: [String]
+      /// "<id> 1 of 2", then " called" for a card the mark called back and " over" once its buttons are off; null
+      /// without a card.
+      var card: String?
+      /// An answer and Hide do nothing yet.
+      var isDeaf: Bool
+      /// How many wait in the mark, with "!" for a problem; null without a mark.
+      var mark: String?
+      /// The line that is out; null without one.
+      var line: String?
+      var waitingLines: [String]
+      /// How often the notch has flashed for a request.
+      var flashes: Int
+
+      init(_ state: NotchCardsFeature.State) {
+        requests = state.requests.map { request in
+          "\(request.id.card) \(request.phase)"
+            + (request.phase == .waiting ? request.held.map { " held=\($0.by)" } ?? "" : "")
+            + (request.phase == .waiting && request.isMarked ? " marked" : "")
+        }
+        card = state.open.flatMap { open in
+          state.position.map { "\(open.inSight.card) \($0.index) of \($0.count)" }
+            .map { $0 + (open.isCalled ? " called" : "") + (open.isOver ? " over" : "") }
+        }
+        isDeaf = state.isDeaf
+        mark = state.mark.map { "\($0.count)" + ($0.isProblem ? "!" : "") }
+        line = state.openLine?.id.line
+        waitingLines = state.waitingNews.map(\.id.line)
+        flashes = state.flashes
+      }
+
+      private enum CodingKeys: String, CodingKey {
+        case requests, card, isDeaf, mark, line, waitingLines, flashes
+      }
+
+      /// Every key, `null` for what is absent.
+      func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(requests, forKey: .requests)
+        try container.encode(card, forKey: .card)
+        try container.encode(isDeaf, forKey: .isDeaf)
+        try container.encode(mark, forKey: .mark)
+        try container.encode(line, forKey: .line)
+        try container.encode(waitingLines, forKey: .waitingLines)
+        try container.encode(flashes, forKey: .flashes)
+      }
+    }
+  }
+#endif

@@ -59,6 +59,8 @@ struct NotchCardView: View {
         send(.hidePressed(page.id))
       } label: {
         Text("Hide", bundle: .module)
+          // Never touches a long header.
+          .padding(.leading, 12)
           .padding(.trailing, CardMetrics.padding)
           .padding(.top, Self.headerDrop)
           .frame(minWidth: 64, minHeight: Self.headerHeight, alignment: .trailing)

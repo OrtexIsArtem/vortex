@@ -70,7 +70,7 @@ Read the module's README first. When a change contradicts a line in these docs, 
 3. To add a feature, copy `Features/_Template` (a utility: `Features/_UtilityTemplate`) to `Features/<Name>` and rename the module and its types. Then add `"<Name>"` to `features` in `Packages/Package.swift`, and its entry to `Features/Registry`. Removing a feature means deleting its folder and those lines, and its widgets in `Features/Registry/Sources/HomeLayouts.swift`; everything else must still build.
 4. If nobody provides a contract, the caller hides the control.
 5. System APIs (pasteboard, screenshots, files, keychain, hotkeys, permissions) are reached only through clients in VortexPlatform, so every feature can be tested with substituted clients.
-6. The notch window and the menu bar icon belong to the shell. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)`.
+6. The notch window and the menu bar icon belong to the shell. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)`. A question to the person goes to `@Shared(.notchCards)`, and the shell decides when it shows.
 7. A feature starts and stops its background work in `FeatureModule.setEnabled`.
 8. A feature asks for a macOS permission through `PermissionPage`, never by itself, and declares what it needs in `permissionNeeds`.
 9. Data lives in `~/Library/Application Support/Vortex`:

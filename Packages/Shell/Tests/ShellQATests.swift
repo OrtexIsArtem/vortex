@@ -16,6 +16,7 @@ struct ShellQATests {
     #expect(try Entry(["kind": "ear", "id": "timer"]) == .earClick("timer"))
     #expect(try Entry(["kind": "notch"]) == .notchClick)
     #expect(try Entry(["kind": "menubar"]) == .menuBarClick)
+    #expect(try Entry(["kind": "word"]) == .menuBarWordClick)
     #expect(try Entry(["kind": "menu", "item": "settings"]) == .menu("settings"))
     #expect(try Entry(["kind": "hotkey", "id": "openVortex"]) == .hotkey("openVortex"))
     #expect(try Entry(["kind": "pointer", "inside": "true"]) == .pointer(inside: true))

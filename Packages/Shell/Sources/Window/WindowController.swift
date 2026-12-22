@@ -735,13 +735,13 @@ final class WindowController: NSObject {
   /// Flashes the notch, one flash after another, while an alarm is unseen. With the window open the user is at Vortex
   /// already: a few flashes say it, and it counts as seen. Without a notch on any screen the alarm waits for one.
   private func startAlarmIfUnseen() {
-    guard alarmTask == nil, !ears.isEmpty, NotchEars.unseenAlarm(indicators, seen: seenAlarms) != nil else { return }
+    guard alarmTask == nil, hasNotch, NotchEars.unseenAlarm(indicators, seen: seenAlarms) != nil else { return }
     alarmTask = Task { @MainActor [weak self] in
       var flashesWithWindowOpen = 0
       while !Task.isCancelled {
         guard let self else { return }
         // Not cancelled, so this is the current alarm task: `seeAlarms` cancels a task as it lets it go.
-        guard let color = NotchEars.unseenAlarm(self.indicators, seen: self.seenAlarms), !self.ears.isEmpty else {
+        guard let color = NotchEars.unseenAlarm(self.indicators, seen: self.seenAlarms), self.hasNotch else {
           self.alarmTask = nil
           return
         }
@@ -754,6 +754,14 @@ final class WindowController: NSObject {
         try? await Task.sleep(for: GlowMetrics.flashDuration)
       }
     }
+  }
+
+  /// Whether there is a notch for an alarm to flash at. A QA run that shows nothing only pretends one.
+  private var hasNotch: Bool {
+    #if DEBUG
+      if isOffscreenQA { return QA.screens.contains(.notch) }
+    #endif
+    return !ears.isEmpty
   }
 
   /// The user has seen the alarms showing now: the pointer is over the notch, or the window opened.

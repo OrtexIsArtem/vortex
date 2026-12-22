@@ -14,6 +14,7 @@
       QA.registerWindow(id: "ears") { window.qaEarsWindow() }
       QA.registerState(section: "shell") { State(store: store, window: window) }
       PermissionsQA.install(store: store)
+      CardsQA.install(store: store.scope(state: \.cards, action: \.cards))
       QA.register(command: "entry") { arguments in
         try perform(Entry(arguments), store: store, window: window)
       }
@@ -204,6 +205,8 @@
       case earClick(FeatureID)
       case notchClick
       case menuBarClick
+      /// The text beside the menu bar icon, while the mark of waiting requests is a word there.
+      case menuBarWordClick
       /// An item of the menu bar icon's menu, by its identifier: open, settings, quit.
       case menu(String)
       /// A shortcut, by its `Hotkey` name: openVortex, open-<feature id>, or a feature's own.
@@ -221,7 +224,7 @@
       /// A file opened with Vortex, as `vortex shelf add` does.
       case open(URL)
 
-      static let kinds = "hover, leave, ear, notch, menubar, menu, hotkey, pointer, popover, outside, escape, drag, drop or open"
+      static let kinds = "hover, leave, ear, notch, menubar, word, menu, hotkey, pointer, popover, outside, escape, drag, drop or open"
 
       init(_ arguments: [String: String]) throws {
         func value(_ key: String) throws -> String {
@@ -241,6 +244,7 @@
         case "ear": self = .earClick(try value("id"))
         case "notch": self = .notchClick
         case "menubar": self = .menuBarClick
+        case "word": self = .menuBarWordClick
         case "menu": self = .menu(try value("item"))
         case "hotkey": self = .hotkey(try value("id"))
         case "pointer":
@@ -306,6 +310,12 @@
         try requireMenuBarIcon()
         window.qaMovePointer(intoWindow: false)
         window.qaEmit(.menuBarIconClicked)
+      case .menuBarWordClick:
+        try requireMenuBarIcon()
+        try requireEar(NotchCardsFeature.Mark.ear)
+        guard QA.screens.contains(.plain) else { throw QAError("every display has a notch: the mark is in the ears") }
+        window.qaMovePointer(intoWindow: false)
+        window.qaEmit(.menuBarWordClicked)
       case let .menu(identifier):
         try requireMenuBarIcon()
         guard let menu = window.qaMenu else { throw QAError("there is no menu") }
