@@ -125,6 +125,27 @@ struct AskTests {
     }
   }
 
+  /// What the hook asks, by its own bytes.
+  func request(_ input: String) -> Request? {
+    let body = #"{"hook_event_name":"PermissionRequest","session_id":"\#(ChatBookTests.id)","cwd":"/a","tool_name":"mcp__x__y","#
+      + #""tool_input":\#(input)}"#
+    let request = HTTPRequest(method: "POST", path: "/hook", headers: [:], body: Data(body.utf8))
+    guard case let .hook(.asks(ask, _))? = Message(request, from: Speaker([:], program: nil), at: .now)?.event else { return nil }
+    return ask.request
+  }
+
+  /// Swift takes a `K` and the sign for kelvin for one letter: the box would say nothing of one of the two.
+  @Test
+  func twoKeysThatPassForOneAreOnlyForTheChat() {
+    for input in [
+      #"{"issueKey":"PROD-1","issue\#u{212A}ey":"TEST-1"}"#, #"{"issue\u212aey":"TEST-1","issueKey":"PROD-1"}"#,
+      #"{"caf\#u{E9}":1,"cafe\#u{301}":2}"#, #"{"a":[1,{"b":{"issueKey":"PROD-1","issue\u212aey":"TEST-1"}}]}"#,
+    ] {
+      #expect(request(input) == nil, "\(input)")
+    }
+    for input in ["{}", #"{"issue\u212aey":"PROD-1","ключ":[{"café":1},{"café":1}]}"#] { #expect(request(input) != nil, "\(input)") }
+  }
+
   /// A plan and a form have windows of their own.
   @Test
   func aPlanAndAFormAreOnlyForTheChat() {

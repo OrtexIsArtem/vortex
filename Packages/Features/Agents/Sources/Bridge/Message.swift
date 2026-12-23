@@ -118,7 +118,7 @@ extension Message.Hook {
       guard let tool = body["tool_name"] as? String, let input = body["tool_input"] as? [String: Any] else { return nil }
       var ask = Ask(tool: tool, input: input)
       // A terminal shows what an agent in the background asks only once no hook waits any more.
-      if speaker.entry == "cli", body["agent_id"] != nil { ask.request = nil }
+      if speaker.entry == "cli" && body["agent_id"] != nil || !Self.isWhole(body["tool_input"]) { ask.request = nil }
       self = .asks(ask, at: time)
     case "Elicitation":
       let server = body.text("mcp_server_name", 200) ?? ""
@@ -135,6 +135,16 @@ extension Message.Hook {
       self = .ends(isOther: body.text("reason") == "other")
     default:
       return nil
+    }
+  }
+
+  /// Swift takes some keys that differ for one, as with a `K` and the sign for kelvin: its dictionary holds one of the two,
+  /// and nothing would tell of the other.
+  private static func isWhole(_ value: Any?) -> Bool {
+    switch value {
+    case let fields as NSDictionary: (fields as? [String: Any])?.count == fields.count && fields.allValues.allSatisfy(isWhole)
+    case let values as NSArray: values.allSatisfy(isWhole)
+    default: true
     }
   }
 }

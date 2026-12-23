@@ -11,7 +11,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - Tried in the Claude app's way of asking and in a terminal; not in VS Code, which asks as the app does.
 
 ## Answered only in the chat
-- A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole: over 200 lines or 20,000 characters, or letters written from right to left.
+- A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole: over 200 lines or 20,000 characters, letters written from right to left, or two fields whose names Swift takes for one.
 - Such a card has only the way there. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 
 ## What a click can allow
