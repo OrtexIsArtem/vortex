@@ -20,7 +20,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - A refusal is always safe. So what can't be allowed here has Deny and the way to the chat, and no frame: under the title stand the reason or else the command, the address or what is searched for.
 - That is what the card can't show whole: over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, a path with `..` and a file that nobody found.
 - It is also over 500 emoji or other letters put together of parts, which are drawn slowly, and over three marks on one letter, which cover the lines around it.
-- And what only another dialog tells in full: a command for which Claude Code suggests to allow a folder but not the command itself, as where that leads, through a link, a hook isn't told; and to delete chats, as only the app's own card says which.
+- And what only another dialog tells in full: a command for which Claude Code suggests to allow a folder but not the command itself, as where that leads, through a link, a hook isn't told; and to delete chats, or to archive or stop one that the request names only by its number, as only the app's own card says which.
 - A plan has Reject: Claude stops, still in plan mode, as after that button in the app. How to go on after a plan only the chat asks, as the app gives a hook neither its buttons nor its modes. Under "The plan is ready" stands the plan's heading, or without one its first three lines.
 
 ## Answered only in the chat

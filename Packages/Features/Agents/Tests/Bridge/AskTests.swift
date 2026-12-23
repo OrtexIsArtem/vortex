@@ -63,19 +63,22 @@ struct AskTests {
   @Test
   func theAppsToolsAreCalledByWhatTheyDo() {
     func ask(_ tool: String, _ input: [String: Any]) -> Ask { Ask(tool: tool, input: input, isTheApps: true) }
-    let folder = "mcp__ccd_directory__request_directory", session: [String: Any] = ["session_id": "local_1", "reason": "Merged"]
+    let folder = "mcp__ccd_directory__request_directory"
     #expect(ask(folder, [:]).prompt == .app(.letIntoFolder) && ask(folder, [:]).request?.lines == [])
     #expect(marked(ask(folder, ["path": "/Users/me/notes", "x": 1])) == ["/Users/me/notes", "x: 1"])
-    // Which chats would be gone only the app's own card says.
-    let delete = ask("mcp__ccd_session_mgmt__delete_session", ["session_ids": ["local_1"]])
+    #expect(ask("mcp__ccd_directory__change_directory", ["path": "/a"]).prompt == .app(.moveChat))
+    // Which chats would be gone only the app's own card says, and so it is with another one that has only its number here.
+    let delete = ask("mcp__ccd_session_mgmt__delete_session", ["session_ids": ["local_1"], "session": "Tidy up"])
     #expect(delete.prompt == .app(.deleteChats) && delete.request != nil && marked(delete) == nil)
-    for (tool, prompt) in [
-      "mcp__ccd_directory__change_directory": Prompt.app(.moveChat), "mcp__ccd_session_mgmt__archive_session": .app(.archiveChat),
-      "mcp__ccd_session_mgmt__stop_session": .app(.stopChat),
-    ] {
-      #expect(ask(tool, session).prompt == prompt && marked(ask(tool, session)) == ["reason: Merged", "session_id: local_1"])
+    for (tool, prompt) in ["mcp__ccd_session_mgmt__archive_session": Prompt.app(.archiveChat), "mcp__ccd_session_mgmt__stop_session": .app(.stopChat)] {
+      let named = ask(tool, ["session_id": "local_1", "session": "Tidy up"])
+      #expect(named.prompt == prompt && marked(named) == ["session: Tidy up", "session_id: local_1"])
+      for nameless in [["session_id": "local_1"], ["session_id": "local_1", "session": " "]].map({ ask(tool, $0) }) {
+        #expect(nameless.prompt == prompt && nameless.request != nil && marked(nameless) == nil)
+      }
       // Another server may call itself the same.
-      #expect(Ask(tool: tool, input: session).prompt == .tool(tool.contains("mgmt") ? "ccd session mgmt" : "ccd directory"))
+      let other = Ask(tool: tool, input: ["session_id": "local_1"])
+      #expect(other.prompt == .tool("ccd session mgmt") && marked(other) != nil)
     }
     for tool in ["navigate", "preview_start"].map({ "mcp__Claude_Browser__" + $0 }) {
       #expect(ask(tool, ["url": "https://a.b", "tabId": "1"]).prompt == .page("https://a.b"))

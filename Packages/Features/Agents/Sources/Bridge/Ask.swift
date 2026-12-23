@@ -35,12 +35,21 @@ struct Ask: Equatable, Sendable {
     if Self.reasonAbove(prompt) != nil { input["description"] = nil }
     let lines = Self.lines(of: tool, input, for: prompt)
     guard isWhole, Box.canShow(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions),
-          // How to go on after a plan only the chat asks. Which chats are deleted, for good, only the app's own card says.
-          tool != "ExitPlanMode", prompt != .app(.deleteChats)
+          // How to go on after a plan only the chat asks.
+          tool != "ExitPlanMode", Self.namesTheChat(prompt, input)
     else { return }
     self.path = path
     request?.lines = lines
     request?.isNew = tool == "Write" ? true : nil
+  }
+
+  /// Which chat a number stands for only the app's own card says, and of those that are deleted, for good, there is nothing else.
+  private static func namesTheChat(_ prompt: Prompt, _ input: [String: Any]) -> Bool {
+    switch prompt {
+    case .app(.deleteChats): false
+    case .app(.archiveChat), .app(.stopChat): input.text("session")?.contains { !$0.isWhitespace } == true
+    default: true
+    }
   }
 
   /// `found`: where the file really lies, or the nearest folder that is there, and on the next line the rest of the path;
