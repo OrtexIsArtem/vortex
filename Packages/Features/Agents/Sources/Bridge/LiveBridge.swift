@@ -134,9 +134,7 @@ actor LiveBridge {
     guard let (copy, chats) = await listed() else { return nil }
     let cameAt = await connection.plugin(in: copy)?.first?.cameAt ?? .distantFuture
     return chats.compactMap { listed in
-      // The id goes into a link.
-      guard listed.kind != "background", let pid = listed.pid, !book.scripts.contains(pid),
-            let id = listed.sessionId, UUID(uuidString: id) != nil
+      guard listed.kind != "background", let pid = listed.pid, !book.scripts.contains(pid), let id = Chat.id(listed.sessionId)
       else { return nil }
       let spoke = book.chat(id)?.chat
       var chat = spoke ?? Chat(
@@ -155,7 +153,7 @@ actor LiveBridge {
 
   private func findNames() async {
     for chat in await listed()?.chats ?? [] {
-      if let id = chat.sessionId, let name = Chat.name(chat.name, in: chat.cwd) { tell(book.name(id, name)) }
+      if let id = Chat.id(chat.sessionId), let name = Chat.name(chat.name, in: chat.cwd) { tell(book.name(id, name)) }
     }
   }
 

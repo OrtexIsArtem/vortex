@@ -303,6 +303,8 @@ struct ChatBookTests {
   func aStrangersMessageChangesNothing() {
     #expect(Self.hook("SessionStart", id: "../../etc") == nil)
     #expect(Self.hook("SessionStart", id: Self.id + "&x=1") == nil)
+    // To read a UUID, macOS stops at a zero byte.
+    #expect(Self.hook("SessionStart", id: Self.id.uppercased() + "\0&x=1")?.chat == Self.id)
     #expect(Self.hook("PreToolUse") == nil)
     #expect(Self.mod("rm") == nil)
     let speaker = Speaker(["x-pid": "7", "x-entry": "cli"], program: nil, runningApps: [])
@@ -484,6 +486,15 @@ struct ChatBookTests {
       .waits(.command(String(long.prefix(2000)), reason: nil)),
     ])
     #expect(Self.hook("SessionStart", ["session_title": long])?.name?.count == 200)
+    // One letter with a million accents is one letter only to Swift.
+    let accents = "a" + String(repeating: "\u{301}", count: 5000)
+    let accented = Self.mod("end", ["reason": "answer", "text": accents, "recap": accents, "question": ["number": 1, "title": accents, "answers": [accents]]])
+    guard case let .mod(.ends(turn))? = accented?.event else {
+      Issue.record("Not heard")
+      return
+    }
+    #expect([turn.text, turn.recap, turn.question?.title, turn.question?.answers.first].map { $0?.unicodeScalars.count } == [2000, 2000, 2000, 200])
+    #expect(Self.hook("SessionStart", ["session_title": accents], cwd: "/" + accents).map { [$0.name, $0.folder].map { $0?.unicodeScalars.count } } == [200, 200])
     let many: [String: Any] = ["number": 1, "title": "Which?", "answers": Array(repeating: "Yes", count: 90), "isBlocking": true]
     #expect(hear(Self.mod("end", ["reason": "answer", "question": many])) == [
       Self.ended(Question(number: 1, title: "Which?", answers: ["Yes", "Yes"], isBlocking: true)),

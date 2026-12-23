@@ -81,7 +81,7 @@ struct Ask: Equatable, Sendable {
       guard let label = option["label"] as? String, option["preview"] == nil else { return nil }
       let answered = input.merging(["answers": [text: label]]) { $1 }
       return (
-        .init(title: String(label.prefix(200)), text: option.text("description")),
+        .init(title: label.start(200), text: option.text("description")),
         output(["behavior": "allow", "updatedInput": answered])
       )
     }
@@ -171,6 +171,6 @@ extension Prompt {
     }
     // mcp__<server>__<tool>
     let parts = tool.components(separatedBy: "__")
-    self = known ?? .tool(String((parts.count > 2 && parts[0] == "mcp" ? parts[1] : tool).prefix(200)))
+    self = known ?? .tool((parts.count > 2 && parts[0] == "mcp" ? parts[1] : tool).start(200))
   }
 }

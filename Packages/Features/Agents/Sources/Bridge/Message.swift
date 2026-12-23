@@ -70,8 +70,7 @@ struct Message: Equatable, Sendable {
   /// `time`: when it came.
   init?(_ request: HTTPRequest, from speaker: Speaker, at time: Date) {
     guard let body = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
-          // It goes into a link.
-          let chat = body["session_id"] as? String, UUID(uuidString: chat) != nil,
+          let chat = Chat.id(body["session_id"] as? String),
           let folder = body["cwd"] as? String,
           let event = request.path == "/hook"
             ? Hook(body, at: time).map(Event.hook) : Mod(request.path, body).map(Event.mod)
@@ -85,10 +84,15 @@ struct Message: Equatable, Sendable {
 }
 
 extension Chat {
+  /// As it goes into a link: a UUID, and nothing that came beside it.
+  static func id(_ text: String?) -> ID? {
+    text.flatMap { UUID(uuidString: $0) }?.uuidString.lowercased()
+  }
+
   /// The project's name: the folder's last part, or for a worktree of Claude Code's the folder it belongs to.
   static func folder(of path: String) -> String {
     let project = path.components(separatedBy: "/.claude/worktrees/")[0]
-    return String(project.lastPathComponent.prefix(200))
+    return project.lastPathComponent.start(200)
   }
 
   /// Nil for the stand-in that Claude Code gives a chat without a name: its folder's name and two hex digits.
@@ -96,7 +100,7 @@ extension Chat {
     guard let name, !name.isEmpty else { return nil }
     let standIn = folder.lastPathComponent + "-"
     let isStandIn = name.hasPrefix(standIn) && name.dropFirst(standIn.count).wholeMatch(of: /[0-9a-f]{2}/) != nil
-    return isStandIn ? nil : String(name.prefix(200))
+    return isStandIn ? nil : name.start(200)
   }
 }
 
@@ -174,7 +178,7 @@ extension OpenChat.Status {
 extension Question {
   fileprivate init?(_ body: [String: Any]) {
     guard let number = body["number"] as? Int, let title = body.text("title") else { return nil }
-    let answers = (body["answers"] as? [String] ?? []).prefix(2).map { String($0.prefix(200)) }
+    let answers = (body["answers"] as? [String] ?? []).prefix(2).map { $0.start(200) }
     self.init(number: number, title: title, answers: answers, isBlocking: body["isBlocking"] as? Bool == true)
   }
 }
@@ -215,12 +219,15 @@ extension Failure {
 extension String {
   /// Of a path that a message names, which stays a text: a URL made of it would look for it on the disk.
   var lastPathComponent: String { (self as NSString).lastPathComponent }
+
+  /// Only so much of it. A letter's accents count too: with a million of them it is still one letter to Swift.
+  func start(_ length: Int) -> String { String(unicodeScalars.prefix(length)) }
 }
 
 extension [String: Any] {
   /// A text of a message's body.
   func text(_ key: String, _ length: Int = 2000) -> String? {
-    (self[key] as? String).map { String($0.prefix(length)) }
+    (self[key] as? String)?.start(length)
   }
 
   /// Rounded down, so it says 100 only once all is used.
@@ -230,6 +237,6 @@ extension [String: Any] {
 
   /// The end of an answer: what Claude says last matters most.
   fileprivate func end(of key: String) -> String {
-    String((self[key] as? String ?? "").suffix(2000))
+    String((self[key] as? String ?? "").unicodeScalars.suffix(2000))
   }
 }
