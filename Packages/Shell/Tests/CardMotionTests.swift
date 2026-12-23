@@ -13,9 +13,11 @@ struct CardMotionTests {
   /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 2 as
   /// high without them, 4 low.
   @Test
-  func noWordLeavesTheBlack() {
+  func noWordLeavesTheBlack() async {
     let deaf = CardRules.deafTime / .seconds(1)
-    func expectInside(_ way: Comment, from first: CardContent, for time: Double = 1, _ go: (CardFilm) -> Void) {
+    func expectInside(_ way: Comment, from first: CardContent, for time: Double = 1, _ go: (CardFilm) -> Void) async {
+      // Other tests on the main thread wait in real time.
+      await Task.yield()
       let film = CardFilm(first, at: Self.place)
       film.comeOut()
       film.watch(time)
@@ -25,23 +27,23 @@ struct CardMotionTests {
       #expect(film.mostOutside < 10, way)
     }
     let highest = sample(1) { $0.rows = (1...9).map { .init(id: "\($0)", title: "Chat \($0)") } }
-    expectInside("the highest comes and goes", from: highest) { $0.goBack() }
-    expectInside("turned to a lower one as it comes", from: sample(3, of: 2), for: 0.3) { $0.show(sample(1, 2, of: 2)) }
-    expectInside("a lower one whose limits come", from: sample(2, of: 2)) { $0.show(sample(1, 2, of: 2)) }
-    expectInside("two lower ones", from: sample(3, of: 3)) { $0.show(sample(1, 2, of: 3)); $0.watch(0.3); $0.show(sample(4, 3, of: 3)) }
-    expectInside("two turns, and no limits", from: sample(3, of: 3)) { $0.show(sample(1, 2, of: 3)); $0.watch(0.3); $0.show(sample(2, 3, of: 3)) }
-    expectInside("a lower one, then hidden", from: sample(3, of: 2)) { $0.show(sample(1, 2, of: 2)); $0.watch(deaf); $0.goBack() }
-    expectInside("a higher one, then hidden", from: sample(4, of: 2)) { $0.show(sample(3, 2, of: 2)); $0.watch(deaf); $0.goBack() }
+    await expectInside("the highest comes and goes", from: highest) { $0.goBack() }
+    await expectInside("turned to a lower one as it comes", from: sample(3, of: 2), for: 0.3) { $0.show(sample(1, 2, of: 2)) }
+    await expectInside("a lower one whose limits come", from: sample(2, of: 2)) { $0.show(sample(1, 2, of: 2)) }
+    await expectInside("two lower ones", from: sample(3, of: 3)) { $0.show(sample(1, 2, of: 3)); $0.watch(0.3); $0.show(sample(4, 3, of: 3)) }
+    await expectInside("two turns, and no limits", from: sample(3, of: 3)) { $0.show(sample(1, 2, of: 3)); $0.watch(0.3); $0.show(sample(2, 3, of: 3)) }
+    await expectInside("a lower one, then hidden", from: sample(3, of: 2)) { $0.show(sample(1, 2, of: 2)); $0.watch(deaf); $0.goBack() }
+    await expectInside("a higher one, then hidden", from: sample(4, of: 2)) { $0.show(sample(3, 2, of: 2)); $0.watch(deaf); $0.goBack() }
     // The rules let it out a moment before the black begins to drop.
-    expectInside("answered at once", from: sample(4), for: deaf - 0.05) { $0.answer("open"); $0.goBack() }
-    expectInside("both answered", from: sample(3, of: 2)) {
+    await expectInside("answered at once", from: sample(4), for: deaf - 0.05) { $0.answer("open"); $0.goBack() }
+    await expectInside("both answered", from: sample(3, of: 2)) {
       $0.answer("delete")
       $0.show(sample(1))
       $0.watch(CardMotion.hold + deaf)
       $0.answer("yes")
       $0.goBack()
     }
-    expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }
+    await expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }
   }
 
   /// The edge overshoots, and the panel has room for that.

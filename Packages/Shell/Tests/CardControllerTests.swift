@@ -180,15 +180,17 @@ struct CardControllerTests {
     controller.present(isCalled: false)
     let panel = try #require(controller.qaPanel)
     defer { panel.close() }
-    // As once it stands still.
-    panel.hasShadow = true
+    // It is soon back, once the card is still.
+    let hasLostIt = LockIsolated(false)
+    let shadow = panel.observe(\.hasShadow, options: .new) { if $1.newValue == false { hasLostIt.setValue(true) } }
+    defer { shadow.invalidate() }
     let height = panel.frame.height
     await cards.send(.nextPressed)
     await wait { panel.frame.height > height }
-    #expect(cards.inSight == "merge" && panel.hasShadow)
+    #expect(cards.inSight == "merge" && !hasLostIt.value)
     await cards.pass(.seconds(1))
     await cards.send(.nextPressed)
-    await wait { !panel.hasShadow }
+    await wait { hasLostIt.value }
   }
 
   /// The card that waits is measured once, and again as it says something else or the notch is elsewhere.
