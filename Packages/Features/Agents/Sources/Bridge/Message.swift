@@ -40,7 +40,8 @@ struct Message: Equatable, Sendable {
     case starts
     /// The person's words; or a background task's, which wakes the chat in the person's place.
     case prompt(isPersons: Bool)
-    case asks(Prompt)
+    /// And when it came.
+    case asks(Prompt, at: Date)
     case stops(TurnEnd)
     case fails(Failure)
     /// `isOther`: the person didn't end it in the chat itself.
@@ -50,7 +51,8 @@ struct Message: Equatable, Sendable {
   enum Mod: Equatable, Sendable {
     case wrote
     case turn
-    case state(isWaiting: Bool)
+    /// And when that changed, for the word of it may come late.
+    case state(isWaiting: Bool, at: Date)
     case ends(TurnEnd)
     case fails
     /// What became of a click.
@@ -64,12 +66,14 @@ struct Message: Equatable, Sendable {
   var name: String?
   var event: Event
 
-  init?(_ request: HTTPRequest, from speaker: Speaker) {
+  /// `time`: when it came.
+  init?(_ request: HTTPRequest, from speaker: Speaker, at time: Date) {
     guard let body = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
           // It goes into a link.
           let chat = body["session_id"] as? String, UUID(uuidString: chat) != nil,
           let folder = body["cwd"] as? String,
-          let event = request.path == "/hook" ? Hook(body).map(Event.hook) : Mod(request.path, body).map(Event.mod)
+          let event = request.path == "/hook"
+            ? Hook(body, at: time).map(Event.hook) : Mod(request.path, body, at: time).map(Event.mod)
     else { return nil }
     self.speaker = speaker
     self.chat = chat
@@ -96,17 +100,17 @@ extension Chat {
 }
 
 extension Message.Hook {
-  fileprivate init?(_ body: [String: Any]) {
+  fileprivate init?(_ body: [String: Any], at time: Date) {
     switch body["hook_event_name"] as? String {
     case "SessionStart":
       self = .starts
     case "UserPromptSubmit":
       self = .prompt(isPersons: body.text("prompt")?.hasPrefix("<task-notification>") != true)
     case "PermissionRequest":
-      self = .asks(Prompt(tool: body.text("tool_name") ?? "", input: body["tool_input"] as? [String: Any] ?? [:]))
+      self = .asks(Prompt(tool: body.text("tool_name") ?? "", input: body["tool_input"] as? [String: Any] ?? [:]), at: time)
     case "Elicitation":
       let server = body.text("mcp_server_name", 200) ?? ""
-      self = .asks(.form(server: server, message: body.text("message"), isSignIn: body.text("mode") == "url"))
+      self = .asks(.form(server: server, message: body.text("message"), isSignIn: body.text("mode") == "url"), at: time)
     case "Stop":
       // A command or a watch that goes on isn't Claude's work.
       let tasks = body["background_tasks"] as? [[String: Any]] ?? []
@@ -123,14 +127,15 @@ extension Message.Hook {
 }
 
 extension Message.Mod {
-  fileprivate init?(_ path: String, _ body: [String: Any]) {
+  fileprivate init?(_ path: String, _ body: [String: Any], at time: Date) {
     switch path {
     case "/mod/wrote":
       self = .wrote
     case "/mod/turn":
       self = .turn
     case "/mod/state":
-      self = .state(isWaiting: OpenChat.Status(body.text("status"), waitingFor: body.text("waitingFor")) == .waiting)
+      let status = OpenChat.Status(body.text("status"), waitingFor: body.text("waitingFor"))
+      self = .state(isWaiting: status == .waiting, at: (body["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) } ?? time)
     case "/mod/end":
       guard let reason = body.text("reason") else { return nil }
       var turn = TurnEnd(

@@ -11,7 +11,8 @@ struct ChatBook {
     var life = Life.open
     var isWaiting = false
     // With the mod its word says when, and a hook's, a moment before or after it, what.
-    var prompt: Prompt?
+    /// What Claude Code has asked the person and when, the oldest first, twenty at most.
+    var asked: [(prompt: Prompt, at: Date)] = []
     var failure: Failure?
     /// The mod has said that the turn failed, and no hook how.
     var hasFailed = false
@@ -97,13 +98,15 @@ struct ChatBook {
 }
 
 extension ChatBook.Entry {
+  private var wait: ChatEvent.Kind { .waits(asked.first?.prompt ?? .other) }
+
   /// The mod says most things better than a hook, as it knows who wrote and when a wait is over. Its words come in their
   /// order; a hook's may overtake them.
   mutating func hear(_ event: Message.Event) -> [ChatEvent.Kind] {
     // Without the mod nobody says that a wait is over: the next word shows it.
     var kinds: [ChatEvent.Kind] = []
     if isWaiting, !chat.hasMod {
-      isWaiting = false
+      (isWaiting, asked) = (false, [])
       kinds = [.goesOn]
     }
     switch event {
@@ -114,12 +117,12 @@ extension ChatBook.Entry {
       hasFailed = false
     case let .hook(.ends(isOther)):
       life = isOther && chat.home == .claudeApp ? .asleep : .closed
-      (isWaiting, prompt) = (false, nil)
+      (isWaiting, asked) = (false, [])
       kinds += [life == .asleep ? .asleep : .closed]
-    case let .hook(.asks(prompt)):
-      self.prompt = prompt
+    case let .hook(.asks(prompt, time)):
+      asked = asked.suffix(19) + [(prompt, time)]
       if !chat.hasMod { isWaiting = true }
-      if isWaiting { kinds += [.waits(prompt)] }
+      if isWaiting, asked.count == 1 { kinds += [wait] }
     case let .hook(.prompt(isPersons)):
       if !chat.hasMod { kinds += isPersons ? [.wrote, .began] : [.began] }
     case let .hook(.stops(turn)):
@@ -131,22 +134,21 @@ extension ChatBook.Entry {
       kinds += [.wrote]
     case .mod(.turn):
       kinds += [.began]
-    case .mod(.state(isWaiting: true)):
-      isWaiting = true
-      kinds += [.waits(prompt ?? .other)]
-    case .mod(.state(isWaiting: false)):
-      if isWaiting {
-        (isWaiting, prompt) = (false, nil)
-        kinds += [.goesOn]
-      }
+    case let .mod(.state(isWaiting, time)):
+      // A change ends only what was asked before it, by 0.05 s to be sure: its word may come after the next request.
+      asked.removeAll { $0.at < time - 0.05 }
+      if isWaiting { kinds += [wait] } else if self.isWaiting { kinds += [.goesOn] }
+      self.isWaiting = isWaiting
     case var .mod(.ends(turn)):
       turn.runningAgents = max(turn.runningAgents, runningAgents)
-      (isWaiting, prompt, runningAgents) = (false, nil, 0)
+      runningAgents = 0
       kinds += [.ended(turn)]
+      // The feature takes a wait for over with the turn, but an agent in the background waits on.
+      if isWaiting, turn.runningAgents > 0 { kinds += [wait] } else { isWaiting = false }
     case .mod(.fails):
       if let failure { kinds += [.failed(failure)] }
       hasFailed = failure == nil
-      (isWaiting, prompt, failure) = (false, nil, nil)
+      (isWaiting, failure) = (false, nil)
     case .mod(.answered):
       break
     }

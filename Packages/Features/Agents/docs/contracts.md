@@ -31,6 +31,8 @@
 - With Vortex gone or hung a turn takes as long as without the plugin. Closing a chat waits a second for a hung one.
 - Each message says who speaks: the process, how it was started, its app, and whether a person sits there.
 - With the mod its word says when something happened, and a hook's, which may come before it, only what: the command that waits, the kind of the error, the agents of a workflow.
+- Words may come late and out of order. A change of the chat's state says when it happened (`at`), and ends only the requests that came before that: so the second of two keeps its title.
+- A request of an agent in the background outlives the turn: its wait is told again as the turn ends.
 - The mod hooks one tool alone, the box's: a hook on every tool keeps Claude Code's web pages and searches from moving to the background.
 - Without the mod the end of a wait shows only in the chat's next word.
 - A menu that the person opens in a terminal is no wait. An answer without a word is a stop: so a turn ends whose prompt he refuses with Esc.

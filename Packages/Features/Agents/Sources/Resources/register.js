@@ -86,7 +86,7 @@ export function register(on) {
     return next(e)
   })
   on('session.state', ($, e, next) => {
-    tell($, 'state', { status: e.status, waitingFor: e.waitingFor })
+    tell($, 'state', { status: e.status, waitingFor: e.waitingFor, at: Date.now() })
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {

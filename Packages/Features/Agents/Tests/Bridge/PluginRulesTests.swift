@@ -164,6 +164,13 @@ struct PluginRulesTests {
     #expect(mod.value("matchers") == #"{"tool.call":{"tool":"mcp__ccd_turn__wrap_up"}}"#)
   }
 
+  /// On a busy Mac the word of it comes late.
+  @Test
+  func aChangeOfStateSaysWhenItHappened() {
+    mod.run("Date.now = () => 5; hooks['session.state']({ status: 'waiting', waitingFor: 'permission prompt' })")
+    #expect(mod.value("last('state')") == #"{"session_id":"s","cwd":"/p","status":"waiting","waitingFor":"permission prompt","at":5}"#)
+  }
+
   /// Each event once, one after another; `results` names those that came back as they were.
   static let everything = """
     const all = {

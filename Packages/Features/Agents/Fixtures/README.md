@@ -1,6 +1,6 @@
 # Fixtures
 
-What Claude Code sent to Vortex's socket file, one message a line, which the tests read from this folder: `at` (seconds), `path`, `headers`, `body`. Played on 2026-12-23 by the real `claude` with Vortex's plugin, in a home folder of its own and against a false API, so every word in them is made up; the paths were shortened to /Users/me.
+What Claude Code sent to Vortex's socket file, one message a line, which the tests read from this folder: `at` (seconds from the first one; a time in the body counts from there too, in milliseconds), `path`, `headers`, `body`. Played on 2026-12-23 by the real `claude` with Vortex's plugin, in a home folder of its own and against a false API, so every word in them is made up; the paths were shortened to /Users/me.
 
 | File | Claude Code | What happens |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ What Claude Code sent to Vortex's socket file, one message a line, which the tes
 | `agents-355.jsonl` | the same | a script inside the chat, a question with options, a command refused, a stop |
 | `errors-355.jsonl` | the same | two commands in one answer, then errors 401, 429, 400, 500 and 529 |
 | `flow-355.jsonl` | the same | a workflow in the background |
-| `bg-354.jsonl` | 2.1.354, as the app runs it | an agent, then a command, in the background |
+| `bg-354.jsonl` | 2.1.354, as the app runs it | an agent, then a command, in the background; an agent that asks as the turn ends |
 | `term-354.jsonl` | 2.1.354 in a terminal | a command allowed, an overloaded API, `/clear` |
 | `term-220.jsonl` | 2.1.220 in a terminal, so without the mod | the same |
 | `life-354.jsonl`, `life-220.jsonl` | both | `claude -p` from a shell, from a chat of the app and from a terminal's chat; `hook2` and `mod2/…` are the plugin's files as they were changed meanwhile |

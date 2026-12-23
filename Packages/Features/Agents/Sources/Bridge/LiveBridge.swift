@@ -10,6 +10,7 @@ actor LiveBridge {
   @Dependency(\.appsClient) private var apps
   @Dependency(\.claudeCodeClient) private var claude
   @Dependency(\.continuousClock) private var clock
+  @Dependency(\.date.now) private var now
   @Dependency(\.localSocketClient) private var socket
 
   private let began: Date
@@ -57,6 +58,7 @@ actor LiveBridge {
 
   /// One call after another, each answered at once: Claude Code never waits for what comes of it.
   private func take(_ call: LocalCall, in group: inout DiscardingTaskGroup) async {
+    let time = now
     let headers = call.request.headers
     let opensLine = call.request.path == "/answers"
     // Its program is asked for before the answer: the process of a chat that ends waits for nothing else.
@@ -79,7 +81,7 @@ actor LiveBridge {
         line.close()
         await self.forget(line, of: speaker.pid)
       }
-    } else if let message = Message(call.request, from: speaker) {
+    } else if let message = Message(call.request, from: speaker, at: time) {
       if case let .mod(.answered(question, isSent)) = message.event { clicks[message.chat]?[question]?.yield(isSent) }
       tell(book.hear(message))
     }

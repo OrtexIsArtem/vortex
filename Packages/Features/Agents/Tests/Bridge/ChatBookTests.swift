@@ -24,7 +24,8 @@ struct ChatBookTests {
       let speaker = Speaker(headers, program: program, runningApps: [Self.iTerm])
       let request = HTTPRequest(method: "POST", path: "/\(path)", headers: headers, body: body)
       if path == "answers" { _ = book.hears(speaker, isMod: true) }
-      return Message(request, from: speaker).map { book.hear($0) } ?? []
+      let time = Date(timeIntervalSince1970: try #require(record["at"] as? Double))
+      return Message(request, from: speaker, at: time).map { book.hear($0) } ?? []
     }
   }
 
@@ -46,7 +47,7 @@ struct ChatBookTests {
 
   @Test
   func recordedTheClaudeApp() throws {
-    let events = try play("app-355-team", claudeApps: [31962])
+    let events = try play("app-355-team", claudeApps: [99858])
     let first = Question(number: 1, title: "Push these commits?", answers: ["Push", "Not yet"], isBlocking: false)
     let second = Question(number: 2, title: "Again?", answers: ["Yes"], isBlocking: false)
     #expect(kinds(events) == [
@@ -66,7 +67,7 @@ struct ChatBookTests {
 
   @Test
   func recordedAQuestionWithOptionsAndAScriptInside() throws {
-    let events = try play("agents-355", claudeApps: [22547])
+    let events = try play("agents-355", claudeApps: [99936])
     #expect(kinds(events) == [
       .opened, .wrote, .began, Self.ended(), .wrote, .began, Self.ended(),
       .wrote, .began, .waits(.question("Which color?", count: 1)), .goesOn, Self.ended(),
@@ -76,19 +77,22 @@ struct ChatBookTests {
     #expect(Set(events.map(\.chat.id)).count == 1)
   }
 
-  /// It ends its turn at once and wakes the chat when it is done; so does a command, which isn't an agent.
+  /// It ends its turn at once and wakes the chat when it is done; so does a command, which isn't an agent. An agent that
+  /// has something to ask waits on after the turn's end.
   @Test
   func recordedAnAgentInTheBackground() throws {
-    #expect(try kinds(play("bg-354", claudeApps: [22903])) == [
+    let asks = ChatEvent.Kind.waits(.command("touch sub.txt", reason: "Test command"))
+    #expect(try kinds(play("bg-354", claudeApps: [1635])) == [
       .opened, .wrote, .began, Self.ended(agents: 1), .began, Self.ended(),
-      .wrote, .began, Self.ended(), .began, Self.ended(), .asleep,
+      .wrote, .began, Self.ended(), .began, Self.ended(),
+      .wrote, .began, asks, Self.ended(agents: 1), asks, .goesOn, .began, Self.ended(), .asleep,
     ])
   }
 
   /// The mod doesn't know of its agents; the hook on the turn's end does.
   @Test
   func recordedAWorkflowInTheBackground() throws {
-    #expect(try kinds(play("flow-355", claudeApps: [25605])) == [
+    #expect(try kinds(play("flow-355", claudeApps: [308])) == [
       .opened, .wrote, .began, Self.ended(agents: 1), .began, Self.ended(), .asleep,
     ])
   }
@@ -97,7 +101,7 @@ struct ChatBookTests {
   /// the mod has told of the turn's beginning.
   @Test
   func recordedTwoCommandsAndEveryError() throws {
-    #expect(try kinds(play("errors-355", claudeApps: [32232])) == [
+    #expect(try kinds(play("errors-355", claudeApps: [186])) == [
       .opened, .wrote, .began, Self.ended(),
       .wrote, .began, .waits(.command("touch p1.txt", reason: "Test command")), .goesOn,
       .waits(.command("touch p2.txt", reason: "Test command")), .goesOn, Self.ended(),
@@ -151,7 +155,7 @@ struct ChatBookTests {
   /// 2.1.220 tells a script inside a chat of the app nothing else than the chat itself: only its program gives it away.
   @Test
   func anOldScriptInTheAppIsKnownByItsProgram() throws {
-    #expect(try kinds(play("life-220", claudeApps: [25048])) == [.opened, .wrote, .began, Self.ended(), .asleep])
+    #expect(try kinds(play("life-220", claudeApps: [1313])) == [.opened, .wrote, .began, Self.ended(), .asleep])
   }
 
   // MARK: - The rows no run has
@@ -161,9 +165,20 @@ struct ChatBookTests {
   /// A hook's message; `more` is what its event brings.
   static func hook(
     _ event: String, _ more: [String: Any] = [:], id: String = id, cwd: String = "/Users/me/proj", pid: Int32 = 7,
-    headers: [String: String] = ["x-entry": "cli", "x-app": "com.googlecode.iterm2"], program: URL = command
+    headers: [String: String] = ["x-entry": "cli", "x-app": "com.googlecode.iterm2"], program: URL = command, at time: TimeInterval = 0
   ) -> Message? {
-    message("/hook", more.merging(["hook_event_name": event]) { $1 }, id: id, cwd: cwd, pid: pid, headers: headers, program: program)
+    let body = more.merging(["hook_event_name": event]) { $1 }
+    return message("/hook", body, id: id, cwd: cwd, pid: pid, headers: headers, program: program, at: time)
+  }
+
+  /// A request that comes at `time`, in seconds.
+  static func asks(_ command: String, at time: TimeInterval) -> Message? {
+    hook("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": command]], at: time)
+  }
+
+  /// The chat's state changed at `time`, whenever the word of it comes.
+  static func state(_ status: String, _ waitingFor: String = "permission prompt", at time: TimeInterval) -> Message? {
+    mod("state", ["status": status, "waitingFor": waitingFor, "at": time * 1000])
   }
 
   static func mod(_ path: String, _ more: [String: Any] = [:], id: String = id, pid: Int32 = 7, program: URL = command) -> Message? {
@@ -172,18 +187,22 @@ struct ChatBookTests {
   }
 
   static func message(
-    _ path: String, _ body: [String: Any], id: String, cwd: String, pid: Int32, headers: [String: String], program: URL
+    _ path: String, _ body: [String: Any], id: String, cwd: String, pid: Int32, headers: [String: String], program: URL,
+    at time: TimeInterval = 0
   ) -> Message? {
     let body = body.merging(["session_id": id, "cwd": cwd]) { $1 }
     let request = HTTPRequest(
       method: "POST", path: path, headers: [:], body: (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
     )
     let headers = headers.merging(["x-pid": "\(pid)"]) { $1 }
-    return Message(request, from: Speaker(headers, program: program, runningApps: [iTerm]))
+    let speaker = Speaker(headers, program: program, runningApps: [iTerm])
+    return Message(request, from: speaker, at: Date(timeIntervalSince1970: time))
   }
 
   /// What comes of `messages`, one after another, in a new book.
-  func hear(_ messages: Message?...) -> [ChatEvent.Kind] {
+  func hear(_ messages: Message?...) -> [ChatEvent.Kind] { hear(messages) }
+
+  func hear(_ messages: [Message?]) -> [ChatEvent.Kind] {
     var book = ChatBook()
     return kinds(messages.flatMap { $0.map { book.hear($0) } ?? [] })
   }
@@ -192,19 +211,39 @@ struct ChatBookTests {
   /// that the turn began.
   @Test
   func detailsBeforeOrAfterTheWait() {
-    let wait = Self.mod("state", ["status": "waiting", "waitingFor": "permission prompt"])
-    let details = Self.hook("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": "ls"]])
-    let onward = Self.mod("state", ["status": "busy"])
+    let turn = Self.mod("turn"), wait = Self.state("waiting", at: 1), details = Self.asks("ls", at: 1.02), onward = Self.state("busy", at: 2)
     let command = ChatEvent.Kind.waits(.command("ls", reason: nil))
-    #expect(hear(Self.mod("turn"), wait, details, onward) == [.began, .waits(.other), command, .goesOn])
-    #expect(hear(Self.mod("turn"), details, wait, onward) == [.began, command, .goesOn])
-    #expect(hear(Self.mod("wrote"), details, onward, Self.mod("turn"), wait) == [.wrote, .began, command])
+    #expect(hear(turn, wait, details, onward) == [.began, .waits(.other), command, .goesOn])
+    #expect(hear(turn, details, wait, onward) == [.began, command, .goesOn])
+    #expect(hear(Self.mod("wrote"), details, Self.state("busy", at: 0.5), turn, wait) == [.wrote, .began, command])
     // A command that nobody had to be asked about says nothing, and nothing of it is left for the next wait.
-    #expect(hear(Self.mod("turn"), details, Self.mod("end", ["reason": "answer", "text": "Ready."]), Self.mod("turn"), wait) == [
-      .began, Self.ended(), .began, .waits(.other),
-    ])
+    #expect(hear(turn, details, Self.state("waiting", at: 3)) == [.began, .waits(.other)])
     // Vortex came while it waited: a hook was the first to speak.
     #expect(hear(details, wait, onward) == [command, command, .goesOn])
+  }
+
+  /// The mod's words may all come late. Each says when it happened: a change of state ends only what was asked before it.
+  @Test
+  func theSecondOfTwoCommandsKeepsItsTitle() {
+    let turn = Self.mod("turn"), first = Self.asks("ls", at: 1.02), second = Self.asks("pwd", at: 2.02)
+    let waits = Self.state("waiting", at: 1), goesOn = Self.state("busy", at: 2)
+    let waitsAgain = Self.state("waiting", at: 2.01), isOver = Self.state("busy", at: 3)
+    let told: [ChatEvent.Kind] = [
+      .began, .waits(.command("ls", reason: nil)), .goesOn, .waits(.command("pwd", reason: nil)), .goesOn,
+    ]
+    #expect(hear(turn, first, waits, goesOn, second, waitsAgain, isOver) == told)
+    #expect(hear(turn, first, waits, second, goesOn, waitsAgain, isOver) == told)
+    #expect(hear(turn, first, second, waits, goesOn, waitsAgain, isOver) == told)
+  }
+
+  /// The feature takes a wait for over as the turn ends, but an agent in the background waits on: so it is told again.
+  @Test
+  func anAgentsRequestOutlivesTheTurn() {
+    let asked = [Self.mod("turn"), Self.asks("ls", at: 1.02), Self.state("waiting", at: 1)]
+    let command = ChatEvent.Kind.waits(.command("ls", reason: nil))
+    func end(agents: Int) -> Message? { Self.mod("end", ["reason": "answer", "text": "They work on.", "agents": agents]) }
+    #expect(hear(asked + [end(agents: 1), Self.state("busy", at: 2)]) == [.began, command, Self.ended(agents: 1), command, .goesOn])
+    #expect(hear(asked + [end(agents: 0), Self.state("idle", at: 2)]) == [.began, command, Self.ended()])
   }
 
   @Test
@@ -223,7 +262,7 @@ struct ChatBookTests {
     let speaker = Speaker(["x-pid": "7", "x-entry": "cli"], program: nil, runningApps: [])
     for body in ["", "{", "[]", "{}", #"{"session_id":7,"cwd":"/"}"#, #"{"session_id":"\#(Self.id)"}"#] {
       let request = HTTPRequest(method: "POST", path: "/hook", headers: [:], body: Data(body.utf8))
-      #expect(Message(request, from: speaker) == nil)
+      #expect(Message(request, from: speaker, at: .distantPast) == nil)
     }
     for headers in [["x-entry": "cli", "x-attended": "0"], ["x-entry": "sdk-ts", "x-attended": "1"], ["x-entry": "claude-desktop"], [:]] {
       #expect(hear(Self.hook("SessionStart", headers: headers)) == [])
