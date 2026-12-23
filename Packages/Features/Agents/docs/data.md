@@ -2,6 +2,10 @@
 
 | What | Where | How long |
 | --- | --- | --- |
-| — | — | Nothing is stored yet. |
+| What chats say: names, folders, questions, commands, errors | Only in memory: never in a file, a log or a macOS notification | Until the chat closes; all of it as the feature stops or Vortex quits |
+| Settings | DataFolder/agents.json | Until Erase Data |
+| The plugin's files and the socket (contracts.md) | DataFolder/Agents/ | The socket while the feature runs, the files until Erase Data |
+| The plugin's entries | Claude Code's own settings and lists, written only by `claude` | Until the feature is removed, or Erase Data |
+| The command to run by hand after a removal that failed (`leftovers`) | Memory | Until the feature starts again or Vortex quits |
 
 - The catalog's video and still (Sources/Resources/Catalog) are provisional: drawn from a snapshot of the question's card, until the release records them on a real screen.

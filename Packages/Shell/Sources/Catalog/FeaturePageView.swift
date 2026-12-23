@@ -178,21 +178,23 @@ struct FeaturePageView: View {
       switch state {
       case .available, .removed:
         primary(Text("Add", bundle: .module)) { store.send(.featureAdded(feature.id)) }
-      case .added:
-        // A feature without a tab has nothing to open: its settings are the way on, as the primary button.
+      case let .added(needsSetup):
+        // A feature without a tab has nothing to open: its settings are the way on, as the primary button, or first its
+        // setup step, which has one of its own.
         let offersOpen = store.state.pageOffersOpen(feature.id)
+        let settings = settings(isPrimary: !offersOpen && !needsSetup)
         // One row where the buttons fit; where they don't (Ukrainian), Home's on a row of its own.
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 8) {
             if offersOpen { open }
             home
-            settings(isPrimary: !offersOpen)
+            settings
             remove
           }
           VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
               if offersOpen { open }
-              settings(isPrimary: !offersOpen)
+              settings
               remove
             }
             home

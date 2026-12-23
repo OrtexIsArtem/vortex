@@ -34,7 +34,11 @@ struct ConnectView: View {
       Button {
         store.send(.connection(.downloadTapped))
       } label: {
-        Text(verbatim: "claude.com/claude-code")
+        HStack(spacing: 4) {
+          Text(verbatim: "claude.com/claude-code")
+          Image(systemName: "arrow.up.right")
+            .font(.system(size: 9, weight: .semibold))
+        }
       }
       .buttonStyle(.link)
     }
