@@ -98,6 +98,17 @@
         }
       }
     },
+    "and %lld more" : {
+      "comment" : "Under the first six chats",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "і ще %lld"
+          }
+        }
+      }
+    },
     "Answer Claude Code right from the notch" : {
       "comment" : "The feature's one line in the catalog",
       "localizations" : {
@@ -105,6 +116,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відповідайте Claude Code просто з вирізу"
+          }
+        }
+      }
+    },
+    "Chats" : {
+      "comment" : "The title of the card with Claude's chats",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чати"
           }
         }
       }
@@ -197,6 +219,17 @@
         }
       }
     },
+    "Claude's chats" : {
+      "comment" : "The button in Home's utilities, and the shortcut that does the same",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чати Claude"
+          }
+        }
+      }
+    },
     "Connect Claude Code" : {
       "comment" : "The button that adds Vortex's plugin to Claude Code",
       "localizations" : {
@@ -248,6 +281,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося вилучити плагін із Claude Code. Виконайте це в Терміналі:"
+          }
+        }
+      }
+    },
+    "done at %@" : {
+      "comment" : "A chat whose last turn is done, and the time of the day: done at 14:05",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "готово о %@"
           }
         }
       }
@@ -422,6 +466,17 @@
         }
       }
     },
+    "No open chats" : {
+      "comment" : "The title of the card with Claude's chats when there are none",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкритих чатів немає"
+          }
+        }
+      }
+    },
     "None" : {
       "comment" : "Finished tasks: none",
       "localizations" : {
@@ -532,6 +587,17 @@
         }
       }
     },
+    "stopped at %@" : {
+      "comment" : "A chat whose last turn the person or an error stopped, and the time of the day",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "зупинився о %@"
+          }
+        }
+      }
+    },
     "The Claude app shows notifications of its own for the same questions. You can turn them off in its settings." : {
       "comment" : "At the bottom of the settings",
       "localizations" : {
@@ -609,6 +675,28 @@
         }
       }
     },
+    "waits" : {
+      "comment" : "A chat that waits for the person; how long isn't known",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "чекає"
+          }
+        }
+      }
+    },
+    "waits %@" : {
+      "comment" : "A chat that waits for the person, and how long: waits 3 min",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "чекає %@"
+          }
+        }
+      }
+    },
     "When Claude stops and waits for you, a card comes out of the notch: one click answers, and the chat goes on. It also says when a long task is done or something went wrong. Works with Claude Code in the Claude app, in a terminal and in VS Code." : {
       "comment" : "The feature's page in the catalog",
       "localizations" : {
@@ -616,6 +704,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Коли Claude зупиняється й чекає на вас, із вирізу виходить картка: один клік — і чат працює далі. Так само видно, коли довге завдання готове або щось пішло не так. Працює з Claude Code у програмі Claude, у терміналі та у VS Code."
+          }
+        }
+      }
+    },
+    "works" : {
+      "comment" : "A chat at work; how long isn't known",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "працює"
+          }
+        }
+      }
+    },
+    "works %@" : {
+      "comment" : "A chat at work, and how long: works 12 min",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "працює %@"
           }
         }
       }

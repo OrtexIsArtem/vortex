@@ -10,19 +10,12 @@ extension AgentsFeature {
       case check, connect, disconnect
     }
 
-    struct Hearing: Equatable {
-      var heard: Int
-      var open: Int
-    }
-
     /// The command under way, one at a time.
     var running: Command?
     /// What was wished meanwhile: it comes next, and only the last wish counts.
     var next: Command?
     /// Why the last click didn't connect.
     var failure: ClaudeConnection.Outcome?
-    /// How many of the open chats talk to Vortex; nil as long as `claude` hasn't told.
-    var hearing: Hearing?
   }
 
   @CasePathable
@@ -88,7 +81,7 @@ extension AgentsFeature {
       return .run { _ in await files.open(Self.downloadURL) }
 
     case .exampleTapped:
-      state.isExampleOut = true
+      state.called = .example
       return .none
     }
   }
@@ -122,8 +115,7 @@ extension AgentsFeature {
     // What was to be taken away may have gone, or never have come.
     if let next, next != .disconnect || isConnected { return run(next, &state) }
     guard state.isRunning, isConnected else { return .none }
-    return .run { send in await send(.openChatsFound(bridge.openChats())) }
-      .cancellable(id: CancelID.running)
+    return askOpenChats()
   }
 
   private static let downloadURL = URL(string: "https://claude.com/claude-code")!

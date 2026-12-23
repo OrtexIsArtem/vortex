@@ -9,22 +9,28 @@ struct ChatState: Equatable, Sendable, Identifiable {
   var failure: FailedTurn?
   /// Since when it works: from its first turn on, whoever began it, until one ends with none of its agents left.
   var worksSince: Date?
+  /// How the last of its turns ended.
+  var lastTurn: EndedTurn?
   /// Work the notch has yet to tell of.
   var finished: FinishedWork?
   /// When the person last wrote in the chat itself.
   var wroteAt: Date?
+  /// When something last happened in it: neither its name nor its falling asleep counts.
+  private(set) var lastEvent: Date
   /// Its cards are numbered: the shell keeps one that was answered or ended silent, so what must come out again is
   /// another card.
   private var cardCount = 0
 
   var id: Chat.ID { chat.id }
 
-  init(chat: Chat) {
+  init(chat: Chat, at time: Date) {
     self.chat = chat
+    lastEvent = time
   }
 
   /// `tells` says which finished work is news.
   mutating func hear(_ kind: ChatEvent.Kind, at time: Date, tells: AgentsSettings.FinishedTasks) {
+    if kind != .named, kind != .asleep { lastEvent = time }
     switch kind {
     case .opened, .named, .closed: break
     case .wrote:
@@ -40,6 +46,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
       worksSince = worksSince ?? time
     case let .ended(turn):
       wait = nil
+      lastTurn = EndedTurn(at: time, isAnswer: turn.isAnswer)
       if !turn.isAnswer {
         question = nil
       } else if let asked = turn.asked {
@@ -58,6 +65,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
     case let .failed(failure):
       wait = nil
       worksSince = nil
+      lastTurn = EndedTurn(at: time, isAnswer: false)
       if self.failure?.failure != failure { self.failure = FailedTurn(card: newCard("failed"), failure: failure) }
     case .asleep:
       question?.isAnswerable = false
@@ -83,6 +91,14 @@ struct ChatState: Equatable, Sendable, Identifiable {
     } else {
       wait = Wait(card: newCard("wait"), prompt: prompt, since: time)
     }
+  }
+
+  /// An old terminal tells neither that Esc has stopped a turn nor that "Yes" was pressed: `claude`, asked which chats
+  /// are open, knows both.
+  mutating func putRight(_ status: OpenChat.Status) {
+    guard !chat.hasMod else { return }
+    if status != .waiting { wait = nil }
+    if status == .idle { worksSince = nil }
   }
 
   /// Whether the chat took the answer a click gave it. Once the chat has gone on, the question is no longer this one.
@@ -165,6 +181,12 @@ struct FailedTurn: Equatable, Sendable {
   let card: String
   let failure: Failure
   var stage = Stage.line
+}
+
+struct EndedTurn: Equatable, Sendable {
+  var at: Date
+  /// False: the person or an error stopped it.
+  var isAnswer: Bool
 }
 
 struct FinishedWork: Equatable, Sendable {

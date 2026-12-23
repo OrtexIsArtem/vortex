@@ -8,15 +8,26 @@ extension AgentsFeature.State {
 
   /// All that the feature asks and tells at the notch, made anew from what the chats have said after every action: the
   /// one place where cards and lines are written.
-  var entry: NotchCards? {
-    let cards = chats.flatMap { chat in
-      [questionCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
-    } + (isExampleOut ? [exampleCard] : [])
+  func entry(at now: Date) -> NotchCards? {
+    let cards = chats.flatMap { cards(of: $0) } + [calledCard(at: now)].compactMap { $0 }
     let lines = chats.compactMap { errorLine(of: $0) } + [doneLine].compactMap { $0 }
     return cards.isEmpty && lines.isEmpty ? nil : NotchCards(cards: cards, lines: lines)
   }
 
   // MARK: Cards
+
+  /// What a chat asks, the latest last.
+  func cards(of chat: ChatState) -> [NotchCard] {
+    [questionCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
+  }
+
+  private func calledCard(at now: Date) -> NotchCard? {
+    switch called {
+    case .example: exampleCard
+    case .chats: chatsCard(at: now)
+    case nil: nil
+    }
+  }
 
   private func questionCard(of chat: ChatState) -> NotchCard? {
     guard let asked = chat.question else { return nil }
@@ -128,7 +139,7 @@ extension Prompt {
   fileprivate var title: String {
     switch self {
     case .command: String(localized: "Run a command?", bundle: .module)
-    case let .file(path): String(localized: "Edit \((path as NSString).lastPathComponent)?", bundle: .module)
+    case let .file(name): String(localized: "Edit \(name)?", bundle: .module)
     case .page: String(localized: "Open a web page?", bundle: .module)
     case let .tool(name): String(localized: "Use \(name)?", bundle: .module)
     case .plan: String(localized: "The plan is ready", bundle: .module)

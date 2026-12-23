@@ -160,7 +160,7 @@
       }
 
       init(_ state: AgentsFeature.State) {
-        let entry = state.entry
+        let entry = state.cards[AgentsFeature.id]
         chats = state.chats.map { chat in
           let isIts = { (id: String) in FeatureAgents.Chat.id(ofCard: id) == chat.id }
           return Chat(
@@ -173,7 +173,7 @@
         command = state.connection.running.map { "\($0)" }
         nextCommand = state.connection.next.map { "\($0)" }
         failure = state.connection.failure.map { "\($0)" }
-        hearing = state.connection.hearing.map { "\($0.heard) of \($0.open)" }
+        hearing = state.open.map { "\($0.count(where: \.isHeard)) of \($0.count)" }
         finishedTasks = state.settings.finishedTasks.rawValue
       }
     }

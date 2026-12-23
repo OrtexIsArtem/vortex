@@ -16,15 +16,24 @@ struct AgentsFeature: Sendable {
     var isRunning = false
     /// In the order they were first heard. What they say lives here alone, in memory.
     var chats: IdentifiedArrayOf<ChatState> = []
+    /// The chats open on this Mac as `claude` last listed them, also those that don't talk to Vortex; nil: it didn't say.
+    var open: [OpenChat]?
     var connection = Connection()
-    /// The person has asked to see how a card looks.
-    var isExampleOut = false
+    /// The card the person has called for.
+    var called: CalledCard?
     @Shared(.agentsSettings) var settings
     /// What stands at the notch: the feature's own entry is written after every action, and nowhere else.
     @Shared(.notchCards) var cards
     /// Holds the feature exactly while Claude Code is connected: otherwise the catalog's page and the onboarding show how.
     @Shared(.onboardingStepsDone) var stepsDone
     @Shared(.leftovers) var leftovers
+  }
+
+  enum CalledCard: Equatable {
+    /// How a question looks.
+    case example
+    /// Claude's chats.
+    case chats
   }
 
   enum Action: Equatable {
@@ -35,6 +44,8 @@ struct AgentsFeature: Sendable {
     case heard(ChatEvent)
     /// The chats that are open now; nil: `claude` didn't answer.
     case openChatsFound([OpenChat]?)
+    /// The person calls for his chats, or puts them away.
+    case chatsTapped
     /// What the person did with a card or a line.
     case notch(NotchCardAnswer)
     /// Whether the chat took the answer the person gave on this card.
@@ -80,24 +91,34 @@ struct AgentsFeature: Sendable {
       case .stopped:
         state.isRunning = false
         state.chats = []
-        state.isExampleOut = false
+        state.open = nil
+        state.called = nil
         return .merge(.cancel(id: CancelID.running), takePluginAway(&state))
 
       case let .heard(event):
         guard state.isRunning else { return .none }
         guard event.kind != .closed else {
           state.chats.remove(id: event.chat.id)
+          state.open?.removeAll { $0.chat.id == event.chat.id }
           return .none
         }
-        var chat = state.chats[id: event.chat.id] ?? ChatState(chat: event.chat)
+        var chat = state.chats[id: event.chat.id] ?? ChatState(chat: event.chat, at: now)
         chat.chat = event.chat
         chat.hear(event.kind, at: now, tells: state.settings.finishedTasks)
         state.chats.updateOrAppend(chat)
         return .none
 
       case let .openChatsFound(open):
-        state.connection.hearing = open.map { .init(heard: $0.count(where: \.isHeard), open: $0.count) }
+        state.open = open
+        for found in open ?? [] { state.chats[id: found.chat.id]?.putRight(found.status) }
         return .none
+
+      case .chatsTapped:
+        guard state.called != .chats else {
+          state.called = nil
+          return .none
+        }
+        return callChats(&state)
 
       case let .notch(answer):
         return reduce(answer, &state)
@@ -119,7 +140,7 @@ struct AgentsFeature: Sendable {
       }
     }
     Reduce { state, _ in
-      let entry = state.entry
+      let entry = state.entry(at: now)
       if state.cards[Self.id] != entry {
         state.$cards.withLock { $0[Self.id] = entry }
       }
@@ -135,9 +156,14 @@ struct AgentsFeature: Sendable {
 
   private func reduce(_ answer: NotchCardAnswer, _ state: inout State) -> Effect<Action> {
     switch answer {
-    case .pressed(card: State.exampleCard, _), .ended(card: State.exampleCard):
-      state.isExampleOut = false
+    case .pressed(card: State.exampleCard, _), .ended(card: State.exampleCard), .ended(card: State.chatsCard):
+      state.called = nil
       return .none
+
+    case let .pressed(card: State.chatsCard, button: id):
+      state.called = nil
+      let chat = state.chats[id: id]?.chat ?? state.open?.first { $0.chat.id == id }?.chat
+      return chat.map(open) ?? .none
 
     case let .pressed(card, button):
       return press(button, on: card, &state)
@@ -148,7 +174,7 @@ struct AgentsFeature: Sendable {
 
     case .lineOpened(State.doneLine):
       let done = state.chats.filter { $0.finished != nil }
-      guard done.count == 1, let chat = done.first else { return .none }
+      guard done.count == 1, let chat = done.first else { return callChats(&state) }
       return open(chat.chat)
 
     case .lineEnded(State.doneLine):
@@ -186,6 +212,17 @@ struct AgentsFeature: Sendable {
       await send(.answered(card: card, isTaken: bridge.answer(id, asked.question.number, index)))
     }
     .cancellable(id: CancelID.running)
+  }
+
+  /// The card is there at once from what the chats have said; `claude` puts it right a moment later.
+  private func callChats(_ state: inout State) -> Effect<Action> {
+    state.called = .chats
+    return askOpenChats()
+  }
+
+  func askOpenChats() -> Effect<Action> {
+    .run { send in await send(.openChatsFound(bridge.openChats())) }
+      .cancellable(id: CancelID.running)
   }
 
   /// The very chat in the Claude app; anywhere else its app, unless that has quit, and the chat with it.

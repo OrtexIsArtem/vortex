@@ -1,6 +1,12 @@
 import ComposableArchitecture
 import SwiftUI
 import VortexCore
+import VortexPlatform
+
+extension Hotkey {
+  /// Claude's chats. None by default; the shell listens for it through the utility action.
+  static let claudeChats = Hotkey("claudeChats")
+}
 
 /// Entry point the app shell reads; registered in Features/Registry. A feature without a tab: it lives at the notch, and
 /// its settings page is where Claude Code is connected.
@@ -39,6 +45,19 @@ public enum AgentsModule: TablessModule {
     AnyView(AgentsSettingsView(store: store))
   }
 
+  /// Claude's chats from Home's utilities and by a key: its card comes out in place of the window.
+  public static func makeUtilityActions() -> [UtilityAction] {
+    let label = LocalizedStringResource("Claude's chats", bundle: .atURL(Bundle.module.bundleURL))
+    return [
+      UtilityAction(
+        id: "\(id).chats", feature: id, symbol: symbol, label: label, help: label, window: .closed,
+        shortcut: Hotkey.claudeChats.name
+      ) {
+        store.send(.chatsTapped)
+      },
+    ]
+  }
+
   /// Connecting Claude Code, which its catalog page and the onboarding show until it is done.
   public static func makeOnboardingStep() -> OnboardingStep? {
     OnboardingStep(id: id, title: title, view: ConnectStepView(store: store))
@@ -53,10 +72,12 @@ public enum AgentsModule: TablessModule {
     store.send(isEnabled ? .started : .stopped)
   }
 
-  /// Erase Data: the plugin leaves Claude Code, if it is still there. The shell erases the settings file and the folder
-  /// with the plugin's files itself.
+  /// Erase Data: the shortcut is forgotten, and the plugin leaves Claude Code, if it is still there. The shell erases the
+  /// settings file and the folder with the plugin's files itself.
   public static func eraseData() async {
     @Dependency(\.claudeConnection) var connection
+    @Dependency(\.hotkeyClient) var hotkeys
+    await hotkeys.reset(.claudeChats)
     _ = await connection.disconnect()
   }
 }

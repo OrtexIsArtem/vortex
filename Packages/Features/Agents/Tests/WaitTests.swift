@@ -13,7 +13,7 @@ struct WaitTests {
   @Test
   func everyWaitHasItsTitle() async {
     let prompts: [Prompt] = [
-      .command("swift test", reason: nil), .file("/Users/me/vortex/Login.swift"), .page("https://x.y"), .tool("github"),
+      .command("swift test", reason: nil), .file("Login.swift"), .page("https://x.y"), .tool("github"),
       .plan("# Fix it\n\n1. Read"), .question("Which color?", count: 1), .question("Which size?", count: 3),
       .form(server: "github", message: "Which account?", isSignIn: false),
       .form(server: "github", message: nil, isSignIn: true), .other,

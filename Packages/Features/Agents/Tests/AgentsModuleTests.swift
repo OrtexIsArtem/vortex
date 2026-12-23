@@ -1,6 +1,7 @@
 import ComposableArchitecture
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import FeatureAgents
 
@@ -18,18 +19,29 @@ struct AgentsModuleTests {
     #expect(d.dataFolder == "Agents" && d.keeps != nil && !d.author.isEmpty)
   }
 
-  /// Erase Data takes the plugin out of Claude Code, which only the feature knows about.
+  /// The chats are one click away. A card called for comes out in place of the window, so the shell closes it first.
   @Test
-  func eraseDataTakesThePluginOutOfClaudeCode() async {
-    let removals = LockIsolated(0)
+  func itsActionNeedsTheWindowClosedAndHasTheShortcut() {
+    let actions = AgentsModule.makeUtilityActions()
+    #expect(actions.map(\.id) == ["agents.chats"] && UtilityAction.problems(actions, feature: AgentsModule.id).isEmpty)
+    #expect(actions.first?.window == .closed && actions.first?.permission == nil)
+    // KeyboardShortcuts takes no dot in a name.
+    #expect(actions.first?.shortcut == Hotkey.claudeChats.name && !Hotkey.claudeChats.name.contains("."))
+  }
+
+  /// Erase Data takes the plugin out of Claude Code and forgets the shortcut, which only the feature knows about.
+  @Test
+  func eraseDataTakesThePluginOutAndForgetsTheShortcut() async {
+    let erased = LockIsolated<[String]>([])
     await withDependencies {
+      $0.hotkeyClient.reset = { hotkey in erased.withValue { $0.append(hotkey.name) } }
       $0.claudeConnection.disconnect = {
-        removals.withValue { $0 += 1 }
+        erased.withValue { $0.append("plugin") }
         return true
       }
     } operation: {
       await AgentsModule.eraseData()
     }
-    #expect(removals.value == 1)
+    #expect(erased.value == ["claudeChats", "plugin"])
   }
 }

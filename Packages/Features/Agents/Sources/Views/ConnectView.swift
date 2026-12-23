@@ -57,9 +57,10 @@ struct ConnectView: View {
   private var connected: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text("Connected ✓", bundle: .module)
-      if let hearing = store.connection.hearing {
-        if hearing.heard < hearing.open {
-          caption(Text("Hears \(hearing.heard) of \(hearing.open) open chats. The rest join after a restart.", bundle: .module))
+      if let open = store.open {
+        let heard = open.count(where: \.isHeard)
+        if heard < open.count {
+          caption(Text("Hears \(heard) of \(open.count) open chats. The rest join after a restart.", bundle: .module))
         }
       } else {
         caption(Text("Open chats join after a restart.", bundle: .module))

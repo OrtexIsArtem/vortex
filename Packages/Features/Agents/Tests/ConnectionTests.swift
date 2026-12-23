@@ -172,13 +172,13 @@ struct ConnectionTests {
     await store.send(.connection(.connectTapped))
     await agents.connects(.connected)
     await store.receive(\.openChatsFound)
-    #expect(connection.hearing == .init(heard: 1, open: 3))
+    #expect(store.state.open?.map(\.isHeard) == [true, false, false])
     // `claude` doesn't answer: how many is unknown again.
     agents.openChats.setValue(nil)
     await store.send(.connection(.shown))
     await agents.finds(true)
     await store.receive(\.openChatsFound)
-    #expect(connection.hearing == nil)
+    #expect(store.state.open == nil)
   }
 
   /// A card of two buttons that comes at once; whatever he does with it only puts it away.
