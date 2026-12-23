@@ -165,8 +165,7 @@ extension Prompt {
     switch self {
     case let .command(command, reason): reason ?? command
     case let .page(address): address
-    case let .plan(plan):
-      plan.withoutMarkdown.split(whereSeparator: \.isNewline).prefix(3).joined(separator: "\n")
+    case let .plan(plan): plan.firstLines
     case let .question(_, count): count > 1 ? String(localized: "\(count) questions", bundle: .module) : nil
     case let .form(_, message, _): message
     case .file, .tool, .other: nil

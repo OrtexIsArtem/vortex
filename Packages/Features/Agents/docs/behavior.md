@@ -15,7 +15,7 @@ One checkable rule per line, in plain language. When and where a card or a line 
 - While the chat's app is in front it shows the chat itself: its cards and lines don't come out, and its question has been seen as the app comes to the front. That is only taken of the chat the person wrote to last in that app; as long as he has written to none, as after Vortex starts, only of one that is alone there. The questions of the app's other chats stay.
 
 ## What waits in the chat
-- When Claude stands still for a word in the chat, a card says what for: a command, a file, a web page, a tool, a plan, its own question, a form or a sign-in. It has only the way there; under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines or the form's words.
+- When Claude stands still for a word in the chat, a card says what for: a command, a file, a web page, a tool, a plan, its own question, a form or a sign-in. It has only the way there; under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 - It goes as the chat goes on. An old terminal doesn't say that "Yes" was pressed: there it goes as the terminal comes to the front, and never comes out while that is in front, whichever of its tabs shows.
 - A chat that waited already as Vortex started has such a card too, where Vortex knows its app; it goes as that app comes to the front.
 - A chat has one such card at most; beside its question it is a second one. That of an agent in the background outlives the turn.

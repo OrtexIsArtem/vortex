@@ -31,7 +31,21 @@ struct WaitTests {
     // Under it what one should know before going there: several questions say so.
     #expect(cards.map(\.text).enumerated().filter { $0.element == nil }.map(\.offset) == [1, 3, 5, 8, 9])
     #expect(cards[0].text == "swift test" && cards[2].text == "https://x.y" && cards[7].text == "Which account?")
-    #expect(cards[4].text == "Fix it\nRead")
+    #expect(cards[4].text == "Read")
+  }
+
+  /// The plan's first words, not its heading: the title says already that it is one. Where there is nothing else, it is
+  /// better than nothing.
+  @Test(arguments: [
+    ("# Fix the login\n\n## Context\n\nThe tests need a **clock**.\n1. Give them one\n2. Run them\n3. Push", "The tests need a clock.\nGive them one\nRun them"),
+    ("\n  \n1. Read\n \n# Then\n2. Write", "Read\nThen\nWrite"),
+    ("# Fix the login\n---\nRead", "Read"),
+    ("#hash is no heading\nRead", "#hash is no heading\nRead"),
+    ("\n## Fix the *login*\n\n", "Fix the login"),
+  ])
+  func aPlanSaysWhatIsInIt(plan: String, text: String) async {
+    await agents.hear(.waits(.plan(plan)))
+    #expect(agents.cards.map(\.text) == [text])
   }
 
   /// Why Claude wants to run it says more than the command.
