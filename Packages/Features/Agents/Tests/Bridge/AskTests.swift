@@ -87,6 +87,8 @@ struct AskTests {
       #expect(box("x", ["a": ["\(hidden)": "\(hidden)"]])?.last?.components(separatedBy: "⟨U+\(shown)⟩").count == 3 || hidden < " ")
     }
     for plain in ["їжак", "é", "e\u{0301}", "a\tb", "a\u{00A0}b", "日本", "😀"] { #expect(box("Bash", ["command": plain]) == [plain]) }
+    // The title says the file's name.
+    #expect(Ask(tool: "Edit", input: ["file_path": "/a/x\u{202E}fdp.sh"]).prompt == .file("x⟨U+202E⟩fdp.sh"))
   }
 
   /// Through a link a command may reach a folder that it doesn't name. Claude Code does, for the rule that would allow the

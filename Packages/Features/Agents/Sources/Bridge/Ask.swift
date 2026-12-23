@@ -210,9 +210,10 @@ extension Unicode.Scalar {
 }
 
 extension Prompt {
-  /// What a tool asks to do; its bare name when its input has another shape than Claude Code's tools have.
+  /// What a tool asks to do; its bare name when its input has another shape than Claude Code's tools have. A file's name can
+  /// hide its end as well: `x⟨U+202E⟩fdp.sh` is drawn as "xhs.pdf".
   fileprivate init(tool: String, input: [String: Any]) {
-    func file(_ key: String) -> Prompt? { input.text(key).map { .file($0.lastPathComponent) } }
+    func file(_ key: String) -> Prompt? { input.text(key).map { .file($0.lastPathComponent.withHiddenWrittenOut) } }
     let known: Prompt? = switch tool {
     case "Bash": input.text("command").map { .command($0, reason: input.text("description")) }
     case "Edit", "Write": file("file_path")
