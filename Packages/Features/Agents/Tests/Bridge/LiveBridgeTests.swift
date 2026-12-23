@@ -216,7 +216,7 @@ struct LiveBridgeTests {
     await say("/mod/state", ["status": "waiting", "at": 0], chat: chat, pid: pid)
     while let event = await events.next() {
       if case let .asks(request) = event.kind {
-        #expect(event.chat.id == chat && request.lines.map(\.text) == [command] && "\(request.number)" == answer)
+        #expect(event.chat.id == chat && request.lines?.map(\.text) == [command] && "\(request.number)" == answer)
         return (line, request.number)
       }
     }
@@ -263,7 +263,7 @@ struct LiveBridgeTests {
       Issue.record("Not asked")
       return
     }
-    #expect(request.lines.map(\.text) == ["/c/$(x) b", "/a/$(x) b", "c"] && request.lines[0].kind == .place)
+    #expect(request.lines?.map(\.text) == ["/c/$(x) b", "/a/$(x) b", "c"] && request.lines?.first?.kind == .place)
     await bridge.decide(number, .deny)
     #expect(await line.hear()?.contains("deny") == true)
     // Every other request gets its number alone, and a word on none changes nothing.
@@ -354,7 +354,7 @@ struct LiveBridgeTests {
     #expect(await say("/hook", request) == "")
     await say("/mod/turn")
     #expect(await say("/hook", request, isAttended: false) == "")
-    #expect(await say("/hook", request.merging(["tool_name": "ExitPlanMode"]) { $1 }) == "")
+    #expect(await say("/hook", request.merging(["tool_name": "AskUserQuestion"]) { $1 }) == "")
     #expect(await say("/hook", ["hook_event_name": "PermissionRequest"]) == "")
     #expect(await Int(say("/hook", request)) != nil)
     _ = events

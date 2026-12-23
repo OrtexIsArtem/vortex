@@ -289,7 +289,7 @@
         var (most, more) = (1, 20_001)
         while more - most > 1 {
           let count = (most + more) / 2
-          if Ask(tool: "Bash", input: ["command": text(count)]).request == nil { more = count } else { most = count }
+          if Ask(tool: "Bash", input: ["command": text(count)]).request?.lines == nil { more = count } else { most = count }
         }
         // Twice, as the Mac may be busier by now.
         guard time(text(most)) < code * 2 else {

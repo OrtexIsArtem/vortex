@@ -808,6 +808,17 @@
         }
       }
     },
+    "Reject" : {
+      "comment" : "A button of a plan that waits for the person: Claude stops and doesn't carry it out",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відхилити"
+          }
+        }
+      }
+    },
     "Replace %@?" : {
       "comment" : "A card's title: Claude waits for a permission to write this file anew, which is there already",
       "localizations" : {

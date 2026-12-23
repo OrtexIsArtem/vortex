@@ -11,12 +11,17 @@ extension String {
 
   var firstSentence: String? { withoutMarkdown.sentences.first }
 
-  /// The first three lines with something to say, and not the headings they stand under: a plan's say no more than the
-  /// title of its card. Where there is nothing else, they are better than nothing.
-  var firstLines: String {
-    let lines = split(whereSeparator: \.isNewline).filter { $0.contains { $0.isLetter || $0.isNumber } }
-    let words = lines.drop { $0.starts(with: /\s*#{1,6}\s/) }
-    return (words.isEmpty ? lines[...] : words).prefix(3).joined(separator: "\n").withoutMarkdown
+  /// What a plan calls itself, the heading it begins with; without one its first lines.
+  var heading: String {
+    let line = lines.first ?? ""
+    return line.starts(with: /\s*#{1,6}\s/) ? String(line).withoutMarkdown : firstLines
+  }
+
+  var firstLines: String { lines.prefix(3).joined(separator: "\n").withoutMarkdown }
+
+  /// Those with something to say.
+  private var lines: [Substring] {
+    split(whereSeparator: \.isNewline).filter { $0.contains { $0.isLetter || $0.isNumber } }
   }
 
   private var sentences: [String] {

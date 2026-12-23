@@ -46,20 +46,31 @@ struct RequestTests {
       return
     }
     #expect(isHeld && then.count == 1 && book.held == [number])
-    #expect(request.number == number && request.lines.map(\.text) == ["git push"])
+    #expect(request.number == number && request.lines?.map(\.text) == ["git push"])
   }
 
-  /// A plan, a form, a command that leads elsewhere, a chat without the mod, which couldn't say that the wait is over.
+  /// A form, a question that the card can't show, a chat without the mod, which couldn't say that the wait is over.
   @Test
   func whatOnlyTheChatCanAnswerGetsNoNumber() {
     var book = Self.book()
-    let plan = ChatBookTests.hook("PermissionRequest", ["tool_name": "ExitPlanMode", "tool_input": ["plan": "1. Look"]])
-    #expect(plan.map { book.hear($0, running: []).number } == .some(nil))
     let form = ChatBookTests.hook("Elicitation", ["mcp_server_name": "github"])
     #expect(form.map { book.hear($0, running: []).number } == .some(nil))
-    #expect(Self.ask(&book, more: ["permission_suggestions": [["directories": ["/c"]]]]).number == nil)
+    #expect(Self.ask(&book, more: ["tool_name": "AskUserQuestion", "tool_input": ["questions": []]]).number == nil)
     #expect(Self.ask(&book, pid: 9).number == nil)
     #expect(Self.ask(&book).number != nil)
+  }
+
+  /// A plan, and a command that leads elsewhere.
+  @Test
+  func whatCantBeAllowedHasANumberToo() throws {
+    let plan: [String: Any] = ["tool_name": "ExitPlanMode", "tool_input": ["plan": "1. Look"]]
+    for more in [plan, ["permission_suggestions": [["directories": ["/c"]]]]] {
+      var book = Self.book()
+      let number = try #require(Self.ask(&book, more: more).number)
+      _ = (book.hold(number), Self.state("waiting", at: 1).map { book.hear($0) })
+      #expect(book.decide(number, .allow) == nil && book.held == [number])
+      #expect(book.decide(number, .deny)?.answer.contains(#""behavior":"deny""#) == true && book.held == [])
+    }
   }
 
   /// It would run into a person's silence: without us it is over at once.
@@ -109,20 +120,21 @@ struct RequestTests {
       Issue.record("Not asked")
       return
     }
-    #expect(request.number == number && request.lines.first == .init(text: "/c/b", kind: .place))
+    #expect(request.number == number && request.lines?.first == .init(text: "/c/b", kind: .place))
     // Another word is none.
     #expect(book.lies(number, at: "/a\n/b") == [] && book.lies(number &+ 1, at: "/a\n/b") == [])
     #expect(book.decide(number, .allow) != nil)
   }
 
-  /// Then its hook goes, and Claude Code asks by itself.
+  /// Then it can only be refused.
   @Test
-  func aFileThatNobodyFoundIsOnlyForTheChat() throws {
+  func aFileThatNobodyFoundCantBeAllowed() throws {
     var book = Self.book()
     let number = try #require(Self.ask(&book, more: ["tool_name": "Edit", "tool_input": ["file_path": "/a/b"]]).number)
     _ = (book.hold(number), Self.state("waiting", at: 1).map { book.hear($0) })
     #expect(book.held == [number] && book.decide(number, .allow) == nil)
-    #expect(book.lies(number, at: "") == [] && book.held == [] && book.decide(number, .allow) == nil)
+    #expect(book.lies(number, at: "").map(\.kind) == [.asks(Request(number: number, prompt: .file("b"), lines: nil, options: []))])
+    #expect(book.decide(number, .allow) == nil && book.decide(number, .deny) != nil)
   }
 
   // MARK: - Which of them it waits for

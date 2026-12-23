@@ -89,20 +89,24 @@ extension AgentsFeature.State {
       card.buttons.append(ownWords(isAlone: false))
       return
     }
-    var box = NotchCard.Box(lines: request.lines)
+    let isPlan = if case .plan = request.prompt { true } else { false }
+    let refusal = isPlan ? String(localized: "Reject", bundle: .module) : String(localized: "Deny", bundle: .module)
+    card.buttons.insert(NotchCard.Button(id: "deny", title: refusal, kind: .other), at: 0)
+    guard let lines = request.lines else {
+      card.text = request.prompt.text
+      return
+    }
+    var box = NotchCard.Box(lines: lines)
     card.text = Ask.reasonAbove(request.prompt)
-    if request.prompt == .app(.letIntoFolder), box.lines.isEmpty {
+    if request.prompt == .app(.letIntoFolder), lines.isEmpty {
       card.text = String(localized: "You choose the folder after that.", bundle: .module)
     }
     if case .command = request.prompt {
-      let hints = CommandHint.all(in: request.lines.map(\.text).joined(separator: "\n"))
+      let hints = CommandHint.all(in: lines.map(\.text).joined(separator: "\n"))
       if !hints.isEmpty { box.warning = hints.map(\.title).joined(separator: " · ") }
     }
-    card.box = box.lines.isEmpty ? nil : box
-    card.buttons = [
-      NotchCard.Button(id: "deny", title: String(localized: "Deny", bundle: .module), kind: .other),
-      NotchCard.Button(id: "allow", title: String(localized: "Allow", bundle: .module), kind: .main),
-    ] + card.buttons
+    card.box = lines.isEmpty ? nil : box
+    card.buttons.insert(NotchCard.Button(id: "allow", title: String(localized: "Allow", bundle: .module), kind: .main), at: 1)
   }
 
   /// In front the app shows its question itself.
@@ -237,7 +241,7 @@ extension Prompt {
     switch self {
     case let .command(command, reason): reason ?? command
     case let .page(text), let .search(text): text
-    case let .plan(plan): plan.firstLines
+    case let .plan(plan): plan.heading
     case let .question(_, count): count > 1 ? String(localized: "\(count) questions", bundle: .module) : nil
     case let .form(_, message, _): message
     case .file, .read, .write, .tool, .app, .other: nil

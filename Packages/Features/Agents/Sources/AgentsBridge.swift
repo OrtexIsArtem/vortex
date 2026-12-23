@@ -139,8 +139,9 @@ struct Request: Equatable, Sendable {
   /// No other request of any chat ever has it.
   var number: Int
   var prompt: Prompt
-  /// All that is asked, word for word; none for a question.
-  var lines: [NotchCard.Box.Line]
+  /// All that is asked, word for word, as only what stands there can be allowed; none for a question. Nil: the card can't
+  /// show it whole, or only the chat's own window says all of it, or it is a plan. Then it can still be refused.
+  var lines: [NotchCard.Box.Line]?
   /// Two to four for a question, none for a permission.
   var options: [Option]
   /// Whether the file that Claude wants to write is there yet; nil when it wants something else.

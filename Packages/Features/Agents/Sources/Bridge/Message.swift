@@ -120,10 +120,10 @@ extension Message.Hook {
       var ask = Ask(
         tool: tool, input: input, suggestions: body["permission_suggestions"] as? [[String: Any]] ?? [],
         // Only a program that runs Claude Code can bring such a server along, whatever another one calls itself.
-        isTheApps: (body["mcp_server"] as? [String: Any])?.text("source") == "sdk"
+        isTheApps: (body["mcp_server"] as? [String: Any])?.text("source") == "sdk", isWhole: Self.isWhole(body["tool_input"])
       )
       // A terminal shows what an agent in the background asks only once no hook waits any more.
-      if speaker.entry == "cli" && body["agent_id"] != nil || !Self.isWhole(body["tool_input"]) { ask.request = nil }
+      if speaker.entry == "cli", body["agent_id"] != nil { ask.request = nil }
       self = .asks(ask, at: time)
     case "Elicitation":
       let server = body.text("mcp_server_name", 200) ?? ""

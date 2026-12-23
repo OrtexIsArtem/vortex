@@ -32,19 +32,16 @@ struct WaitTests {
     #expect(cards.map(\.text).enumerated().filter { $0.element == nil }.map(\.offset) == [1, 3, 5, 8, 9, 10, 11])
     #expect(cards[0].text == "swift test" && cards[2].text == "https://x.y" && cards[7].text == "Which account?")
     #expect(cards[12].text == "swift")
-    #expect(cards[4].text == "Read")
+    #expect(cards[4].text == "Fix it")
   }
 
-  /// The plan's first words, not its heading: the title says already that it is one. Where there is nothing else, it is
-  /// better than nothing.
+  /// By its heading, as the app calls it, or without one by its first lines.
   @Test(arguments: [
-    ("# Fix the login\n\n## Context\n\nThe tests need a **clock**.\n1. Give them one\n2. Run them\n3. Push", "The tests need a clock.\nGive them one\nRun them"),
-    ("\n  \n1. Read\n \n# Then\n2. Write", "Read\nThen\nWrite"),
-    ("# Fix the login\n---\nRead", "Read"),
+    ("# Fix the login\n\n## Context\n\nThe tests need a clock.", "Fix the login"), ("\n---\n## Fix the *login*\n\n", "Fix the login"),
+    ("The tests need a **clock**.\n \n1. Give them one\n# Then\n2. Run them", "The tests need a clock.\nGive them one\nThen"),
     ("#hash is no heading\nRead", "#hash is no heading\nRead"),
-    ("\n## Fix the *login*\n\n", "Fix the login"),
   ])
-  func aPlanSaysWhatIsInIt(plan: String, text: String) async {
+  func aPlanSaysWhatItIs(plan: String, text: String) async {
     await agents.hear(.waits(.plan(plan)))
     #expect(agents.cards.map(\.text) == [text])
   }
@@ -178,12 +175,16 @@ struct WaitTests {
     #expect(cards[2].box?.lines.map(\.text) == ["echo `a`"])
   }
 
-  /// Nothing is allowed that the card didn't show.
+  /// Nothing is allowed that the card didn't show, but anything can be refused. A plan is rejected, as the app calls it.
   @Test
-  func aLongRequestHasOnlyTheWay() async {
-    let ask = Ask(tool: "Bash", input: ["command": String(repeating: "ls\n", count: 300)])
-    await agents.hear(ask.request.map(ChatEvent.Kind.asks) ?? .waits(ask.prompt))
-    #expect(agents.cards.map { $0.buttons.map(\.id) } == [["open"]] && agents.cards.first?.box == nil)
+  func whatTheCardCantShowCanBeRefused() async {
+    let long = Request.test(1, .command("ls", reason: "Look around"), lines: nil), plan = Request.test(2, .plan("# Fix it"), lines: nil)
+    for (chat, request) in [("a", long), ("b", plan)] { await agents.hear(.asks(request), from: .test(chat)) }
+    let cards = agents.cards
+    #expect(cards.allSatisfy { $0.buttons.map(\.id) == ["deny", "open"] && $0.buttons.map(\.kind) == [.other, .open] && $0.box == nil })
+    #expect(cards.map(\.text) == ["Look around", "Fix it"] && cards[0].buttons[0].title != cards[1].buttons[0].title)
+    for chat in ["a", "b"] { await agents.press("deny", on: chat + "/wait-1") }
+    #expect(agents.decisions.value == ["1 deny", "2 deny"])
   }
 
   @Test

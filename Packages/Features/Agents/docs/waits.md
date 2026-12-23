@@ -15,19 +15,22 @@ When Claude stands still for a word of the person, a card says what for. One che
 - The card goes with the click. If the chat still waits for that very request 2 s later, "Couldn't send the answer" comes in its place, with the way to the chat and his own words to copy.
 - Tried in the Claude app's way of asking and in a terminal; not in VS Code, which asks as the app does.
 
-## Answered only in the chat
-- A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole.
-- That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, a path with `..` and a file that nobody found.
+## Only refused at the notch
+- A refusal is always safe. So what can't be allowed here has Deny and the way to the chat, and no frame: under the title stand the reason or else the command, the address or what is searched for.
+- That is what the card can't show whole: over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, a path with `..` and a file that nobody found.
 - It is also over 500 emoji or other letters put together of parts, which are drawn slowly, and over three marks on one letter, which cover the lines around it.
-- A command, too, for which Claude Code suggests to allow a folder but not the command itself: where that leads, as through a link, its own dialog says and a hook isn't told.
-- And to delete chats: only the app's own card says which ones.
+- And what only another dialog tells in full: a command for which Claude Code suggests to allow a folder but not the command itself, as where that leads, through a link, a hook isn't told; and to delete chats, as only the app's own card says which.
+- A plan has Reject: Claude stops, still in plan mode, as after that button in the app. How to go on after a plan only the chat asks, as the app gives a hook neither its buttons nor its modes. Under "The plan is ready" stands the plan's heading, or without one its first three lines.
+
+## Answered only in the chat
+- A form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, and what Claude Code asks only after its hooks.
 - Of a question: one over 600 letters, an answer over 60, a line break or anything hidden in either, and over 600 letters on what an answer means. So it is too with the two answers that Claude proposes at the end of its own: then the card has neither. Nor does it take his own words where it can't show the question whole.
-- Such a card has only the way there. Under the title stand the reason or else the command, the address, what is searched for, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
+- Such a card has only the way there. Under the title of several questions stands how many there are, under a form's its words, and otherwise the same as above.
 
 ## What a click can allow
 - A permission's hook gives its request and gets a number, or nothing, and ends; then it waits at `/wait/<number>`, a day at most, while Claude Code asks in its own window as well. The first step takes 2 s at most, so a hung Vortex holds nobody up.
 - In plan and auto mode Claude Code may ask only once every hook has ended. So a hook waits on only if its chat says within 2 s that it waits too; otherwise it goes, and the card that comes then has only the way to the chat.
-- No number: without the mod, as nobody would say that the wait is over; for an agent in the background of a terminal, whose own dialog waits for the hooks; for a plan, a form, several questions, and what the card can't show whole.
+- No number: without the mod, as nobody would say that the wait is over; for an agent in the background of a terminal, whose own dialog waits for the hooks; for a form, several questions, and a question that the card can't show whole.
 - With the number of a request about one file (Read, Write, Edit, NotebookEdit) the hook gets its path, looks where that really lies, a new file as its nearest folder does, and tells it at `/place/<number>`. The answers come once it has. It looks beside the wait, so a disk that is gone keeps nobody.
 - A number is random and never comes again. The first hook that waits for it keeps the place, any other gets nothing.
 - The answer goes to the hook of the very request that was shown, once: this one call as it is, never a rule for later or a changed command; or, to a question, one of its options or his own words, which a permission never takes. As a request ends, however it does, its hook is let go without a word, and Claude Code asks by itself.

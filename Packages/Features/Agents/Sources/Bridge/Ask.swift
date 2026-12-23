@@ -2,7 +2,7 @@ import Foundation
 import VortexCore
 
 /// What a hook asks the person: all of it as the card shows it, and what goes back to Claude Code. Nothing is allowed
-/// that the card didn't show, so what it can't show whole and plain only the chat can answer.
+/// that the card didn't show, so what it can't show whole and plain only the chat can allow. A refusal is always safe.
 struct Ask: Equatable, Sendable {
   private typealias Box = NotchCard.Box
 
@@ -20,40 +20,40 @@ struct Ask: Equatable, Sendable {
   }
 
   /// `suggestions`: how Claude Code would allow the like of it from now on, which nobody does here. `isTheApps`: the tool is
-  /// one that the Claude app brings along.
-  init(tool: String, input: [String: Any], suggestions: [[String: Any]] = [], isTheApps: Bool = false) {
+  /// one that the Claude app brings along. `isWhole`: nothing of the input was lost on its way here.
+  init(tool: String, input: [String: Any], suggestions: [[String: Any]] = [], isTheApps: Bool = false, isWhole: Bool = true) {
     prompt = Prompt(tool: tool, input: input, isTheApps: isTheApps)
-    switch tool {
-    case "ExitPlanMode":
-      break
-    // Which chats, only the app's own card says: here they are numbers, and what is deleted is gone.
-    case _ where prompt == .app(.deleteChats):
-      break
-    case "AskUserQuestion":
-      guard let options = Self.options(of: input) else { break }
+    guard tool != "AskUserQuestion" else {
+      guard isWhole, let options = Self.options(of: input) else { return }
       request = Request(number: 0, prompt: prompt, lines: [], options: options)
       self.input = Self.json(input)
-    default:
-      path = Self.files[tool].map { input[$0] as? String ?? "" }
-      var input = input
-      if Self.reasonAbove(prompt) != nil { input["description"] = nil }
-      let lines = Self.lines(of: tool, input, for: prompt)
-      guard Box.canShow(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions) else { break }
-      request = Request(number: 0, prompt: prompt, lines: lines, options: [], isNew: tool == "Write" ? true : nil)
+      return
     }
+    request = Request(number: 0, prompt: prompt, lines: nil, options: [])
+    let path = Self.files[tool].map { input[$0] as? String ?? "" }
+    var input = input
+    if Self.reasonAbove(prompt) != nil { input["description"] = nil }
+    let lines = Self.lines(of: tool, input, for: prompt)
+    guard isWhole, Box.canShow(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions),
+          // How to go on after a plan only the chat asks. Which chats are deleted, for good, only the app's own card says.
+          tool != "ExitPlanMode", prompt != .app(.deleteChats)
+    else { return }
+    self.path = path
+    request?.lines = lines
+    request?.isNew = tool == "Write" ? true : nil
   }
 
   /// `found`: where the file really lies, or the nearest folder that is there, and on the next line the rest of the path;
   /// nothing if nobody knows. When that isn't what the request says, it stands at the top.
   mutating func lies(at found: String) {
-    guard let path, var request else { return }
+    guard let path, var lines = request?.lines else { return }
     self.path = nil
     let parts = found.components(separatedBy: "\n"), place = parts.joined()
     // macOS itself keeps `/tmp` in `/private`.
-    if place != path, place != "/private" + path { request.lines.insert(contentsOf: Box.wordForWord(place, .place), at: 0) }
-    if request.isNew != nil { request.isNew = parts.last != "" }
-    let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isWhole(place)
-    self.request = isKnown && Box.canShow(request.lines) ? request : nil
+    if place != path, place != "/private" + path { lines.insert(contentsOf: Box.wordForWord(place, .place), at: 0) }
+    let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isWhole(place) && Box.canShow(lines)
+    request?.lines = isKnown ? lines : nil
+    if request?.isNew != nil { request?.isNew = isKnown ? !parts[1].isEmpty : nil }
   }
 
   /// What the hook prints, a line of JSON; nil: nothing that answers this request. It allows this one call as it is,
@@ -61,16 +61,22 @@ struct Ask: Equatable, Sendable {
   func answer(_ decision: Decision) -> String? {
     guard let request else { return nil }
     return switch decision {
-    case .allow where request.options.isEmpty: Self.output(["behavior": "allow"])
-    // Claude reads it word for word.
-    case .deny where request.options.isEmpty: Self.output([
-        "behavior": "deny", "message": "The user refused this. Don't try another way to do it; ask what they want instead.",
-      ])
+    case .allow where request.options.isEmpty && request.lines != nil: Self.output(["behavior": "allow"])
+    case .deny where request.options.isEmpty: Self.output(refusal)
     case let .option(index) where request.options.indices.contains(index): answer(request.options[index].title)
     // As the app sends what he writes there: Claude is told to read it with care.
     case let .words(text) where !request.options.isEmpty: answer(text)
     default: nil
     }
+  }
+
+  /// Claude reads it word for word. Not that of a plan: it stops there, as after "Reject" in the app.
+  private var refusal: [String: Any] {
+    var refusal: [String: Any] = [
+      "behavior": "deny", "message": "The user refused this. Don't try another way to do it; ask what they want instead.",
+    ]
+    if case .plan = prompt { refusal["interrupt"] = true }
+    return refusal
   }
 
   private func answer(_ words: String) -> String? {

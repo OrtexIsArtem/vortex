@@ -177,9 +177,9 @@ extension Chat {
 
 extension Request {
   static func test(
-    _ number: Int, _ prompt: Prompt = .command("git push", reason: "Publish the fix"), lines: [String] = ["git push"], options: [Option] = []
+    _ number: Int, _ prompt: Prompt = .command("git push", reason: "Publish the fix"), lines: [String]? = ["git push"], options: [Option] = []
   ) -> Request {
-    Request(number: number, prompt: prompt, lines: lines.map { .init(text: $0) }, options: options)
+    Request(number: number, prompt: prompt, lines: lines?.map { .init(text: $0) }, options: options)
   }
 }
 

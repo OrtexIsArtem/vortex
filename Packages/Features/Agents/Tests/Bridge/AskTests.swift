@@ -7,7 +7,7 @@ import VortexPlatform
 
 /// What a permission's card shows of its request, and what goes back to Claude Code.
 struct AskTests {
-  /// The box, a line each: "−" and "+" stand for what goes and what comes; nil: only the chat can answer.
+  /// The box, a line each: "−" and "+" stand for what goes and what comes; nil: it can't be allowed here.
   func box(_ tool: String, _ input: [String: Any]) -> [String]? {
     marked(Ask(tool: tool, input: input))
   }
@@ -15,7 +15,7 @@ struct AskTests {
   /// Its lines with their marks.
   func marked(_ ask: Ask) -> [String]? {
     let marks: [NotchCard.Box.Line.Kind: String] = [.removed: "−", .added: "+", .place: "→ "]
-    return ask.request?.lines.map { (marks[$0.kind] ?? "") + $0.text }
+    return ask.request?.lines?.map { (marks[$0.kind] ?? "") + $0.text }
   }
 
   func question(_ change: (inout [String: Any]) -> Void = { _ in }) -> [String: Any] {
@@ -33,7 +33,7 @@ struct AskTests {
   func everyToolByItsLines() {
     let bash = Ask(tool: "Bash", input: ["command": "cd app\nmake test", "description": "Run the tests", "timeout": 5000])
     #expect(bash.prompt == .command("cd app\nmake test", reason: "Run the tests") && bash.request?.prompt == bash.prompt)
-    #expect(bash.request?.lines.map(\.text) == ["cd app", "make test", "timeout: 5000"])
+    #expect(bash.request?.lines?.map(\.text) == ["cd app", "make test", "timeout: 5000"])
     let edit: [String: Any] = ["file_path": "/Users/me/proj/Login.swift", "old_string": "let a = 1\nlet b = 2", "new_string": "let a = 2"]
     let shown = ["/Users/me/proj/Login.swift", "−let a = 1", "−let b = 2", "+let a = 2"]
     #expect(box("Edit", edit) == shown)
@@ -64,7 +64,7 @@ struct AskTests {
     #expect(marked(ask(folder, ["path": "/Users/me/notes", "x": 1])) == ["/Users/me/notes", "x: 1"])
     // Which chats would be gone only the app's own card says.
     let delete = ask("mcp__ccd_session_mgmt__delete_session", ["session_ids": ["local_1"]])
-    #expect(delete.prompt == .app(.deleteChats) && delete.request == nil)
+    #expect(delete.prompt == .app(.deleteChats) && delete.request != nil && marked(delete) == nil)
     for (tool, prompt) in [
       "mcp__ccd_directory__change_directory": Prompt.app(.moveChat), "mcp__ccd_session_mgmt__archive_session": .app(.archiveChat),
       "mcp__ccd_session_mgmt__stop_session": .app(.stopChat),
@@ -202,7 +202,8 @@ struct AskTests {
     for found in ["", "\n", "\n/a/b", "/a/b", "/a\n/b\n", "/a/c\nd\n", "a\n/b", "/\n/b", "/a\n/../b", "/\u{5D0}\n"] {
       var ask = Ask(tool: "Write", input: ["file_path": "/a/b"])
       ask.lies(at: found)
-      #expect(ask.request == nil, "\(found)")
+      #expect(ask.path == nil && marked(ask) == nil && ask.answer(.allow) == nil && ask.answer(.deny) != nil, "\(found)")
+      #expect(ask.request?.isNew == nil, "\(found)")
     }
     // What the shell would take for another path than Claude Code.
     let long = "/" + String(repeating: "a", count: 1024)
@@ -272,12 +273,12 @@ struct AskTests {
   func aReasonStandsAboveOrInTheBox() {
     func ask(_ reason: String) -> Ask { Ask(tool: "Bash", input: ["command": "ls", "description": reason]) }
     let short = String(repeating: "a", count: 100)
-    #expect(Ask.reasonAbove(ask(short).prompt) == short && ask(short).request?.lines.map(\.text) == ["ls"])
+    #expect(Ask.reasonAbove(ask(short).prompt) == short && marked(ask(short)) == ["ls"])
     for (reason, shown) in [
       (short + "a", ["description: " + short + "a"]), ("one\ntwo", ["description: one", "  two"]),
       ("a\u{200B}b", ["description: a⟨U+200B⟩b"]), (String(repeating: "e\u{301}", count: 51), ["description: " + String(repeating: "e\u{301}", count: 51)]),
     ] {
-      #expect(Ask.reasonAbove(ask(reason).prompt) == nil && ask(reason).request?.lines.map(\.text) == ["ls"] + shown)
+      #expect(Ask.reasonAbove(ask(reason).prompt) == nil && marked(ask(reason)) == ["ls"] + shown)
     }
   }
 
@@ -290,24 +291,45 @@ struct AskTests {
     return ask
   }
 
-  /// Swift takes a `K` and the sign for kelvin for one letter: the box would say nothing of one of the two.
+  /// Swift takes a `K` and the sign for kelvin for one letter: the box would say nothing of one of the two, and an answer to a
+  /// question would go back without it.
   @Test
   func twoKeysThatPassForOneAreOnlyForTheChat() {
+    func question(_ more: String) -> Ask? {
+      ask(#"{"questions":[{"question":"Which?","options":[{"label":"a"},{"label":"b"}]}]\#(more)}"#, of: "AskUserQuestion")
+    }
+    #expect(question("")?.request != nil && question(#","Kind":1,"\u212aind":2"#)?.request == nil)
     for input in [
       #"{"issueKey":"PROD-1","issue\#u{212A}ey":"TEST-1"}"#, #"{"issue\u212aey":"TEST-1","issueKey":"PROD-1"}"#,
       #"{"caf\#u{E9}":1,"cafe\#u{301}":2}"#, #"{"a":[1,{"b":{"issueKey":"PROD-1","issue\u212aey":"TEST-1"}}]}"#,
     ] {
-      #expect(ask(input)?.prompt != nil && ask(input)?.request == nil, "\(input)")
+      #expect(ask(input)?.request != nil && ask(input).flatMap(marked) == nil, "\(input)")
     }
-    for input in ["{}", #"{"issue\u212aey":"PROD-1","ключ":[{"café":1},{"café":1}]}"#] { #expect(ask(input)?.request != nil, "\(input)") }
+    for input in ["{}", #"{"issue\u212aey":"PROD-1","ключ":[{"café":1},{"café":1}]}"#] { #expect(ask(input).flatMap(marked) != nil, "\(input)") }
   }
 
-  /// A plan and a form have windows of their own.
+  /// To refuse is always safe: nobody has to have read what he refuses.
   @Test
-  func aPlanAndAFormAreOnlyForTheChat() {
-    let plan = Ask(tool: "ExitPlanMode", input: ["plan": "1. Look"])
-    #expect(plan.prompt == .plan("1. Look") && plan.request == nil && plan.answer(.allow) == nil)
+  func whatCantBeAllowedCanBeRefused() {
+    let long = Ask(tool: "Bash", input: ["command": String(repeating: "x", count: 20_001)])
+    let elsewhere = Ask(tool: "Bash", input: ["command": "touch out/a"], suggestions: [["directories": ["/b"]]])
+    let file = Ask(tool: "Read", input: ["file_path": "/a/../b"]), plan = Ask(tool: "ExitPlanMode", input: ["plan": "1. Look"])
+    for ask in [long, elsewhere, file, plan, Ask(tool: "ExitPlanMode", input: ["command": "ls"])] {
+      // Nor is there a file to look at first.
+      #expect(ask.request != nil && ask.request?.lines == nil && ask.path == nil, "\(ask.prompt)")
+      #expect(ask.answer(.allow) == nil && ask.answer(.option(0)) == nil && ask.answer(.words("Yes")) == nil)
+      #expect(ask.answer(.deny)?.contains(#""behavior":"deny""#) == true)
+    }
     #expect(Ask(.form(server: "github", message: nil, isSignIn: true)).request == nil)
+  }
+
+  /// As the app's own "Reject" does: Claude stands still, still in plan mode.
+  @Test
+  func aRefusedPlanStopsClaude() {
+    let plan = Ask(tool: "ExitPlanMode", input: ["plan": "1. Look"])
+    #expect(plan.prompt == .plan("1. Look"))
+    #expect(plan.answer(.deny) == #"{"hookSpecificOutput":{"decision":{"behavior":"deny","interrupt":true,"message":"The user refused this. "#
+      + #"Don't try another way to do it; ask what they want instead."},"hookEventName":"PermissionRequest"}}"#)
   }
 
   @Test
