@@ -17,16 +17,22 @@ struct AgentsSettings: Codable, Equatable, Sendable {
     }
   }
 
+  /// Vortex's plugin is in Claude Code, as last seen.
+  var isConnected = false
+  /// Vortex took it out itself as the feature was removed: it comes back with the feature.
+  var isTakenAway = false
   var finishedTasks = FinishedTasks.overAMinute
 
   private enum CodingKeys: String, CodingKey {
-    case finishedTasks
+    case isConnected, isTakenAway, finishedTasks
   }
 
   init() {}
 
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
+    isConnected = (try? container.decodeIfPresent(Bool.self, forKey: .isConnected)) ?? false
+    isTakenAway = (try? container.decodeIfPresent(Bool.self, forKey: .isTakenAway)) ?? false
     finishedTasks = (try? container.decodeIfPresent(FinishedTasks.self, forKey: .finishedTasks)) ?? .overAMinute
   }
 }

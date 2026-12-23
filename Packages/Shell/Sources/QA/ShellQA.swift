@@ -82,12 +82,12 @@
       }
     }
 
-    /// `feature add|remove|erase|home|settings id=<feature id>`: the buttons of the feature's page, which must show it;
-    /// `home` is "Add to Home", `settings` goes to the feature's page in Settings › Features. Erase confirms at once
-    /// and goes the real way: the feature is left to erase and the run relaunches.
+    /// `feature add|remove|erase|home|settings|copy id=<feature id>`: the buttons of the feature's page, which must show
+    /// it; `home` is "Add to Home", `settings` goes to the feature's page in Settings › Features, `copy` takes the command
+    /// under a leftover. Erase confirms at once and goes the real way: the feature is left to erase and the run relaunches.
     static func feature(_ arguments: [String: String], store: StoreOf<ShellFeature>) throws {
       guard let id = arguments["id"] else {
-        throw QAError("feature takes add, remove, erase, home or settings, with id=<feature id>")
+        throw QAError("feature takes add, remove, erase, home, settings or copy, with id=<feature id>")
       }
       guard store.isOpen, store.selectedTab == .catalogPage(id), let page = store.state.pageState(id) else {
         throw QAError("\(id)'s page doesn't show: `catalog page id=\(id)` first")
@@ -115,8 +115,11 @@
       } else if arguments["settings"] != nil {
         guard case .added = page, store.state.hasSettingsPage(id) else { throw QAError("\(id)'s page has no Settings") }
         store.send(.featureSettingsTapped(id))
+      } else if arguments["copy"] != nil {
+        guard store.state.leftover(id) != nil else { throw QAError("\(id)'s page has no command to copy") }
+        store.send(.leftoverCommandCopied(id))
       } else {
-        throw QAError("feature takes add, remove, erase, home or settings, with id=<feature id>")
+        throw QAError("feature takes add, remove, erase, home, settings or copy, with id=<feature id>")
       }
     }
 

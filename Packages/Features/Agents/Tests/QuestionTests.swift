@@ -243,6 +243,7 @@ struct QuestionTests {
     await agents.hear(.asks("Delete the branch?"))
     await store.send(.stopped)
     #expect(store.state.cards[AgentsFeature.id] == nil && store.state.chats.isEmpty)
+    await agents.finds(false)
     await store.finish()
   }
 }

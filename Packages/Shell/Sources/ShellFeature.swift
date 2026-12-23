@@ -83,6 +83,8 @@ struct ShellFeature {
     let appVersion: AppVersion
     /// What macOS says about each permission, as last read; empty until the first read. Only the shell writes it.
     @Shared(.permissionStatuses) var permissionStatuses
+    /// What removed features couldn't take back outside Vortex. Only they write it.
+    @SharedReader(.leftovers) var leftovers
     /// A required permission that something enabled needs reads `notGranted`; follows `isBlocked`.
     @Shared(.appBlocked) var appBlocked
     /// The permissions Vortex can't be used without; QA mode may change them per run.
@@ -452,6 +454,14 @@ struct ShellFeature {
         }
     }
 
+    /// What the feature left outside Vortex as it was removed, for its page; nothing once it is added again.
+    func leftover(_ id: FeatureID) -> Leftover? {
+      switch pageState(id) {
+      case .available, .removed: leftovers[id]
+      default: nil
+      }
+    }
+
     /// What a feature's page shows; nil for a built-in feature, which has none.
     func pageState(_ id: FeatureID) -> FeaturePageState? {
       guard let feature = features.first(where: { $0.id == id }), !feature.isBuiltIn else { return nil }
@@ -682,6 +692,8 @@ struct ShellFeature {
     case settingsRowTapped(FeatureID)
     /// A feature's page in Settings › Features: "‹ Features", back to the list.
     case settingsBackTapped
+    /// A removed feature's page: Copy under the command that takes away what the feature left.
+    case leftoverCommandCopied(FeatureID)
     /// A removed feature's page: Erase Data, which asks first.
     case eraseTapped(FeatureID)
     case eraseCancelled
@@ -722,6 +734,7 @@ struct ShellFeature {
   @Dependency(\.launchGuard) var launchGuard
   @Dependency(\.launchAtLoginClient) var launchAtLogin
   @Dependency(\.notchRequests) var notchRequests
+  @Dependency(\.pasteboardClient) var pasteboard
   @Dependency(\.permissionPage) var permissionPage
   @Dependency(\.permissionsClient) var permissions
   @Dependency(\.settingsClient) var settingsClient
@@ -1149,6 +1162,10 @@ struct ShellFeature {
         case .settingsBackTapped:
           state.settingsFeature = nil
           return .none
+
+        case let .leftoverCommandCopied(id):
+          guard let command = state.leftover(id)?.command else { return .none }
+          return .run { _ in await pasteboard.copy(.text(command), false, nil) }
 
         case let .eraseTapped(id):
           // Only a feature that isn't added and keeps something has data to erase from its page.

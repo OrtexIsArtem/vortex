@@ -3,14 +3,15 @@ import VortexCore
 
 extension AgentsFeature.State {
   /// The line of finished tasks, one for all chats.
-  static var doneLine: String { "done" }
+  static let doneLine = "done"
+  static let exampleCard = "example"
 
   /// All that the feature asks and tells at the notch, made anew from what the chats have said after every action: the
   /// one place where cards and lines are written.
   var entry: NotchCards? {
     let cards = chats.flatMap { chat in
       [questionCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
-    }
+    } + (isExampleOut ? [exampleCard] : [])
     let lines = chats.compactMap { errorLine(of: $0) } + [doneLine].compactMap { $0 }
     return cards.isEmpty && lines.isEmpty ? nil : NotchCards(cards: cards, lines: lines)
   }
@@ -57,6 +58,22 @@ extension AgentsFeature.State {
     card.isProblem = true
     card.startsInMark = true
     return card
+  }
+
+  /// How a question looks, for one who has just connected Claude Code: it answers nobody.
+  private var exampleCard: NotchCard {
+    NotchCard(
+      id: Self.exampleCard,
+      sender: "Claude",
+      topic: String(localized: "Example", bundle: .module),
+      title: String(localized: "Push two commits?", bundle: .module),
+      text: String(localized: "The tests pass, everything is ready", bundle: .module),
+      buttons: [
+        NotchCard.Button(id: "0", title: String(localized: "Yes, push", bundle: .module), kind: .main),
+        NotchCard.Button(id: "1", title: String(localized: "Not yet", bundle: .module), kind: .other),
+      ],
+      isCalledFor: true
+    )
   }
 
   /// A card of this chat with nothing on it but the way there.

@@ -28,6 +28,16 @@ public enum AgentsModule: TablessModule {
     AgentsFeature()
   }
 
+  public static func makeSettings() -> AnyView? {
+    AnyView(AgentsSettingsView(store: store))
+  }
+
+  /// Connecting Claude Code, which its catalog page and the onboarding show until it is done.
+  public static func makeOnboardingStep() -> OnboardingStep? {
+    OnboardingStep(id: id, title: title, view: ConnectStepView(store: store))
+  }
+
+  /// The plugin comes back with the feature and goes with it.
   public static func setEnabled(_ isEnabled: Bool) {
     #if DEBUG
       // A QA run takes commands only on its own channel (VortexPlatform's `QA`): AgentsQA.swift.

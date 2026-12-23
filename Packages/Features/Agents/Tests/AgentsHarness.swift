@@ -14,15 +14,23 @@ final class AgentsHarness {
   /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
   let answers = LockIsolated<[String]>([])
   private let replies = AsyncStream.makeStream(of: Bool.self)
+  /// What was asked of Claude Code: "refresh", "listen", "check", "connect", "disconnect". The last three wait for the
+  /// test's word: `finds`, `connects` and `disconnects`.
+  let commands = LockIsolated<[String]>([])
+  private let found = AsyncStream.makeStream(of: Bool?.self)
+  private let connected = AsyncStream.makeStream(of: ClaudeConnection.Outcome.self)
+  private let disconnected = AsyncStream.makeStream(of: Bool.self)
+  let openChats = LockIsolated<[OpenChat]?>(nil)
   let running = LockIsolated<[AppInfo]>([])
   let frontApp = LockIsolated<String?>(nil)
-  /// The apps brought forward: "<bundle id> <link>".
+  /// The apps brought forward: "<bundle id> <link>", and the pages opened.
   let opened = LockIsolated<[String]>([])
 
   init() {
     store = TestStore(initialState: AgentsFeature.State(isRunning: true)) {
       AgentsFeature()
-    } withDependencies: { [clock, answers, replies, running, frontApp, opened] in
+    } withDependencies: {
+      [clock, answers, replies, commands, found, connected, disconnected, openChats, running, frontApp, opened] in
       // The cases of one test would share it.
       $0.defaultInMemoryStorage = InMemoryStorage()
       $0.defaultFileStorage = .inMemory
@@ -34,6 +42,26 @@ final class AgentsHarness {
         answers.withValue { $0.append("\(chat) \(question) \(index)") }
         return await replies.stream.first { _ in true } ?? false
       }
+      $0.agentsBridge.events = {
+        commands.withValue { $0.append("listen") }
+        return .finished
+      }
+      $0.agentsBridge.openChats = { openChats.value }
+      $0.claudeConnection.refresh = { commands.withValue { $0.append("refresh") } }
+      $0.claudeConnection.isConnected = {
+        commands.withValue { $0.append("check") }
+        return await found.stream.first { _ in true } ?? nil
+      }
+      $0.claudeConnection.connect = {
+        commands.withValue { $0.append("connect") }
+        return await connected.stream.first { _ in true } ?? .failed
+      }
+      $0.claudeConnection.disconnect = {
+        commands.withValue { $0.append("disconnect") }
+        return await disconnected.stream.first { _ in true } ?? false
+      }
+      $0.notchCardClient.answers = { _ in .finished }
+      $0.fileClient.open = { url in opened.withValue { $0.append(url.absoluteString) } }
       $0.activeAppClient.frontmost = { frontApp.value }
       $0.appsClient.running = { running.value }
       $0.appsClient.open = { app, link in
@@ -73,6 +101,21 @@ final class AgentsHarness {
   /// A click on the card's button, as the shell tells of it.
   func press(_ button: String, on card: String) async {
     await store.send(.notch(.pressed(card: card, button: button)))
+  }
+
+  func finds(_ isConnected: Bool?) async {
+    found.continuation.yield(isConnected)
+    await store.receive(\.connection.checked)
+  }
+
+  func connects(_ outcome: ClaudeConnection.Outcome) async {
+    connected.continuation.yield(outcome)
+    await store.receive(\.connection.connected)
+  }
+
+  func disconnects(_ isDone: Bool) async {
+    disconnected.continuation.yield(isDone)
+    await store.receive(\.connection.disconnected)
   }
 
   /// The chat says whether it has taken the answer.

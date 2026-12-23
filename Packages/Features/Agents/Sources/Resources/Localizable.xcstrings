@@ -87,6 +87,17 @@
         }
       }
     },
+    "All" : {
+      "comment" : "Finished tasks: all of them",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Усі"
+          }
+        }
+      }
+    },
     "Answer Claude Code right from the notch" : {
       "comment" : "The feature's one line in the catalog",
       "localizations" : {
@@ -94,6 +105,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відповідайте Claude Code просто з вирізу"
+          }
+        }
+      }
+    },
+    "Claude Code isn't installed" : {
+      "comment" : "Connecting failed; a link to Claude Code follows",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code не інстальовано"
           }
         }
       }
@@ -164,6 +186,39 @@
         }
       }
     },
+    "Connect Claude Code" : {
+      "comment" : "The button that adds Vortex's plugin to Claude Code",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підʼєднати Claude Code"
+          }
+        }
+      }
+    },
+    "Connected ✓" : {
+      "comment" : "Vortex's plugin is in Claude Code",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підʼєднано ✓"
+          }
+        }
+      }
+    },
+    "Couldn't connect Claude Code" : {
+      "comment" : "Connecting failed for another reason",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося підʼєднати Claude Code"
+          }
+        }
+      }
+    },
     "Couldn't send the answer" : {
       "comment" : "A card's title: the click's answer didn't reach the chat",
       "localizations" : {
@@ -171,6 +226,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося надіслати відповідь"
+          }
+        }
+      }
+    },
+    "Couldn't take the plugin out of Claude Code. Run this in Terminal:" : {
+      "comment" : "On the removed feature's page in the catalog; the command follows",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося вилучити плагін із Claude Code. Виконайте це в Терміналі:"
           }
         }
       }
@@ -250,6 +316,123 @@
         }
       }
     },
+    "Example" : {
+      "comment" : "The sample card's chat",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приклад"
+          }
+        }
+      }
+    },
+    "Finished tasks" : {
+      "comment" : "A setting: which finished tasks the notch tells of",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готові завдання"
+          }
+        }
+      }
+    },
+    "Hears %lld of %lld open chats. The rest join after a restart." : {
+      "comment" : "Under Connected: how many of the open chats already talk to Vortex",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hears %1$lld of %#@chats@. The rest join after a restart."
+          },
+          "substitutions" : {
+            "chats" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg open chat"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg open chats"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чути %1$lld з %#@chats@. Решта долучиться після перезапуску."
+          },
+          "substitutions" : {
+            "chats" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg відкритого чату"
+                    }
+                  },
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg відкритих чатів"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg відкритих чатів"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg відкритого чату"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "None" : {
+      "comment" : "Finished tasks: none",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не показувати"
+          }
+        }
+      }
+    },
+    "Not yet" : {
+      "comment" : "The sample card's other answer",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ще ні"
+          }
+        }
+      }
+    },
     "Open %@" : {
       "comment" : "A card's button: brings the chat's app forward, as Open iTerm2",
       "localizations" : {
@@ -283,6 +466,39 @@
         }
       }
     },
+    "Open chats join after a restart." : {
+      "comment" : "Under Connected, while it isn't known how many of the open chats talk to Vortex",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкриті чати долучаться після перезапуску."
+          }
+        }
+      }
+    },
+    "Over a minute" : {
+      "comment" : "Finished tasks: those that took over a minute",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Довші за хвилину"
+          }
+        }
+      }
+    },
+    "Push two commits?" : {
+      "comment" : "The sample card's question",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запушити два коміти?"
+          }
+        }
+      }
+    },
     "Run a command?" : {
       "comment" : "A card's title: Claude waits in the chat for a permission",
       "localizations" : {
@@ -290,6 +506,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Виконати команду?"
+          }
+        }
+      }
+    },
+    "Show an example" : {
+      "comment" : "A button: a sample question comes out of the notch",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показати приклад"
+          }
+        }
+      }
+    },
+    "The Claude app shows notifications of its own for the same questions. You can turn them off in its settings." : {
+      "comment" : "At the bottom of the settings",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Програма Claude показує власні сповіщення про ті самі запитання. Їх можна вимкнути в її параметрах."
           }
         }
       }
@@ -305,6 +543,39 @@
         }
       }
     },
+    "The tests pass, everything is ready" : {
+      "comment" : "The sample card: under the question",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тести пройшли, усе готово"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "comment" : "The button after connecting failed",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спробувати ще раз"
+          }
+        }
+      }
+    },
+    "Update Claude Code" : {
+      "comment" : "Connecting failed: this Claude Code is too old",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновіть Claude Code"
+          }
+        }
+      }
+    },
     "Use %@?" : {
       "comment" : "A card's title: Claude waits for a permission to use this tool, as github",
       "localizations" : {
@@ -316,6 +587,17 @@
         }
       }
     },
+    "Vortex adds a small plugin to Claude Code. It tells Vortex when Claude asks, finishes or nears a limit. Nothing leaves this Mac." : {
+      "comment" : "Under Connect Claude Code",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortex додасть у Claude Code невеликий плагін. Він повідомлятиме Vortex, коли Claude питає, завершує роботу чи наближається до ліміту. Усе лишається на цьому Mac."
+          }
+        }
+      }
+    },
     "When Claude stops and waits for you, a card comes out of the notch: one click answers, and the chat goes on. It also says when a long task is done or something went wrong. Works with Claude Code in the Claude app, in a terminal and in VS Code." : {
       "comment" : "The feature's page in the catalog",
       "localizations" : {
@@ -323,6 +605,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Коли Claude зупиняється й чекає на вас, із вирізу виходить картка: один клік — і чат працює далі. Так само видно, коли довге завдання готове або щось пішло не так. Працює з Claude Code у програмі Claude, у терміналі та у VS Code."
+          }
+        }
+      }
+    },
+    "Yes, push" : {
+      "comment" : "The sample card's main answer",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Так, пуш"
+          }
+        }
+      }
+    },
+    "You can do this later in Settings › Features › Agents." : {
+      "comment" : "At the bottom of the onboarding's page",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Це можна зробити пізніше в Параметрах › Функції › Агенти."
+          }
+        }
+      }
+    },
+    "Your organization blocks plugins in Claude Code" : {
+      "comment" : "Connecting failed",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваша організація забороняє плагіни в Claude Code"
           }
         }
       }

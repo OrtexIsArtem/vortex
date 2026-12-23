@@ -2,6 +2,7 @@ import ComposableArchitecture
 import Foundation
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import VortexShell
 
@@ -295,6 +296,41 @@ struct CatalogTests {
     @Shared(.onboardingStepsDone) var stepsDone
     $stepsDone.withLock { $0 = ["secrets"] }
     #expect(state.pageState("secrets") == .added(needsSetup: false))
+  }
+
+  /// What a removed feature couldn't take back outside Vortex stands on its page, with a command to copy, until the
+  /// feature is added again.
+  @Test
+  func aLeftoverStaysOnThePageUntilTheFeatureIsAddedAgain() async {
+    let store = shell.makeStore {
+      $0.addedFeatures = ["timer", "tasks"]
+      $0.seenFeatures = ["timer", "shelf", "tasks"]
+    }
+    let copied = LockIsolated<[PasteboardContent]>([])
+    store.dependencies.pasteboardClient.copy = { content, _, _ in copied.withValue { $0.append(content) } }
+    #expect(store.state.leftover("shelf") == nil)
+    @Shared(.leftovers) var leftovers
+    let leftover = Leftover(text: "Run this in Terminal:", command: "rm it")
+    $leftovers.withLock { $0 = ["shelf": leftover, "tasks": leftover] }
+    #expect(store.state.leftover("shelf") == leftover && store.state.leftover("timer") == nil)
+    await store.send(.leftoverCommandCopied("shelf"))
+    await store.finish()
+    #expect(copied.value == [.text("rm it")])
+
+    #expect(store.state.leftover("tasks") == nil)
+    await store.send(.featureRemoved("tasks")) {
+      $0.settings.addedFeatures = ["timer"]
+      $0.removedForUndo = "tasks"
+    }
+    #expect(store.state.leftover("tasks") == leftover)
+    await store.send(.undoRemoveTapped) {
+      $0.settings.addedFeatures = ["timer", "tasks"]
+      $0.settings.lastTab = "feature:tasks"
+      $0.removedForUndo = nil
+    }
+    #expect(store.state.leftover("tasks") == nil)
+    await shell.clock.advance(by: .milliseconds(400))
+    await store.finish()
   }
 
   /// A feature's page shows its permissions as its settings page does once it is added: one that is off has the yellow

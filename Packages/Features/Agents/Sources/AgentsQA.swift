@@ -6,29 +6,73 @@
   extension AgentsModule {
     private static var isRegistered = false
 
-    /// QA mode's `agents` command, which stands for Claude Code's chats: `heard=<event> chat=<id>` is an event of a chat,
-    /// with what it brings (`AgentsQA.event`). What comes to the notch is the shell's `card` command and `cards` section.
+    /// QA mode's `agents` command, which stands for Claude Code and for the person:
+    /// - `heard=<event> chat=<id>`: an event of a chat, with what it brings (`AgentsQA.event`);
+    /// - `open=<id>:idle|working|waiting[:deaf],…|none`: what `claude` says of the open chats, `deaf` one that doesn't
+    ///   talk to Vortex; `none`: no answer;
+    /// - `connect=connected|notInstalled|tooOld|forbidden|failed`: how the command after Connect ends;
+    /// - `press=connect|example`: the buttons of its step and its settings.
+    /// What comes to the notch is the shell's `card` command and `cards` section.
     static func registerQACommands() {
       guard QA.isActive, !isRegistered else { return }
       isRegistered = true
       QA.registerState(section: "agents") { AgentsQA.State(store.state) }
-      QA.register(command: "agents") { arguments in
-        store.send(.heard(try AgentsQA.event(arguments, in: store.state)))
-      }
+      QA.register(command: "agents") { arguments in store.send(try AgentsQA.action(arguments, in: store.state)) }
     }
   }
 
   @MainActor
   enum AgentsQA {
-    /// The chat as the last event left it, or a new one in the Claude app, changed by `name=`, `folder=`,
-    /// `home=claude|none|<bundle id>:<name>` and `old=true`, a terminal without the mod; then what happens:
+    static func action(_ arguments: [String: String], in state: AgentsFeature.State) throws -> AgentsFeature.Action {
+      if arguments["heard"] != nil { return .heard(try event(arguments, in: state)) }
+      if let open = arguments["open"] { return .openChatsFound(try openChats(open, in: state)) }
+      if let outcome = arguments["connect"] { return .connection(.connected(try one(of: outcomes, outcome, "connect"))) }
+      return .connection(try one(of: buttons, arguments["press"] ?? "", "press"))
+    }
+
+    private static let buttons: [String: AgentsFeature.ConnectionAction] = [
+      "connect": .connectTapped, "example": .exampleTapped,
+    ]
+    private static let outcomes: [String: ClaudeConnection.Outcome] = [
+      "connected": .connected, "notInstalled": .notInstalled, "tooOld": .tooOld, "forbidden": .forbidden, "failed": .failed,
+    ]
+    private static let failures: [String: Failure] = [
+      "overloaded": .overloaded, "signIn": .signIn, "payment": .payment, "limit": .limit, "other": .other,
+    ]
+    private static let statuses: [String: OpenChat.Status] = ["idle": .idle, "working": .working, "waiting": .waiting]
+
+    private static func one<Value>(of values: [String: Value], _ name: String, _ key: String) throws -> Value {
+      guard let value = values[name] else {
+        throw QAError("agents takes heard=, open=, connect= or press=; \(key)=\(values.keys.sorted().joined(separator: "|"))")
+      }
+      return value
+    }
+
+    /// The chat as the last event left it, or a new one in the Claude app.
+    private static func chat(_ id: String, in state: AgentsFeature.State) -> Chat {
+      state.chats[id: id]?.chat ?? Chat(id: id, folder: "vortex", home: .claudeApp, hasMod: true)
+    }
+
+    private static func openChats(_ argument: String, in state: AgentsFeature.State) throws -> [OpenChat]? {
+      guard argument != "none" else { return nil }
+      return try argument.split(separator: ",").map { entry in
+        let parts = entry.split(separator: ":").map(String.init)
+        guard parts.count >= 2 else { throw QAError("open takes <id>:<status>[:deaf],…") }
+        return OpenChat(
+          chat: chat(parts[0], in: state), status: try one(of: statuses, parts[1], "open=<id>:"), isHeard: parts.count == 2
+        )
+      }
+    }
+
+    /// The chat changed by `name=`, `folder=`, `home=claude|none|<bundle id>:<name>` and `old=true`, a terminal without the
+    /// mod; then what happens:
     /// - `opened`, `named`, `wrote`, `began`, `stopped`, `goesOn`, `asleep`, `closed`;
     /// - `ended [text=] [recap=] [agents=<still running>] [question= [answers=a|b] [number=] [blocking=true]]`;
     /// - `waits prompt=command|file|page|tool|plan|question|form|signIn|other [text=] [reason=] [count=]`;
     /// - `failed failure=overloaded|signIn|payment|limit|other`.
-    static func event(_ arguments: [String: String], in state: AgentsFeature.State) throws -> ChatEvent {
+    private static func event(_ arguments: [String: String], in state: AgentsFeature.State) throws -> ChatEvent {
       guard let id = arguments["chat"], !id.isEmpty else { throw QAError("agents heard=<event> takes chat=<id>") }
-      var chat = state.chats[id: id]?.chat ?? Chat(id: id, folder: "vortex", home: .claudeApp, hasMod: true)
+      var chat = chat(id, in: state)
       if let name = arguments["name"] { chat.name = name.isEmpty ? nil : name }
       if let folder = arguments["folder"] { chat.folder = folder }
       if let home = arguments["home"] { chat.home = self.home(home) }
@@ -66,14 +110,7 @@
         )
       case "waits": return .waits(try prompt(arguments))
       case "goesOn": return .goesOn
-      case "failed":
-        let failures: [String: Failure] = [
-          "overloaded": .overloaded, "signIn": .signIn, "payment": .payment, "limit": .limit, "other": .other,
-        ]
-        guard let failure = failures[arguments["failure"] ?? ""] else {
-          throw QAError("failed takes failure=\(failures.keys.sorted().joined(separator: "|"))")
-        }
-        return .failed(failure)
+      case "failed": return .failed(try one(of: failures, arguments["failure"] ?? "", "failure"))
       case "asleep": return .asleep
       case "closed": return .closed
       default:
@@ -101,19 +138,43 @@
     struct State: Encodable {
       /// Each chat, in the order they were first heard.
       var chats: [Chat]
+      var isConnected: Bool
+      /// Vortex took the plugin away itself, with the feature.
+      var isTakenAway: Bool
+      /// The command to `claude` under way, and the one that waits for it.
+      var command: String?
+      var nextCommand: String?
+      /// Why the last click didn't connect.
+      var failure: String?
+      /// "1 of 3" open chats talk to Vortex; nil: unknown.
+      var hearing: String?
+      var finishedTasks: String
 
       struct Chat: Encodable {
         var id: String
         var name: String?
-        /// Its cards at the notch, by id.
-        var cards: [String]
+        var isWorking: Bool
+        /// Its cards and lines at the notch, by id.
+        var asks: [String]
+        var tells: [String]
       }
 
       init(_ state: AgentsFeature.State) {
-        let cards = state.entry?.cards ?? []
+        let entry = state.entry
         chats = state.chats.map { chat in
-          Chat(id: chat.id, name: chat.chat.name, cards: cards.map(\.id).filter { FeatureAgents.Chat.id(ofCard: $0) == chat.id })
+          let isIts = { (id: String) in FeatureAgents.Chat.id(ofCard: id) == chat.id }
+          return Chat(
+            id: chat.id, name: chat.chat.name, isWorking: chat.worksSince != nil,
+            asks: entry?.cards.map(\.id).filter(isIts) ?? [], tells: entry?.lines.map(\.id).filter(isIts) ?? []
+          )
         }
+        isConnected = state.settings.isConnected
+        isTakenAway = state.settings.isTakenAway
+        command = state.connection.running.map { "\($0)" }
+        nextCommand = state.connection.next.map { "\($0)" }
+        failure = state.connection.failure.map { "\($0)" }
+        hearing = state.connection.hearing.map { "\($0.heard) of \($0.open)" }
+        finishedTasks = state.settings.finishedTasks.rawValue
       }
     }
   }
