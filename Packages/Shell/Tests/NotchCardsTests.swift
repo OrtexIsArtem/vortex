@@ -68,16 +68,17 @@ struct NotchCardsTests {
   }
 
   /// A double click on the white button while a second request waits: the second click must not answer that one, whether
-  /// it still means the first or already the one that slid in.
+  /// it still means the first or already the one that slid in. That comes once the answer has been seen, and is deaf for
+  /// half a second from then on.
   @Test
   func aSecondClickAnswersNothing() async {
     await bringOut(.question("push"), .question("merge"))
     await cards.press("yes", on: "push")
     await cards.press("yes", on: "push")
-    await cards.pass(.milliseconds(300))
+    await cards.pass(.seconds(CardMotion.hold) + .milliseconds(499))
     await cards.press("yes", on: "merge")
     #expect(cards.inSight == "merge" && cards.position == "1 of 1")
-    await cards.pass(.milliseconds(200))
+    await cards.pass(.milliseconds(1))
     await cards.press("no", on: "merge")
     #expect(
       await cards.answers(2) == ["claude": [.pressed(card: "push", button: "yes"), .pressed(card: "merge", button: "no")]]
@@ -892,7 +893,11 @@ struct NotchCardsTests {
     await cards.press("a")
     #expect(await cards.answers(1) == ["claude": [.ended(card: "chats")]])
     #expect(cards.inSight == "merge" && cards.position == "1 of 1" && cards.state.isDeaf)
-    await cards.pass(.milliseconds(500))
+    // The row stays lit for a moment before the card comes.
+    await cards.pass(.seconds(CardMotion.hold) + .milliseconds(499))
+    await cards.hide()
+    #expect(cards.inSight == "merge")
+    await cards.pass(.milliseconds(1))
     await cards.hide()
     #expect(await cards.answers(2) == ["claude": [.ended(card: "chats"), .ended(card: "merge")]])
     #expect(cards.inSight == nil && cards.state.mark?.count == 1)

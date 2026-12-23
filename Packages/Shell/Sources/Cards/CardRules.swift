@@ -388,18 +388,20 @@ extension NotchCardsFeature.State {
 
   private mutating func press(_ button: String, of id: Request.ID, at time: Duration) {
     guard open?.inSight == id, !isDeaf, !isOver, let card = inSight, card.pressable.contains(button) else { return }
+    // The answer stays alone on the card first: what comes in its place is deaf from the moment it comes.
+    let next = time + .seconds(CardMotion.hold)
     if let named = card.rows.first(where: { $0.id == button })?.opens {
       let named = Request.ID(feature: id.feature, card: named)
       guard let request = requests[id: named], request.phase != .over else { return }
       end(id, at: time)
-      return call(for: named, at: time)
+      return call(for: named, at: next)
     }
     answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button)))
     if card.buttons.contains(where: { $0.id == button && $0.kind == .open }) {
       requests[id: id]?.phase = card.life == .untilAnswered ? .hidden : .over
       putAway(to: .folded)
     } else {
-      leaveSight(for: .over, at: time)
+      leaveSight(for: .over, at: next)
     }
   }
 
