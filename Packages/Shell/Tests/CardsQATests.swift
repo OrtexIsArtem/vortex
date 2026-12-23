@@ -25,7 +25,7 @@ struct CardsQATests {
     #expect(try CardsQA.press("next", in: state) == .nextPressed)
     #expect(["previous", "later", "line"].allSatisfy { isRefused($0, in: state) })
 
-    state.open?.isOver = true
+    state.requests[0].isTakenBack = true
     #expect(isRefused("yes", in: state))
     #expect(try CardsQA.press("hide", in: state) == .hidePressed(ids[0]))
 

@@ -98,7 +98,7 @@
         }
         card = state.open.flatMap { open in
           state.position.map { "\(open.inSight.card) \($0.index) of \($0.count)" }
-            .map { $0 + (open.isCalled ? " called" : "") + (open.isOver ? " over" : "") }
+            .map { $0 + (open.isCalled ? " called" : "") + (state.isOver ? " over" : "") }
             .map { $0 + (state.requests[id: open.inSight]?.isRead == false ? " unread" : "") }
         }
         isDeaf = state.isDeaf

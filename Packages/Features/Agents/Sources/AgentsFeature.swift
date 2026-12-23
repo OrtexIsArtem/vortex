@@ -237,6 +237,10 @@ struct AgentsFeature: Sendable {
     case let .pressed(card, button):
       return press(button, on: card, &state)
 
+    // None of its cards takes any yet.
+    case .wrote:
+      return .none
+
     case let .ended(card):
       state.chats[id: Chat.id(ofCard: card)]?.end(card)
       return .none

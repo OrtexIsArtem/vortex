@@ -14,6 +14,9 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
       case main
       /// Any other answer, left of the main one.
       case other
+      /// The answer in the person's own words, one at most: a click brings a line to write in, and what he sends comes as
+      /// `.wrote`. White with no answer to choose; otherwise a bare word.
+      case write
       /// Goes where the question waits, as "Open chat"; it answers nothing and stands at the left.
       case open
     }
@@ -131,6 +134,9 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   /// scroll.
   public var rows: [Row]
   public var buttons: [Button]
+  /// Words of the person's own that didn't get through (`NotchCardAnswer.wrote`): they stand on this card for him to copy,
+  /// or, beside a button of the kind `.write`, to send anew.
+  public var draft: String?
   public var meters: [Meter]
   /// Said beside the meters, as "as of 14:05".
   public var metersNote: String?
@@ -157,6 +163,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     box: Box? = nil,
     rows: [Row] = [],
     buttons: [Button] = [],
+    draft: String? = nil,
     meters: [Meter] = [],
     metersNote: String? = nil,
     app: String? = nil,
@@ -174,6 +181,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     self.box = box
     self.rows = rows
     self.buttons = buttons
+    self.draft = draft
     self.meters = meters
     self.metersNote = metersNote
     self.app = app
@@ -230,6 +238,8 @@ extension SharedReaderKey where Self == InMemoryKey<[FeatureID: NotchCards]>.Def
 /// What became of a feature's card or line.
 public enum NotchCardAnswer: Equatable, Sendable {
   case pressed(card: String, button: String)
+  /// The person's own words, never empty: they end the card as a press does. His alone: keep them out of files and logs.
+  case wrote(card: String, text: String)
   /// The card stopped waiting unanswered: the person hid it a second time, or its life ended.
   case ended(card: String)
   /// A click on a line.

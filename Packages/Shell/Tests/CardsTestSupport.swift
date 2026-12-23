@@ -14,6 +14,7 @@ final class CardsHarness {
   private let panel = LockIsolated<[String]>([])
   private let flashed = LockIsolated(0)
   private let said = LockIsolated(0)
+  private let onPasteboard = LockIsolated<[String]>([])
   /// How many answers, orders to the panel and flashes the actions so far bring.
   private let due = LockIsolated(0)
   private let doing = LockIsolated(Doing())
@@ -45,7 +46,7 @@ final class CardsHarness {
         if case .personRead = action { said.withValue { $0 += 1 } }
         return .none
       }
-    } withDependencies: { [clock, answers, panel, flashed, doing] in
+    } withDependencies: { [clock, answers, panel, flashed, doing, onPasteboard] in
       $0.continuousClock = clock
       $0.elapsedTime = { clock.now.offset }
       $0.inputActivityClient.sinceLastInput = {
@@ -58,6 +59,9 @@ final class CardsHarness {
       $0.inputActivityClient.isMouseButtonDown = { doing.value.isMouseDown }
       $0.cardPanel.isPlaceTaken = { doing.value.isPlaceTaken }
       $0.windowClient.flash = { _ in flashed.withValue { $0 += 1 } }
+      $0.pasteboardClient.copy = { content, _, _ in
+        if case let .text(text) = content { onPasteboard.withValue { $0.append(text) } }
+      }
       $0.notchCardClient.send = { answer, feature in answers.withValue { $0[feature, default: []].append(answer) } }
       $0.cardPanel.present = { isCalled in panel.withValue { $0.append(isCalled ? "present called" : "present") } }
       $0.cardPanel.dismiss = { panel.withValue { $0.append("dismiss") } }
@@ -104,6 +108,12 @@ final class CardsHarness {
   func takeBackLine(_ line: String, from feature: FeatureID = "claude") async {
     asked[feature]?.lines.removeAll { $0.id == line }
     await send(.cardsChanged(asked, stopped: []))
+  }
+
+  /// What was copied, once it is as much as the test expects.
+  func copies(_ count: Int) async -> [String] {
+    await wait { onPasteboard.value.count >= count }
+    return onPasteboard.value
   }
 
   /// What features heard, once there are as many answers as the test expects: an effect brings each.

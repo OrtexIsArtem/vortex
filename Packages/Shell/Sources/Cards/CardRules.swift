@@ -104,6 +104,9 @@ extension NotchCardsFeature.State {
     case let .personRead(person): personRead(person, at: time)
     case let .panel(.pointerChanged(isInside)): pointerChanged(isInside: isInside, at: time)
     case let .buttonPressed(id, button): press(button, of: id, at: time)
+    case let .typed(id, text): type(text, for: id)
+    case .writingEnded: if isWriting { open?.write(false, at: time) }
+    case let .copyPressed(id): copy(id)
     case let .hidePressed(id): hide(id, at: time)
     case let .boxRead(id, box): read(box, of: id)
     case .previousPressed: turn(by: -1, at: time)
@@ -129,10 +132,15 @@ extension NotchCardsFeature.State {
     for request in requests where request.phase == .new && look.hasPassed(.seconds(1), since: request.cameAt) {
       requests[id: request.id]?.phase = .waiting
     }
-    for request in requests where request.card.life == .untilSeen && request.phase != .over {
+    // One that its feature took back stays only for the person: for his words, or while he is at it.
+    let isHeld = isWriting || open?.stay.pointerInsideSince != nil
+    for request in requests where request.isTakenBack && !request.keepsWords && !(isHeld && open?.inSight == request.id) {
+      remove(request.id, at: look.time)
+    }
+    for request in requests where request.life == .untilSeen && request.phase != .over {
       if look.hasPassed(request.cameAtTheMac + .seconds(3600), on: atTheMac) { end(request.id, at: look.time) }
     }
-    if let open, open.stay.isOver(&look) { putAway(to: .folded) }
+    if let open, !open.isWriting, open.stay.isOver(&look) { putAway(to: .folded) }
     endOldNews(&look)
     readAsNeeded(at: look.time)
     letOut(&look)
@@ -144,31 +152,37 @@ extension NotchCardsFeature.State {
 
   // MARK: What features ask
 
-  /// A card under a known id changes in place; one taken back and written again is a new request.
+  /// A card under a known id changes in place; one taken back and written again is a new request, with the words he had
+  /// written for it.
   private mutating func takeRequests(
     from features: [FeatureID: NotchCards], stopped: Set<FeatureID>, at time: Duration
   ) {
     let asked = features.sorted { $0.key < $1.key }.flatMap { feature, entry in
       entry.cards.map { (id: Request.ID(feature: feature, card: $0.id), card: $0) }
     }
-    for id in requests.ids where !asked.contains(where: { $0.id == id }) {
-      if open?.inSight != id {
-        requests.remove(id: id)
-      } else if open?.stay.pointerInsideSince == nil || stopped.contains(id.feature) || isCalledFor {
-        leaveSight(for: nil, at: time)
-      } else {
-        // Nothing changes under the pointer by itself: the person may be about to click.
-        open?.isOver = true
+    for request in requests where !asked.contains(where: { $0.id == request.id }) {
+      if stopped.contains(request.id.feature) || request.card.isCalledFor {
+        remove(request.id, at: time)
+      } else if !request.isTakenBack {
+        requests[id: request.id]?.isTakenBack = true
+        if request.keepsWords {
+          // Out of sight they light no mark and come beside the next card; in sight Copy takes the place of Send.
+          if request.phase != .out { requests[id: request.id]?.phase = .folded }
+          if open?.inSight == request.id { open?.asksAnew(at: time) }
+        }
       }
     }
     for (id, card) in asked {
-      if isOver, open?.inSight == id { leaveSight(for: nil, at: time) }
-      if let last = requests[id: id]?.card {
+      let last = requests[id: id]
+      if let last, !last.isTakenBack {
         requests[id: id]?.card = card
-        if card.box != last.box { requests[id: id]?.isBoxRead = false }
-        if open?.inSight == id, card.asked != last.asked { open?.asksAnew(at: time) }
+        if card.box != last.card.box { requests[id: id]?.isBoxRead = false }
+        if open?.inSight == id, card.asked != last.card.asked { open?.asksAnew(at: time) }
       } else {
-        requests.append(Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time)))
+        remove(id, at: time)
+        var request = Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time))
+        request.draft = last?.draft ?? card.draft ?? ""
+        requests.append(request)
         if card.isCalledFor { call(for: id, at: time) }
       }
     }
@@ -182,7 +196,7 @@ extension NotchCardsFeature.State {
     frontApp = app
     guard let app else { return }
     for request in requests where request.card.app == app && request.phase != .over {
-      if request.card.life == .untilSeen {
+      if request.life == .untilSeen {
         end(request.id, at: time)
       } else if request.phase == .out {
         leaveCard(request.id, for: request.phaseOffTheCard(.folded), at: time)
@@ -199,7 +213,7 @@ extension NotchCardsFeature.State {
   private mutating func alarmChanged(isUnseen: Bool, at time: Duration) {
     guard isUnseen != (alarmSince != nil) else { return }
     alarmSince = isUnseen ? time : nil
-    if isUnseen { makeWay() } else { alarmEndedAt = time }
+    if !isUnseen { alarmEndedAt = time } else if !isWriting { makeWay() }
   }
 
   /// Something else takes the notch: requests wait for their moment again, and a line has been.
@@ -216,7 +230,7 @@ extension NotchCardsFeature.State {
       backSince = time
       // What folded by itself comes out once more after a long break, once.
       if self.person.presence == .longAway {
-        for request in requests where request.phase == .folded && !request.cameOnceMore {
+        for request in inMark where request.phase == .folded && !request.cameOnceMore {
           requests[id: request.id]?.waitOnceMore()
         }
       }
@@ -303,7 +317,7 @@ extension NotchCardsFeature.State {
   /// All that waits in the mark comes back, the oldest in sight.
   private mutating func callBack(at time: Duration) {
     guard open == nil, let oldest = inMark.first else { return }
-    for request in inMark {
+    for request in inMark + requests.filter(\.isTakenBack) {
       requests[id: request.id]?.comeOut()
       requests[id: request.id]?.isCalled = true
     }
@@ -326,13 +340,12 @@ extension NotchCardsFeature.State {
 
   /// The card goes, and what is left on it into `phase`.
   private mutating func putAway(to phase: Request.Phase) {
-    guard let open else { return }
-    if open.isOver { requests.remove(id: open.inSight) }
+    guard open != nil else { return }
     for request in onCard {
       requests[id: request.id]?.phase = request.phaseOffTheCard(phase)
       if request.card.isCalledFor { answers.append(.init(feature: request.id.feature, answer: .ended(card: request.id.card))) }
     }
-    self.open = nil
+    open = nil
   }
 
   /// One request goes into `phase`, wherever it is.
@@ -344,20 +357,20 @@ extension NotchCardsFeature.State {
     }
   }
 
-  /// The request in sight leaves the card for `phase`, or for good with nil or if its feature took it back. The oldest
-  /// one left comes into sight; the card goes with the last.
-  private mutating func leaveSight(for phase: Request.Phase?, at time: Duration) {
+  /// The request in sight leaves the card for `phase`. The oldest one left comes into sight; the card goes with the last.
+  private mutating func leaveSight(for phase: Request.Phase, at time: Duration) {
     guard let open else { return }
-    if let phase, !open.isOver {
-      requests[id: open.inSight]?.phase = phase
-    } else {
-      requests.remove(id: open.inSight)
-    }
+    requests[id: open.inSight]?.phase = phase
     if let oldest = onCard.first {
       self.open?.turn(to: oldest.id, at: time)
     } else {
       self.open = nil
     }
+  }
+
+  private mutating func remove(_ id: Request.ID, at time: Duration) {
+    if open?.inSight == id { leaveSight(for: .over, at: time) }
+    requests.remove(id: id)
   }
 
   /// Not while the last one still slides in: the second click of two quick ones would miss the arrow, or hit the other.
@@ -367,13 +380,25 @@ extension NotchCardsFeature.State {
       ids.indices.contains(index + step)
     else { return }
     self.open?.turn(to: ids[index + step], at: time)
-    if open.isOver { requests.remove(id: open.inSight) }
   }
 
   private mutating func pointerChanged(isInside: Bool, at time: Duration) {
     openLine?.stay.pointerChanged(isInside: isInside, at: time)
     open?.stay.pointerChanged(isInside: isInside, at: time)
-    if isOver, !isInside { leaveSight(for: nil, at: time) }
+  }
+
+  // MARK: Own words
+
+  private mutating func type(_ text: String, for id: Request.ID) {
+    requests[id: id]?.draft = text
+    requests[id: id]?.isDraftCopied = false
+  }
+
+  /// Only words that nobody takes any more are there to copy.
+  private mutating func copy(_ id: Request.ID) {
+    guard open?.inSight == id, !isDeaf, let request = requests[id: id], !request.takesWords else { return }
+    requests[id: id]?.isDraftCopied = true
+    copied = request.draft
   }
 
   // MARK: The mark
@@ -397,34 +422,43 @@ extension NotchCardsFeature.State {
   /// The ids of the rows and buttons on the card that do something now. A row may lead nowhere, a request that is over
   /// needs no answer, and the main one waits until all that is asked was in sight.
   var pressable: [String] {
-    guard let open, !open.isOver, let request = requests[id: open.inSight] else { return [] }
+    guard let open, !isOver, let request = requests[id: open.inSight] else { return [] }
     return request.card.rows.filter(\.isButton).map(\.id)
       + request.card.buttons.filter { $0.kind != .main || request.isRead }.map(\.id)
   }
 
   private mutating func press(_ button: String, of id: Request.ID, at time: Duration) {
-    guard open?.inSight == id, !isDeaf, let card = inSight, pressable.contains(button) else { return }
+    guard open?.inSight == id, !isDeaf, let request = requests[id: id], pressable.contains(button) else { return }
+    let card = request.card
     // The answer stays alone on the card first: what comes in its place is deaf from the moment it comes.
     let next = time + .seconds(CardMotion.hold)
+    if card.buttons.contains(where: { $0.id == button && $0.kind == .write }) {
+      guard isWriting else { open?.write(true, at: time); return }
+      let words = request.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !words.isEmpty else { return }
+      answers.append(.init(feature: id.feature, answer: .wrote(card: id.card, text: words)))
+      return leaveSight(for: .over, at: next)
+    }
     if let named = card.rows.first(where: { $0.id == button })?.opens {
       let named = Request.ID(feature: id.feature, card: named)
-      guard let request = requests[id: named], request.phase != .over else { return }
+      guard let other = requests[id: named], other.phase != .over else { return }
       end(id, at: time)
       return call(for: named, at: next)
     }
     answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button)))
     if card.buttons.contains(where: { $0.id == button && $0.kind == .open }) {
-      requests[id: id]?.phase = card.life == .untilAnswered ? .hidden : .over
+      requests[id: id]?.phase = request.life == .untilAnswered ? .hidden : .over
       putAway(to: .folded)
     } else {
       leaveSight(for: .over, at: next)
     }
   }
 
-  /// "Later": the request waits in the mark. For one called back from there it is the second time, and it is over.
+  /// "Later": the request waits in the mark. For one called back from there it is the second time, and it is over, unless
+  /// the person has written something for it.
   private mutating func hide(_ id: Request.ID, at time: Duration) {
-    guard open?.inSight == id, !isDeaf else { return }
-    if requests[id: id]?.isCalled == true {
+    guard open?.inSight == id, !isDeaf, let request = requests[id: id] else { return }
+    if request.isTakenBack || request.isCalled && !request.keepsWords {
       end(id, at: time)
     } else {
       leaveSight(for: .hidden, at: time)
@@ -433,7 +467,7 @@ extension NotchCardsFeature.State {
 
   /// A request stops waiting unanswered. Its feature hears of it, unless it took the request back itself.
   private mutating func end(_ id: Request.ID, at time: Duration) {
-    if !(isOver && open?.inSight == id) {
+    if requests[id: id]?.isTakenBack == false {
       answers.append(.init(feature: id.feature, answer: .ended(card: id.card)))
     }
     leaveCard(id, for: .over, at: time)

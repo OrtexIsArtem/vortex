@@ -59,6 +59,18 @@ struct NotchCardsFeature {
     /// All that it asks was in sight: until then the main answer does nothing.
     var isRead: Bool { card.box == nil || isBoxRead }
 
+    /// What the person has written for it and not sent: it stays with this request alone, in memory.
+    var draft = ""
+    var isDraftCopied = false
+    /// Its feature took it back while the person was at it, or with words of his on it: it stays, switched off.
+    var isTakenBack = false
+
+    /// Words that are nowhere else: only the person ends such a request, by an answer, a copy or Hide.
+    var keepsWords: Bool { phase != .over && !isDraftCopied && draft.contains { !$0.isWhitespace } }
+    var life: NotchCard.Life { keepsWords ? .untilAnswered : card.life }
+    /// Its feature waits for the person's own words.
+    var takesWords: Bool { !isTakenBack && card.buttons.contains { $0.kind == .write } }
+
     mutating func comeOut() {
       phase = .out
       held = nil
@@ -75,7 +87,9 @@ struct NotchCardsFeature {
     }
 
     /// Where it goes as it leaves the card by itself. One the person called for never goes into the mark.
-    func phaseOffTheCard(_ phase: Phase) -> Phase { card.isCalledFor ? .over : isCalled ? .hidden : phase }
+    func phaseOffTheCard(_ phase: Phase) -> Phase {
+      card.isCalledFor ? .over : isTakenBack ? .folded : isCalled ? .hidden : phase
+    }
   }
 
   /// The card that is out.
@@ -84,12 +98,12 @@ struct NotchCardsFeature {
     let first: Request.ID
     private(set) var inSight: Request.ID
     private(set) var inSightSince: Duration
-    /// Its feature took the request in sight back while the pointer was on it: it stays, switched off, until it leaves
-    /// sight.
-    var isOver = false
     /// The person called for the card, or called it back from the mark; it didn't come by itself.
     let isCalled: Bool
     var stay: Stay
+    /// The person writes an answer: a line to write in stands in place of the answers, and the panel has the keyboard.
+    /// Nothing takes the card away from him by itself.
+    private(set) var isWriting = false
 
     private static let length = Duration.seconds(20)
 
@@ -103,8 +117,13 @@ struct NotchCardsFeature {
 
     mutating func turn(to id: Request.ID, at time: Duration) {
       inSight = id
+      write(false, at: time)
+    }
+
+    /// The answers go for the line to write in, or come back: a click may still be meant for what was there.
+    mutating func write(_ isWriting: Bool, at time: Duration) {
+      self.isWriting = isWriting
       inSightSince = time
-      isOver = false
       startOver(at: time)
     }
 
@@ -180,8 +199,9 @@ struct NotchCardsFeature {
     var isDeaf = false
     /// When to look at the rules again: the first moment one of them waits for.
     var nextLook: Duration?
-    /// Answers the reducer is about to send.
+    /// Answers the reducer is about to send, and words it is about to copy.
     var answers: [Answer] = []
+    var copied: String?
     /// How often the notch has flashed for a request.
     var flashes = 0
     /// What waits in the mark, and since when it has been the same.
@@ -212,9 +232,10 @@ struct NotchCardsFeature {
 
     var inSight: NotchCard? { open.flatMap { requests[id: $0.inSight]?.card } }
     /// The request in sight needs no answer any more: its buttons are off.
-    var isOver: Bool { open?.isOver ?? false }
+    var isOver: Bool { open.flatMap { requests[id: $0.inSight]?.isTakenBack } ?? false }
     /// The person called for the card that is out: it stays alone.
     var isCalledFor: Bool { inSight?.isCalledFor ?? false }
+    var isWriting: Bool { open?.isWriting ?? false }
     /// The place of the request in sight on the card, from 1, and how many there are.
     var position: (index: Int, count: Int)? {
       onCard.firstIndex { $0.id == open?.inSight }.map { ($0 + 1, onCard.count) }
@@ -236,7 +257,9 @@ struct NotchCardsFeature {
 
     var onCard: [Request] { requests.filter { $0.phase == .out } }
     var inMark: [Request] {
-      requests.filter { $0.phase == .folded || $0.phase == .hidden || $0.phase == .waiting && $0.isMarked }
+      requests.filter {
+        !$0.isTakenBack && ($0.phase == .folded || $0.phase == .hidden || $0.phase == .waiting && $0.isMarked)
+      }
     }
     /// Lines that wait for their moment.
     var waitingNews: [News] { news.filter { !$0.isOver && $0.id != openLine?.id } }
@@ -275,6 +298,12 @@ struct NotchCardsFeature {
     case panel(CardPanelEvent)
     /// A press on a button, or on Hide: each names the request it was drawn for.
     case buttonPressed(Request.ID, button: String)
+    /// What the person has written so far.
+    case typed(Request.ID, String)
+    /// He goes back to the answers, or the keyboard has gone elsewhere: what he has written stays.
+    case writingEnded
+    /// Takes along what he has written for a request that takes no answer any more.
+    case copyPressed(Request.ID)
     case hidePressed(Request.ID)
     /// All of a request's box, or its end, is in sight: this very one.
     case boxRead(Request.ID, NotchCard.Box)
@@ -295,6 +324,7 @@ struct NotchCardsFeature {
   @Dependency(\.elapsedTime) var elapsedTime
   @Dependency(\.inputActivityClient) var inputActivity
   @Dependency(\.notchCardClient) var notchCards
+  @Dependency(\.pasteboardClient) var pasteboard
   @Dependency(\.windowClient) var window
 
   var body: some ReducerOf<Self> {
@@ -308,14 +338,15 @@ struct NotchCardsFeature {
       let before = state
       state.take(action, at: time)
       state.settle(at: time)
-      let answers = state.answers
-      state.answers = []
+      let (answers, copied) = (state.answers, state.copied)
+      (state.answers, state.copied) = ([], nil)
       if before.indicator != state.indicator {
         // Written here, not by an effect, which could land after a newer one's.
         state.$indicators.withLock { [indicator = state.indicator] in $0[Mark.ear] = indicator }
       }
       return .merge(
         send(answers),
+        copied.map { text in .run { _ in await pasteboard.copy(.text(text), false, nil) } } ?? .none,
         before.shown == state.shown ? .none : show(state),
         before.flashes == state.flashes ? .none : .run { _ in await window.flash(.white) },
         before.pace == state.pace ? .none : readPerson(every: state.pace),
