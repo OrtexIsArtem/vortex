@@ -41,7 +41,14 @@ extension AgentsFeature.State {
     let last = usedUp
     usedUp = LimitWindow.allCases.filter { settings[$0].known(at: now) == 100 }
       .max { (settings[$0].resetsAt ?? .distantFuture) < (settings[$1].resetsAt ?? .distantFuture) }
-    if last != nil, usedUp == nil { forgetStopped() }
+    if usedUp != last {
+      usedUpTold = nil
+      if usedUp == nil { forgetStopped() }
+    }
+    // Once told of it he hears of it again only from a chat he has written in since.
+    if usedUp != nil, let usedUpTold {
+      for chat in stopped where (chat.wroteAt ?? .distantPast) < usedUpTold { chats[id: chat.id]?.failure?.stage = .over }
+    }
   }
 
   /// The chats that stopped on a used-up limit, as long as nobody has been told.

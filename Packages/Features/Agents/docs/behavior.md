@@ -35,7 +35,7 @@ One checkable rule per line, in plain language. When and where a card or a line 
 - The markers stand there while a chat works, its agents in the background too, and 5 minutes more; an old terminal's work doesn't count, as it never tells of Esc, nor that of a chat that waits for the person. At its reset a marker goes by itself.
 - Beside the sign of one other feature there is the marker with more used, beside two, or while someone waits in the mark, none.
 - A click on a marker, on its text beside the menu bar icon or on the line calls the chats; so does hovering a marker while "Open on hover" is on.
-- A used-up limit that stops Claude is one line for all its chats, 10 s: "5-hour limit reached" and its reset, of two the later one. A click opens the chat, or calls the chats if there are several. It leaves no "!", and is no news any more once the limit is back.
+- A used-up limit that stops Claude is one line for all its chats, 10 s: "5-hour limit reached" and its reset, of two the later one. Once it has passed only a chat the person has written in since brings it again, or any that stops later if Vortex has no number of that limit. A click opens the chat, or calls the chats if there are several. It leaves no "!", and is no news any more once the limit is back.
 
 ## The chats
 - "Claude's chats" among Home's utilities, or its key, calls the card; the same again takes it away.

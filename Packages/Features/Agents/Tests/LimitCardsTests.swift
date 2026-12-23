@@ -402,6 +402,36 @@ struct LimitCardsTests {
     #expect(agents.lines.map(\.id) == ["limit-out"] && agents.lines.first?.text == line.text)
   }
 
+  /// Each chat stops as it next asks for something, and one that an agent wakes tries again by itself: he has been told.
+  @Test(.timeLimit(.minutes(1)))
+  func whoStopsLaterBringsNoLineOfItsOwn() async {
+    func stops(_ chat: String) async -> [String] {
+      await agents.pass(.seconds(30))
+      await agents.hear(.began, from: .test(chat))
+      await agents.hear(.failed(.limit), from: .test(chat))
+      return agents.lines.map(\.id)
+    }
+    await agents.hear(.wrote, from: .test("b"))
+    await agents.hear(measured(100, 20))
+    #expect(await stops("a") == ["limit-out"])
+    await passes("limit-out")
+    for chat in ["b", "c", "a"] { #expect(await stops(chat).isEmpty) }
+    #expect(agents.cards.isEmpty)
+    // Where he writes himself he hears it again, and that alone.
+    await agents.hear(.wrote, from: .test("b"))
+    #expect(await stops("b") == ["limit-out"])
+    await passes("limit-out")
+    #expect(await stops("c").isEmpty)
+    // The other limit is used up too, and back later: that he doesn't know.
+    await agents.hear(measured(100, 100))
+    #expect(await stops("c") == ["limit-out"])
+    await passes("limit-out")
+    // Nor does he know of the next one.
+    await agents.pass(.seconds(3 * 86400))
+    await agents.hear(measured(100, 3, fiveHourReset: AgentsHarness.start + 4 * 86400))
+    #expect(await stops("a") == ["limit-out"])
+  }
+
   /// Of two used-up ones the one that is back later counts.
   @Test
   func theLaterResetIsTheOneToWaitFor() async {
@@ -431,6 +461,9 @@ struct LimitCardsTests {
     #expect(agents.lines.map(\.title) == alone.map(\.title) && agents.lines.first?.text == nil)
     await passes("limit-out")
     #expect(agents.lines.isEmpty && agents.cards.isEmpty)
+    // Nobody can say when it is back, so whoever stops later says it too.
+    await agents.hear(.failed(.limit), from: .test("c", name: "Write the docs"))
+    #expect(agents.lines.map(\.id) == ["limit-out"] && agents.lines.first?.text == "Write the docs")
   }
 
   /// A click leads to its chat, and to all of them if there are several.

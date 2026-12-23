@@ -30,6 +30,8 @@ struct AgentsFeature: Sendable {
     var restsSince: Date? = .distantPast
     /// The limit that is used up, of two the one that is back later.
     var usedUp: LimitWindow?
+    /// When the person was last told of it.
+    var usedUpTold: Date?
     /// Holds the feature exactly while Claude Code is connected: otherwise the catalog's page and the onboarding show how.
     @Shared(.onboardingStepsDone) var stepsDone
     @Shared(.leftovers) var leftovers
@@ -245,6 +247,7 @@ struct AgentsFeature: Sendable {
 
     case .lineEnded(State.usedUpLine):
       state.forgetStopped()
+      state.usedUpTold = now
       state.tellLimits(at: now)
       return .none
 
