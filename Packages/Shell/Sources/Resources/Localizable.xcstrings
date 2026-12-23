@@ -467,6 +467,16 @@
         }
       }
     },
+    "Draft…" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чернетка…"
+          }
+        }
+      }
+    },
     "Drag Vortex to the Applications folder in Finder." : {
       "comment" : "Text of the alert after moving Vortex to the Applications folder failed",
       "localizations" : {
@@ -1319,6 +1329,16 @@
         }
       }
     },
+    "Send" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надіслати"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "uk" : {
@@ -1715,6 +1735,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Усе налаштовано"
+          }
+        }
+      }
+    },
+    "Your answer" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваша відповідь"
           }
         }
       }

@@ -583,12 +583,20 @@ struct NotchCardLayoutTests {
     let alone = CardButtons(card([.open]))
     #expect(alone.main?.id == "open" && alone.open == nil && alone.others.isEmpty)
     let all = CardButtons(card([.open, .yes, .no]))
-    #expect(all.main?.id == "yes" && all.open?.id == "open" && all.fromTheMain.map(\.id) == ["yes", "no", "open"])
+    #expect(all.main?.id == "yes" && all.open?.id == "open" && all.others.map(\.id) == ["no"])
     // An answer that isn't the main one keeps `open` at the left, and so does a row.
     #expect(CardButtons(card([.no, .open])).main == nil && CardButtons(card([.no, .open])).open?.id == "open")
     var options = card([.open])
     options.rows = [.init(id: "0", title: "A file")]
     #expect(CardButtons(options).main == nil && CardButtons(options).open?.id == "open")
+    // Own words are the white one where nothing is proposed; under rows and beside answers they are a bare word.
+    let write = NotchCard.Button(id: "write", title: "Other…", kind: .write)
+    let bare = CardButtons(card([.open, write]))
+    #expect(bare.main?.id == "write" && bare.open?.id == "open" && bare.write == nil)
+    let beside = CardButtons(card([.open, write, .no, .yes]))
+    #expect(beside.main?.id == "yes" && beside.write?.id == "write")
+    options.buttons.append(write)
+    #expect(CardButtons(options).main == nil && CardButtons(options).write?.id == "write")
   }
 
   // MARK: Two fingers

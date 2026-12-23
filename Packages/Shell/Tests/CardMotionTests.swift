@@ -70,6 +70,25 @@ struct CardMotionTests {
     }
     await expectInside("a long question, then a box", from: question(1)) { $0.show(sample(6, 2, of: 2)) }
     await expectInside("a box, then answers one under another", from: sample(7, of: 2)) { $0.show(sample(3, 2, of: 2)) }
+    func written(_ number: Int, _ draft: String) -> CardContent {
+      guard case var .card(page) = sample(number) else { return sample(number) }
+      (page.isWriting, page.takesWords, page.draft) = (true, true, draft)
+      return .card(page)
+    }
+    for number in [1, 9] {
+      await expectInside("a line to write in, which grows, then the answers, and the line again, sent", from: sample(number)) {
+        $0.show(written(number, ""))
+        $0.watch(deaf)
+        $0.show(written(number, "a\nb\nc\nd"))
+        $0.watch(0.3)
+        $0.show(sample(number))
+        $0.watch(0.1)
+        $0.show(written(number, "a"))
+        $0.watch(deaf)
+        $0.answer("write")
+        $0.goBack()
+      }
+    }
     await expectInside("a box in a line's place", from: line) { $0.show(sample(6)) }
     await expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }
   }

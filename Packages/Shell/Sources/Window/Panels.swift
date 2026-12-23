@@ -11,7 +11,10 @@ final class VortexPanel: NSPanel {
   var onAttachedWindowsChanged: (() -> Void)?
   /// Hears two fingers before the views do: one that scrolls keeps them to itself.
   var onScroll: ((NSEvent) -> Void)?
-  private let acceptsKey: Bool
+  /// Whether it may take the keyboard: a card may only while the person writes on it.
+  private(set) var acceptsKey: Bool
+  /// The keyboard has gone from it.
+  var onKeyboardLost: (() -> Void)?
   /// Sheets begun on this panel and not ended yet: AppKit says a sheet begins before it lists it in `sheets`.
   private var sheetCount = 0
 
@@ -66,6 +69,7 @@ final class VortexPanel: NSPanel {
     panel.onEscape = onEscape
     panel.onAttachedWindowsChanged = onAttachedWindowsChanged
     panel.onScroll = onScroll
+    panel.onKeyboardLost = onKeyboardLost
     panel.ignoresMouseEvents = ignoresMouseEvents
     panel.hasShadow = hasShadow
     panel.setFrame(frame, display: false)
@@ -119,6 +123,26 @@ final class VortexPanel: NSPanel {
 
   override func cancelOperation(_ sender: Any?) {
     onEscape?()
+  }
+
+  override func resignKey() {
+    super.resignKey()
+    onKeyboardLost?()
+  }
+
+  /// The person writes here from now on: the keyboard comes, and the app in front stays there.
+  func takeKeyboard() {
+    acceptsKey = true
+    makeKey()
+  }
+
+  /// macOS takes the keyboard back only from a panel that goes: `orderIn` brings it back at once, so it isn't missed for a
+  /// single frame, and the app in front has the keyboard again.
+  func giveKeyboardBack(orderIn: (VortexPanel) -> Void) {
+    guard acceptsKey else { return }
+    acceptsKey = false
+    orderOut(nil)
+    orderIn(self)
   }
 
   // Quick Look looks for its controller in the responder chain of the window with keyboard focus,

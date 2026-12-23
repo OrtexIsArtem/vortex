@@ -169,6 +169,22 @@ struct CardControllerTests {
     #expect(controller.qaPanel == nil && panel.ignoresMouseEvents)
   }
 
+  /// It gives the keyboard back as soon as he has done, also when the keyboard went by itself.
+  @Test(arguments: [false, true])
+  func aCardMayTakeTheKeyboardOnlyWhileHeWrites(itGoesByItself: Bool) async throws {
+    await cards.ask(.words("push"))
+    await cards.pass(.seconds(1.5))
+    controller.present(isCalled: false)
+    defer { controller.qaPanel?.close() }
+    let panel = try #require(controller.qaPanel as? VortexPanel)
+    #expect(!panel.canBecomeKey)
+    cards.store.send(.buttonPressed(.init(feature: "claude", card: "push"), button: "write"))
+    await wait { panel.canBecomeKey && panel.firstResponder is CardTextView.Line }
+    if itGoesByItself { panel.onKeyboardLost?() } else { panel.cancelOperation(nil) }
+    await wait { !panel.canBecomeKey }
+    #expect(!cards.state.isWriting && !panel.canBecomeKey && panel.isVisible)
+  }
+
   /// Under the menu bar icon a card has a shadow. That goes only as the card gets lower, or it would stand around the last
   /// one; at every other turn it stays.
   @Test

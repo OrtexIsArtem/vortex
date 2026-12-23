@@ -15,6 +15,8 @@ struct VortexPanelTests {
     let old = VortexPanel(acceptsKey: true, root: root, content: Color.clear)
     var escapes = 0
     old.onEscape = { escapes += 1 }
+    var losses = 0
+    old.onKeyboardLost = { losses += 1 }
     var attachedChanges = 0
     old.onAttachedWindowsChanged = { attachedChanges += 1 }
     // Not the default, so the test sees it copied (a visible QA run's window lets the pointer through).
@@ -40,6 +42,8 @@ struct VortexPanelTests {
     #expect(new.canBecomeKey)
     new.cancelOperation(nil)
     #expect(escapes == 1)
+    new.onKeyboardLost?()
+    #expect(losses == 1)
     NotificationCenter.default.post(name: NSWindow.willBeginSheetNotification, object: new)
     #expect(attachedChanges == 1)
   }

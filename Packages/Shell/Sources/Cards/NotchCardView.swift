@@ -66,33 +66,44 @@ struct NotchCardView: View {
   }
 
   private var answersRow: some View {
-    CardRow(turn: 2, hasAnswers: true) {
+    // Nobody stands on a card without a white button, nor on words that can't be sent any more.
+    let isNeeded = CardButtons(card).main != nil && !page.isOver && (page.takesWords || !page.hasLine)
+    return CardRow(turn: 2, hasAnswers: true) {
       VStack(spacing: 0) {
         // Together they have no gaps, so four options fit above the limits.
         if !card.rows.isEmpty {
           CardList(page: page, send: send)
             .padding(.vertical, card.buttons.isEmpty ? 4 : 0)
+            .disabled(page.isOver)
         }
         if card.rows.isEmpty || !card.buttons.isEmpty {
           answers
+            .cardWords([page.isWriting, page.hasLine], turn: 1, slides: false)
             .padding(.horizontal, CardMetrics.padding)
-            .padding(.vertical, card.rows.isEmpty ? Self.answersTop : 0)
+            .padding(.top, card.rows.isEmpty ? Self.answersTop : 0)
+            .padding(.bottom, card.rows.isEmpty || page.hasLine ? Self.answersTop : 0)
         }
       }
-      .modifier(SwitchedOff(isOn: page.isOver))
+      // What he has written stays for him to copy.
+      .modifier(SwitchedOff(isOn: page.isOver && !page.hasLine))
       // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
       .padding(.bottom, card.meters.isEmpty ? 4 : 0)
       // Another question or other answers come anew, as they are deaf at first (`NotchCard.asked`).
       .cardWords([page.id.card] + card.asked, turn: 1)
     }
     .overlay(alignment: .topTrailing) {
-      CardBuddy(page: page, isNeeded: CardButtons(card).main != nil && !page.isOver, mainWidth: mainWidth, edge: mainTop)
+      // On the line it stands left of the arrow.
+      CardBuddy(page: page, isNeeded: isNeeded, mainWidth: page.isWriting ? 100 : mainWidth, edge: mainTop)
         .offset(y: Self.answersTop + Self.capsuleInset)
     }
   }
 
-  /// Under the question; on a card with rows it stands under those.
-  private var text: String? { card.rows.isEmpty ? card.text : nil }
+  /// Under the question; on a card with rows it stands under those. A line keeps its place when nobody needs it any more, so
+  /// it is said here.
+  private var text: String? {
+    if page.isOver, page.hasLine { return String(localized: "No answer needed any more", bundle: .module) }
+    return card.rows.isEmpty ? card.text : nil
+  }
 
   // MARK: The rows
 
@@ -212,18 +223,32 @@ struct NotchCardView: View {
     .accessibilityLabel(label)
   }
 
-  /// The answers in a row, or one under another where they don't fit one.
-  private var answers: some View {
+  /// The answers in a row, or one under another where they don't fit one; or the line to write one in.
+  @ViewBuilder private var answers: some View {
     let order = CardButtons(card)
-    return ViewThatFits(in: .horizontal) {
-      HStack(spacing: 8) {
-        if let open = order.open { button(open, isMain: false) }
-        Spacer(minLength: 0)
-        ForEach(order.others) { button($0, isMain: false) }
-        if let main = order.main { button(main, isMain: true) }
+    if page.hasLine {
+      HStack(alignment: .bottom, spacing: 8) {
+        // Words that didn't get through: the way to their chat stands beside them.
+        if !page.isWriting, !page.isOver, let open = order.open ?? order.main { button(open, isMain: false) }
+        CardField(page: page, send: send)
       }
-      VStack(spacing: 0) {
-        ForEach(order.fromTheMain) { button($0, isMain: $0 == order.main, isWide: true) }
+    } else {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) {
+          if let open = order.open { button(open, isMain: false) }
+          Spacer(minLength: 0)
+          if let write = order.write { button(write, isMain: false) }
+          ForEach(order.others) { button($0, isMain: false) }
+          if let main = order.main { button(main, isMain: true) }
+        }
+        VStack(spacing: 0) {
+          ForEach([order.main].compactMap { $0 } + order.others) { button($0, isMain: $0 == order.main, isWide: true) }
+          HStack(spacing: 8) {
+            if let open = order.open { button(open, isMain: false) }
+            Spacer(minLength: 0)
+            if let write = order.write { button(write, isMain: false) }
+          }
+        }
       }
     }
   }
@@ -233,17 +258,23 @@ struct NotchCardView: View {
   private func button(_ button: NotchCard.Button, isMain: Bool, isWide: Bool = false) -> some View {
     let isTaken = stage.answer(to: page.id) == button.id
     let isWhite = isMain && card.box?.warning == nil, isUnread = button.kind == .main && !page.isRead
+    let look: CardButtonStyle.Look = switch button.kind {
+    case _ where isWhite: .white
+    case .open: .text
+    case .write: .lastText
+    default: isTaken ? .white : .quiet
+    }
     return Button {
       send(.buttonPressed(page.id, button: button.id))
     } label: {
       // One too long for a row of its own goes on in the next line: what a click says stands there whole.
-      Text(verbatim: button.title)
+      (button.kind == .write && page.hasWords ? Text("Draft…", bundle: .module) : Text(verbatim: button.title))
         .lineLimit(button.title.unicodeScalars.count > NotchCard.longestAnswer ? 1 : nil)
         .multilineTextAlignment(.center)
         .padding(.vertical, Self.capsuleInset)
         .frame(minWidth: isMain ? Self.mainWords : nil, maxWidth: isWide ? .infinity : nil)
     }
-    .buttonStyle(CardButtonStyle(look: isWhite ? .white : button.kind == .open ? .text : isTaken ? .white : .quiet, isTaken: isTaken))
+    .buttonStyle(CardButtonStyle(look: look, isTaken: isTaken))
     .modifier(WakingAnswer(isWhite: isWhite, isUnread: isUnread))
     .disabled(isUnread)
     .modifier(AmongAnswers(request: page.id, id: button.id))
@@ -377,31 +408,30 @@ extension NotchCard.Meter {
   }
 }
 
-/// The order a card's buttons stand in. Without an answer on the card the white one is `open`.
+/// The order a card's buttons stand in. Without an answer on the card the white one is `write`, or else `open`.
 struct CardButtons {
   let main: NotchCard.Button?
   /// Left of the main one.
   let others: [NotchCard.Button]
-  /// At the left.
+  /// Bare words: the way to the question at the left, own words at the answers.
   let open: NotchCard.Button?
+  let write: NotchCard.Button?
 
   init(_ card: NotchCard) {
-    let open = card.buttons.first { $0.kind == .open }
+    func first(_ kind: NotchCard.Button.Kind) -> NotchCard.Button? { card.buttons.first { $0.kind == kind } }
     others = card.buttons.filter { $0.kind == .other }
-    let main = card.buttons.first { $0.kind == .main }
-    let isOpenMain = main == nil && others.isEmpty && card.rows.isEmpty
-    self.main = isOpenMain ? open : main
-    self.open = isOpenMain ? nil : open
+    let isAnswerless = others.isEmpty && card.rows.isEmpty
+    let main = first(.main) ?? (isAnswerless ? first(.write) ?? first(.open) : nil)
+    self.main = main
+    open = main?.kind == .open ? nil : first(.open)
+    write = main?.kind == .write ? nil : first(.write)
   }
-
-  /// One under another.
-  var fromTheMain: [NotchCard.Button] { [main].compactMap { $0 } + others + [open].compactMap { $0 } }
 }
 
 /// A capsule of the design system, or a bare word, in a target of at least 44 by 44 pt.
 private struct CardButtonStyle: ButtonStyle {
   enum Look {
-    case white, quiet, text
+    case white, quiet, text, lastText
   }
 
   let look: Look
@@ -412,7 +442,7 @@ private struct CardButtonStyle: ButtonStyle {
       switch look {
       case .white: PrimaryCapsuleButtonStyle(height: 36, fontSize: 13).makeBody(configuration: configuration)
       case .quiet: QuietCapsuleButtonStyle(height: 36, fontSize: 13).makeBody(configuration: configuration)
-      case .text:
+      case .text, .lastText:
         configuration.label
           .font(.system(size: 13, weight: .medium))
           .foregroundStyle(isTaken ? VortexColor.primaryText : VortexColor.secondaryText)
@@ -423,8 +453,8 @@ private struct CardButtonStyle: ButtonStyle {
     .padding(.vertical, NotchCardView.capsuleInset)
     .frame(
       minWidth: VortexMetrics.hitTarget, minHeight: VortexMetrics.hitTarget,
-      // A bare word, however short, begins where the texts above it do.
-      alignment: look == .text ? .leading : .center
+      // A bare word, however short, begins where the texts above it do, or ends there.
+      alignment: look == .text ? .leading : look == .lastText ? .trailing : .center
     )
     .contentShape(Rectangle())
   }
@@ -460,8 +490,9 @@ private struct CardBuddy: View {
   var body: some View {
     let isIn = stage.isOut && isRowIn && isNeeded, isGlad = stage.taken != nil
     let isWorried = page.card.isProblem || page.card.box?.warning != nil
+    let ground: [AnyHashable] = [page.id, page.isWriting]
     NotchBuddyView(
-      cue: .init(mood: isWorried ? .worried : .waiting, isGlad: isGlad, isOut: isIn, ground: page.id, wait: stage.wait),
+      cue: .init(mood: isWorried ? .worried : .waiting, isGlad: isGlad, isOut: isIn, ground: ground, wait: stage.wait),
       isOnCard: true, home: home, gaze: gaze
     )
     .frame(width: 0, height: 0, alignment: .bottom)
@@ -487,9 +518,11 @@ private struct CardBuddy: View {
     CGSize(width: stage.bud.midX - stage.size.width + fromSide, height: 14 - edge)
   }
 
+  /// The pointer; or, while the person writes, about where the next letter goes: it reads along.
   private var gaze: CGVector {
-    guard let pointer = panel?.pointer else { return .zero }
-    return CGVector(from: CGPoint(x: stage.size.width - fromSide, y: edge - 11), to: pointer)
+    let next = CGPoint(x: 60 + CGFloat(page.draft.count % 45) * 7, y: edge + 18)
+    guard let point = page.isWriting ? next : panel?.pointer else { return .zero }
+    return CGVector(from: CGPoint(x: stage.size.width - fromSide, y: edge - 11), to: point)
   }
 }
 

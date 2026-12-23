@@ -14,6 +14,16 @@ struct CardPage: Equatable {
   var isOver = false
   /// All that it asks was in sight: until then its main answer is off.
   var isRead = true
+  /// The person writes an answer in place of the buttons.
+  var isWriting = false
+  var draft = ""
+  var isDraftCopied = false
+  /// Its feature waits for words of the person's own.
+  var takesWords = false
+
+  var hasWords: Bool { !draft.allSatisfy(\.isWhitespace) }
+  /// A line stands where the answers stood: the person writes in it, or what he has written can't be sent any more.
+  var hasLine: Bool { isWriting || hasWords && !takesWords }
 }
 
 /// What one panel at the notch draws.
@@ -26,7 +36,8 @@ enum CardContent: Equatable {
     if let id = state.open?.inSight, let request = state.requests[id: id], let position = state.position {
       self = .card(
         CardPage(
-          id: id, card: request.card, index: position.index, count: position.count, isOver: state.isOver, isRead: request.isRead
+          id: id, card: request.card, index: position.index, count: position.count, isOver: state.isOver, isRead: request.isRead,
+          isWriting: state.isWriting, draft: request.draft, isDraftCopied: request.isDraftCopied, takesWords: request.takesWords
         )
       )
     } else if let id = state.openLine?.id, let news = state.news[id: id] {

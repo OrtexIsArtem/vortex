@@ -1,0 +1,143 @@
+import AppKit
+import ComposableArchitecture
+import Testing
+import VortexCore
+
+@testable import VortexShell
+
+/// The line to write in on a card, in a real panel off the displays: the keys go to that panel alone.
+@MainActor
+struct CardLineTests {
+  typealias Shown = NotchCardLayoutTests.Shown
+  typealias Action = NotchCardsFeature.Action
+
+  private static let id = NotchCardLayoutTests.id
+  private static let place = CardPlace.notch(NotchCardLayoutTests.notch, earWidth: 0)
+
+  private static func content(isWriting: Bool = true, draft: String = "") -> CardContent {
+    .card(CardPage(id: id, card: .words("push"), isWriting: isWriting, draft: draft, takesWords: true))
+  }
+
+  /// A card written on, and its line with the caret.
+  @MainActor private final class Written {
+    let shown: Shown
+    let line: CardTextView.Line
+
+    init(draft: String = "") throws {
+      shown = Shown(CardLineTests.content(draft: draft), at: CardLineTests.place)
+      line = try #require(shown.panel.firstResponder as? CardTextView.Line)
+    }
+
+    func key(_ characters: String, _ code: UInt16 = 0, _ flags: NSEvent.ModifierFlags = []) {
+      let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: shown.panel.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+        isARepeat: false, keyCode: code
+      )
+      if let event { shown.panel.sendEvent(event) }
+    }
+  }
+
+  private static let sent = Action.buttonPressed(id, button: "write")
+
+  @Test func returnSendsAndShiftReturnGoesOnBelow() throws {
+    let card = try Written()
+    card.key("a")
+    card.key("\r", 36, .shift)
+    card.key("b")
+    #expect(card.shown.said == ["a", "a\n", "a\nb"].map { .typed(Self.id, $0) })
+    card.key("\r", 36)
+    card.key("\u{3}", 76, .numericPad)
+    #expect(card.shown.said.suffix(2) == [Self.sent, Self.sent] && card.line.string == "a\nb")
+  }
+
+  @Test func tabDoesNothingAndEscGoesBack() throws {
+    let card = try Written(draft: "так")
+    card.key("\t", 48)
+    card.key("\u{19}", 48, .shift)
+    #expect(card.shown.said.isEmpty && card.line.string == "так")
+    card.key("\u{1b}", 53)
+    #expect(card.shown.said == [.writingEnded])
+  }
+
+  /// As Japanese or a dead key leaves them: Return is the input method's first.
+  @Test func returnOnlySettlesLettersThatWait() throws {
+    let card = try Written()
+    card.line.setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+    card.line.doCommand(by: #selector(NSResponder.insertNewline))
+    #expect(!card.line.hasMarkedText() && card.line.string == "にほん" && !card.shown.said.contains(Self.sent))
+    card.line.doCommand(by: #selector(NSResponder.insertNewline))
+    #expect(card.shown.said.last == Self.sent)
+  }
+
+  @Test func moreThanAnybodyWritesIsRefusedWhole() throws {
+    let card = try Written(draft: String(repeating: "a", count: 9_999))
+    var refusals = 0
+    card.line.refuse = { refusals += 1 }
+    card.line.insertText("bc", replacementRange: card.line.selectedRange())
+    #expect(refusals == 1 && card.line.string.count == 9_999 && card.shown.said.isEmpty)
+    card.line.insertText("b", replacementRange: card.line.selectedRange())
+    #expect(refusals == 1 && card.line.string.count == 10_000)
+  }
+
+  /// The card is black in both themes: so his words are light in both.
+  @Test func hisWordsAreLightInTheLightThemeToo() throws {
+    let card = try Written(draft: "так")
+    card.shown.panel.appearance = NSAppearance(named: .aqua)
+    card.shown.panel.contentView?.layoutSubtreeIfNeeded()
+    #expect(card.line.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+  }
+
+  @Test func itGoesOnWithTheDraftAndTellsOfAnUndo() throws {
+    let card = try Written(draft: "так")
+    card.key("!")
+    #expect(card.shown.said == [.typed(Self.id, "так!")])
+    card.line.undoManager?.undo()
+    #expect(card.shown.said.last == .typed(Self.id, "так"))
+  }
+
+  /// The card is as high with the line as with the answers; it grows with the words to four lines of them.
+  @Test func theCardGrowsWithTheWordsToFourLines() {
+    func height(_ content: CardContent) -> CGFloat { content.size(at: Self.place).height }
+    func lines(_ count: Int) -> CGFloat { height(Self.content(draft: Array(repeating: "a", count: count).joined(separator: "\n"))) }
+    #expect(height(Self.content(isWriting: false)) == height(Self.content()) && lines(1) == height(Self.content()))
+    #expect(lines(2) - lines(1) == 16 && lines(4) - lines(1) == 48 && lines(9) == lines(4))
+  }
+
+  /// Under options that don't fit the line stays in sight with all of the question, however much he writes: they scroll above it
+  /// and end within the words of one.
+  @Test(arguments: [0, 1, 4])
+  func theLineStandsBelowTheOptions(lines count: Int) {
+    let layout = NotchCardLayoutTests()
+    var card = layout.question(layout.lines(8), [12, 9, 3, 12].map(layout.lines))
+    card.buttons.append(.init(id: "write", title: "Other…", kind: .write))
+    func shown(isWriting: Bool) -> Shown {
+      let page = CardPage(id: Self.id, card: card, isWriting: isWriting, draft: layout.lines(count), takesWords: true)
+      return Shown(.card(page), at: layout.highNotch)
+    }
+    /// The options in sight, how far below the card's edge they begin, and what stands below them.
+    func column(_ shown: Shown) -> (answers: ArraySlice<(action: Action, points: Int)>, start: CGFloat?, below: Action?) {
+      let clicks = shown.clicks(down: 30)
+      let start = stride(from: 1, to: shown.size.height, by: 2).first { shown.click(30, $0) == layout.press("0") }
+      return (clicks.dropLast(), start, clicks.last?.action)
+    }
+    let (written, before) = (shown(isWriting: true), column(shown(isWriting: false)))
+    let after = column(written)
+    #expect(written.size.height <= 560 && after.below == .writingEnded && before.below == layout.press("open"))
+    #expect(after.start != nil && after.start == before.start)
+    #expect(after.answers.map(\.action) == after.answers.indices.map { layout.press("\($0)") } && !after.answers.isEmpty)
+    #expect(after.answers.last.map { $0.points >= 30 } == true)
+    #expect(written.scrollToTheEnd())
+    #expect(written.clicks(down: 30).map(\.action).suffix(2) == [layout.press("3"), .writingEnded])
+  }
+
+  /// The way back from the card's edge on, then the words, then the arrow: 44 pt high each, and each 36 wide at least.
+  @Test func backAndTheArrowAreEasyToHit() throws {
+    let card = try Written(draft: "так")
+    let across = card.shown.clicks(across: card.shown.size.height - 30)
+    #expect(across.map(\.action) == [.writingEnded, Self.sent])
+    #expect(across[0].points >= 44 && across[1].points >= 36)
+    let empty = try Written()
+    #expect(empty.shown.clicks(across: empty.shown.size.height - 30).map(\.action) == [.writingEnded])
+  }
+}

@@ -106,11 +106,7 @@ final class CardController {
     let out = Out(shown: shown, panel: panel, model: model)
     self.out = out
     panel.setFrame(frame(for: model.stage.size, at: place, isMoving: true), display: true)
-    if let ears {
-      panel.order(.below, relativeTo: ears.windowNumber)
-    } else {
-      panel.orderFrontRegardless()
-    }
+    orderIn(panel, below: ears)
     last.map(close)
     if content.id != last?.model.content.id { announce(content) }
 
@@ -122,6 +118,23 @@ final class CardController {
       } completion: {
         self.fit(out)
       }
+    }
+  }
+
+  private func orderIn(_ panel: VortexPanel, below ears: NSWindow?) {
+    if let ears {
+      panel.order(.below, relativeTo: ears.windowNumber)
+    } else {
+      panel.orderFrontRegardless()
+    }
+  }
+
+  /// The keyboard goes to the card as the person begins to write there, and back to the app in front once he doesn't.
+  private func turnKeyboard(to panel: VortexPanel, _ isWriting: Bool) {
+    if isWriting {
+      if !panel.acceptsKey { panel.takeKeyboard() }
+    } else {
+      panel.giveKeyboardBack { orderIn($0, below: findPlace()?.ears) }
     }
   }
 
@@ -149,6 +162,7 @@ final class CardController {
 
   /// The outline goes back into the notch, then its panel goes. On its way it takes no clicks.
   private func close(_ out: Out) {
+    turnKeyboard(to: out.panel, false)
     out.panel.hasShadow = false
     animate(CardMotion.back(isAnswered: out.model.isAnswered)) {
       out.model.goBack(earWidth: WindowController.shared.earWidth)
@@ -165,6 +179,7 @@ final class CardController {
     let (panel, model) = (out.panel, out.model)
     guard content != model.content else { return }
     if content == model.content.read { return model.read() }
+    turnKeyboard(to: panel, store.isWriting)
     if content.id != model.content.id { announce(content) }
     let last = model.stage.size
     let size = content.size(at: model.place)
@@ -272,7 +287,7 @@ final class CardController {
 
   // MARK: - Panels
 
-  /// It never takes the keyboard, and takes the first click wherever it lands.
+  /// It takes the keyboard only while the person writes, and the first click wherever it lands.
   static func makePanel(
     model: CardPanelModel, send: @escaping (NotchCardsFeature.Action) -> Void,
     onSwipe: ((NotchCardsFeature.Action) -> Void)? = nil, onPointer: @escaping () -> Void
@@ -288,6 +303,8 @@ final class CardController {
       let step = swipe.step(event.phase, by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
       if let step { (onSwipe ?? send)(step < 0 ? .previousPressed : .nextPressed) }
     }
+    panel.onEscape = { send(.writingEnded) }
+    panel.onKeyboardLost = { send(.writingEnded) }
     return panel
   }
 }
