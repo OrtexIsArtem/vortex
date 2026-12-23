@@ -13,10 +13,10 @@ final class AgentsHarness {
   let clock = ManualClock()
   /// How long the Mac has slept: only the date moved on.
   private let slept = LockIsolated(Duration.zero)
-  /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
+  /// The answers that went to the chats: "<chat> <question's number> <answer>" (`Answer.short`).
   let answers = LockIsolated<[String]>([])
   private let replies = AsyncStream.makeStream(of: Bool.self)
-  /// The decisions that went to the bridge: "<request's number> <decision>".
+  /// The decisions that went to the bridge: "<request's number> allow", or its answers, one after another: "7 1|0,2+Text".
   let decisions = LockIsolated<[String]>([])
   /// What was asked of Claude Code: "refresh", "listen", "check", "connect", "disconnect". The last three wait for the
   /// test's word: `finds`, `connects` and `disconnects`.
@@ -41,12 +41,14 @@ final class AgentsHarness {
       $0.continuousClock = clock
       $0.awakeTime = { clock.now.offset }
       $0.date = DateGenerator { Self.start.addingTimeInterval((clock.now.offset + slept.value) / .seconds(1)) }
-      $0.agentsBridge.answer = { chat, question, decision in
-        let said = switch decision { case let .option(index): "\(index)"; case let .words(text): text; default: "?" }
-        answers.withValue { $0.append("\(chat) \(question) \(said)") }
+      $0.agentsBridge.answer = { chat, question, answer in
+        answers.withValue { $0.append("\(chat) \(question) \(answer.short)") }
         return await replies.stream.first { _ in true } ?? false
       }
-      $0.agentsBridge.decide = { request, decision in decisions.withValue { $0.append("\(request) \(decision)") } }
+      $0.agentsBridge.decide = { request, decision in
+        let said = if case let .answers(answers) = decision { answers.map(\.short).joined(separator: "|") } else { "\(decision)" }
+        decisions.withValue { $0.append("\(request) \(said)") }
+      }
       $0.agentsBridge.events = {
         commands.withValue { $0.append("listen") }
         return .never
@@ -160,6 +162,11 @@ final class AgentsHarness {
     await store.send(.notch(.wrote(card: card, text: text)))
   }
 
+  /// He has ticked these rows, and maybe written something of his own.
+  func choose(_ rows: [String], _ text: String? = nil, on card: String) async {
+    await store.send(.notch(.chose(card: card, rows: rows, text: text)))
+  }
+
   /// The chat says whether it has taken the answer.
   func reply(_ isTaken: Bool) async {
     replies.continuation.yield(isTaken)
@@ -177,9 +184,27 @@ extension Chat {
 
 extension Request {
   static func test(
-    _ number: Int, _ prompt: Prompt = .command("git push", reason: "Publish the fix"), lines: [String]? = ["git push"], options: [Option] = []
+    _ number: Int, _ prompt: Prompt = .command("git push", reason: "Publish the fix"), lines: [String]? = ["git push"]
   ) -> Request {
-    Request(number: number, prompt: prompt, lines: lines?.map { .init(text: $0) }, options: options)
+    Request(number: number, prompt: prompt, lines: lines?.map { .init(text: $0) }, questions: [])
+  }
+
+  /// Claude asks: each question by its words, with its options.
+  static func asks(_ number: Int, _ questions: Question...) -> Request {
+    Request(number: number, prompt: .question(questions[0].title, count: questions.count), lines: [], questions: questions)
+  }
+}
+
+extension Request.Question {
+  static func test(_ title: String, _ options: String..., takesSeveral: Bool = false) -> Self {
+    Self(title: title, options: options.map { .init(title: $0) }, takesSeveral: takesSeveral)
+  }
+}
+
+extension Answer {
+  /// "0,2", and with his own words "0,2+Text"; those alone "Text".
+  var short: String {
+    [options.isEmpty ? nil : options.map(String.init).joined(separator: ","), words].compactMap { $0 }.joined(separator: "+")
   }
 }
 

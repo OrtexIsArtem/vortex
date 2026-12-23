@@ -169,12 +169,8 @@ actor LiveBridge {
   }
 
   /// Sends an answer down its chat's line, and waits for the chat's word on it for 2 s.
-  func answer(_ chat: Chat.ID, _ question: Int, _ decision: Decision) async -> Bool {
-    let said: [String: Any]? = switch decision {
-    case let .option(index): ["answer": index]
-    case let .words(text): ["text": text]
-    case .allow, .deny: nil
-    }
+  func answer(_ chat: Chat.ID, _ question: Int, _ answer: Answer) async -> Bool {
+    let said: [String: Any]? = answer.words.map { ["text": $0] } ?? answer.options.first.map { ["answer": $0] }
     guard let said, let pid = book.chat(chat)?.pid, let line = lines[pid] else { return false }
     let (words, word) = AsyncStream.makeStream(of: Bool.self)
     clicks[chat, default: [:]][question] = word

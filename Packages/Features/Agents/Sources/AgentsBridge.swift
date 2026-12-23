@@ -131,9 +131,20 @@ enum AppsTool: Equatable, Sendable {
 
 /// Something a chat stands still for that can be answered from here.
 struct Request: Equatable, Sendable {
-  struct Option: Equatable, Sendable {
+  struct Question: Equatable, Sendable {
+    struct Option: Equatable, Sendable {
+      var title: String
+      var text: String?
+      /// What it would look like, line by line, as Claude drew it.
+      var sample: [String] = []
+    }
+
+    /// None of the others in its request has the same.
     var title: String
-    var text: String?
+    /// Two to four.
+    var options: [Option]
+    /// Any number of them may be the answer.
+    var takesSeveral = false
   }
 
   /// No other request of any chat ever has it.
@@ -142,16 +153,23 @@ struct Request: Equatable, Sendable {
   /// All that is asked, word for word, as only what stands there can be allowed; none for a question. Nil: the card can't
   /// show it whole, or only the chat's own window says all of it, or it is a plan. Then it can still be refused.
   var lines: [NotchCard.Box.Line]?
-  /// Two to four for a question, none for a permission.
-  var options: [Option]
+  /// The one to four that Claude asks together; none for a permission.
+  var questions: [Question]
   /// Whether the file that Claude wants to write is there yet; nil when it wants something else.
   var isNew: Bool?
 }
 
+/// To a question: what the person has chosen, by its place, and what he wrote himself, as he wrote it. Never neither, and only
+/// one thing where the question doesn't take several.
+struct Answer: Equatable, Sendable {
+  var options: [Int] = []
+  var words: String?
+}
+
 enum Decision: Equatable, Sendable {
-  case allow, deny, option(Int)
-  /// The person's own, as he wrote them.
-  case words(String)
+  case allow, deny
+  /// To each question of the request, in their order.
+  case answers([Answer])
 }
 
 enum Failure: Equatable, Sendable {
@@ -189,7 +207,7 @@ struct AgentsBridge: Sendable {
   /// Listens for as long as the stream is read.
   var events: @Sendable () -> AsyncStream<ChatEvent> = { .finished }
   /// True once the chat has taken the answer; false: refused, out of reach, or silent for 2 s.
-  var answer: @Sendable (_ chat: Chat.ID, _ question: Int, _ decision: Decision) async -> Bool = { _, _, _ in false }
+  var answer: @Sendable (_ chat: Chat.ID, _ question: Int, _ answer: Answer) async -> Bool = { _, _, _ in false }
   /// Answers a request that still waits; what comes of it the chat's events tell.
   var decide: @Sendable (_ request: Int, _ decision: Decision) async -> Void
   /// Asks `claude agents --json`; nil: no answer.

@@ -85,13 +85,13 @@
       await notch.tell(.pressed(card: "a/wait-2", button: "1"))
       #expect(notch.sent.isEmpty && notch.inSight == "a/question-1")
       await notch.press("1")
-      #expect(notch.sent == ["a 7 option(1)"] && notch.inSight == "a/wait-2" && notch.count == 1)
+      #expect(notch.sent == ["a 7 [1]"] && notch.inSight == "a/wait-2" && notch.count == 1)
       // The next card has only just come: this click was still meant for the first.
       await notch.press("open")
       #expect(notch.inSight == "a/wait-2")
       await notch.pass(.seconds(1))
       await notch.press("open")
-      #expect(notch.sent == ["a 7 option(1)"] && notch.inSight == nil && notch.mark == 1)
+      #expect(notch.sent == ["a 7 [1]"] && notch.inSight == nil && notch.mark == 1)
       await notch.hear(.goesOn, from: .claude("a"))
       #expect(notch.mark == nil)
     }
@@ -106,7 +106,7 @@
       await notch.press("write")
       await notch.pass(.seconds(1))
       await notch.write("Лише main")
-      #expect(notch.sent == [#"a 7 words("Лише main")"#])
+      #expect(notch.sent == ["a 7 Лише main"])
       await notch.pass(.seconds(2))
       #expect(notch.inSight == "b/question-1" && notch.count == (isTaken ? 1 : 2))
       // A turn that began by itself takes no words along.
@@ -264,6 +264,30 @@
         await notch.hear(.goesOn, from: .claude("a"))
       }
     }
+
+    /// Claude asks three things at once: each answer brings the next one, and the hook that waits gets them together.
+    @Test
+    func questionsAskedTogetherAreAnsweredOneAfterAnother() async throws {
+      let options = ["S", "M", "L"].map { ["label": $0] }
+      let questions: [[String: Any]] = ["Size?", "Which sizes?", "Another size?"].map {
+        ["question": $0, "options": options, "multiSelect": $0 == "Which sizes?"]
+      }
+      var request = try #require(Ask(tool: "AskUserQuestion", input: ["questions": questions]).request)
+      request.number = 41
+      await notch.hear(.asks(request), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/wait-1" && notch.count == 3)
+      await notch.press("1")
+      await notch.pass(.seconds(1))
+      for button in ["answer", "2", "0"] { await notch.press(button) }
+      #expect(notch.inSight == "a/wait-2" && notch.count == 2)
+      await notch.press("answer")
+      await notch.pass(.seconds(1))
+      #expect(notch.inSight == "a/wait-3" && notch.count == 1 && notch.decided == [])
+      await notch.press("0")
+      let answers = Decision.answers([Answer(options: [1]), Answer(options: [0, 2]), Answer(options: [0])])
+      #expect(notch.decided == ["41 \(answers)"] && notch.inSight == nil && notch.mark == nil)
+    }
   }
 
   /// Whatever stands in a box that he may allow, it is there as soon as plain code of the most lines: what is drawn slowly the
@@ -327,8 +351,8 @@
         $0.date = DateGenerator { Self.start + time.value / .seconds(1) }
         $0.activeAppClient.frontmost = { frontApp.value }
         $0.appsClient.open = { _, _ in }
-        $0.agentsBridge.answer = { chat, question, decision in
-          answers.withValue { $0.append("\(chat) \(question) \(decision)") }
+        $0.agentsBridge.answer = { chat, question, answer in
+          answers.withValue { $0.append("\(chat) \(question) " + (answer.words ?? "\(answer.options)")) }
           return takesAnswers.value
         }
         $0.agentsBridge.decide = { request, decision in decisions.withValue { $0.append("\(request) \(decision)") } }

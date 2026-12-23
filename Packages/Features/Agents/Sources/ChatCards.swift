@@ -22,9 +22,15 @@ extension AgentsFeature.State {
 
   // MARK: Cards
 
-  /// What a chat asks, what matters most last: that is where its row among the chats leads.
+  /// What a chat asks.
   func cards(of chat: ChatState) -> [NotchCard] {
-    [questionCard(of: chat), guessCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
+    let cards: [NotchCard?] = [questionCard(of: chat), guessCard(of: chat)] + waitCards(of: chat) + [errorCard(of: chat)]
+    return cards.compactMap { $0 }
+  }
+
+  /// What matters most of it: that is where its row among the chats leads.
+  func firstCard(of chat: ChatState) -> NotchCard? {
+    errorCard(of: chat) ?? waitCards(of: chat).first ?? guessCard(of: chat) ?? questionCard(of: chat)
   }
 
   private func calledCard(at now: Moment) -> NotchCard? {
@@ -58,37 +64,60 @@ extension AgentsFeature.State {
     return card
   }
 
-  private func waitCard(of chat: ChatState) -> NotchCard? {
-    guard let wait = chat.wait else { return nil }
-    let title = wait.request?.title ?? wait.prompt.title
-    var card = card(wait.card, of: chat, title: title)
-    if chat.chat.hasMod {
-      card.life = .untilAnswered
-    } else {
-      // Nobody tells when he answers there: the card ends as he goes there.
-      card.app = chat.chat.app
+  /// One for each question that Claude asks together, as long as it isn't answered; one for anything else.
+  private func waitCards(of chat: ChatState) -> [NotchCard] {
+    guard let wait = chat.wait else { return [] }
+    let title = wait.request?.title ?? wait.prompt.title, questions = wait.request?.questions ?? []
+    func card(_ id: String, _ title: String) -> NotchCard {
+      var card = self.card(id, of: chat, title: title)
+      if chat.chat.hasMod {
+        card.life = .untilAnswered
+      } else {
+        // Nobody tells when he answers there: the card ends as he goes there.
+        card.app = chat.chat.app
+      }
+      return card
     }
     switch wait.stage {
-    case .answering, .over: return nil
+    case .answering, .over: return []
     case .asked:
-      if let request = wait.request { offer(request, on: &card) } else { card.text = wait.prompt.text }
+      return wait.cards.enumerated().filter { wait.answers[$0.offset] == nil }.map { place, id in
+        var card = card(id, title)
+        if questions.indices.contains(place) {
+          offer(questions[place], on: &card)
+        } else if let request = wait.request {
+          offer(request, on: &card)
+        } else {
+          card.text = wait.prompt.text
+        }
+        return card
+      }
     case .notSent:
-      card.title = String(localized: "Couldn't send the answer", bundle: .module)
-      card.text = title
-      card.draft = wait.words
+      var card = card(wait.cards[0], String(localized: "Couldn't send the answer", bundle: .module))
+      card.text = questions.count > 1 ? wait.prompt.text : title
+      let words = wait.answers.sorted { $0.key < $1.key }.compactMap(\.value.words)
+      card.draft = words.isEmpty ? nil : words.joined(separator: "\n")
+      return [card]
     }
-    return card
   }
 
-  /// All that is asked, and what the person can answer: a permission's Deny and Allow, or a question's options.
-  private func offer(_ request: Request, on card: inout NotchCard) {
-    guard request.options.isEmpty else {
-      card.rows = request.options.enumerated().map { index, option in
-        NotchCard.Row(id: "\(index)", title: option.title.withoutPairsOfMarks, detail: option.text?.withoutPairsOfMarks)
-      }
-      card.buttons.append(ownWords(isAlone: false))
-      return
+  /// A click on an option answers it or, where it takes several, only ticks it; "Other…" takes his own words.
+  private func offer(_ question: Request.Question, on card: inout NotchCard) {
+    card.title = question.title.withoutPairsOfMarks
+    card.rows = question.options.enumerated().map { index, option in
+      NotchCard.Row(
+        id: "\(index)", title: option.title.withoutPairsOfMarks, detail: option.text?.withoutPairsOfMarks, sample: option.sample
+      )
     }
+    card.takesSeveral = question.takesSeveral
+    card.buttons.append(ownWords(isAlone: false))
+    if question.takesSeveral {
+      card.buttons.append(NotchCard.Button(id: "answer", title: String(localized: "Answer", bundle: .module), kind: .main))
+    }
+  }
+
+  /// All that is asked for a permission, and what the person can say to it: Deny, and Allow where all of it stands there.
+  private func offer(_ request: Request, on card: inout NotchCard) {
     let isPlan = if case .plan = request.prompt { true } else { false }
     let refusal = isPlan ? String(localized: "Reject", bundle: .module) : String(localized: "Deny", bundle: .module)
     card.buttons.insert(NotchCard.Button(id: "deny", title: refusal, kind: .other), at: 0)

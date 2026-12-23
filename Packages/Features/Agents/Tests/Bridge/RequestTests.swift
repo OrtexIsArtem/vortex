@@ -133,7 +133,7 @@ struct RequestTests {
     let number = try #require(Self.ask(&book, more: ["tool_name": "Edit", "tool_input": ["file_path": "/a/b"]]).number)
     _ = (book.hold(number), Self.state("waiting", at: 1).map { book.hear($0) })
     #expect(book.held == [number] && book.decide(number, .allow) == nil)
-    #expect(book.lies(number, at: "").map(\.kind) == [.asks(Request(number: number, prompt: .file("b"), lines: nil, options: []))])
+    #expect(book.lies(number, at: "").map(\.kind) == [.asks(Request(number: number, prompt: .file("b"), lines: nil, questions: []))])
     #expect(book.decide(number, .allow) == nil && book.decide(number, .deny) != nil)
   }
 
@@ -330,7 +330,7 @@ struct RequestTests {
     #expect(book.decide(number, .allow) == nil)
     #expect(book.hold(number).isHeld && !book.hold(number).isHeld)
     #expect(!book.hold(number &+ 1).isHeld && !book.hold(0).isHeld)
-    #expect(book.decide(number, .option(0)) == nil && book.held == [number])
+    #expect(book.decide(number, .answers([Answer(options: [0])])) == nil && book.held == [number])
     #expect(book.decide(number, .deny) != nil && book.decide(number, .deny) == nil)
   }
 

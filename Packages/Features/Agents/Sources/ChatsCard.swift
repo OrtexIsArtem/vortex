@@ -9,7 +9,7 @@ extension AgentsFeature.State {
     let heard = chats.compactMap { chat -> ListedChat? in
       // One at rest is forgotten in time; one that waits or works stands there for as long as it does.
       if case .rests = chat.doing, now.date.timeIntervalSince(chat.lastEvent) >= 12 * 3600 { return nil }
-      return ListedChat(chat: chat.chat, doing: chat.doing, lastEvent: chat.lastEvent, card: cards(of: chat).last?.id)
+      return ListedChat(chat: chat.chat, doing: chat.doing, lastEvent: chat.lastEvent, card: firstCard(of: chat)?.id)
     }
     // Those that `claude` lists and nobody has heard: what they do is known, but not since when.
     let unheard = (open ?? []).filter { chats[id: $0.chat.id] == nil }.map { found in

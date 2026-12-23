@@ -11,7 +11,7 @@
 - VortexPlatform: `LocalSocketClient` (hears Claude Code), `ClaudeCodeClient` (the only commands it is asked with, and where a process's program lies), `ClaudeFinder`, `FileClient` (the plugin's files), `AppsClient` and `ActiveAppClient` (a chat's app).
 
 ## Inside
-- Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, a `Decision` on a chat's question or on a request, each by its number, the other.
+- Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, an `Answer` to a chat's question or a `Decision` on a request, each by its number, the other.
 - The bridge, Sources/Bridge, knows nothing of cards; the feature knows nothing of hooks, sockets or commands.
 
 ## Coming to Claude Code and leaving it

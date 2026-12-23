@@ -121,7 +121,12 @@ struct ChatState: Equatable, Sendable, Identifiable {
       if prompt != .other { wait?.prompt = prompt }
       wait?.request = request
     } else {
-      wait = Wait(card: newCard("wait"), prompt: prompt, request: request, since: time)
+      wait = Wait(prompt: prompt, request: request, since: time)
+    }
+    let count = max(request?.questions.count ?? 1, 1)
+    while wait?.cards.count ?? count < count {
+      let card = newCard("wait")
+      wait?.cards.append(card)
     }
   }
 
@@ -152,15 +157,16 @@ struct ChatState: Equatable, Sendable, Identifiable {
   /// The person is done with this card, or its time is up. What it said may still hold in the chat.
   mutating func end(_ card: String) {
     if question?.card == card { question?.stage = .over }
-    if wait?.card == card { wait?.stage = .over }
+    // Claude takes no half of the answers, so its other questions wait here no longer either.
+    if wait?.cards.contains(card) == true { wait?.stage = .over }
     if guess?.card == card { guess?.isOver = true }
     if failure?.card == card { failure?.stage = .over }
   }
 
   /// Nobody says whether an answer got through: that the chat still waits for this very request shows that it didn't.
   mutating func waitTimedOut(_ card: String) {
-    guard var wait, wait.card == card else { return }
-    wait.card = newCard("wait")
+    guard var wait, wait.cards.contains(card) else { return }
+    wait.cards = [newCard("wait")]
     wait.stage = .notSent
     self.wait = wait
   }
@@ -205,13 +211,15 @@ struct AskedQuestion: Equatable, Sendable {
 
 /// What a chat stands still for, until the person answers in it or at the notch.
 struct Wait: Equatable, Sendable {
-  var card: String
+  /// A card for each question that Claude asks together, in their order; one for anything else.
+  var cards: [String] = []
   var prompt: Prompt
   /// Nil: only the chat can answer it.
   var request: Request?
   let since: Duration
   var stage = AskedQuestion.Stage.asked
-  var words: String?
+  /// What the person has answered so far, by the question's place: its card is gone.
+  var answers: [Int: Answer] = [:]
 }
 
 /// The Claude app takes long with something: maybe it asks about it.

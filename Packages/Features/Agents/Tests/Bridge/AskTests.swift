@@ -18,6 +18,10 @@ struct AskTests {
     return ask.request?.lines?.map { (marks[$0.kind] ?? "") + $0.text }
   }
 
+  func questions(_ questions: [[String: Any]]) -> [Request.Question]? {
+    Ask(tool: "AskUserQuestion", input: ["questions": questions]).request?.questions
+  }
+
   func question(_ change: (inout [String: Any]) -> Void = { _ in }) -> [String: Any] {
     var question: [String: Any] = [
       "question": "Which color?", "header": "Color", "multiSelect": false,
@@ -317,7 +321,7 @@ struct AskTests {
     for ask in [long, elsewhere, file, plan, Ask(tool: "ExitPlanMode", input: ["command": "ls"])] {
       // Nor is there a file to look at first.
       #expect(ask.request != nil && ask.request?.lines == nil && ask.path == nil, "\(ask.prompt)")
-      #expect(ask.answer(.allow) == nil && ask.answer(.option(0)) == nil && ask.answer(.words("Yes")) == nil)
+      #expect(ask.answer(.allow) == nil && ask.answer(.answers([Answer(options: [0])])) == nil && ask.answer(.answers([])) == nil)
       #expect(ask.answer(.deny)?.contains(#""behavior":"deny""#) == true)
     }
     #expect(Ask(.form(server: "github", message: nil, isSignIn: true)).request == nil)
@@ -334,18 +338,30 @@ struct AskTests {
 
   @Test
   func whichQuestionsFit() {
-    func options(_ questions: [[String: Any]]) -> [Request.Option]? {
-      Ask(tool: "AskUserQuestion", input: ["questions": questions]).request?.options
-    }
     let red = ["label": "Red"]
-    #expect(options([question()]) == [.init(title: "Red", text: "warm"), .init(title: "Blue")])
-    #expect(options([question { $0["options"] = Array(repeating: red, count: 4) }])?.count == 4)
-    #expect(options([question(), question()]) == nil)
-    #expect(options([question { $0["multiSelect"] = true }]) == nil)
-    for count in [0, 1, 5] { #expect(options([question { $0["options"] = Array(repeating: red, count: count) }]) == nil) }
-    #expect(options([question { $0["options"] = [red, ["label": "Blue", "preview": "<svg>"]] }]) == nil)
-    #expect(options([question { $0["options"] = [red, ["description": "cold"]] }]) == nil)
-    #expect(options([]) == nil)
+    #expect(questions([question()]) == [.init(title: "Which color?", options: [.init(title: "Red", text: "warm"), .init(title: "Blue")])])
+    #expect(questions([question { $0["multiSelect"] = true }])?.map(\.takesSeveral) == [true])
+    #expect(questions([question { $0["options"] = Array(repeating: red, count: 4) }])?.first?.options.count == 4)
+    for count in [0, 1, 5] { #expect(questions([question { $0["options"] = Array(repeating: red, count: count) }]) == nil) }
+    #expect(questions([question { $0["options"] = [red, ["description": "cold"]] }]) == nil)
+    let four = ["Size?", "Color?", "Shape?", "Price?"]
+    #expect(questions(four.map { text in question { $0["question"] = text } })?.map(\.title) == four)
+    #expect(questions((four + ["Name?"]).map { text in question { $0["question"] = text } }) == nil)
+    #expect(questions([]) == nil)
+    // All of them or none; and by its words Claude Code knows which one is answered.
+    #expect(questions([question { $0["question"] = "Size?" }, question { $0["question"] = "One\nof two?" }]) == nil)
+    #expect(questions([question(), question()]) == nil)
+  }
+
+  /// What an answer would look like, as Claude drew it.
+  @Test
+  func aPreviewStandsThereLineByLine() {
+    func sample(_ preview: Any) -> [String]? {
+      questions([question { $0["options"] = [["label": "a", "preview": preview], ["label": "b"]] }])?.first?.options.first?.sample
+    }
+    #expect(sample("┌──┐\n│  │\n\n└──┘") == ["┌──┐", "│  │", "", "└──┘"] && sample("a\u{200B}b") == ["a⟨U+200B⟩b"])
+    #expect(sample("") == [] && sample(7) == [] && questions([question()])?.first?.options.first?.sample == [])
+    #expect(sample("\u{5D0}") == nil && sample(Array(repeating: "x", count: 201).joined(separator: "\n")) == nil)
   }
 
   /// What the card can't show whole and plain: of the question, and of an answer that a click would send.
@@ -356,7 +372,7 @@ struct AskTests {
   @Test(arguments: notPlain + [String(repeating: "x", count: 601)])
   func aQuestionThatIsntPlainIsOnlyForTheChat(text: String) {
     let ask = Ask(tool: "AskUserQuestion", input: ["questions": [question { $0["question"] = text }]])
-    #expect(ask.request == nil && ask.answer(.option(0)) == nil)
+    #expect(ask.request == nil && ask.answer(.answers([Answer(options: [0])])) == nil)
   }
 
   @Test(arguments: notPlain + [String(repeating: "x", count: 61), "Yes, run them" + String(repeating: " ", count: 185) + "and push"])
@@ -385,8 +401,8 @@ struct AskTests {
       return Ask(tool: "AskUserQuestion", input: ["questions": [question { ($0["question"], $0["options"]) = (text, options) }]])
     }
     #expect(text.count == 600 && ask(meaning).prompt == .question(text, count: 1))
-    #expect(ask(meaning).request?.options == [.init(title: label, text: meaning), .init(title: "No")])
-    #expect(ask("a\n\u{202E}b").request?.options.first?.text == "a\n⟨U+202E⟩b")
+    #expect(ask(meaning).request?.questions.first?.options == [.init(title: label, text: meaning), .init(title: "No")])
+    #expect(ask("a\n\u{202E}b").request?.questions.first?.options.first?.text == "a\n⟨U+202E⟩b")
     // The end of a longer one may be out of sight as he clicks.
     #expect(ask(meaning + "x").request == nil && ask("\u{5D0}").request == nil)
   }
@@ -400,28 +416,49 @@ struct AskTests {
     #expect(ask.answer(.allow) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}"#)
     #expect(ask.answer(.deny) == #"{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user refused this. "#
       + #"Don't try another way to do it; ask what they want instead."},"hookEventName":"PermissionRequest"}}"#)
-    #expect(ask.answer(.option(0)) == nil)
+    #expect(ask.answer(.answers([Answer(options: [0])])) == nil)
   }
 
   /// The label as Claude wrote it, in the question's own input.
   @Test
   func anOptionGoesBackWithItsQuestion() {
     let ask = Ask(tool: "AskUserQuestion", input: ["questions": [question()], "metadata": ["source": "x"]])
-    #expect(ask.answer(.option(1)) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedInput":"#
+    #expect(ask.answer(.answers([Answer(options: [1])])) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedInput":"#
       + #"{"answers":{"Which color?":"Blue"},"metadata":{"source":"x"},"questions":[{"header":"Color","multiSelect":false,"#
       + #""options":[{"description":"warm","label":"Red"},{"label":"Blue"}],"question":"Which color?"}]}},"#
       + #""hookEventName":"PermissionRequest"}}"#)
-    for decision in [Decision.allow, .deny, .option(2), .option(-1)] { #expect(ask.answer(decision) == nil) }
+    // Nothing, two of a question that takes one, one it doesn't have, and one too many.
+    for answers in [[Answer()], [Answer(options: [0, 1])], [Answer(options: [2])], [Answer(options: [-1])], [Answer(options: [0]), Answer(options: [0])], []] {
+      #expect(ask.answer(.answers(answers)) == nil)
+    }
+    #expect(ask.answer(.allow) == nil && ask.answer(.deny) == nil)
+  }
+
+  /// All answers at once, each by its question's words: of one that takes several a list, his own words the last of it.
+  @Test
+  func severalAnswersGoBackTogether() throws {
+    func several(_ question: inout [String: Any]) { (question["question"], question["multiSelect"]) = ("Which sizes?", true) }
+    let ask = Ask(tool: "AskUserQuestion", input: ["questions": [question(), question(several)]])
+    func answers(_ last: Answer) throws -> String? {
+      let answer = try #require(ask.answer(.answers([Answer(options: [1]), last])))
+      return answer.firstMatch(of: /"answers":({.*?}),/).map { String($0.1) }
+    }
+    #expect(try answers(Answer(options: [0, 1])) == #"{"Which color?":"Blue","Which sizes?":["Red","Blue"]}"#)
+    #expect(try answers(Answer(options: [1], words: "or pink")) == #"{"Which color?":"Blue","Which sizes?":["Blue","or pink"]}"#)
+    #expect(try answers(Answer(words: "Pink")) == #"{"Which color?":"Blue","Which sizes?":["Pink"]}"#)
+    // One stays unanswered: then the chat would go on without it.
+    #expect(ask.answer(.answers([Answer(options: [1]), Answer()])) == nil && ask.answer(.answers([Answer(options: [1])])) == nil)
   }
 
   /// As the app sends what he writes there: in the place of an option's label, and nowhere else.
   @Test
   func hisWordsGoBackWithTheQuestion() {
     let ask = Ask(tool: "AskUserQuestion", input: ["questions": [question()]])
-    #expect(ask.answer(.words("Green, \"darker\"\n/clear")) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedInput":"#
+    #expect(ask.answer(.answers([Answer(words: "Green, \"darker\"\n/clear")])) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedInput":"#
       + #"{"answers":{"Which color?":"Green, \"darker\"\n/clear"},"questions":[{"header":"Color","multiSelect":false,"#
       + #""options":[{"description":"warm","label":"Red"},{"label":"Blue"}],"question":"Which color?"}]}},"#
       + #""hookEventName":"PermissionRequest"}}"#)
-    #expect(Ask(tool: "Bash", input: ["command": "git push"]).answer(.words("allow")) == nil)
+    #expect(ask.answer(.answers([Answer(options: [0], words: "Green")])) == nil)
+    #expect(Ask(tool: "Bash", input: ["command": "git push"]).answer(.answers([Answer(words: "allow")])) == nil)
   }
 }

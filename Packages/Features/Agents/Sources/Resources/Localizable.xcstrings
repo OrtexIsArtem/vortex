@@ -159,6 +159,17 @@
         }
       }
     },
+    "Answer" : {
+      "comment" : "The main button of a card with a question that takes several answers: it sends those that are ticked",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відповісти"
+          }
+        }
+      }
+    },
     "Answer Claude Code right from the notch" : {
       "comment" : "The feature's one line in the catalog",
       "localizations" : {

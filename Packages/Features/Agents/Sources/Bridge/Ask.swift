@@ -24,12 +24,12 @@ struct Ask: Equatable, Sendable {
   init(tool: String, input: [String: Any], suggestions: [[String: Any]] = [], isTheApps: Bool = false, isWhole: Bool = true) {
     prompt = Prompt(tool: tool, input: input, isTheApps: isTheApps)
     guard tool != "AskUserQuestion" else {
-      guard isWhole, let options = Self.options(of: input) else { return }
-      request = Request(number: 0, prompt: prompt, lines: [], options: options)
+      guard isWhole, let questions = Self.questions(of: input) else { return }
+      request = Request(number: 0, prompt: prompt, lines: [], questions: questions)
       self.input = Self.json(input)
       return
     }
-    request = Request(number: 0, prompt: prompt, lines: nil, options: [])
+    request = Request(number: 0, prompt: prompt, lines: nil, questions: [])
     let path = Self.files[tool].map { input[$0] as? String ?? "" }
     var input = input
     if Self.reasonAbove(prompt) != nil { input["description"] = nil }
@@ -61,11 +61,10 @@ struct Ask: Equatable, Sendable {
   func answer(_ decision: Decision) -> String? {
     guard let request else { return nil }
     return switch decision {
-    case .allow where request.options.isEmpty && request.lines != nil: Self.output(["behavior": "allow"])
-    case .deny where request.options.isEmpty: Self.output(refusal)
-    case let .option(index) where request.options.indices.contains(index): answer(request.options[index].title)
-    // As the app sends what he writes there: Claude is told to read it with care.
-    case let .words(text) where !request.options.isEmpty: answer(text)
+    case .allow where request.questions.isEmpty && request.lines != nil: Self.output(["behavior": "allow"])
+    case .deny where request.questions.isEmpty: Self.output(refusal)
+    case let .answers(answers) where !answers.isEmpty && answers.count == request.questions.count:
+      output(Array(zip(request.questions, answers)))
     default: nil
     }
   }
@@ -79,11 +78,18 @@ struct Ask: Equatable, Sendable {
     return refusal
   }
 
-  private func answer(_ words: String) -> String? {
-    guard case let .question(question, _) = prompt,
-          let input = try? JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any]
-    else { return nil }
-    return Self.output(["behavior": "allow", "updatedInput": input.merging(["answers": [question: words]]) { $1 }])
+  /// Each answer goes by its question's words, as the app sends it: an option by its label, several as a list, and what he wrote
+  /// himself in their place or along with them. Claude is told then to read it with care.
+  private func output(_ answers: [(question: Request.Question, answer: Answer)]) -> String? {
+    var said: [String: Any] = [:]
+    for (question, answer) in answers {
+      guard answer.options.allSatisfy(question.options.indices.contains) else { return nil }
+      let words = answer.options.map { question.options[$0].title } + [answer.words].compactMap { $0 }
+      guard words.count == 1 || question.takesSeveral && !words.isEmpty else { return nil }
+      said[question.title] = question.takesSeveral ? words : words[0]
+    }
+    guard let input = try? JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any] else { return nil }
+    return Self.output(["behavior": "allow", "updatedInput": input.merging(["answers": said]) { $1 }])
   }
 
   private static func output(_ decision: [String: Any]) -> String {
@@ -108,22 +114,30 @@ struct Ask: Equatable, Sendable {
 
   // MARK: - A question
 
-  /// One question that takes one answer of two to four, without pictures of them, and that the card shows whole: any other
-  /// needs the chat's own window.
-  private static func options(of input: [String: Any]) -> [Request.Option]? {
-    guard let questions = input["questions"] as? [[String: Any]], questions.count == 1,
-          let text = questions[0]["question"] as? String, isPlain(text, upTo: NotchCard.longestTitle),
-          questions[0]["multiSelect"] as? Bool != true,
-          let options = questions[0]["options"] as? [[String: Any]], (2...4).contains(options.count)
+  /// One to four questions, each with two to four options, if the cards can show all of them whole: any other needs the
+  /// chat's own window.
+  private static func questions(of input: [String: Any]) -> [Request.Question]? {
+    guard let questions = input["questions"] as? [[String: Any]], (1...4).contains(questions.count) else { return nil }
+    let read = questions.compactMap(question)
+    // By its words Claude Code knows which one is answered.
+    return Set(read.map(\.title)).count == questions.count ? read : nil
+  }
+
+  private static func question(_ question: [String: Any]) -> Request.Question? {
+    guard let text = question["question"] as? String, isPlain(text, upTo: NotchCard.longestTitle),
+          let options = question["options"] as? [[String: Any]], (2...4).contains(options.count)
     else { return nil }
-    let read = options.compactMap { option -> Request.Option? in
-      let meaning = (option["description"] as? String ?? "").withHiddenWrittenOut
-      guard let label = option["label"] as? String, isPlain(label, upTo: NotchCard.longestAnswer), option["preview"] == nil,
-            meaning.unicodeScalars.count <= NotchCard.longestTitle, Box.canShow(Box.wordForWord(meaning))
-      else { return nil }
-      return .init(title: label, text: meaning.isEmpty ? nil : meaning)
-    }
-    return read.count == options.count ? read : nil
+    let read = options.compactMap(option)
+    return read.count == options.count ? .init(title: text, options: read, takesSeveral: question["multiSelect"] as? Bool == true) : nil
+  }
+
+  private static func option(_ option: [String: Any]) -> Request.Question.Option? {
+    let meaning = (option["description"] as? String ?? "").withHiddenWrittenOut
+    let preview = option["preview"] as? String ?? "", sample = preview.isEmpty ? [] : Box.wordForWord(preview)
+    guard let label = option["label"] as? String, isPlain(label, upTo: NotchCard.longestAnswer), Box.canShow(sample),
+          meaning.unicodeScalars.count <= NotchCard.longestTitle, Box.canShow(Box.wordForWord(meaning))
+    else { return nil }
+    return .init(title: label, text: meaning.isEmpty ? nil : meaning, sample: sample.map(\.text))
   }
 
   /// One line that hides nothing and is no longer than so many letters: what a click says or answers stands on the card as it

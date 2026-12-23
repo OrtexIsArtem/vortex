@@ -128,7 +128,7 @@ struct LiveBridgeTests {
     await say("/mod/turn", chat: Self.a, pid: 1)
     await say("/mod/turn", chat: Self.b, pid: 2)
     let (first, second) = await (openLine(pid: 1), openLine(pid: 2))
-    async let isSent = bridge.answer(Self.b, 4, .option(1))
+    async let isSent = bridge.answer(Self.b, 4, Answer(options: [1]))
     #expect(await second.hear() == #"{"answer":1,"chat":"\#(Self.b)","question":4}"#)
     // Not this one's.
     await say("/mod/answered", ["question": 4, "isSent": false], chat: Self.a, pid: 1)
@@ -140,18 +140,18 @@ struct LiveBridgeTests {
     #expect(await events.prefix(2).map(\.chat.id).reduce(into: []) { $0.append($1) } == [Self.a, Self.b])
   }
 
-  /// Whatever he writes stays one line, and a permission's answer never goes down a chat's.
+  /// Whatever he writes stays one line, and no answer at all is none.
   @Test
   func hisWordsGoDownItsLineAsOneLine() async {
     let bridge = makeBridge()
     let events = bridge.listen()
     await say("/mod/turn")
     let line = await openLine()
-    async let isSent = bridge.answer(Self.a, 2, .words("Так, \"але\":\n1. README/a 👍"))
+    async let isSent = bridge.answer(Self.a, 2, Answer(words: "Так, \"але\":\n1. README/a 👍"))
     #expect(await line.hear() == #"{"chat":"\#(Self.a)","question":2,"text":"Так, \"але\":\n1. README/a 👍"}"#)
     await say("/mod/answered", ["question": 2, "isSent": true])
     #expect(await isSent)
-    for decision in [Decision.allow, .deny] { #expect(await !bridge.answer(Self.a, 2, decision)) }
+    #expect(await !bridge.answer(Self.a, 2, Answer()))
     _ = events
   }
 
@@ -161,12 +161,12 @@ struct LiveBridgeTests {
     let start = clock.now
     let bridge = makeBridge(clock: clock)
     let events = bridge.listen()
-    #expect(await !bridge.answer(Self.a, 1, .option(0)))
+    #expect(await !bridge.answer(Self.a, 1, Answer(options: [0])))
     await say("/mod/turn")
-    #expect(await !bridge.answer(Self.a, 1, .option(0)))
+    #expect(await !bridge.answer(Self.a, 1, Answer(options: [0])))
     #expect(start.duration(to: clock.now) == .zero)
     let line = await openLine()
-    #expect(await !bridge.answer(Self.a, 1, .option(0)))
+    #expect(await !bridge.answer(Self.a, 1, Answer(options: [0])))
     #expect(start.duration(to: clock.now) == .seconds(2))
     #expect(await line.hear() == #"{"answer":0,"chat":"\#(Self.a)","question":1}"#)
     _ = events
@@ -178,7 +178,7 @@ struct LiveBridgeTests {
     let events = bridge.listen()
     await say("/mod/turn")
     let line = await openLine()
-    async let isSent = bridge.answer(Self.a, 1, .option(0))
+    async let isSent = bridge.answer(Self.a, 1, Answer(options: [0]))
     _ = await line.hear()
     await say("/mod/answered", ["question": 1, "isSent": false])
     #expect(await !isSent)
@@ -192,7 +192,7 @@ struct LiveBridgeTests {
     let events = bridge.listen()
     await say("/mod/turn")
     let line = await openLine()
-    #expect(await !bridge.answer(Self.a, 1, .words("Так")))
+    #expect(await !bridge.answer(Self.a, 1, Answer(words: "Так")))
     _ = await line.hear()
     for isSent in [false, true] { await say("/mod/answered", ["question": 1, "isSent": isSent]) }
     await say("/mod/wrote")
@@ -371,7 +371,7 @@ struct LiveBridgeTests {
     let old = await openLine()
     let new = await openLine()
     await old.closed()
-    async let isSent = bridge.answer(Self.a, 1, .option(0))
+    async let isSent = bridge.answer(Self.a, 1, Answer(options: [0]))
     #expect(await new.hear() == #"{"answer":0,"chat":"\#(Self.a)","question":1}"#)
     await say("/mod/answered", ["question": 1, "isSent": true])
     #expect(await isSent)
@@ -434,7 +434,7 @@ struct LiveBridgeTests {
     seven.continuation.finish()
     #expect(await events.next()?.kind == .closed)
     await line.closed()
-    #expect(await !bridge.answer(Self.a, 1, .option(0)))
+    #expect(await !bridge.answer(Self.a, 1, Answer(options: [0])))
   }
 
   /// A chat without a name that stops is looked up, and one with a name isn't.

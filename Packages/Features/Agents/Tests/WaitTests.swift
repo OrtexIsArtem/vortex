@@ -147,30 +147,86 @@ struct WaitTests {
   /// A click on an option answers, and so do his own words.
   @Test
   func aQuestionHasItsOptionsAsRows() async {
-    let options = [Request.Option(title: "Blue", text: "Calm"), .init(title: "Red"), .init(title: "Green")]
-    await agents.hear(.asks(.test(1, .question("Which color?", count: 1), lines: [], options: options)))
+    var question = Request.Question.test("Which color?", "Blue", "Red", "Green")
+    (question.options[0].text, question.options[1].sample) = ("Calm", ["+--+", "|  |"])
+    await agents.hear(.asks(.asks(1, question)))
     await agents.hear(.waits(.question("Which color?", count: 1)), from: .test("b"))
     let cards = agents.cards
     #expect(cards[0].title == "Which color?" && cards[0].text == nil && cards[0].box == nil)
     #expect(cards[0].rows == [
-      .init(id: "0", title: "Blue", detail: "Calm"), .init(id: "1", title: "Red"), .init(id: "2", title: "Green"),
+      .init(id: "0", title: "Blue", detail: "Calm"), .init(id: "1", title: "Red", sample: ["+--+", "|  |"]), .init(id: "2", title: "Green"),
     ])
-    #expect(cards.map { $0.buttons.map(\.kind) } == [[.open, .write], [.open]])
+    #expect(cards.map { $0.buttons.map(\.kind) } == [[.open, .write], [.open]] && !cards[0].takesSeveral)
     #expect(cards[0].buttons[0].title == cards[1].buttons[0].title)
+  }
+
+  /// Those that Claude asks together are a card each, all there at once, and Claude reads the answers together: not before
+  /// the last one is in.
+  @Test
+  func severalQuestionsAreAnsweredTogether() async {
+    await agents.hear(.waits(.question("Which size?", count: 3)))
+    #expect(agents.cards.map(\.id) == ["a/wait-1"] && agents.cards.first?.rows == [])
+    let request = Request.asks(
+      7, .test("Which size?", "S", "M"), .test("Which colors?", "Red", "Blue", "Green", takesSeveral: true), .test("Which shape?", "Round", "Flat")
+    )
+    for _ in 1...2 { await agents.hear(.asks(request)) }
+    #expect(agents.cards.map(\.id) == ["a/wait-1", "a/wait-2", "a/wait-3"] && agents.cards.map(\.title) == request.questions.map(\.title))
+    #expect(agents.cards.map(\.takesSeveral) == [false, true, false] && agents.cards.allSatisfy { $0.life == .untilAnswered && $0.text == nil })
+    #expect(agents.cards.map { $0.buttons.map(\.kind) } == [[.open, .write], [.open, .write, .main], [.open, .write]])
+    // In the list the chat leads to the first of them.
+    await agents.store.send(.chatsTapped)
+    #expect(agents.cards.last?.rows.map(\.opens) == ["a/wait-1"])
+    await agents.store.send(.chatsTapped)
+    await agents.press("1", on: "a/wait-1")
+    await agents.write("Oval", on: "a/wait-3")
+    #expect(agents.cards.map(\.id) == ["a/wait-2"] && agents.decisions.value == [])
+    // What the others know by now stays, also when the chat says once more that it waits.
+    await agents.hear(.asks(request))
+    #expect(agents.cards.map(\.id) == ["a/wait-2"])
+    await agents.choose(["0", "2"], "and gold", on: "a/wait-2")
+    #expect(agents.cards.isEmpty && agents.decisions.value == ["7 1|0,2+and gold|Oval"])
+  }
+
+  /// Answered in the chat, or put away for good here: Claude takes no half of the answers.
+  @Test(arguments: [false, true])
+  func theyGoTogether(isAnsweredThere: Bool) async {
+    await agents.hear(.asks(.asks(7, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"))))
+    await agents.press("1", on: "a/wait-1")
+    if isAnsweredThere { await agents.hear(.goesOn) } else { await agents.store.send(.notch(.ended(card: "a/wait-2"))) }
+    #expect(agents.cards.isEmpty && agents.decisions.value == [])
+    // The next ones are other cards, and nothing of the old answers is in theirs.
+    await agents.hear(.asks(.asks(8, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"))))
+    #expect(agents.cards.map(\.id) == ["a/wait-3", "a/wait-4"])
+    await agents.press("0", on: "a/wait-4")
+    #expect(agents.cards.map(\.id) == ["a/wait-3"] && agents.decisions.value == [])
+  }
+
+  /// Once for all of them, with all that he has written.
+  @Test
+  func lostAnswersAreSaidOnce() async {
+    await agents.hear(.asks(.asks(7, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"), .test("Which shape?", "Round", "Flat"))))
+    await agents.write("Oval", on: "a/wait-3")
+    await agents.press("1", on: "a/wait-1")
+    await agents.write("Gold", on: "a/wait-2")
+    await agents.clock.advance(by: .seconds(2))
+    await agents.store.receive(\.waitTimedOut)
+    let card = agents.cards.first
+    #expect(agents.cards.map(\.id) == ["a/wait-4"] && card?.draft == "Gold\nOval" && card?.text != nil && card?.rows == [])
   }
 
   /// The marks round a word are for the eye. In a frame every letter counts.
   @Test
   func onlyAQuestionLosesItsMarks() async {
     let question = Prompt.question("Where is `agents.json`?", count: 1)
-    let options = [Request.Option(title: "In `DataFolder`", text: "With the **others**\nAs `src/**/x/**`"), .init(title: "Nowhere")]
-    await agents.hear(.asks(.test(1, question, lines: [], options: options)), from: .test("a"))
+    var asked = Request.Question.test("Where is `agents.json`?", "In `DataFolder`", "Nowhere")
+    (asked.options[0].text, asked.options[0].sample) = ("With the **others**\nAs `src/**/x/**`", ["`a`"])
+    await agents.hear(.asks(.asks(1, asked)), from: .test("a"))
     await agents.hear(.waits(question), from: .test("b"))
     await agents.hear(.asks(.test(2, .command("echo `a`", reason: nil), lines: ["echo `a`"])), from: .test("c"))
     let cards = agents.cards
     #expect(cards.prefix(2).map(\.title) == ["Where is agents.json?", "Where is agents.json?"])
     #expect(cards[0].rows == [
-      .init(id: "0", title: "In DataFolder", detail: "With the others\nAs src/**/x/**"), .init(id: "1", title: "Nowhere"),
+      .init(id: "0", title: "In DataFolder", detail: "With the others\nAs src/**/x/**", sample: ["`a`"]), .init(id: "1", title: "Nowhere"),
     ])
     #expect(cards[2].box?.lines.map(\.text) == ["echo `a`"])
   }
@@ -226,14 +282,14 @@ struct WaitTests {
   func eachAnswerNamesItsRequest() async {
     await agents.hear(.asks(.test(1)), from: .test("a"))
     await agents.hear(.asks(.test(2)), from: .test("b"))
-    await agents.hear(.asks(.test(3, .question("Which?", count: 1), options: [.init(title: "One"), .init(title: "Two")])), from: .test("c"))
+    await agents.hear(.asks(.asks(3, .test("Which?", "One", "Two"))), from: .test("c"))
     await agents.press("deny", on: "b/wait-1")
     // It goes at once, whatever comes of it.
     #expect(agents.cards.map(\.id) == ["a/wait-1", "c/wait-1"])
     await agents.press("allow", on: "a/wait-1")
     await agents.press("1", on: "c/wait-1")
     #expect(agents.cards.isEmpty)
-    #expect(agents.decisions.value == ["2 deny", "1 allow", "3 option(1)"])
+    #expect(agents.decisions.value == ["2 deny", "1 allow", "3 1"])
     // The way to the chat decides nothing, and leaves the card to the shell.
     await agents.hear(.asks(.test(4)))
     await agents.press("open", on: "a/wait-2")
@@ -245,14 +301,20 @@ struct WaitTests {
   @Test
   func aClickMeansTheCardItIsOn() async {
     await agents.hear(.asks())
-    await agents.hear(.asks(.test(7, options: [.init(title: "Red"), .init(title: "Blue")])))
+    await agents.hear(.asks(.asks(7, .test("Which color?", "Red", "Blue"))))
     #expect(agents.cards.map(\.id) == ["a/question-1", "a/wait-2"])
     await agents.press("0", on: "a/question-1")
     await agents.reply(true)
     #expect(agents.answers.value == ["a 1 0"] && agents.decisions.value == [])
     await agents.press("1", on: "a/wait-2")
     await agents.press("0", on: "a/wait-2")
-    #expect(agents.answers.value == ["a 1 0"] && agents.decisions.value == ["7 option(1)"])
+    #expect(agents.answers.value == ["a 1 0"] && agents.decisions.value == ["7 1"])
+    // Nor does one that asks for a permission take an option, whatever comes from its card.
+    await agents.hear(.asks(.test(8)))
+    await agents.press("0", on: "a/wait-3")
+    await agents.write("Yes", on: "a/wait-3")
+    await agents.choose(["0"], on: "a/wait-3")
+    #expect(agents.decisions.value == ["7 1"] && agents.cards.map(\.id) == ["a/wait-3"])
   }
 
   /// Nobody says that an answer got through; that the chat waits on shows that it didn't.

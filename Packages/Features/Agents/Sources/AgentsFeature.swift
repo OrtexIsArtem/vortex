@@ -221,7 +221,7 @@ struct AgentsFeature: Sendable {
     // Nobody will tell when he answers there. In front the app shows the prompt itself: then he has seen it.
     guard !chat.chat.hasMod, let app = chat.chat.app, let wait = chat.wait, wait.stage == .asked else { return .none }
     return .run { send in
-      if await activeApp.frontmost() == app { await send(.notch(.ended(card: wait.card))) }
+      if await activeApp.frontmost() == app { await send(.notch(.ended(card: wait.cards[0]))) }
     }
     .cancellable(id: CancelID.running)
   }
@@ -244,11 +244,10 @@ struct AgentsFeature: Sendable {
       return press(button, on: card, &state)
 
     case let .wrote(card, text):
-      return give(.words(text), to: card, &state) ?? .none
+      return give(Answer(words: text), to: card, &state)
 
-    case .chose:
-      // No card here takes several answers yet.
-      return .none
+    case let .chose(card, rows, text):
+      return give(Answer(options: rows.compactMap { Int($0) }, words: text), to: card, &state)
 
     case let .ended(card):
       state.chats[id: Chat.id(ofCard: card)]?.end(card)
@@ -298,28 +297,40 @@ struct AgentsFeature: Sendable {
     guard let chat = state.chats[id: Chat.id(ofCard: card)],
           state.cards[Self.id]?.cards.contains(where: { $0.id == card }) == true
     else { return .none }
-    return Decision(button).flatMap { give($0, to: card, &state) } ?? open(chat.chat)
+    switch button {
+    case "allow": return decide(.allow, on: card, &state)
+    case "deny": return decide(.deny, on: card, &state)
+    default: return Int(button).map { give(Answer(options: [$0]), to: card, &state) } ?? open(chat.chat)
+    }
   }
 
-  /// An answer takes the card back at once. Nil: the card asks nothing.
-  private func give(_ decision: Decision, to card: String, _ state: inout State) -> Effect<Action>? {
+  /// An answer to a question takes its card back at once. Those to a request's questions go together, with the last of them.
+  private func give(_ answer: Answer, to card: String, _ state: inout State) -> Effect<Action> {
     let id = Chat.id(ofCard: card)
-    let words: String? = if case let .words(text) = decision { text } else { nil }
-    if let wait = state.chats[id: id]?.wait, wait.card == card, let request = wait.request {
-      state.chats[id: id]?.wait?.stage = .answering
-      state.chats[id: id]?.wait?.words = words
-      return .run { send in
-        await bridge.decide(request.number, decision)
-        try await clock.sleep(for: .seconds(2))
-        await send(.waitTimedOut(card: card))
-      }
-      .cancellable(id: CancelID.running)
+    if let wait = state.chats[id: id]?.wait, let place = wait.cards.firstIndex(of: card) {
+      guard wait.request?.questions.isEmpty == false else { return .none }
+      state.chats[id: id]?.wait?.answers[place] = answer
+      let answers = wait.cards.indices.compactMap { state.chats[id: id]?.wait?.answers[$0] }
+      return answers.count == wait.cards.count ? decide(.answers(answers), on: card, &state) : .none
     }
-    guard let asked = state.chats[id: id]?.question, asked.card == card else { return nil }
+    guard let asked = state.chats[id: id]?.question, asked.card == card else { return .none }
     state.chats[id: id]?.question?.stage = .answering
-    state.chats[id: id]?.question?.words = words
+    state.chats[id: id]?.question?.words = answer.words
     return .run { send in
-      await send(.answered(card: card, isTaken: bridge.answer(id, asked.question.number, decision)))
+      await send(.answered(card: card, isTaken: bridge.answer(id, asked.question.number, answer)))
+    }
+    .cancellable(id: CancelID.running)
+  }
+
+  /// It goes to the very request that the card shows.
+  private func decide(_ decision: Decision, on card: String, _ state: inout State) -> Effect<Action> {
+    let id = Chat.id(ofCard: card)
+    guard let wait = state.chats[id: id]?.wait, wait.cards.contains(card), let request = wait.request else { return .none }
+    state.chats[id: id]?.wait?.stage = .answering
+    return .run { send in
+      await bridge.decide(request.number, decision)
+      try await clock.sleep(for: .seconds(2))
+      await send(.waitTimedOut(card: card))
     }
     .cancellable(id: CancelID.running)
   }
@@ -352,19 +363,6 @@ struct AgentsFeature: Sendable {
         await apps.open(app.bundleID, nil)
       case .app(nil): break
       }
-    }
-  }
-}
-
-extension Decision {
-  /// What a button or a row of a request's card answers; nil: it only leads to the chat.
-  fileprivate init?(_ button: String) {
-    switch button {
-    case "allow": self = .allow
-    case "deny": self = .deny
-    default:
-      guard let index = Int(button) else { return nil }
-      self = .option(index)
     }
   }
 }

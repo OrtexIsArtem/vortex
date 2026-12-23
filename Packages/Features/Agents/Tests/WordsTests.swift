@@ -24,7 +24,7 @@ struct WordsTests {
     let words = agents.cards.prefix(3).compactMap { $0.buttons.first { $0.kind == .write }?.title }
     // One more answer beside Claude's, or the only one there is.
     #expect(words[0] != words[1] && words[1] == words[2])
-    await agents.hear(.asks(.test(7, .question("Which color?", count: 1), lines: [], options: [.init(title: "Red"), .init(title: "Blue")])), from: .test("f"))
+    await agents.hear(.asks(.asks(7, .test("Which color?", "Red", "Blue"))), from: .test("f"))
     #expect(agents.cards.last?.rows.map(\.id) == ["0", "1"] && agents.cards.last?.buttons.map(\.id) == ["open", "write"])
     await agents.hear(.asks(.test(8)), from: .test("g"))
     #expect(agents.cards.last?.buttons.map(\.id) == ["deny", "allow", "open"])
@@ -69,13 +69,12 @@ struct WordsTests {
 
   @Test
   func toAQuestionWithOptions() async {
-    let request = Request.test(7, .question("Which color?", count: 1), lines: [], options: [.init(title: "Red"), .init(title: "Blue")])
-    await agents.hear(.asks(request))
+    await agents.hear(.asks(.asks(7, .test("Which color?", "Red", "Blue"))))
     await agents.write("Green", on: "a/wait-1")
     #expect(agents.cards.isEmpty)
     await agents.clock.advance(by: .seconds(2))
     await agents.store.receive(\.waitTimedOut)
-    #expect(agents.decisions.value == ["7 words(\"Green\")"])
+    #expect(agents.decisions.value == ["7 Green"])
     #expect(agents.cards.map(\.id) == ["a/wait-2"] && agents.cards.map(\.draft) == ["Green"] && agents.cards.first?.text == "Which color?")
     await agents.hear(.goesOn)
     #expect(agents.cards.isEmpty)
