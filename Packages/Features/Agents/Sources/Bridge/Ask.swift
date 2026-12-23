@@ -26,8 +26,7 @@ struct Ask: Equatable, Sendable {
       picks = options.map(\.pick)
     default:
       var input = input
-      // Why a command runs stands above the box.
-      if case .command(_, reason: _?) = prompt { input["description"] = nil }
+      if Self.reasonAbove(prompt) != nil { input["description"] = nil }
       let lines = Self.lines(of: tool, input)
       guard Self.fit(lines) else { break }
       request = Request(number: 0, prompt: prompt, lines: lines, options: [])
@@ -89,6 +88,14 @@ struct Ask: Equatable, Sendable {
   }
 
   // MARK: - A permission, word for word
+
+  /// Why a command runs, if the card can say it above the box: in a short line that hides nothing. Any other stands in the
+  /// box with all the rest.
+  static func reasonAbove(_ prompt: Prompt) -> String? {
+    guard case let .command(_, reason?) = prompt, reason.unicodeScalars.count <= 100 else { return nil }
+    let lines = wordForWord(reason)
+    return lines.map(\.text) == [reason] && fit(lines) ? reason : nil
+  }
 
   /// What the tool works on first, then every other field of its input, known or not.
   private static func lines(of tool: String, _ input: [String: Any]) -> [NotchCard.Box.Line] {

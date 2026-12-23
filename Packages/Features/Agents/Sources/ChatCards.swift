@@ -86,8 +86,8 @@ extension AgentsFeature.State {
       return
     }
     var box = NotchCard.Box(lines: request.lines)
-    if case let .command(_, reason) = request.prompt {
-      card.text = reason
+    card.text = Ask.reasonAbove(request.prompt)
+    if case .command = request.prompt {
       let hints = CommandHint.all(in: request.lines.map(\.text).joined(separator: "\n"))
       if !hints.isEmpty { box.warning = hints.map(\.title).joined(separator: " · ") }
     }

@@ -106,7 +106,22 @@ struct AskTests {
   func rightToLeftIsOnlyForTheChat() {
     for letter in ["א", "ع", "\u{0660}", "\u{FE8D}", "\u{10800}", "\u{1E900}"] {
       #expect(box("Bash", ["command": "rm \(letter)"]) == nil)
+      #expect(box("Bash", ["command": "rm a.txt", "description": letter]) == nil)
       #expect(box("mcp__x__y", ["a": [letter]]) == nil)
+    }
+  }
+
+  /// Why a command runs is said above the box, but only what has room there and hides nothing.
+  @Test
+  func aReasonStandsAboveOrInTheBox() {
+    func ask(_ reason: String) -> Ask { Ask(tool: "Bash", input: ["command": "ls", "description": reason]) }
+    let short = String(repeating: "a", count: 100)
+    #expect(Ask.reasonAbove(ask(short).prompt) == short && ask(short).request?.lines.map(\.text) == ["ls"])
+    for (reason, shown) in [
+      (short + "a", ["description: " + short + "a"]), ("one\ntwo", ["description: one", "  two"]),
+      ("a\u{200B}b", ["description: a⟨U+200B⟩b"]), (short + String(repeating: "\u{301}", count: 9), ["description: " + short + String(repeating: "\u{301}", count: 9)]),
+    ] {
+      #expect(Ask.reasonAbove(ask(reason).prompt) == nil && ask(reason).request?.lines.map(\.text) == ["ls"] + shown)
     }
   }
 

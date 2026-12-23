@@ -3,8 +3,8 @@
 When Claude stands still for a word of the person, a card says what for. One checkable rule per line; what a hook of Claude Code does meanwhile, and what a click can allow, is in contracts.md.
 
 ## Answered at the notch
-- A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`.
-- Allow is for this one call. Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
+- A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
+- Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
 - Claude's own question with two to four options has them as rows; a click on one answers it, and "Other, in the chat" leads there.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
 - The card goes with the click. If the chat still waits for that very request 2 s later, "Couldn't send the answer" comes in its place, with the way to the chat.
