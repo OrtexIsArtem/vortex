@@ -22,9 +22,12 @@ struct AgentsSettings: Codable, Equatable, Sendable {
   /// Vortex took it out itself as the feature was removed: it comes back with the feature.
   var isTakenAway = false
   var finishedTasks = FinishedTasks.overAMinute
+  /// The account's two limits, each with its last number.
+  var fiveHour = Limit(threshold: 70)
+  var week = Limit(threshold: 90)
 
   private enum CodingKeys: String, CodingKey {
-    case isConnected, isTakenAway, finishedTasks
+    case isConnected, isTakenAway, finishedTasks, fiveHour, week
   }
 
   init() {}
@@ -34,6 +37,8 @@ struct AgentsSettings: Codable, Equatable, Sendable {
     isConnected = (try? container.decodeIfPresent(Bool.self, forKey: .isConnected)) ?? false
     isTakenAway = (try? container.decodeIfPresent(Bool.self, forKey: .isTakenAway)) ?? false
     finishedTasks = (try? container.decodeIfPresent(FinishedTasks.self, forKey: .finishedTasks)) ?? .overAMinute
+    fiveHour = (try? container.decodeIfPresent(Limit.self, forKey: .fiveHour)) ?? fiveHour
+    week = (try? container.decodeIfPresent(Limit.self, forKey: .week)) ?? week
   }
 }
 
