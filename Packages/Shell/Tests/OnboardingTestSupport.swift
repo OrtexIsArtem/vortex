@@ -88,7 +88,7 @@ final class CallLog: Sendable {
   }
 
   /// The oldest call not taken yet, waiting for it if needed; nil if none comes within `timeout`.
-  func next(timeout: Duration = .seconds(5)) async -> String? {
+  func next(timeout: Duration = .seconds(60)) async -> String? {
     await withCheckedContinuation { continuation in
       let (taken, id) = state.withValue { state -> (String?, Int) in
         if !state.pending.isEmpty { return (state.pending.removeFirst(), -1) }

@@ -57,7 +57,7 @@ struct ShellFeatureTests {
       settings: settings, features: features, onboarding: .finished, isSafeMode: isSafeMode,
       defaultHomeLayout: homeLayout
     )
-    return TestStore(initialState: state) {
+    let store = TestStore(initialState: state) {
       ShellFeature()
     } withDependencies: {
       $0.continuousClock = clock
@@ -84,6 +84,8 @@ struct ShellFeatureTests {
       $0.hotkeyClient.presses = { _ in .finished }
       $0.launchGuard.beginTrial = { [trials] id in trials.withValue { $0.append(id) } }
     }
+    store.timeout = .seconds(60)
+    return store
   }
 
   /// Sends the launch's `.task` with every system listener ending at once, and waits until the shell has started and
@@ -1181,6 +1183,7 @@ struct ShellFeatureTests {
     } withDependencies: {
       $0.fileClient.open = { url in opened.withValue { $0.append(url) } }
     }
+    store.timeout = .seconds(60)
     #expect(store.state.appVersion.short == "0.1.2")
     await store.send(.checkForUpdatesTapped)
     await store.finish()

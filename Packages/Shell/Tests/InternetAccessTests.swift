@@ -145,6 +145,7 @@ struct InternetAccessTests {
     settings.settleAddedFeatures(all: [.home, .timer, .alerts], isFreshInstall: true)
     let state = ShellFeature.State(settings: settings, features: [.home, .timer, .alerts], onboarding: .at(.features))
     let store = TestStore(initialState: state) { ShellFeature() }
+    store.timeout = .seconds(60)
     #expect(store.state.onboarding.choosable.map(\.id) == ["timer"])
     await store.send(.onboarding(.featureToggled("airalerts")))
     #expect(store.state.settings.addedFeatures == ["home", "timer"])

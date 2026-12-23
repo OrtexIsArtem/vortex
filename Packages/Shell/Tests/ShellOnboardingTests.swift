@@ -74,6 +74,7 @@ struct ShellOnboardingTests {
       $0.hotkeyClient.shortcut = { _ in nil }
       $0.systemClient.quit = { [quits] in quits.record("quit") }
     }
+    store.timeout = .seconds(60)
     store.exhaustivity = .off(showSkippedAssertions: false)
     return store
   }

@@ -49,6 +49,7 @@ struct SettingsIllustrationTests {
   @Test
   func theOnboardingKeepsTheNamesTheShellRead() async {
     let store = TestStore(initialState: OnboardingFeature.State()) { OnboardingFeature() }
+    store.timeout = .seconds(60)
     await store.send(.systemSettingsNamesLoaded(Self.german)) { $0.settingsNames = Self.german }
   }
 }

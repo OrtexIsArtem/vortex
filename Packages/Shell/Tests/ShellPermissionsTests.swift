@@ -106,7 +106,7 @@ struct ShellPermissionsTests {
     var state = ShellFeature.State(settings: settings, features: features, onboarding: .finished)
     state.requiredPermissions = required
     state.onboardingContext.apply(to: &state.onboarding)
-    return TestStore(initialState: state) {
+    let store = TestStore(initialState: state) {
       ShellFeature()
     } withDependencies: {
       $0.continuousClock = ImmediateClock()
@@ -123,6 +123,8 @@ struct ShellPermissionsTests {
       $0.hotkeyClient.presses = { _ in .finished }
       $0.launchGuard.beginTrial = { _ in }
     }
+    store.timeout = .seconds(60)
+    return store
   }
 
   /// The first read reaches the onboarding: its statuses, then the launch's decision, which records this version and

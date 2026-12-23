@@ -322,7 +322,7 @@ struct NotchCardsShellTests {
     // Nobody heard of an end: the first answer is the next press.
     look(after: .milliseconds(500))
     store.send(.cards(.buttonPressed(.init(feature: "timer", card: "stop"), button: "yes")))
-    #expect(await answers.next(timeout: .seconds(60)) == #"timer: pressed(card: "stop", button: "yes")"#)
+    #expect(await answers.next() == #"timer: pressed(card: "stop", button: "yes")"#)
   }
 
   @Test
@@ -342,9 +342,9 @@ struct NotchCardsShellTests {
   func newDisplaysPlaceTheCardAnew() async {
     store.send(.window(.screensChanged(everyScreenHasNotch: false)))
     bringOut()
-    #expect(await panel.next(timeout: .seconds(60)) == "present")
+    #expect(await panel.next() == "present")
     store.send(.window(.screensChanged(everyScreenHasNotch: true)))
-    #expect(await panel.next(timeout: .seconds(60)) == "present")
+    #expect(await panel.next() == "present")
     #expect(panel.all == ["present", "present"] && inSight == "push")
   }
 

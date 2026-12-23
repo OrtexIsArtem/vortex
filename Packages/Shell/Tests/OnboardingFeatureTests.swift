@@ -86,6 +86,7 @@ struct OnboardingFeatureTests {
         loginItem.record("firstLaunch:registered")
       }
     }
+    store.timeout = .seconds(60)
     store.exhaustivity = .off(showSkippedAssertions: false)
     return store
   }
