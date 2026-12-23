@@ -919,6 +919,30 @@ struct NotchCardsTests {
     #expect(await cards.answers(1) == ["claude": [.pressed(card: "push", button: "allow")]])
   }
 
+  /// "Deny" too: a click on its way meant the card as it was.
+  @Test
+  func aWarningThatComesIsDeaf() async {
+    await bringOut(.permission("push", "rm a.txt"))
+    await cards.pass(.seconds(1))
+    await cards.ask(.permission("push", "rm a.txt", warning: "Deletes files"))
+    await cards.pass(.milliseconds(499))
+    await cards.press("deny")
+    #expect(cards.inSight == "push")
+    await cards.pass(.milliseconds(1))
+    await cards.press("deny")
+    #expect(cards.inSight == nil)
+  }
+
+  /// What is drawn says so: grey until all of it was in sight.
+  @Test
+  func theCardIsDrawnAsItWasRead() async {
+    func isRead() -> Bool? { if case let .card(page)? = CardContent(cards.state) { page.isRead } else { nil } }
+    await bringOut(.permission("push", "git push"))
+    #expect(isRead() == false)
+    await cards.read()
+    #expect(isRead() == true)
+  }
+
   @Test
   func turnedAwayAndBackItStaysRead() async {
     await bringOut(.permission("push", "git push"), .permission("merge", "git merge"))

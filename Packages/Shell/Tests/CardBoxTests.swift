@@ -53,6 +53,40 @@ struct CardBoxTests {
     #expect(shown.scrollToTheEnd() && shown.said.last == read(texts[2]))
   }
 
+  /// What another chat asks he hasn't read yet, also when it is the same, word for word.
+  @Test(arguments: [3, 60])
+  func theSameTextOfAnotherRequestIsReadAnew(lines: Int) {
+    let first = content(lines), shown = shown(first)
+    if lines > 3 { #expect(shown.scrollToTheEnd()) }
+    #expect(shown.said == [read(first)])
+    guard case let .card(page) = first else { return }
+    let second = CardContent.card(CardPage(id: .init(feature: "claude", card: "merge"), card: page.card, isRead: false))
+    shown.show(second)
+    if lines > 3 {
+      #expect(shown.said.count == 1)
+      #expect(shown.scrollToTheEnd())
+    }
+    #expect(shown.said.count == 2 && shown.said.last == read(second))
+  }
+
+  /// At the end, where all of it counts as read, the last line is as light as any other: it stands above the fade.
+  @Test
+  func theLastLineIsReadInFullLight() throws {
+    let shown = shown(layout.content(layout.permission(Array(repeating: "rm -rf ~", count: 60)), isRead: false))
+    #expect(shown.scrollToTheEnd())
+    let view = try #require(shown.panel.contentView), picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    view.cacheDisplay(in: view.bounds, to: picture)
+    // From below the text above the box to above the line under it, where the letters of the box stand.
+    let scale = picture.pixelsHigh / Int(view.bounds.height), rows = (135 * scale)..<((picture.pixelsHigh / scale - 125) * scale)
+    let light = rows.map { y in
+      (60 * scale..<110 * scale).map { picture.colorAt(x: $0, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 0 }.max() ?? 0
+    }
+    let line = Int(content(2).size(at: layout.place).height - content(1).size(at: layout.place).height) * scale
+    let end = try #require(light.lastIndex { $0 > 0.2 })
+    #expect(end > 2 * line)
+    for row in (end - line + 1)...end { #expect(abs(light[row] - light[row - line]) < 0.05) }
+  }
+
   /// The rest of a long line can't pass for the next one, nor the next one for its rest: a real line has a mark in the column
   /// of − and +, and its rest has none. One alone needs no mark.
   @Test

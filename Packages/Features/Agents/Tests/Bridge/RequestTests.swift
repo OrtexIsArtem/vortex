@@ -218,6 +218,15 @@ struct RequestTests {
     #expect(state("waiting") == [.waits(.other)])
   }
 
+  /// The word of its hook may come a moment before the wait begins, never more: what came before that waited for another word.
+  @Test(arguments: [(1.06, true), (1.08, false)])
+  func aRequestMayComeAMomentBeforeItsWait(began: TimeInterval, isItsOwn: Bool) throws {
+    var book = Self.book()
+    let number = try #require(Self.ask(&book, at: 1.02).number)
+    _ = (book.hold(number), Self.state("waiting", at: began).map { book.hear($0) })
+    #expect((book.decide(number, .allow) != nil) == isItsOwn)
+  }
+
   // MARK: - A chat that doesn't say that it waits
 
   /// In plan and auto mode Claude Code may run its hooks to their end before it asks, and ours has none but the click.

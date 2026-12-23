@@ -145,6 +145,21 @@ struct LocalSocketClientTests {
     listening.cancel()
   }
 
+  /// It would wait for an answer that nobody gives.
+  @Test
+  func aCallThatComesAsNobodyListensIsClosed() async throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let listening = try await listen()
+    let program = Program(file)
+    program.send("POST /hook HTTP/1.1\r\n")
+    // One after the other: as this one is answered, the first is connected.
+    #expect(await Program.call(file).hasPrefix("HTTP/1.1 200"))
+    listening.cancel()
+    await listening.value
+    program.send("\r\n")
+    #expect(await program.hearAll() == "")
+  }
+
   @Test
   func aHeldCallGetsLinesAndSaysWhenTheOtherSideGoes() async throws {
     defer { try? FileManager.default.removeItem(at: folder) }

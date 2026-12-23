@@ -188,6 +188,21 @@ struct WaitTests {
     #expect(agents.decisions.value.count == 3 && agents.cards.map(\.id) == ["a/wait-2"])
   }
 
+  /// The answers of Claude's question and those of what a chat waits for have the same names. Each goes where its card says,
+  /// and one card takes one answer.
+  @Test
+  func aClickMeansTheCardItIsOn() async {
+    await agents.hear(.asks())
+    await agents.hear(.asks(.test(7, options: [.init(title: "Red"), .init(title: "Blue")])))
+    #expect(agents.cards.map(\.id) == ["a/question-1", "a/wait-2"])
+    await agents.press("0", on: "a/question-1")
+    await agents.reply(true)
+    #expect(agents.answers.value == ["a 1 0"] && agents.decisions.value == [])
+    await agents.press("1", on: "a/wait-2")
+    await agents.press("0", on: "a/wait-2")
+    #expect(agents.answers.value == ["a 1 0"] && agents.decisions.value == ["7 option(1)"])
+  }
+
   /// Nobody says that an answer got through; that the chat waits on shows that it didn't.
   @Test
   func stillWaitingAfterTwoSecondsItSaysSo() async {

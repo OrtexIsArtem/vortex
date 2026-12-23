@@ -71,7 +71,7 @@ actor LiveBridge {
       let line = hold(call, in: &group) { await self.forget($0, of: speaker.pid) }
       lines.updateValue(line, forKey: speaker.pid)?.close()
     } else if path.hasPrefix("/wait/"), let number = Int(path.dropFirst(6)), case let (true, events) = book.hold(number) {
-      hooks[number] = hold(call, in: &group) { _ in await self.forgetHook(number) }
+      hooks[number] = hold(call, in: &group)
       tell(events)
       group.addTask { await self.letGo(number) }
     } else if path.hasPrefix("/place/"), let number = Int(path.dropFirst(7)) {
@@ -106,7 +106,7 @@ actor LiveBridge {
   }
 
   private func hold(
-    _ call: LocalCall, in group: inout DiscardingTaskGroup, forget: @escaping @Sendable (LocalLine) async -> Void
+    _ call: LocalCall, in group: inout DiscardingTaskGroup, forget: @escaping @Sendable (LocalLine) async -> Void = { _ in }
   ) -> LocalLine {
     let line = call.hold()
     group.addTask {
@@ -144,10 +144,6 @@ actor LiveBridge {
 
   private func forget(_ line: LocalLine, of pid: Int32) {
     if lines[pid]?.id == line.id { lines[pid] = nil }
-  }
-
-  private func forgetHook(_ number: Int) {
-    hooks[number] = nil
   }
 
   /// In plan and auto mode Claude Code may ask only once every hook has ended: one whose chat doesn't wait within 2 s goes.

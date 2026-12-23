@@ -283,19 +283,6 @@ struct LiveBridgeTests {
     #expect(await line.hear() == nil)
   }
 
-  /// Its own time was over, or the person stopped Claude: nothing is said to it any more.
-  @Test
-  func aLineTheOtherSideClosedIsForgotten() async throws {
-    let bridge = makeBridge()
-    var events = bridge.listen().makeAsyncIterator()
-    let (line, number) = try await ask("ls", &events)
-    line.end.continuation.finish()
-    await line.closed()
-    await bridge.decide(number, .allow)
-    line.said.continuation.finish()
-    #expect(await line.hear() == nil)
-  }
-
   /// The feature is switched off, or Vortex quits.
   @Test
   func aClosedStreamLetsEveryHookGo() async throws {

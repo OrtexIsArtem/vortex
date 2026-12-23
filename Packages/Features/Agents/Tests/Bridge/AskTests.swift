@@ -180,7 +180,7 @@ struct AskTests {
   /// They would turn the order in which a command is drawn.
   @Test
   func rightToLeftIsOnlyForTheChat() {
-    for letter in ["א", "ع", "\u{0660}", "\u{FE8D}", "\u{10800}", "\u{1E900}"] {
+    for letter in ["א", "ع", "\u{0660}", "\u{FB1D}", "\u{FDFA}", "\u{FE8D}", "\u{10800}", "\u{1E900}"] {
       #expect(box("Bash", ["command": "rm \(letter)"]) == nil)
       #expect(box("Bash", ["command": "rm a.txt", "description": letter]) == nil)
       #expect(box("mcp__x__y", ["a": [letter]]) == nil)
