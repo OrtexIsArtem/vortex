@@ -198,6 +198,10 @@ final class OnboardingWindow: NSWindow {
     isMovableByWindowBackground = true
     animationBehavior = .none
     collectionBehavior = [.moveToActiveSpace, .fullScreenNone]
+    #if DEBUG
+      // A QA run's window stays where it is put, as the panels do: a Space in use on another display would take it there.
+      if QA.isActive { collectionBehavior = [.canJoinAllSpaces, .stationary] }
+    #endif
     standardWindowButton(.miniaturizeButton)?.isHidden = true
     standardWindowButton(.zoomButton)?.isHidden = true
     let hosting = NSHostingView(rootView: content)
