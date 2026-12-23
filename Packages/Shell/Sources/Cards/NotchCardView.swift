@@ -61,7 +61,7 @@ struct NotchCardView: View {
               .padding(.horizontal, CardMetrics.padding)
               .frame(minHeight: 34)
           }
-          .cardWords("limits", turn: 2, slides: false)
+          .cardWords("limits", turn: 2, slides: false, hangs: true)
         }
       }
     }

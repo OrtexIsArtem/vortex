@@ -44,8 +44,8 @@ enum CardMotion {
 
   /// When the `turn`th row from the top starts: the black is there by then.
   static func rowDelay(_ turn: Int) -> Double { 0.07 + 0.03 * Double(turn) }
-  /// Words that slide in over the last of the old ones start so much sooner: the card is hardly ever empty.
-  static let slideLead = 0.04
+  /// At a turn the new words start so much sooner, over the last of the old ones: the card is hardly ever empty.
+  static let wordsLead = 0.04
 
   static func rowIn(_ turn: Int, after delay: Double = 0) -> Animation {
     .spring(row).delay(delay + rowDelay(turn))
@@ -209,18 +209,22 @@ struct AmongAnswers: ViewModifier {
 
 extension View {
   /// What a row says: with another `id` something else is said, which slides in from the side of the next request, or
-  /// takes the old one's place, as that goes.
-  func cardWords(_ id: some Hashable, turn: Int, slides: Bool = true) -> some View {
-    self.id(id).transition(CardWords(turn: turn, slides: slides))
+  /// takes the old one's place, as that goes. What `hangs` from the edge does so also as it comes and goes.
+  func cardWords(_ id: some Hashable, turn: Int, slides: Bool = true, hangs: Bool = false) -> some View {
+    self.id(id).transition(CardWords(turn: turn, slides: slides, hangs: hangs))
   }
 }
 
 private struct CardWords: Transition {
   let turn: Int
   let slides: Bool
+  let hangs: Bool
 
   func body(content: Content, phase: TransitionPhase) -> some View {
-    content.modifier(Slide(phase: phase, turn: turn, slides: slides))
+    content
+      .modifier(Slide(phase: phase, turn: turn, slides: slides))
+      // Its row has no height without it, and lies on the edge.
+      .visualEffect { [isUp = hangs && !phase.isIdentity] words, row in words.offset(y: isUp ? -row.size.height : 0) }
   }
 
   private struct Slide: ViewModifier {
@@ -239,7 +243,7 @@ private struct CardWords: Transition {
       content
         .environment(\.isCardRowIn, isRowIn && (isIn || holds))
         .geometryGroup()
-        .animation(CardMotion.row(turn, isIn: isIn, holds: holds, after: stage.wait - (isIn && slides ? CardMotion.slideLead : 0))) {
+        .animation(CardMotion.row(turn, isIn: isIn, holds: holds, after: stage.wait - (isIn ? CardMotion.wordsLead : 0))) {
           $0.blur(radius: isIn || reduceMotion ? 0 : CardMotion.rowBlur)
             .opacity(isIn ? 1 : 0)
             // As far as it stands from the card's side: it never gets there.
