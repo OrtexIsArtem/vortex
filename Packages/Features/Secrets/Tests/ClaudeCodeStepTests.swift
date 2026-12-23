@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import SwiftUI
 import Testing
 import VortexCore
 import VortexPlatform
@@ -249,6 +250,34 @@ struct ClaudeCodeStepTests {
     #expect(state.serverFailure == .token)
     #expect(state.server.isFailed)
     #expect(!state.canConnect)
+  }
+
+  /// Under the page's buttons 137 pt are left in the catalog's window: whatever came of the click stands there whole.
+  @Test
+  func everyAnswerFitsOnTheFeaturesPage() {
+    for connect in [SecretsFeature.ConnectStatus.idle, .added, .notInstalled, .failed(exitCode: 143)] {
+      var state = SecretsFeature.State()
+      state.server = .listening(port: 47823)
+      state.token = Self.token
+      state.connect = connect
+      let view = ClaudeCodeStepView(store: Store(initialState: state) { SecretsFeature() }).frame(width: 366)
+      let height = NSHostingView(rootView: view).fittingSize.height
+      #expect(height <= 130, "\(connect): \(height)")
+    }
+  }
+
+  /// Connected, the settings say so and no longer how to connect. Another port is new to Claude Code: it is connected anew.
+  @Test
+  func theSettingsSayWhetherItIsConnected() async {
+    let store = makeStore([]), connected = Text("Connected ✓", bundle: .module)
+    func status() -> Text { SecretsSettingsView(store: Store(initialState: store.state) { SecretsFeature() }).status }
+    #expect(status() != connected)
+    await store.send(.server(.sessionStarted(MCPSession(id: "s1", client: "Claude Code"))))
+    #expect(status() == connected)
+    store.state.$settings.withLock { $0.addedToClaudeCode = true }
+    await store.send(.portChanged(50_123))
+    await store.send(.server(.listening(port: 50_123)))
+    #expect(status() != connected && !store.state.isClaudeStepDone && store.state.settings.port == 50_123)
   }
 
   @Test

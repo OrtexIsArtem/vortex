@@ -3,37 +3,25 @@ import SwiftUI
 import VortexCore
 
 /// The step that connects Claude Code, on the feature's catalog page until it is done; the onboarding has one page for all
-/// of Claude's features. "Connect" adds Vortex to Claude Code with the same command as the tab's card, run in the user's
+/// of Claude's features. The page says above it what Keys are for, so here are the button and what came of the click, whole
+/// above the window's edge. "Connect" adds Vortex to Claude Code with the same command as the tab's card, run in the user's
 /// login shell. The token never shows: the command reads it from the environment, and only a fixed line with the exit
 /// code is shown on a failure.
 struct ClaudeCodeStepView: View {
   let store: StoreOf<SecretsFeature>
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      Text("Let Claude run commands with your saved keys without ever seeing their values. Skip this if you don't use Claude Code.", bundle: .module)
-        .foregroundStyle(VortexColor.secondaryText)
-        .fixedSize(horizontal: false, vertical: true)
-
+    VStack(alignment: .leading, spacing: 10) {
       switch store.claudeStepBody {
       case let .serverFailure(failure):
         // The server isn't running: nothing to connect to. The Keys card's text, which names the port and says what to do.
         ServerFailureMessage(failure: failure)
       case .connect:
-        VStack(alignment: .leading, spacing: 10) {
-          if store.isConnectedNow || store.settings.hasConnected {
-            Text("Connected ✓", bundle: .module)
-          }
-          controls
-          result
+        if store.isConnectedNow || store.settings.hasConnected {
+          Text("Connected ✓", bundle: .module)
         }
-      }
-
-      Spacer(minLength: 0)
-      if !store.isClaudeStepDone {
-        Text("You can do this later in the Keys tab.", bundle: .module)
-          .font(.system(size: 11.5))
-          .foregroundStyle(VortexColor.tertiaryText)
+        controls
+        result
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,7 +47,7 @@ struct ClaudeCodeStepView: View {
         Button {
           store.send(.connectTapped)
         } label: {
-          Text("Connect", bundle: .module)
+          Text("Connect Claude Code", bundle: .module)
         }
         .buttonStyle(.primaryCapsule)
         .disabled(!store.canConnect)

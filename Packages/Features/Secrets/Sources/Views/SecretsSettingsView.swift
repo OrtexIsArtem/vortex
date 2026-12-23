@@ -40,10 +40,11 @@ struct SecretsSettingsView: View {
     .onAppear { port = String(store.settings.port) }
   }
 
-  private var status: Text {
+  var status: Text {
     switch store.server {
     case .off: Text("Keys are off.", bundle: .module)
     case .starting: Text("Starting…", bundle: .module)
+    case .listening where store.isClaudeStepDone: Text("Connected ✓", bundle: .module)
     case let .listening(port): Text("Waiting for Claude on port \(String(port)). Connect Claude Code once with the command.", bundle: .module)
     case let .failed(failure): Text("Not running: \(failure.reason(port: store.settings.port))", bundle: .module)
     case .tokenUnavailable:

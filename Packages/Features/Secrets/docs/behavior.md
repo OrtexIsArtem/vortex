@@ -12,7 +12,7 @@
 - A key whose time is up deletes itself, also while Vortex was closed (at the next launch).
 
 ## Claude
-- Until Vortex was added to Claude Code, or Claude Code has connected once, the tab shows how: one command that removes an earlier `vortex` and adds this one with `--scope user`, copied whole with "Copy"; its token is not shown.
+- Until Vortex was added to Claude Code, or Claude Code has connected once, and again after a new port, the tab shows how: one command that removes an earlier `vortex` and adds this one with `--scope user`, copied whole with "Copy"; its token is not shown.
 - Claude gets two tools: `keys` lists names, kinds, notes and expiry, never values; `run` runs a shell command with {{name}} where a value goes.
 - The command runs in the user's shell with the environment their terminal has, `.zshrc` included (only the login profile if the shell doesn't answer in 10 s), in the folder Claude gives (none, or an empty path: the home folder), with no input; it is stopped after 60 s unless Claude asks for up to 180, with everything it started.
 - Only what the terminal's shell exports carries over, not its aliases, functions or options; the shell is asked again after a startup file changes (also through a link, or under ZDOTDIR), after 10 minutes, or after a command isn't found.
@@ -22,9 +22,9 @@
 - A name Claude writes that no key has gets an error listing the keys there are.
 - The first use of a key in a Claude session waits for "Allow". A card at the notch asks "Use the key prod-db?", with who asks, the folder it runs in and the whole command in a frame; the shell decides when it comes out (Shell's cards.md). The tab shows the same request word for word, scrolling past a few lines with a fade and the words "Scroll to read it all".
 - Once the requests in the tab change, none of them takes a click for half a second: as one goes, the next slides under the pointer, and a click meant for the first would answer it.
-- Only "Allow", pressed on that card or in the tab, lets the key be used, and on the card only once the end of the command was in sight. However else a request ends, nothing runs.
+- Only "Allow", pressed on that card or in the tab, lets the key be used, and on the card only once the end of the command was in sight. Without it nothing runs, however a request ends.
 - What a card can't show whole isn't asked: a command of over 200 lines or 20,000 characters, its folder counted, or with letters written from right to left. Claude hears why. What draws nothing is written out, as `⟨U+202E⟩`.
-- Allowed, the key works for the rest of that session without asking; "Deny", or no answer in 90 s, gives Claude an error that says so. Waiting and running stay under the 5 minutes Claude Code waits for an answer.
+- Allowed, the key works for the rest of that session without asking, also for what waits in it already and needs no other key; "Deny", or no answer in 90 s, gives Claude an error that says so. Waiting and running stay under the 5 minutes Claude Code waits for an answer.
 - A card hidden for good says neither: the request waits in the tab until its 90 s are over.
 - Claude giving a request up (Esc, or closing its connection) takes it away from the notch and the tab; a command it gave up is stopped. Either way Claude gets «Cancelled.».
 - After Vortex restarts, Claude Code's session goes on as a new one: its keys are asked for again, and it needs no reconnecting. It is named Claude Code, as its own name went with the old one.
@@ -34,7 +34,7 @@
 
 ## The step that connects Claude Code
 - In the onboarding one click connects Claude Code to Keys and to Agents, on the shell's page (Shell's onboarding.md). For Keys it waits while the server starts, then does what "Connect" does, and gives the page nothing once that worked, else why not: "Claude Code isn't installed", the line with the exit code, or "Claude can't reach the keys" where the server doesn't run.
-- The feature's catalog page shows the step itself, "Keys", until it is done: "Let Claude run commands with your saved keys without ever seeing their values. Skip this if you don't use Claude Code."; until then its last line says it can be done later in the Keys tab.
+- The feature's catalog page shows the step until it is done: the button "Connect Claude Code" and under it what came of the click, all of it above the window's edge. What Keys are for the page says itself.
 - "Connect" is enabled only while the server listens, and hidden when it failed to start: the step then shows the Keys card's "Claude can't reach the keys" with the port, the reason ("Port 47823 is taken", or "An unexpected error occurred": the system's own words go only to the log) and "Pick another port in Settings › Features › Keys".
 - Without the MCP token (the keychain refused it, such as after its prompt was denied) the server doesn't start, and the card says "Vortex could not get its token from the keychain. Restart Vortex and click Always Allow when macOS asks."; turning Keys on again asks too.
 - Connect runs the user's own `claude`, else the newest copy that the Claude app keeps for itself, as Agents do (`ClaudeCodeClient.copies`): the app's chats read the same settings. None found reads as not installed.

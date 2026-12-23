@@ -80,6 +80,34 @@ extension SecretsFeatureTests {
     await store.send(.stop)
   }
 
+  /// Claude calls tools side by side: what waits for the same key in the session runs too, as a later call would. Another
+  /// session's request waits on, and so does one that needs a key nobody has allowed.
+  @Test
+  func oneAllowAnswersWhatElseWaitsForItsKey() async throws {
+    let store = makeStore()
+    await start(store)
+    await addKey(store)
+    await addKey(store, name: "github")
+    await ask("one {{prod-db}}", id: 1, in: store)
+    await ask("two {{PROD-DB}}", id: 2, in: store)
+    await ask("three {{prod-db}} {{github}}", id: 3, in: store)
+    events.continuation.yield(.sessionStarted(MCPSession(id: "s2", client: session.client)))
+    let elsewhere = MCPCall(id: UUID(4), session: "s2", client: session.client, tool: .run, arguments: ["command": "four {{prod-db}}"])
+    events.continuation.yield(.call(elsewhere))
+    await store.receive(\.server.call)
+    let shown = cards(store).map(\.id)
+    answers.continuation.yield(.pressed(card: shown[0], button: "allow"))
+    await store.receive(\.approveTapped)
+    #expect(cards(store).map(\.id) == Array(shown.dropFirst(2)))
+    try await eventually { [ran] in Set(ran.value.map(\.command)) == ["one ${VORTEX_KEY_1}", "two ${VORTEX_KEY_1}"] }
+    // The third asked for both keys: its own Allow, and only it, brings the other.
+    answers.continuation.yield(.pressed(card: shown[2], button: "allow"))
+    await store.receive(\.approveTapped)
+    #expect(cards(store).map(\.id) == [shown[3]])
+    try await eventually { [ran] in ran.value.count == 3 }
+    await store.send(.stop)
+  }
+
   /// Hidden for good it isn't denied: nobody said no, and it still waits in the tab until its time is up.
   @Test
   func hiddenForGoodItRunsOut() async throws {

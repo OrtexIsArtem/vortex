@@ -415,10 +415,14 @@ struct SecretsFeature: Sendable {
 
       case let .approveTapped(id):
         guard let approval = state.approvals.remove(id: id) else { return .none }
-        let answered = Effect<Action>.cancel(id: CancelID.answer(id))
-        guard state.sessions[approval.call.session] != nil else { return answered }
-        state.sessions[approval.call.session]?.allowed.formUnion(approval.names.map { $0.lowercased() })
-        return .merge(answered, run(approval.call, &state))
+        let answered = Effect<Action>.cancel(id: CancelID.answer(id)), session = approval.call.session
+        guard var allowed = state.sessions[session]?.allowed else { return answered }
+        allowed.formUnion(approval.names.map { $0.lowercased() })
+        state.sessions[session]?.allowed = allowed
+        // Claude calls tools side by side: what waits in this session for no other key runs too, as a later call would.
+        let others = state.approvals.filter { $0.call.session == session && allowed.isSuperset(of: $0.names.map { $0.lowercased() }) }
+        for other in others { state.approvals.remove(id: other.id) }
+        return .merge([answered, run(approval.call, &state)] + others.flatMap { [.cancel(id: CancelID.answer($0.id)), run($0.call, &state)] })
 
       case let .denyTapped(id):
         return turnDown(id, because: .denied, &state)
@@ -444,7 +448,9 @@ struct SecretsFeature: Sendable {
         guard SecretsSettings.ports.contains(port), port != state.settings.port, !state.takenPorts.contains(port) else {
           return .none
         }
-        state.$settings.withLock { $0.port = port }
+        // Claude Code knows only the old one: it is connected anew.
+        state.$settings.withLock { ($0.port, $0.hasConnected, $0.addedToClaudeCode) = (port, false, false) }
+        state.connect = .idle
         let reset = resetSessions(&state)
         guard state.isEnabled else { return reset }
         // Without a token nothing starts: a missing one stays the status.
