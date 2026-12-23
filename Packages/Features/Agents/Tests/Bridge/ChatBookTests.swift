@@ -313,6 +313,12 @@ struct ChatBookTests {
     for error in ["unknown", "invalid_request", "something_new"] { #expect(failure(error) == [.failed(.other)]) }
   }
 
+  /// Claude hears of it and goes on.
+  @Test
+  func anAgentsErrorIsNotItsChats() {
+    #expect(hear(Self.hook("StopFailure", ["error": "server_error", "agent_id": "a8347832eda0843b4"])) == [])
+  }
+
   /// So Claude Code ends a turn whose prompt the person refuses with Esc.
   @Test
   func anAnswerWithoutAWordIsAStop() {

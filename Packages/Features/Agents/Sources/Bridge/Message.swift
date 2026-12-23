@@ -116,7 +116,8 @@ extension Message.Hook {
       let tasks = body["background_tasks"] as? [[String: Any]] ?? []
       let agents = tasks.filter { !["shell", "monitor"].contains($0.text("type")) }.count
       self = .stops(TurnEnd(isAnswer: true, text: body.end(of: "last_assistant_message"), runningAgents: agents))
-    case "StopFailure":
+    // An agent's error is told as well, but its chat goes on.
+    case "StopFailure" where body["agent_id"] == nil:
       self = .fails(Failure(body.text("error") ?? "", text: body.text("last_assistant_message") ?? ""))
     case "SessionEnd":
       self = .ends(isOther: body.text("reason") == "other")
