@@ -6,7 +6,7 @@ import VortexPlatform
 @testable import FeatureAgents
 
 /// The live bridge with a stand-in for the socket file: the tests say what Claude Code's processes say.
-@Suite(.timeLimit(.minutes(10)))
+@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
 struct LiveBridgeTests {
   static let a = "0a1b2c3d-0000-4000-8000-00000000000a"
   static let b = "0a1b2c3d-0000-4000-8000-00000000000b"
@@ -17,14 +17,15 @@ struct LiveBridgeTests {
   let seven = AsyncStream.makeStream(of: Never.self)
   let runs = LockIsolated<[ClaudeCommand]>([])
 
-  /// `lists` is what `claude` says of the chats, `plugins` of the plugins; `sockets` are listened at one after another.
+  /// `lists` is what `claude` says of the chats, `plugins` of the plugins; `apps` run now, which the main thread tells;
+  /// `sockets` are listened at one after another.
   func makeBridge(
-    lists chats: String? = nil, plugins: String? = nil, clock: any Clock<Duration> = TestClock(),
-    sockets: (@Sendable () throws -> AsyncStream<LocalCall>)? = nil
+    lists chats: String? = nil, plugins: String? = nil, apps: @escaping @Sendable () async -> [AppInfo] = { [] },
+    clock: any Clock<Duration> = TestClock(), sockets: (@Sendable () throws -> AsyncStream<LocalCall>)? = nil
   ) -> LiveBridge {
     withDependencies {
       $0.localSocketClient.calls = { [socket] _ in try sockets?() ?? socket.stream }
-      $0.appsClient.running = { [] }
+      $0.appsClient.running = apps
       // Process 2 runs in a terminal.
       $0.appsClient.hosting = { $0 == 2 ? ChatBookTests.iTerm : nil }
       $0.claudeCodeClient.copies = { [URL(fileURLWithPath: "/opt/homebrew/bin/claude")] }
@@ -52,10 +53,9 @@ struct LiveBridgeTests {
       method: "POST", path: path, headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": isAttended ? "1" : "0"],
       body: (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
     )
-    let status = await withCheckedContinuation { continuation in
-      socket.continuation.yield(LocalCall(request: request, answer: { continuation.resume(returning: $0.status) }, hold: { fatalError("Held") }))
-    }
-    #expect(status == 200)
+    let (answers, answer) = AsyncStream.makeStream(of: HTTPResponse.self)
+    socket.continuation.yield(LocalCall(request: request, answer: { answer.yield($0) }, hold: { fatalError("Held") }))
+    #expect(await answers.first { _ in true }?.status == 200)
   }
 
   /// The line a process opens, and Vortex holds.
@@ -74,15 +74,38 @@ struct LiveBridgeTests {
   func openLine(pid: Int32 = 1) async -> Line {
     let line = Line()
     let request = HTTPRequest(method: "POST", path: "/answers", headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": "1"], body: Data())
-    await withCheckedContinuation { continuation in
-      let held = LocalLine(
-        send: { line.said.continuation.yield($0) },
-        closed: { for await _ in line.end.stream {} },
-        close: { [line.end, line.close].forEach { $0.continuation.finish() } }
-      )
-      socket.continuation.yield(LocalCall(request: request, answer: { _ in fatalError("Answered") }, hold: { continuation.resume(); return held }))
-    }
+    let held = LocalLine(
+      send: { line.said.continuation.yield($0) },
+      closed: { for await _ in line.end.stream {} },
+      close: { [line.end, line.close].forEach { $0.continuation.finish() } }
+    )
+    let (waits, isHeld) = AsyncStream.makeStream(of: Never.self)
+    socket.continuation.yield(LocalCall(request: request, answer: { _ in fatalError("Answered") }, hold: { isHeld.finish(); return held }))
+    for await _ in waits {}
     return line
+  }
+
+  /// Claude Code waits for a hook as its chat ends, and the mod for each word before it says the next.
+  @Test
+  func aWordIsAnsweredWhileTheMainThreadIsBusy() async {
+    let (free, isFree) = AsyncStream.makeStream(of: Never.self)
+    let bridge = makeBridge(apps: {
+      for await _ in free {}
+      return []
+    })
+    var events = bridge.listen().makeAsyncIterator()
+    await say("/hook", ["hook_event_name": "SessionStart"])
+    isFree.finish()
+    #expect(await events.next()?.kind == .opened)
+  }
+
+  /// Nobody would click for it, and its line would stay for as long as it runs.
+  @Test
+  func aScriptHoldsNoLine() async {
+    let bridge = makeBridge()
+    let events = bridge.listen()
+    await say("/answers", isAttended: false)
+    _ = events
   }
 
   @Test
