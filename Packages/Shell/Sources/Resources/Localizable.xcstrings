@@ -723,17 +723,6 @@
         }
       }
     },
-    "Lines: %lld — scroll to read it all" : {
-      "comment" : "Under a command or a change on a card at the notch, when it doesn't fit",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Рядків: %lld — прокрутіть, щоб прочитати все"
-          }
-        }
-      }
-    },
     "macOS may ask you to confirm this again from time to time." : {
       "localizations" : {
         "uk" : {
@@ -1293,6 +1282,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перезапустіть Vortex, щоб змінити мову."
+          }
+        }
+      }
+    },
+    "Scroll to read it all" : {
+      "comment" : "Under a command or a change on a card at the notch, when it doesn't fit",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прокрутіть, щоб прочитати все"
           }
         }
       }

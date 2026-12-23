@@ -246,7 +246,7 @@ struct NotchCardLayoutTests {
     #expect(shown.clicks(across: y).map(\.action) == ["open", "no", "yes"].map(press))
   }
 
-  /// However short its word, a button is 44 pt wide to click.
+  /// However short its word, a button is 44 pt wide to click, and the main one has room for the one who waits on it.
   @Test
   func shortAnswersAreWideEnoughToClick() {
     let short = [("yes", NotchCard.Button.Kind.main), ("no", .other), ("open", .open)]
@@ -254,7 +254,7 @@ struct NotchCardLayoutTests {
     let shown = Shown(content(card(short)), at: place)
     let row = shown.clicks(across: shown.size.height - 65)
     #expect(row.map(\.action) == ["open", "no", "yes"].map(press))
-    #expect(row.map(\.points) == [44, 44, 44])
+    #expect(row.map(\.points) == [44, 44, 72])
   }
 
   /// Too long for one row, each has a row of its own, the main one first.

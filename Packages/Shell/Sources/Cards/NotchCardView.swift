@@ -241,7 +241,7 @@ struct NotchCardView: View {
         .lineLimit(button.title.unicodeScalars.count > NotchCard.longestAnswer ? 1 : nil)
         .multilineTextAlignment(.center)
         .padding(.vertical, Self.capsuleInset)
-        .frame(maxWidth: isWide ? .infinity : nil)
+        .frame(minWidth: isMain ? Self.mainWords : nil, maxWidth: isWide ? .infinity : nil)
     }
     .buttonStyle(CardButtonStyle(look: isWhite ? .white : button.kind == .open ? .text : isTaken ? .white : .quiet, isTaken: isTaken))
     .modifier(WakingAnswer(isWhite: isWhite, isUnread: isUnread))
@@ -345,6 +345,9 @@ struct NotchCardView: View {
   /// From the question to the answers' targets, and from a target's edge to its capsule.
   private static let answersTop: CGFloat = 8
   fileprivate static let capsuleInset: CGFloat = 4
+  /// The least room for the words of the main button: with its sides it is 72 pt wide, and both paws of the one who waits
+  /// stand on its straight edge.
+  private static let mainWords: CGFloat = 44
   /// More than within a meter.
   private static let betweenMeters: CGFloat = 10
 }

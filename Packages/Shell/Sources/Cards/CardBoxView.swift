@@ -20,7 +20,7 @@ struct CardBoxView: View {
         VStack(alignment: .leading, spacing: Self.spacing) {
           CardScroll(atEnd: read) { text }
             .background { frame }
-          Text("Lines: \(box.lines.count) — scroll to read it all", bundle: .module)
+          Text("Scroll to read it all", bundle: .module)
             .font(.system(size: 11.5))
             .foregroundStyle(VortexColor.tertiaryText)
         }
