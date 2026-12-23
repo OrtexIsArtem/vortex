@@ -1,0 +1,222 @@
+import ComposableArchitecture
+import Foundation
+import Testing
+import VortexPlatform
+
+@testable import FeatureAgents
+
+/// The live bridge with a stand-in for the socket file: the tests say what Claude Code's processes say.
+@Suite(.timeLimit(.minutes(10)))
+struct LiveBridgeTests {
+  static let a = "0a1b2c3d-0000-4000-8000-00000000000a"
+  static let b = "0a1b2c3d-0000-4000-8000-00000000000b"
+  static let vortexBegan = Date(timeIntervalSince1970: 1000)
+
+  let socket = AsyncStream.makeStream(of: LocalCall.self)
+  /// Process 7 lives until this ends.
+  let seven = AsyncStream.makeStream(of: Never.self)
+  let runs = LockIsolated<[ClaudeCommand]>([])
+
+  /// `lists` is what `claude` says of the chats, `plugins` of the plugins.
+  func makeBridge(lists chats: String? = nil, plugins: String? = nil, clock: any Clock<Duration> = TestClock()) -> LiveBridge {
+    withDependencies {
+      $0.localSocketClient.calls = { [socket] _ in socket.stream }
+      $0.appsClient.running = { [] }
+      $0.claudeCodeClient.copies = { [URL(fileURLWithPath: "/opt/homebrew/bin/claude")] }
+      $0.claudeCodeClient.run = { [runs] _, command in
+        runs.withValue { $0.append(command) }
+        let answer = command == .version ? "2.1.355 (Claude Code)" : command == .chats ? chats : plugins
+        return answer.map { .init(exitCode: 0, stdout: Data($0.utf8)) }
+      }
+      // Process 9 is one of the Claude app's.
+      $0.claudeCodeClient.program = { $0 == 9 ? ChatBookTests.claudeApp : ChatBookTests.command }
+      $0.claudeCodeClient.ended = { [seven] pid in for await _ in pid == 7 ? seven.stream : .never {} }
+      $0.continuousClock = AnyClock(clock)
+      $0.date = .constant(Self.vortexBegan)
+    } operation: {
+      LiveBridge(LiveConnection(folder: LiveConnectionTests.folder))
+    }
+  }
+
+  /// A process says something of its chat; returns once Vortex has answered.
+  func say(_ path: String, _ more: [String: Any] = [:], chat: String = a, pid: Int32 = 1, isAttended: Bool = true) async {
+    let body = more.merging(["session_id": chat, "cwd": "/Users/me/proj"]) { $1 }
+    let request = HTTPRequest(
+      method: "POST", path: path, headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": isAttended ? "1" : "0"],
+      body: (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+    )
+    let status = await withCheckedContinuation { continuation in
+      socket.continuation.yield(LocalCall(request: request, answer: { continuation.resume(returning: $0.status) }, hold: { fatalError("Held") }))
+    }
+    #expect(status == 200)
+  }
+
+  /// The line a process opens, and Vortex holds.
+  struct Line {
+    let said = AsyncStream.makeStream(of: String.self)
+    let end = AsyncStream.makeStream(of: Never.self)
+
+    /// The next thing Vortex says on it.
+    func hear() async -> String? { await said.stream.first { _ in true } }
+    /// Returns once Vortex has closed it.
+    func closed() async { for await _ in end.stream {} }
+  }
+
+  func openLine(pid: Int32 = 1) async -> Line {
+    let line = Line()
+    let request = HTTPRequest(method: "POST", path: "/answers", headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": "1"], body: Data())
+    await withCheckedContinuation { continuation in
+      let held = LocalLine(send: { line.said.continuation.yield($0) }, closed: line.closed, close: { line.end.continuation.finish() })
+      socket.continuation.yield(LocalCall(request: request, answer: { _ in fatalError("Answered") }, hold: { continuation.resume(); return held }))
+    }
+    return line
+  }
+
+  @Test
+  func anAnswerGoesDownItsOwnChatsLine() async {
+    let bridge = makeBridge()
+    let events = bridge.listen()
+    await say("/mod/turn", chat: Self.a, pid: 1)
+    await say("/mod/turn", chat: Self.b, pid: 2)
+    let (first, second) = await (openLine(pid: 1), openLine(pid: 2))
+    async let isSent = bridge.answer(Self.b, 4, 1)
+    #expect(await second.hear() == #"{"question":4,"answer":1}"#)
+    // Not this one's.
+    await say("/mod/answered", ["question": 4, "isSent": false], chat: Self.a, pid: 1)
+    await say("/mod/answered", ["question": 3, "isSent": false], chat: Self.b, pid: 2)
+    await say("/mod/answered", ["question": 4, "isSent": true], chat: Self.b, pid: 2)
+    #expect(await isSent)
+    first.said.continuation.finish()
+    #expect(await first.hear() == nil)
+    #expect(await events.prefix(2).map(\.chat.id).reduce(into: []) { $0.append($1) } == [Self.a, Self.b])
+  }
+
+  @Test
+  func withoutALineOrAWordForTwoSecondsItIsNotSent() async {
+    let clock = ImmediateClock()
+    let start = clock.now
+    let bridge = makeBridge(clock: clock)
+    let events = bridge.listen()
+    #expect(await !bridge.answer(Self.a, 1, 0))
+    await say("/mod/turn")
+    #expect(await !bridge.answer(Self.a, 1, 0))
+    #expect(start.duration(to: clock.now) == .zero)
+    let line = await openLine()
+    #expect(await !bridge.answer(Self.a, 1, 0))
+    #expect(start.duration(to: clock.now) == .seconds(2))
+    #expect(await line.hear() == #"{"question":1,"answer":0}"#)
+    _ = events
+  }
+
+  @Test
+  func aRefusalIsNotSent() async {
+    let bridge = makeBridge()
+    let events = bridge.listen()
+    await say("/mod/turn")
+    let line = await openLine()
+    async let isSent = bridge.answer(Self.a, 1, 0)
+    _ = await line.hear()
+    await say("/mod/answered", ["question": 1, "isSent": false])
+    #expect(await !isSent)
+    _ = events
+  }
+
+  /// The mod opens a line anew when it finds the last one gone.
+  @Test
+  func aNewLineTakesTheOldOnesPlace() async {
+    let bridge = makeBridge()
+    let events = bridge.listen()
+    await say("/mod/turn")
+    let old = await openLine()
+    let new = await openLine()
+    await old.closed()
+    async let isSent = bridge.answer(Self.a, 1, 0)
+    #expect(await new.hear() == #"{"question":1,"answer":0}"#)
+    await say("/mod/answered", ["question": 1, "isSent": true])
+    #expect(await isSent)
+    _ = events
+  }
+
+  @Test
+  func aClosedStreamStopsListening() async {
+    let bridge = makeBridge()
+    let (stopped, stop) = AsyncStream.makeStream(of: Never.self)
+    socket.continuation.onTermination = { _ in stop.finish() }
+    let reading = Task { for await _ in bridge.listen() {} }
+    let line = await openLine()
+    reading.cancel()
+    for await _ in stopped {}
+    await line.closed()
+  }
+
+  /// `kill -9`: the process itself tells, and nothing goes down its line any more.
+  @Test
+  func aProcessThatEndsTakesItsLineAlong() async {
+    let bridge = makeBridge()
+    var events = bridge.listen().makeAsyncIterator()
+    await say("/mod/turn", pid: 7)
+    let line = await openLine(pid: 7)
+    #expect(await events.next()?.kind == .began)
+    seven.continuation.finish()
+    #expect(await events.next()?.kind == .closed)
+    await line.closed()
+    #expect(await !bridge.answer(Self.a, 1, 0))
+  }
+
+  /// A chat without a name that stops is looked up, and one with a name isn't.
+  @Test
+  func theNameComesAsTheChatStops() async {
+    let list = #"[{"pid":1,"sessionId":"\#(Self.a)","cwd":"/Users/me/proj","name":"Fix the login","startedAt":1},"#
+      + #"{"pid":2,"sessionId":"\#(Self.b)","cwd":"/Users/me/proj","name":"proj-e4","startedAt":1}]"#
+    let bridge = makeBridge(lists: list)
+    var events = bridge.listen().makeAsyncIterator()
+    await say("/mod/turn")
+    #expect(await events.next()?.chat.name == nil)
+    #expect(runs.value == [])
+    await say("/mod/end", ["reason": "answer"])
+    #expect(await events.next()?.chat.name == nil)
+    let named = await events.next()
+    #expect(named?.kind == .named && named?.chat.name == "Fix the login")
+    #expect(runs.value == [.version, .chats])
+    await say("/mod/end", ["reason": "answer"])
+    #expect(await events.next()?.chat.name == "Fix the login")
+    #expect(runs.value == [.version, .chats])
+  }
+
+  /// Spoke; started before the plugin came; after it and before this Vortex; after Vortex, and silent; started before the
+  /// plugin came, but its mod has called. A script, a chat in the background and one whose process is gone aren't open.
+  @Test
+  func whoIsHeard() async {
+    let id = "0a1b2c3d-0000-4000-8000-000000000"
+    let listed = [
+      #""pid":1,"sessionId":"\#(Self.a)","name":"proj-e4","status":"waiting","waitingFor":"input needed","startedAt":100000"#,
+      #""pid":2,"sessionId":"\#(id)002","status":"busy","startedAt":499999"#,
+      #""pid":9,"sessionId":"\#(id)003","name":"Fix the login","status":"idle","startedAt":500001"#,
+      #""pid":4,"sessionId":"\#(id)004","status":"waiting","waitingFor":"dialog open","startedAt":1000001"#,
+      #""pid":5,"sessionId":"\#(id)005","status":"busy","startedAt":500001"#,
+      #""sessionId":"\#(id)006","startedAt":500001"#,
+      #""pid":6,"sessionId":"../../x","startedAt":500001"#,
+      #""pid":7,"kind":"background","sessionId":"\#(id)007","startedAt":500001"#,
+      #""pid":8,"sessionId":"\#(id)008","startedAt":100000"#,
+    ].map { #"{"cwd":"/Users/me/proj",\#($0)}"# }
+    let plugins = #"[{"id":"vortex-notch@vortex-local","enabled":true,"installedAt":"1970-01-01T00:08:20.000Z"}]"#
+    let bridge = makeBridge(lists: "[\(listed.joined(separator: ","))]", plugins: plugins)
+    let events = bridge.listen()
+    await say("/hook", ["hook_event_name": "SessionStart"])
+    await say("/hook", ["hook_event_name": "SessionStart"], chat: id + "005", pid: 5, isAttended: false)
+    _ = await (openLine(), openLine(pid: 8))
+    func chat(_ id: String, _ name: String? = nil, home: Chat.Home = .app(nil), hasMod: Bool = false) -> Chat {
+      Chat(id: id, folder: "proj", name: name, home: home, hasMod: hasMod)
+    }
+    let open = await bridge.openChats()
+    #expect(open == [
+      OpenChat(chat: chat(Self.a, hasMod: true), status: .waiting, isHeard: true),
+      OpenChat(chat: chat(id + "002"), status: .working, isHeard: false),
+      OpenChat(chat: chat(id + "003", "Fix the login", home: .claudeApp), status: .idle, isHeard: true),
+      OpenChat(chat: chat(id + "004"), status: .idle, isHeard: false),
+      OpenChat(chat: chat(id + "008", hasMod: true), status: .idle, isHeard: true),
+    ])
+    _ = events
+    #expect(await makeBridge().openChats() == nil)
+  }
+}

@@ -1,11 +1,49 @@
 # Contracts
 
 ## Provides
-- `AgentsModule`: id `agents`; not registered yet.
+- `AgentsModule`: id `agents`, a feature without a tab: its settings, the step that connects Claude Code (`hasOnboardingStep`), and the utility action `agents.chats`.
+- Its entry in `@Shared(.notchCards)`: what Claude's chats ask and tell, written nowhere else.
+- `eraseData()` takes the plugin out of Claude Code.
 
 ## Uses
-- VortexCore: `UtilityModule`.
+- VortexCore: `TablessModule`, `NotchCard` and `NotchCardClient`, `Companion`, `Leftover`, `DataFolder`.
+- VortexPlatform: `LocalSocketClient` (hears Claude Code), `ClaudeCodeClient` (the only commands it is asked with, and where a process's program lies), `ClaudeFinder`, `FileClient` (the plugin's files), `AppsClient` and `ActiveAppClient` (a chat's app).
 
 ## Inside
 - Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, an answer as two numbers the other.
 - The bridge, Sources/Bridge, knows nothing of cards; the feature knows nothing of hooks, sockets or commands.
+
+## Coming to Claude Code and leaving it
+- Vortex writes a plugin of four files into its own folder, DataFolder/Agents/plugin; only `claude` itself changes Claude Code's files.
+- The `claude` that is asked: the person's own command, else the newest copy inside the Claude app, the first of them from 2.1.78 on.
+- Connecting: the files, `plugin marketplace add`, `plugin install`; removing: `plugin marketplace remove`. What `plugin list` shows then has the last word, whatever the commands said.
+- In settings.json only `extraKnownMarketplaces.vortex-local` and `enabledPlugins` change, and Claude Code formats the file its own way.
+- Each start of the feature writes the files anew that differ; a chat reads them as it starts.
+- A chat that is open as the plugin comes joins by itself within seconds in a terminal with mods; in an older one and in the Claude app only after a restart.
+- A chat that is open as the plugin goes keeps it until it ends, and shows an error at each hook if the plugin's folder is missing: so after Erase Data an empty folder stays.
+
+## What Claude Code tells
+- It comes over a socket file, DataFolder/Agents/vortex.sock, which only this user's programs can open: HTTP, one `POST` a message, answered at once with nothing.
+- Seven hooks tell of a chat's start and end, the person's words, a permission, a form, a turn's end and its error. They print nothing, so none can allow or deny; Claude Code waits only for the one at the end, a second at most.
+- The mod, register.js, tells who wrote, when a turn begins and ends, when a wait begins and is over, and Claude's question. Claude Code has mods from 2.1.287 on, in the Claude app from 2.1.286 on.
+- Both tell with the same `curl`, a small program for each message: for a request of the mod's own the chat's next turn would wait.
+- The words go by that program's input, never in its arguments, which anyone on the Mac can read.
+- With Vortex gone or hung a turn takes as long as without the plugin. Closing a chat waits a second for a hung one.
+- Each message says who speaks: the process, how it was started, its app, and whether a person sits there.
+- With the mod its word says when something happened, and a hook's, which may come before it, only what: the command that waits, the kind of the error, the agents of a workflow.
+- Without the mod the end of a wait shows only in the chat's next word.
+- A menu that the person opens in a terminal is no wait. An answer without a word is a stop: so a turn ends whose prompt he refuses with Esc.
+- A process that ends without a word: its chats sleep in the Claude app and are closed elsewhere.
+- A name comes with the hooks once the chat has one; a chat without one is looked up in `claude agents` as it stops. A folder's name with two hex digits is Claude Code's stand-in for no name.
+
+## Who is heard
+- Chats of a terminal and of the Claude app; in the app only from a program of the app's own folder, as a script inside a chat passes for the chat by all else.
+- A chat in VS Code from its mod's first word on: it is the one thing that a script inside it doesn't have.
+- Never one where Claude Code says that nobody sits there: `claude -p`, the SDK, and a session in the background (`claude --bg`), also while a person writes in it.
+- `openChats()` leaves scripts and sessions in the background out, and calls a chat heard that has spoken, or that came after the plugin and before this Vortex.
+
+## What it can do
+- All that comes in is data and may be anyone's: over a megabyte, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
+- A click goes down the line that the chat's mod holds open, as `{"question":1,"answer":0}`. The mod says the words Claude itself proposed, once, and only while that question lives.
+- The question dies as the person writes, by an answer, a stop or the next question; a turn that a background task began leaves it.
+- An answer counts as sent once the mod says so within 2 s.

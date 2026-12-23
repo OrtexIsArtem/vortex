@@ -10,8 +10,11 @@ public struct LocalSocketClient: Sendable {
   /// Listens at `file` for as long as the stream is read; then the file goes. Each call comes out once all of it has
   /// come: one over a megabyte is refused, one that takes longer than 5 s to come is dropped.
   ///
-  /// Throws for a path of more than 103 bytes, which no socket can have, and when something else than a socket is there.
+  /// Throws for a path longer than `longestPath` and when something else than a socket is there.
   public var calls: @Sendable (_ file: URL) throws -> AsyncStream<LocalCall>
+
+  /// The system's `sockaddr_un` has room for 104 bytes, the last of them a zero.
+  public static let longestPath = 103
 }
 
 /// What a program asks; it waits until Vortex answers or holds the call.
@@ -34,7 +37,8 @@ public struct LocalCall: Sendable {
 }
 
 /// A call that Vortex holds.
-public struct LocalLine: Sendable {
+public struct LocalLine: Identifiable, Sendable {
+  public let id = UUID()
   /// Says one line.
   public var send: @Sendable (String) -> Void
   /// Returns once the other side has gone, or Vortex closed the line.
@@ -66,14 +70,12 @@ extension DependencyValues {
 }
 
 enum LocalSocket {
-  /// The system's `sockaddr_un` has room for 104 bytes, the last of them a zero.
-  static let longestPath = 103
   /// How long a call may take to come.
   static let arrivalTime: Duration = .seconds(5)
 
   static func calls(at file: URL, clock: any Clock<Duration> = ContinuousClock()) throws -> AsyncStream<LocalCall> {
     let path = file.path
-    guard path.utf8.count <= longestPath else { throw POSIXError(.ENAMETOOLONG) }
+    guard path.utf8.count <= LocalSocketClient.longestPath else { throw POSIXError(.ENAMETOOLONG) }
     let files = FileManager.default
     let folder = file.deletingLastPathComponent().path
     try files.createDirectory(atPath: folder, withIntermediateDirectories: true)
