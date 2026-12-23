@@ -1,52 +1,87 @@
+import ComposableArchitecture
 import SwiftUI
 import VortexCore
 import VortexPlatform
 
-/// The one who waits at the notch for the answer: a stand-in, a white dot with two eyes, until the real one moves in.
+/// The one who waits for the answer together with the person. It looks over an edge, which is the bottom of this view: the
+/// white button's on a card, or the closed notch's. Its paws hang below that edge and its jumps go above it, so nothing
+/// around may clip it.
+///
+/// It costs nothing while it is still. Waiting it stirs every few seconds, in one short movement; asleep, worried, on a
+/// display that is off and with Reduce Motion it doesn't.
 struct NotchBuddyView: View {
   enum Mood: CaseIterable, Sendable {
-    case waiting, asleep, worried, glad
+    case waiting, asleep, worried
   }
 
-  let mood: Mood
+  /// All that can move it. However much of it changes at once, one movement plays.
+  struct Cue: Equatable {
+    var mood = Mood.waiting
+    /// An answer has been given: it hops for joy and waits on, or goes home with joy.
+    var isGlad = false
+    /// Otherwise it is at home, in the notch.
+    var isOut = true
+    /// What it stands on: it hops over to another.
+    var ground: AnyHashable = 0
+    /// Grows by one each time it stirs: it blinks, every third time it looks aside.
+    var stirs = 0
+  }
+
+  var cue: Cue
+  /// On a card it climbs on the button; otherwise it comes out of the notch.
+  var isOnCard = false
+  /// The way from here to the notch.
+  var home = CGSize.zero
   /// Where it looks: −1…1 on both axes, y down.
   var gaze = CGVector.zero
-  let height: CGFloat
-  /// False sends it behind the edge it stands on.
-  var isOut = true
-  /// Grows by one each time it stirs: it blinks.
-  var stirs = 0
-  @State private var isBlinking = false
+  @State private var stirs = 0
   @Environment(\.reduceMotion) private var reduceMotion
+  @Dependency(\.systemClient) private var system
 
   var body: some View {
-    let isShut = isBlinking || mood == .asleep || mood == .glad
-    Circle()
-      .fill(VortexColor.notchText)
-      .overlay {
-        HStack(spacing: height * 0.18) {
-          ForEach(0..<2, id: \.self) { _ in
-            Capsule()
-              .fill(VortexColor.notch)
-              .frame(width: height * 0.15, height: height * (isShut ? 0.06 : mood == .worried ? 0.34 : 0.24))
-          }
-        }
-        .offset(x: gaze.dx * height * 0.16, y: gaze.dy * height * 0.16)
+    let isAwake = Self.isAwake(cue, reduceMotion: reduceMotion)
+    var cue = cue
+    cue.stirs = stirs
+    return NotchBuddyEyes(
+      cue: cue, height: isOnCard ? 22 : EarsMetrics.iconWidth, climbs: isOnCard, home: home, gaze: reduceMotion ? .zero : gaze
+    )
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+    .task(id: isAwake) {
+      while isAwake, (try? await Task.sleep(for: .seconds(.random(in: 4...8)))) != nil {
+        await system.displaysOn()
+        stirs += 1
       }
-      .frame(width: height, height: height)
-      .offset(y: isOut || reduceMotion ? 0 : height)
-      .opacity(isOut ? 1 : 0)
-      // It comes from behind the edge, a little too high at first.
-      .mask(alignment: .bottom) { Rectangle().frame(width: height * 2, height: height * 2) }
-      .animation(isOut ? .spring(response: 0.3, dampingFraction: 0.65).delay(CardMotion.buddyDelay) : CardMotion.rowOut, value: isOut)
-      .animation(.spring(response: 0.25, dampingFraction: 1), value: gaze)
-      .animation(.easeOut(duration: 0.1), value: mood)
-      .onChange(of: stirs) {
-        withAnimation(.easeOut(duration: 0.06)) { isBlinking = true } completion: {
-          withAnimation(.easeOut(duration: 0.1)) { isBlinking = false }
-        }
-      }
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+    }
+  }
+
+  /// Whether it stirs. Otherwise there is no timer.
+  static func isAwake(_ cue: Cue, reduceMotion: Bool) -> Bool {
+    cue.mood == .waiting && cue.isOut && !reduceMotion
+  }
+}
+
+extension CGVector {
+  /// Where eyes at `eyes` look to see `point`: the farther it is, the closer to 1.
+  init(from eyes: CGPoint, to point: CGPoint) {
+    let way = CGVector(dx: point.x - eyes.x, dy: point.y - eyes.y)
+    let far = hypot(way.dx, way.dy) + 60
+    self.init(dx: way.dx / far, dy: way.dy / far)
+  }
+}
+
+extension NotchBuddyView.Mood {
+  /// What stands for it in the mark's indicator, whose items are symbols and texts: the ears draw it instead.
+  var symbol: String {
+    switch self {
+    case .waiting: "ellipsis.bubble"
+    case .worried: "exclamationmark.bubble"
+    case .asleep: "moon.zzz"
+    }
+  }
+
+  init?(symbol: String) {
+    guard let mood = Self.allCases.first(where: { $0.symbol == symbol }) else { return nil }
+    self = mood
   }
 }

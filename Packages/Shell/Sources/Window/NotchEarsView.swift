@@ -33,12 +33,13 @@ struct NotchEarsView: View {
     )
     // As a card comes their black may be wider for a moment (`CardMotion.earsStay`).
     let earWidth = EarsMetrics.earWidth(for: model.ears)
+    let toNotch = (model.notchSize.width + earWidth) / 2
     HStack(spacing: 0) {
-      EarItems(items: model.ears.left, tint: model.ears.leftTint, isMark: model.ears.leftFeature == NotchCardsFeature.Mark.ear)
+      EarItems(items: model.ears.left, tint: model.ears.leftTint, home: model.ears.isMarkLeft ? toNotch : nil)
         .frame(width: earWidth)
       Color.clear
         .frame(width: model.notchSize.width)
-      EarItems(items: model.ears.right, tint: model.ears.rightTint, isMark: model.ears.rightFeature == NotchCardsFeature.Mark.ear)
+      EarItems(items: model.ears.right, tint: model.ears.rightTint, home: model.ears.isMarkRight ? -toNotch : nil)
         .frame(width: earWidth)
     }
     .frame(
@@ -48,6 +49,8 @@ struct NotchEarsView: View {
       shape.fill(VortexColor.notch)
       shape.fill(model.flashColor.color.opacity(flash))
     }
+    // Below it the panel may have room for the paws of the one who waits.
+    .frame(maxHeight: .infinity, alignment: .top)
     .environment(\.colorScheme, .dark)
     .accessibilityHidden(true)
     .onChange(of: model.flashes) {
@@ -64,18 +67,21 @@ private struct EarItems: View {
   let items: [NotchIndicator.Item]
   /// The color of the symbols, as an alert's level; the text keeps the notch's own.
   let tint: ColorValue?
-  /// The mark of requests that wait: the one who waits stands on the notch's lower edge in place of its symbol.
-  let isMark: Bool
+  /// The mark of requests that wait: the one who waits looks over the notch's lower edge in place of its symbol. How far
+  /// the middle of the notch is from there.
+  let home: CGFloat?
+  @Environment(\.reduceMotion) private var reduceMotion
 
   var body: some View {
     HStack(spacing: EarsMetrics.spacing) {
       ForEach(Array(items.enumerated()), id: \.offset) { _, item in
         switch item {
         case let .symbol(name):
-          if isMark, let mood = NotchBuddyView.Mood(symbol: name) {
-            WaitingBuddy(mood: mood, height: EarsMetrics.iconWidth)
+          if let home, let mood = NotchBuddyView.Mood(symbol: name) {
+            NotchBuddyView(cue: .init(mood: mood), home: CGSize(width: home, height: 0))
+              .frame(width: EarsMetrics.iconWidth)
               .frame(maxHeight: .infinity, alignment: .bottom)
-              .transition(EarChange())
+              .transition(EarChange(comesByItself: !reduceMotion))
           } else {
             Image(systemName: name)
               .font(EarsMetrics.font)
@@ -102,10 +108,12 @@ private struct EarItems: View {
 /// As a card comes or goes, what leaves an ear is gone before anything moves there, and what comes waits until that has
 /// passed.
 private struct EarChange: Transition {
+  var comesByItself = false
+
   func body(content: Content, phase: TransitionPhase) -> some View {
     content
-      .opacity(phase.isIdentity ? 1 : 0)
-      .transaction { $0.animation = $0.animation.map { phase == .didDisappear ? CardMotion.rowOut : $0.delay(0.06) } }
+      .opacity(phase.isIdentity || comesByItself && phase == .willAppear ? 1 : 0)
+      .transaction { $0.animation = $0.animation.map { phase == .didDisappear ? CardMotion.rowOut : $0.delay(0.09) } }
       .geometryGroup()
   }
 }
@@ -132,6 +140,8 @@ enum EarsMetrics {
   static let spacing: CGFloat = 6
   static let iconWidth: CGFloat = 16
   nonisolated static let cornerRadius: CGFloat = 14
+  /// How far the paws of the one who waits hang below the notch.
+  nonisolated static let paws: CGFloat = 5
   static let font = Font.system(size: 13, weight: .medium).monospacedDigit()
   private static let measuringFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
 
@@ -153,4 +163,11 @@ enum EarsMetrics {
     guard !ears.isEmpty else { return 0 }
     return max(width(of: ears.left), width(of: ears.right)) + padding * 2
   }
+}
+
+extension NotchEars {
+  fileprivate var isMarkLeft: Bool { leftFeature == NotchCardsFeature.Mark.ear }
+  fileprivate var isMarkRight: Bool { rightFeature == NotchCardsFeature.Mark.ear }
+  /// The one who waits stands in an ear.
+  var hasMark: Bool { isMarkLeft || isMarkRight }
 }

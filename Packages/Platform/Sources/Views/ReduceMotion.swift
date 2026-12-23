@@ -9,8 +9,9 @@ extension EnvironmentValues {
     isReduceMotionForced || accessibilityReduceMotion
   }
 
-  /// `ReduceMotion.isForced`, unless a test sets it on a view to see it as a QA run with `--qa-reduce-motion` does.
-  @Entry var isReduceMotionForced = ReduceMotion.isForced
+  /// `ReduceMotion.isForced`, unless a test or a QA snapshot sets it on a view to see it as a QA run with
+  /// `--qa-reduce-motion` does.
+  @Entry public var isReduceMotionForced = ReduceMotion.isForced
 }
 
 /// The same for AppKit code.

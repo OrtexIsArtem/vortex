@@ -1294,6 +1294,16 @@ struct ShellFeatureTests {
     #expect(isHovered)
   }
 
+  /// The paws of the one who waits hang there: beside them the pointer is over what lies below.
+  @Test
+  func thePointerRightUnderTheNotchIsNotAtIt() throws {
+    let hit = NotchHitView(frame: NSRect(x: 0, y: 0, width: 300, height: 37))
+    hit.overhang = 5
+    hit.updateTrackingAreas()
+    let area = try #require(hit.trackingAreas.first)
+    #expect(area.rect == NSRect(x: 0, y: 5, width: 300, height: 32) && !area.options.contains(.inVisibleRect))
+  }
+
   @Test
   func onlyTheNotchAsksForMouseMoves() {
     #expect(NotchHitView().trackingOptions.contains(.mouseMoved))

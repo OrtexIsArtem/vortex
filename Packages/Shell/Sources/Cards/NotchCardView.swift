@@ -9,6 +9,7 @@ struct NotchCardView: View {
   @Environment(\.cardStage) private var stage
   @Environment(\.reduceMotion) private var reduceMotion
   @State private var questionHeight = VortexMetrics.hitTarget
+  @State private var mainWidth: CGFloat = 80
 
   private var card: NotchCard { page.card }
 
@@ -36,6 +37,10 @@ struct NotchCardView: View {
           .padding(.top, Self.answersTop)
           // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
           .padding(.bottom, card.meters.isEmpty ? 12 : 8)
+      }
+      .overlay(alignment: .topTrailing) {
+        CardBuddy(page: page, isNeeded: CardButtons(card.buttons).main != nil && !page.isOver, mainWidth: mainWidth, edge: mainTop)
+          .offset(y: Self.answersTop + Self.capsuleInset)
       }
       CardRow(turn: 3) {
         if !card.meters.isEmpty {
@@ -194,11 +199,10 @@ struct NotchCardView: View {
     .buttonStyle(CardButtonStyle(look: isMain ? .white : button.kind == .open ? .text : isTaken ? .white : .quiet, isTaken: isTaken))
     .modifier(WakingAnswer(isWhite: isMain))
     .animation(CardMotion.rowOut) { $0.opacity(taken == nil || isTaken ? 1 : 0) }
-    .overlay(alignment: isWide ? .topTrailing : .top) {
-      if isMain {
-        CardBuddy(mood: taken != nil ? .glad : card.isProblem ? .worried : .waiting, isNeeded: !page.isOver, edge: mainTop)
-          .padding(.trailing, isWide ? CardBuddy.besideWords : 0)
-      }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [stage] width in
+      guard isMain else { return }
+      // The one who waits leaps over to the middle of another button once the last one has gone.
+      withAnimation(.easeInOut(duration: 0.15).delay(stage.wait + 0.05)) { mainWidth = width }
     }
   }
 
@@ -255,7 +259,7 @@ struct NotchCardView: View {
   private static let questionTop: CGFloat = 3
   /// From the question to the answers' targets, and from a target's edge to its capsule.
   private static let answersTop: CGFloat = 8
-  fileprivate static let capsuleInset: CGFloat = 4
+  private static let capsuleInset: CGFloat = 4
   /// More than within a meter.
   private static let betweenMeters: CGFloat = 10
 }
@@ -323,30 +327,54 @@ private struct CardButtonStyle: ButtonStyle {
   }
 }
 
-/// The one who waits stands on the white button, under the arrows, where nothing else is. It comes last, looks where the
-/// pointer is and is glad of an answer, whichever it is.
+/// The one who waits stands on the white button, under the arrows, where nothing else is, and stays there as the card
+/// turns. It comes last, looks where the pointer is, and is glad of an answer, whichever it is. It takes no room.
 private struct CardBuddy: View {
-  let mood: NotchBuddyView.Mood
+  let page: CardPage
   let isNeeded: Bool
-  /// What it stands on, from the top of the card below the notch.
+  let mainWidth: CGFloat
+  /// The upper edge of the white button, from the top of the card below the notch.
   let edge: CGFloat
   @Environment(CardPanelModel.self) private var panel: CardPanelModel?
+  @Environment(\.cardStage) private var stage
   @Environment(\.isCardRowIn) private var isRowIn
+  @Environment(\.reduceMotion) private var reduceMotion
 
-  private static let height: CGFloat = 22
-  /// Its middle stands so far from the card's side, over the middle of a short button.
-  private static let fromSide: CGFloat = 60
-  /// On a button as wide as the card it stands beside the button's words.
-  static let besideWords = fromSide - CardMetrics.padding - height / 2
+  /// So far from the card's side it never touches the question.
+  private static let farthest: CGFloat = 68
 
   var body: some View {
-    WaitingBuddy(mood: mood, gaze: gaze, height: Self.height, isOut: isRowIn && isNeeded)
-      .offset(y: NotchCardView.capsuleInset - Self.height)
+    let isIn = stage.isOut && isRowIn && isNeeded, isGlad = stage.taken != nil
+    NotchBuddyView(
+      cue: .init(mood: page.card.isProblem ? .worried : .waiting, isGlad: isGlad, isOut: isIn, ground: page.id),
+      isOnCard: true, home: home, gaze: gaze
+    )
+    .frame(width: 0, height: 0, alignment: .bottom)
+    .offset(x: -fromSide)
+    // On its way to the side it goes up and down with its row all the same.
+    .geometryGroup()
+    // It moves with its button as that comes. It goes with the words, but home with an answer, unless a line comes there.
+    .animation(CardMotion.rowIn(2)) { $0.offset(y: isIn || isGlad || reduceMotion ? 0 : -CardMotion.rowTravel) }
+    .animation(fade(isIn: isIn, isGlad: isGlad)) { $0.opacity(isIn || isGlad && !stage.isOut && !reduceMotion ? 1 : 0) }
+  }
+
+  /// It comes in its own way; with Reduce Motion it fades, after its button and with the answer.
+  private func fade(isIn: Bool, isGlad: Bool) -> Animation? {
+    if isIn { return reduceMotion ? CardMotion.rowIn(3, after: stage.wait) : nil }
+    return isGlad ? CardMotion.answerOut(after: stage.wait) : CardMotion.rowOut
+  }
+
+  /// Its middle over the middle of the button.
+  private var fromSide: CGFloat { min(CardMetrics.padding + mainWidth / 2, Self.farthest).rounded() }
+
+  /// The middle of the notch, or of what the card grew out of; its eyes stand higher than its paws.
+  private var home: CGSize {
+    CGSize(width: stage.bud.midX - stage.size.width + fromSide, height: 14 - edge)
   }
 
   private var gaze: CGVector {
-    guard let panel, let pointer = panel.pointer else { return .zero }
-    return CGVector(from: CGPoint(x: panel.stage.size.width - Self.fromSide, y: edge - Self.height / 2), to: pointer)
+    guard let pointer = panel?.pointer else { return .zero }
+    return CGVector(from: CGPoint(x: stage.size.width - fromSide, y: edge - 11), to: pointer)
   }
 }
 

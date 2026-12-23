@@ -15,7 +15,7 @@ enum CardMotion {
 
   /// The black goes back into the notch as soon as its rows have gone.
   static func back(isAnswered: Bool) -> Animation {
-    .spring(response: 0.26, dampingFraction: 1).delay(isAnswered ? hold : 0.05)
+    .spring(response: 0.26, dampingFraction: 1).delay(isAnswered ? joy : 0.05)
   }
 
   /// Another request, or other words: the edge and the rows that stay move as one, up only once the old words have gone.
@@ -25,7 +25,7 @@ enum CardMotion {
 
   /// The black where it doesn't come out of a notch.
   static func fade(isOut: Bool, isAnswered: Bool) -> Animation {
-    isOut ? .easeOut(duration: 0.12) : .easeIn(duration: 0.14).delay(0.08 + (isAnswered ? hold : 0))
+    isOut ? .easeOut(duration: 0.12) : .easeIn(duration: 0.14).delay(0.08 + (isAnswered ? joy : 0))
   }
 
   // MARK: Rows
@@ -43,8 +43,14 @@ enum CardMotion {
     .spring(row).delay(delay + rowDelay(turn))
   }
 
-  /// The one who waits comes last, once there is a button to stand on.
-  static let buddyDelay = 0.25
+  /// A row comes in its turn and goes at once, but for the one with the answer just given.
+  static func row(_ turn: Int, isIn: Bool, holds: Bool, after wait: Double) -> Animation {
+    isIn ? rowIn(turn, after: wait) : holds ? answerOut(after: wait) : rowOut
+  }
+
+  /// The one who waits comes last: on a card once there is a button to climb on, in the notch once that has closed.
+  static let climbDelay = 0.16
+  static let peekDelay = 0.1
 
   // MARK: Ears
 
@@ -56,9 +62,11 @@ enum CardMotion {
 
   // MARK: Answers
 
-  /// The answer just given stays alone on the card this long, lit, before the card goes on.
+  /// The answer just given stays alone on the card this long, lit, before the next request comes, and before the card goes
+  /// home: that waits for the leap of the one who waits.
   static let hold = 0.12
-  static let answerOut = Animation.easeOut(duration: 0.12).delay(hold)
+  static let joy = 0.18
+  static func answerOut(after wait: Double) -> Animation { .easeOut(duration: 0.12).delay(wait) }
   /// The white one is at its full white as a click on it begins to count.
   static let wake = Animation.easeIn(duration: CardRules.deafTime / .seconds(1))
 }
@@ -85,7 +93,7 @@ struct CardStage: Equatable {
   var taken: Taken?
 
   /// What comes after an answer waits for it.
-  var wait: Double { taken == nil ? 0 : CardMotion.hold }
+  var wait: Double { taken == nil ? 0 : isOut ? CardMotion.hold : CardMotion.joy }
 }
 
 extension EnvironmentValues {
@@ -186,7 +194,7 @@ struct CardRow<Content: View>: View {
       .geometryGroup()
       .environment(\.isCardRowIn, isIn || holds)
       .environment(\.holdsAnswer, holds)
-      .animation(isIn ? CardMotion.rowIn(turn, after: stage.wait) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
+      .animation(CardMotion.row(turn, isIn: isIn, holds: holds, after: stage.wait)) {
         $0.blur(radius: isIn || holds || reduceMotion ? 0 : CardMotion.rowBlur)
           .opacity(isIn ? 1 : 0)
           .offset(y: isIn || holds || reduceMotion ? 0 : -CardMotion.rowTravel)
@@ -226,7 +234,7 @@ private struct CardWords: Transition {
       content
         .environment(\.isCardRowIn, isRowIn && (isIn || holds))
         .geometryGroup()
-        .animation(isIn ? CardMotion.rowIn(turn, after: stage.wait) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
+        .animation(CardMotion.row(turn, isIn: isIn, holds: holds, after: stage.wait)) {
           $0.blur(radius: isIn || reduceMotion ? 0 : CardMotion.rowBlur)
             .opacity(isIn ? 1 : 0)
             // As far as it stands from the card's side: it never gets there.

@@ -152,11 +152,13 @@ class HoverTrackingView: NSView {
   var trackingOptions: NSTrackingArea.Options {
     [.mouseEnteredAndExited, .activeAlways, .inVisibleRect]
   }
+  /// The tracking area without `.inVisibleRect`.
+  var trackingRect: NSRect { .zero }
 
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
     trackingAreas.forEach(removeTrackingArea)
-    addTrackingArea(NSTrackingArea(rect: .zero, options: trackingOptions, owner: self))
+    addTrackingArea(NSTrackingArea(rect: trackingRect, options: trackingOptions, owner: self))
   }
 
   override func mouseEntered(with event: NSEvent) { onHoverChanged?(true) }
@@ -175,10 +177,17 @@ final class NotchHitView: HoverTrackingView {
   /// nothing.
   var onPointerPresent: (() -> Void)?
   var onFileDragEntered: (() -> Void)?
+  /// How much of the view hangs below the notch, under what looks out of it: the pointer there isn't at the notch.
+  var overhang: CGFloat = 0
   private var isHoverSuppressed = false
 
   override var trackingOptions: NSTrackingArea.Options {
-    super.trackingOptions.union(.mouseMoved)
+    let options = super.trackingOptions.union(.mouseMoved)
+    return overhang > 0 ? options.subtracting(.inVisibleRect) : options
+  }
+
+  override var trackingRect: NSRect {
+    NSRect(x: bounds.minX, y: bounds.minY + overhang, width: bounds.width, height: bounds.height - overhang)
   }
 
   override init(frame frameRect: NSRect) {

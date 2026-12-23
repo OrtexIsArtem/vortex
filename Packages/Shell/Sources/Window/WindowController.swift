@@ -59,11 +59,14 @@ enum WindowEvent: Equatable, Sendable {
 final class WindowController: NSObject {
   static let shared = WindowController()
 
+  @MainActor
   private struct Ears {
     let panel: VortexPanel
     let hit: NotchHitView
     let model: EarsModel
     let notch: CGRect
+    /// The closed notch with its ears.
+    var frame: CGRect { ScreenGeometry.earsFrame(notch: notch, earWidth: model.earWidth, shoulder: VortexMetrics.shoulder) }
     /// Shown only while the notch flashes; it never takes clicks.
     let glowPanel: VortexPanel
     let glow: GlowModel
@@ -638,6 +641,8 @@ final class WindowController: NSObject {
 
   /// Of each ear, at every notch; 0 without any.
   var earWidth: CGFloat { EarsMetrics.earWidth(for: currentEars) }
+  /// The room below the notch for the one who waits.
+  private var overhang: CGFloat { currentEars.hasMark ? EarsMetrics.paws : 0 }
 
   private func rebuildEars() {
     ears.values.forEach {
@@ -680,8 +685,9 @@ final class WindowController: NSObject {
         glowPanel: glowPanel,
         glow: glow
       )
-      // A visible QA run draws the ears, but the user's pointer passes through them.
-      entry.panel.ignoresMouseEvents = isQAVisible
+      // A visible QA run draws the ears, but the user's pointer passes through them. Otherwise this isn't touched: macOS
+      // would give the panel the clicks beside the paws of the one who waits, too.
+      if isQAVisible { entry.panel.ignoresMouseEvents = true }
       ears[screen.displayID] = entry
       layOut(entry)
       entry.panel.orderFrontRegardless()
@@ -701,7 +707,12 @@ final class WindowController: NSObject {
     entry.model.ears = currentEars
     entry.model.earWidth = earWidth
     let shoulder = earWidth > 0 ? VortexMetrics.shoulder : 0
-    entry.panel.setFrame(ScreenGeometry.earsFrame(notch: entry.notch, earWidth: earWidth, shoulder: shoulder), display: true)
+    entry.hit.overhang = overhang
+    var frame = entry.frame
+    frame.origin.y -= overhang
+    frame.size.height += overhang
+    entry.panel.setFrame(frame, display: true)
+    entry.hit.updateTrackingAreas()
 
     let silhouette = CGSize(width: entry.notch.width + earWidth * 2, height: entry.notch.height)
     let size = CGSize(
@@ -733,9 +744,9 @@ final class WindowController: NSObject {
       }
     } else if newEars != currentEars {
       // The countdown changes every second; the panels change size only when the ears get wider or narrower.
-      let lastWidth = earWidth
+      let last = (earWidth, overhang)
       currentEars = newEars
-      if earWidth != lastWidth { ears.values.forEach(layOut) }
+      if (earWidth, overhang) != last { ears.values.forEach(layOut) }
       updateMenuBarTitle()
     }
     if let color = NotchEars.flash(indicators, seen: &seenFlashes) {
@@ -814,7 +825,7 @@ final class WindowController: NSObject {
     indicatorsChanged()
     let pointer = NSEvent.mouseLocation
     for entry in ears.values {
-      entry.hit.resetHover(isPointerInside: NSMouseInRect(pointer, entry.panel.frame, false))
+      entry.hit.resetHover(isPointerInside: NSMouseInRect(pointer, entry.frame, false))
     }
   }
 
@@ -930,7 +941,7 @@ final class WindowController: NSObject {
       model.ears = currentEars
       model.earWidth = earWidth
       let shoulder = model.earWidth > 0 ? VortexMetrics.shoulder : 0
-      let size = CGSize(width: model.notchSize.width + (model.earWidth + shoulder) * 2, height: model.notchSize.height)
+      let size = CGSize(width: model.notchSize.width + (model.earWidth + shoulder) * 2, height: model.notchSize.height + overhang)
       let window = qaEarsSnapshot ?? {
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
@@ -938,7 +949,9 @@ final class WindowController: NSObject {
         qaEarsSnapshot = window
         return window
       }()
-      window.contentView = NSHostingView(rootView: NotchEarsView(model: model).frame(width: size.width, height: size.height))
+      // It is drawn at once: nothing has come out yet if it moves.
+      let ears = NotchEarsView(model: model).environment(\.isReduceMotionForced, true)
+      window.contentView = NSHostingView(rootView: ears.frame(width: size.width, height: size.height))
       window.setFrame(QA.offscreen(CGRect(origin: .zero, size: size)), display: false)
       return window
     }
