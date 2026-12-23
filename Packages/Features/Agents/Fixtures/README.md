@@ -14,7 +14,7 @@ What Claude Code sent to Vortex's socket file, one message a line, which the tes
 | `agents-ask-355.jsonl` | the same | two commands in one answer; two agents in the background that both ask |
 | `order-355.jsonl` | the same | 31 requests, among them three times two in one answer |
 | `other-app-allows.jsonl` | the same | the person's own hook allows a command while Vortex's waits |
-| `site-355.jsonl` | the same | ten sites, quick and slow, new and known; a server of another name stands for the app's, and all goes ten times faster |
+| `site-355.jsonl` | the same | ten sites, quick and slow, new and known; a server of another name stands for the app's, and all goes ten times faster; `mod/slow` was called `mod/site` then |
 | `asks-354.jsonl` | 2.1.354 in a terminal | Yes, No, Esc and an option; then the hook's answers |
 | `bg-354.jsonl` | 2.1.354, as the app runs it | an agent, then a command, in the background; an agent that asks as the turn ends |
 | `term-354.jsonl` | 2.1.354 in a terminal | a command allowed, an overloaded API, `/clear` |
