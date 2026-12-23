@@ -58,7 +58,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - It stands in the ears instead of the entry of the feature whose request is the oldest in it (`NotchIndicator.insteadOf`), whose flashes and alarms go on; on displays without a notch it is a word beside the menu bar icon.
 - A click on it, or hovering it while "Open on hover" is on, calls all of them back whatever holds them, the oldest in sight; an open window closes first. As long as a card called back doesn't hear its answers yet, a click on the notch does nothing either: it was meant for the mark, which hovering has just taken away.
 - Requests that folded by themselves come out once more, once, when the person comes back after 5 min or more. One called back counts as hidden by hand from then on.
-- A request `untilSeen` ends after an hour at the Mac.
+- A request `untilSeen` ends after an hour at the Mac, one that is out only as the card folds.
 
 ## Lines
 - One at a time, never beside a card, which takes its place at once: the highest `priority` first, then the oldest.

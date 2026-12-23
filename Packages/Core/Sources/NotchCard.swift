@@ -118,7 +118,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   public static let longestTitle = 600
   public static let longestAnswer = 60
 
-  /// Unique within its feature.
+  /// Unique within its feature. A card written anew under the id of one taken back is another one: the words the person had
+  /// written there are lost.
   public var id: String
   /// Who asks, as "Claude".
   public var sender: String
@@ -240,7 +241,8 @@ public enum NotchCardAnswer: Equatable, Sendable {
   case pressed(card: String, button: String)
   /// The person's own words, never empty: they end the card as a press does. His alone: keep them out of files and logs.
   case wrote(card: String, text: String)
-  /// The card stopped waiting unanswered: the person hid it a second time, or its life ended.
+  /// The card stopped waiting unanswered: the person hid it a second time, its life ended, or, after `.pressed`, he went
+  /// where one waits that was only to be seen.
   case ended(card: String)
   /// A click on a line.
   case lineOpened(String)

@@ -115,6 +115,48 @@
       #expect(notch.mark == (isTaken ? nil : 1))
     }
 
+    /// "Open chat" ends a question that was only to be seen, but not his words: they wait in the mark, whether he hasn't sent
+    /// them yet or the chat didn't take them.
+    @Test(arguments: [true, false])
+    func theWayToTheChatKeepsHisWords(isSent: Bool) async {
+      notch.takesAnswers.setValue(false)
+      await notch.hear(.asks(number: 7), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      await notch.press("write")
+      await notch.pass(.seconds(1))
+      await notch.write("Лише main", isSent: isSent)
+      await notch.pass(.seconds(2))
+      await notch.press("open")
+      #expect(notch.inSight == nil && notch.mark == 1)
+      await notch.clickTheMark()
+      #expect(notch.draft == "Лише main")
+    }
+
+    /// Without any it is over: he sees it there.
+    @Test
+    func theWayToTheChatEndsWhatWasOnlyToBeSeen() async {
+      await notch.hear(.asks(), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      await notch.press("open")
+      #expect(notch.inSight == nil && notch.mark == nil)
+    }
+
+    /// A chat closes and is resumed under the same id. What he wrote for its last question doesn't go to the next one: it
+    /// stands beside that, for him to copy.
+    @Test
+    func aChatThatComesBackGetsNoWordsOfBefore() async {
+      await notch.hear(.asks("Delete the old branch?"), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      await notch.press("write")
+      await notch.pass(.seconds(1))
+      await notch.write("Так, видаляй", isSent: false)
+      await notch.pass(.seconds(21))
+      await notch.hear(.closed, from: .claude("a"))
+      await notch.hear(.asks("Push to production?"), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/question-2" && notch.draft == "" && notch.count == 2)
+    }
+
     /// The word at the threshold passes once, and only then its marker is there; once the limit is used up, one word more.
     /// The marker goes five minutes after the work, by itself.
     @Test
@@ -278,6 +320,8 @@
     /// The request on the card, and how many there are on it.
     var inSight: String? { shell.inSight?.id }
     var count: Int? { shell.position?.count }
+    /// What he has written on it.
+    var draft: String? { shell.open.flatMap { shell.requests[id: $0.inSight]?.draft } }
     /// How many wait in the mark.
     var mark: Int? { shell.mark?.count }
     var line: NotchLine? { shell.openLine.flatMap { shell.news[id: $0.id]?.line } }
@@ -327,11 +371,11 @@
 
     func clickTheMark() async { await take(.markPressed) }
 
-    /// He writes on the line of the card in sight, and presses Return.
-    func write(_ text: String) async {
+    /// He writes on the line of the card in sight, and presses Return or leaves it there.
+    func write(_ text: String, isSent: Bool = true) async {
       guard let card = shell.open?.inSight else { return }
       await take(.typed(card, text))
-      await take(.buttonPressed(card, button: "write"))
+      await take(isSent ? .buttonPressed(card, button: "write") : .writingEnded)
     }
 
     /// Nobody touches the Mac, for long enough.

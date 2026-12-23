@@ -81,6 +81,20 @@ struct WordsTests {
     #expect(agents.cards.isEmpty)
   }
 
+  /// The shell may still keep a card of before, for the words on it. So a chat that closes and is resumed under the same id
+  /// asks on another one, and each does so after Vortex couldn't listen for a while.
+  @Test
+  func noCardComesTwice() async {
+    await agents.hear(.asks(takesWords: true))
+    await agents.hear(.closed)
+    await agents.hear(.asks(takesWords: true))
+    #expect(agents.cards.map(\.id) == ["a/question-2"])
+    await agents.store.send(.connection(.listeningEnded))
+    #expect(agents.cards.isEmpty)
+    await agents.hear(.asks(.test(7)))
+    #expect(agents.cards.map(\.id) == ["a/wait-3"])
+  }
+
   /// A background task's turn asked nothing: what was asked before goes by its number now.
   @Test
   func aWakeUpGivesTheQuestionItsNumber() async {

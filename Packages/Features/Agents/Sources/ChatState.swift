@@ -24,13 +24,14 @@ struct ChatState: Equatable, Sendable, Identifiable {
   private(set) var lastEvent: Date
   /// Its cards are numbered: the shell keeps one that was answered or ended silent, so what must come out again is
   /// another card.
-  private var cardCount = 0
+  private(set) var cardCount: Int
 
   var id: Chat.ID { chat.id }
 
-  init(chat: Chat, at time: Moment) {
+  init(chat: Chat, at time: Moment, cardCount: Int) {
     self.chat = chat
     lastEvent = time.date
+    self.cardCount = cardCount
   }
 
   /// `tells` says which finished work is news.

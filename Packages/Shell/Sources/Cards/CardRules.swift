@@ -137,7 +137,8 @@ extension NotchCardsFeature.State {
     for request in requests where request.isTakenBack && !request.keepsWords && !(isHeld && open?.inSight == request.id) {
       remove(request.id, at: look.time)
     }
-    for request in requests where request.life == .untilSeen && request.phase != .over {
+    // The hour takes nothing from under his hands: one that is out ends as the card folds.
+    for request in requests where request.life == .untilSeen && request.phase != .over && request.phase != .out {
       if look.hasPassed(request.cameAtTheMac + .seconds(3600), on: atTheMac) { end(request.id, at: look.time) }
     }
     if let open, !open.isWriting, open.stay.isOver(&look) { putAway(to: .folded) }
@@ -152,8 +153,8 @@ extension NotchCardsFeature.State {
 
   // MARK: What features ask
 
-  /// A card under a known id changes in place; one taken back and written again is a new request, with the words he had
-  /// written for it.
+  /// A card under a known id changes in place; one taken back and written again is a new request, which may ask something
+  /// else.
   private mutating func takeRequests(
     from features: [FeatureID: NotchCards], stopped: Set<FeatureID>, at time: Duration
   ) {
@@ -173,16 +174,13 @@ extension NotchCardsFeature.State {
       }
     }
     for (id, card) in asked {
-      let last = requests[id: id]
-      if let last, !last.isTakenBack {
+      if let last = requests[id: id], !last.isTakenBack {
         requests[id: id]?.card = card
         if card.box != last.card.box { requests[id: id]?.isBoxRead = false }
         if open?.inSight == id, card.asked != last.card.asked { open?.asksAnew(at: time) }
       } else {
         remove(id, at: time)
-        var request = Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time))
-        request.draft = last?.draft ?? card.draft ?? ""
-        requests.append(request)
+        requests.append(Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time), draft: card.draft ?? ""))
         if card.isCalledFor { call(for: id, at: time) }
       }
     }
@@ -447,7 +445,7 @@ extension NotchCardsFeature.State {
     }
     answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button)))
     if card.buttons.contains(where: { $0.id == button && $0.kind == .open }) {
-      requests[id: id]?.phase = request.life == .untilAnswered ? .hidden : .over
+      if request.life == .untilSeen { end(id, at: time) } else { requests[id: id]?.phase = .hidden }
       putAway(to: .folded)
     } else {
       leaveSight(for: .over, at: next)

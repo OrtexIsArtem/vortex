@@ -11,7 +11,7 @@ A card with a button of the kind `.write` takes the person's own words too. What
 - While he writes the card doesn't fold and an alarm doesn't take it; its 20 s start over as the line closes. The one who waits stands on the line and reads along.
 
 ## What he has written
-- It belongs to its request and goes to no other. It lives in memory only, never in a log, a file or the state dump, and is lost as its feature stops or Vortex quits.
+- It belongs to its request and goes to no other, nor to one written anew under the same id. It lives in memory only, never in a log, a file or the state dump, and is lost as its feature stops or Vortex quits.
 - Until it is sent the button says "Draft…" and the request waits as one `untilAnswered`: it doesn't end after an hour, nor as its app comes to the front, nor by `open` or a second Hide, which put it into the mark. Any answer ends the words with the request, and so does the end of a card that the person called for.
-- A request that its feature takes back stays for them: in sight with "No answer needed any more", out of sight without a mark, until it comes beside the next card. Asked anew under its id it has them still.
+- A request that its feature takes back stays for them: in sight with "No answer needed any more", out of sight without a mark, until it comes beside the next card.
 - Where nobody takes them any more, Copy stands in place of the arrow: then, or on a card without `.write`, as one that says that an answer didn't get through and brings the words along (`draft`). Copy or Hide ends them. A copy is one as from any app: Clipboard's history keeps it.

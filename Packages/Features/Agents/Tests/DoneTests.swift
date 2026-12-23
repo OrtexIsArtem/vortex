@@ -162,6 +162,7 @@ struct DoneTests {
     #expect(card?.id == "a/failed-1" && card?.title == title && card?.buttons.map(\.id) == ["open"])
     #expect(card?.isProblem == true && card?.startsInMark == true && card?.life == .untilSeen)
     await agents.press("open", on: "a/failed-1")
+    await agents.store.send(.notch(.ended(card: "a/failed-1")))
     #expect(agents.cards.isEmpty)
 
     await agents.hear(.failed(.overloaded), from: .test("b"))

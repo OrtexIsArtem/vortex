@@ -244,8 +244,8 @@ struct QuestionTests {
     await agents.press("open", on: "b/question-2")
     await agents.store.finish()
     #expect(agents.opened.value == ["\(Chat.claudeAppID) claude://resume?session=a", AppInfo.iTerm.bundleID])
-    // Work waits for the first one still; the others have been seen.
-    #expect(agents.cards.map(\.id) == ["a/question-1", "c/question-1"])
+    // What becomes of their cards the shell decides.
+    #expect(agents.cards.map(\.id) == ["a/question-1", "b/question-2", "c/question-1"])
   }
 
   /// Hidden twice, or an hour old: it waits only in the chat, also when a wake-up repeats it.

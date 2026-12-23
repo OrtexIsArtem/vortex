@@ -123,12 +123,13 @@ struct NotchCardsTests {
   }
 
   /// `open` answers nothing: the person goes to the chat, and the whole card with them. A request work waits for stays in
-  /// the mark, one that was only to be seen is over.
+  /// the mark, one that was only to be seen is over, and its feature hears so.
   @Test(arguments: [NotchCard.Life.untilAnswered, .untilSeen])
   func openSendsHimThereAndFoldsTheRest(life: NotchCard.Life) async {
     await bringOut(.question("push", life: life), .question("merge"))
     await cards.press("open")
-    #expect(await cards.answers(1) == ["claude": [.pressed(card: "push", button: "open")]])
+    let ends: [NotchCardAnswer] = life == .untilSeen ? [.ended(card: "push")] : []
+    #expect(await cards.answers(1 + ends.count) == ["claude": [.pressed(card: "push", button: "open")] + ends])
     #expect(await cards.panel(2) == ["present", "dismiss"])
     #expect(cards.state.mark?.count == (life == .untilAnswered ? 2 : 1))
     // The rest folded by itself and comes along with a new one; the one they went to doesn't.

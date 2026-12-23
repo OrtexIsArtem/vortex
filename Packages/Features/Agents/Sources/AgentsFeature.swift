@@ -19,6 +19,9 @@ struct AgentsFeature: Sendable {
     /// The chats open on this Mac as `claude` last listed them, also those that don't talk to Vortex; nil: it didn't say.
     var open: [OpenChat]?
     var connection = Connection()
+    /// How many cards each chat has had, also one that has closed: it may be resumed under its id, and the shell may still
+    /// keep a card of before for the words on it. So no card's id comes twice.
+    var cardCounts: [Chat.ID: Int] = [:]
     /// The card the person has called for.
     var called: CalledCard?
     @Shared(.agentsSettings) var settings
@@ -174,6 +177,7 @@ struct AgentsFeature: Sendable {
     Reduce { state, _ in
       let moment = moment
       state.followLimits(at: moment.date)
+      for chat in state.chats { state.cardCounts[chat.id] = chat.cardCount }
       let entry = state.entry(at: moment)
       if state.cards[Self.id] != entry {
         state.$cards.withLock { $0[Self.id] = entry }
@@ -208,7 +212,8 @@ struct AgentsFeature: Sendable {
       state.open?.removeAll { $0.chat.id == event.chat.id }
       return .none
     }
-    var chat = state.chats[id: event.chat.id] ?? ChatState(chat: event.chat, at: moment)
+    var chat = state.chats[id: event.chat.id]
+      ?? ChatState(chat: event.chat, at: moment, cardCount: state.cardCounts[event.chat.id] ?? 0)
     if case let .measured(measure) = event.kind { state.read(measure, after: chat.measure, at: now) }
     chat.chat = event.chat
     chat.hear(event.kind, at: moment, tells: state.settings.finishedTasks)
@@ -284,15 +289,12 @@ struct AgentsFeature: Sendable {
     }
   }
 
-  /// A click on a card that is still at the notch. The way to the chat ends one that was only to be seen, as it does for
-  /// the shell.
+  /// A click on a card that is still at the notch. Whether the way to the chat ends it, the shell says.
   private func press(_ button: String, on card: String, _ state: inout State) -> Effect<Action> {
-    let id = Chat.id(ofCard: card)
-    guard let chat = state.chats[id: id], let shown = state.cards[Self.id]?.cards.first(where: { $0.id == card })
+    guard let chat = state.chats[id: Chat.id(ofCard: card)],
+          state.cards[Self.id]?.cards.contains(where: { $0.id == card }) == true
     else { return .none }
-    if let decision = Decision(button), let giving = give(decision, to: card, &state) { return giving }
-    if shown.life == .untilSeen { state.chats[id: id]?.end(card) }
-    return open(chat.chat)
+    return Decision(button).flatMap { give($0, to: card, &state) } ?? open(chat.chat)
   }
 
   /// An answer takes the card back at once. Nil: the card asks nothing.

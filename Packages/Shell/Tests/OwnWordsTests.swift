@@ -112,14 +112,36 @@ struct OwnWordsTests {
     #expect(await cards.answers(0).isEmpty)
   }
 
-  @Test func askedAnewUnderItsIdItHasItsDraft() async {
+  /// Taken back and written again it may ask something else: his words were for the question he had read.
+  @Test func writtenAnewUnderItsIdItHasNoWords() async {
     await bringOut(.words("push"))
     await write("так")
     await cards.send(.writingEnded)
     await cards.takeBack("push")
     #expect(cards.state.isOver)
     await bringOut(.words("push"))
-    #expect(cards.inSight == "push" && !cards.state.isOver && draft() == "так" && cards.state.requests.count == 1)
+    #expect(cards.inSight == "push" && !cards.state.isOver && draft() == "" && cards.state.requests.count == 1)
+  }
+
+  /// An old question lives by his words alone. He clears the line to write anew: his next letters must not go to the app in
+  /// front, whether the hour has passed by then or passes as he thinks.
+  @Test(arguments: [59, 120]) func theHourTakesNoCardThatIsOut(minutes: Int) async {
+    await bringOut(.words("push", life: .untilSeen))
+    await write("так")
+    await cards.send(.writingEnded)
+    await cards.pass(.seconds(minutes * 60))
+    await cards.send(.markPressed)
+    await cards.pass(.seconds(1))
+    await write("")
+    await cards.pass(.seconds(120))
+    #expect(cards.inSight == "push" && cards.state.isWriting)
+    // He may go back to the answers too. Once the card folds it is over.
+    await cards.send(.writingEnded)
+    await cards.pass(.seconds(19))
+    #expect(cards.inSight == "push")
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == nil && cards.state.mark == nil)
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "push")]])
   }
 
   @Test func anAlarmTakesNoCardFromOneWhoWrites() async {
@@ -222,7 +244,7 @@ struct OwnWordsTests {
     await cards.send(.copyPressed(id))
     #expect(await cards.copies(1) == ["так"])
     await cards.press("open")
-    #expect(await cards.answers(1) == ["claude": [.pressed(card: "lost", button: "open")]])
+    #expect(await cards.answers(2) == ["claude": [.pressed(card: "lost", button: "open"), .ended(card: "lost")]])
     #expect(cards.inSight == nil && cards.state.mark == nil)
   }
 
