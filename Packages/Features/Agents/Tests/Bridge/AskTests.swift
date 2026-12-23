@@ -88,6 +88,31 @@ struct AskTests {
     for plain in ["їжак", "é", "e\u{0301}", "a\tb", "a\u{00A0}b", "日本", "😀"] { #expect(box("Bash", ["command": plain]) == [plain]) }
   }
 
+  /// Through a link a command may reach a folder that it doesn't name. Claude Code does, for the rule that would allow the
+  /// like of it from now on.
+  @Test
+  func aFolderThatOnlyClaudeCodeNamesStandsAtTheTop() {
+    func box(_ command: String, _ suggestions: [String: Any]...) -> [String]? {
+      Ask(tool: "Bash", input: ["command": command], suggestions: suggestions).request?.lines.map(\.text)
+    }
+    func writes(_ folders: String...) -> [String: Any] { ["type": "addDirectories", "directories": folders, "destination": "session"] }
+    func rule(_ content: String) -> [String: Any] { ["type": "addRules", "rules": [["toolName": "Read", "ruleContent": content]]] }
+    let agents = "/Users/me/Library/LaunchAgents"
+    #expect(box("touch out/b.plist", writes(agents), ["type": "setMode", "mode": "acceptEdits"]) == ["→ " + agents, "touch out/b.plist"])
+    #expect(box("cat notes.txt", rule("//Users/me/.ssh/**"), rule("cat notes.txt")) == ["→ /Users/me/.ssh", "cat notes.txt"])
+    #expect(box("cp a out/ && cp a in/", writes("/b", "/a"), rule("//a/**")) == ["→ /a", "→ /b", "cp a out/ && cp a in/"])
+    #expect(box("ls x", writes("/a\n→ /b\u{202E}")) == ["→ /a", "→ /b⟨U+202E⟩", "ls x"])
+    // A folder isn't named by one that lies in it.
+    #expect(box("echo x > h/.zshrc; cat /Users/me/proj/a", writes("/Users/me"))?.first == "→ /Users/me")
+    for command in ["cp a \(agents)/", "cp a '\(agents)'", "echo x >\(agents)/b", "x --to=\(agents);", "cd \(agents)\nls"] {
+      #expect(box(command, writes(agents)) == command.components(separatedBy: "\n"))
+    }
+    // macOS keeps these there itself.
+    #expect(box("ls /tmp/x", writes("/tmp/x", "/private/tmp/x")) == ["ls /tmp/x"])
+    #expect(box("ls", rule("domain:example.com"), rule("npm run *"), ["type": "addRules"], [:]) == ["ls"])
+    #expect(box("ls", writes("/a", "/b", "/c"))?.count == 4 && box("ls", writes("/a", "/b", "/c", "/d")) == nil)
+  }
+
   // MARK: - What only the chat can answer
 
   @Test

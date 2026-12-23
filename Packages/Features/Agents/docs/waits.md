@@ -4,6 +4,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 
 ## Answered at the notch
 - A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
+- A command may reach a folder through a link and not name it. Claude Code does, so that folder stands first in the frame: `→ /Users/me/Library/LaunchAgents`.
 - Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
 - Claude's own question with two to four options has them as rows; a click on one answers it, and "Other, in the chat" leads there.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
@@ -11,7 +12,8 @@ When Claude stands still for a word of the person, a card says what for. One che
 - Tried in the Claude app's way of asking and in a terminal; not in VS Code, which asks as the app does.
 
 ## Answered only in the chat
-- A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole: over 200 lines or 20,000 characters, letters written from right to left, or two fields whose names Swift takes for one.
+- A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole.
+- That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, and more than three folders that only Claude Code names.
 - Such a card has only the way there. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 
 ## What a click can allow

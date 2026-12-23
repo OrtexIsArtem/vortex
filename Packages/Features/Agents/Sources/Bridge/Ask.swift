@@ -15,7 +15,8 @@ struct Ask: Equatable, Sendable {
     self.prompt = prompt
   }
 
-  init(tool: String, input: [String: Any]) {
+  /// `suggestions`: how Claude Code would allow the like of it from now on, which nobody does here.
+  init(tool: String, input: [String: Any], suggestions: [[String: Any]] = []) {
     prompt = Prompt(tool: tool, input: input)
     switch tool {
     case "ExitPlanMode":
@@ -27,9 +28,9 @@ struct Ask: Equatable, Sendable {
     default:
       var input = input
       if Self.reasonAbove(prompt) != nil { input["description"] = nil }
-      let lines = Self.lines(of: tool, input)
-      guard Self.fit(lines) else { break }
-      request = Request(number: 0, prompt: prompt, lines: lines, options: [])
+      let lines = Self.lines(of: tool, input), folders = Self.folders(suggestions, beside: lines)
+      guard folders.count <= 3, Self.fit(folders + lines) else { break }
+      request = Request(number: 0, prompt: prompt, lines: folders + lines, options: [])
     }
   }
 
@@ -121,6 +122,24 @@ struct Ask: Equatable, Sendable {
     }
     return lines
   }
+
+  /// The folders that Claude Code names for it and its own words don't: a link on the way may lead there.
+  private static func folders(_ suggestions: [[String: Any]], beside lines: [NotchCard.Box.Line]) -> [NotchCard.Box.Line] {
+    let folders = suggestions.flatMap { suggestion in
+      let rules = (suggestion["rules"] as? [[String: Any]] ?? []).compactMap { $0["ruleContent"] as? String }
+      // A rule for a folder: `//Users/me/notes/**`.
+      return suggestion["directories"] as? [String] ?? rules.filter { $0.hasPrefix("//") }.map {
+        $0.dropFirst().replacingOccurrences(of: "/**", with: "")
+      }
+    }
+    // Each word, and the folder it lies in.
+    let words = lines.flatMap { $0.text.split { " \t\"'`=<>;|&(){},:".contains($0) } }
+    let named = words.flatMap { [$0, $0[..<($0.lastIndex(of: "/") ?? $0.startIndex)]] }
+    return Set(folders).filter { folder in !named.contains { isAt(folder, $0) } }.sorted().flatMap { wordForWord("→ " + $0) }
+  }
+
+  /// macOS itself keeps `/tmp` in `/private`.
+  private static func isAt(_ place: String, _ path: some StringProtocol) -> Bool { place == path || place == "/private" + path }
 
   private static func wordForWord(_ text: String, _ kind: NotchCard.Box.Line.Kind = .plain) -> [NotchCard.Box.Line] {
     text.withHiddenWrittenOut.split(separator: "\n", omittingEmptySubsequences: false).map { .init(text: String($0), kind: kind) }
