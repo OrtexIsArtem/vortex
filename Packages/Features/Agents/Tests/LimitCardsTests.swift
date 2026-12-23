@@ -66,6 +66,9 @@ struct LimitCardsTests {
     await agents.hear(.asks(), from: .test("a"))
     await agents.hear(measured(73, nil, context: 5), from: .test("b"))
     #expect(agents.cards.map { $0.meters.map(\.value) } == [[0.73, 0.91, 0.48]])
+    // What an answer doesn't tell of keeps its last number.
+    await agents.hear(measured(nil, 92), from: .test("a"))
+    #expect(agents.cards.map { $0.meters.map(\.value) } == [[0.73, 0.92, 0.48]])
   }
 
   /// Nor is there one for the context alone.
@@ -466,14 +469,23 @@ struct LimitCardsTests {
       await agents.pass(.seconds(1))
     }
     #expect(await sleeps(until: [.seconds(609)]))
+    // What changes nothing about the time leaves it asleep.
+    let begun = agents.clock.sleeps.value
+    await agents.hear(.wrote)
+    await agents.hear(.began)
+    await agents.hear(.asks())
+    await Task.megaYield()
+    #expect(agents.clock.sleeps.value == begun)
     await agents.pass(.seconds(50))
     await agents.hear(measured(72, 20))
     #expect(await sleeps(until: [.seconds(660)]))
-    // Woken early, it goes back to sleep.
-    await agents.store.send(.timePassed)
-    #expect(await sleeps(until: [.seconds(660)]))
+    // Woken early, as the wall's clock was set back, it sleeps on.
+    agents.sleeps(.seconds(-5))
+    agents.clock.move(to: .seconds(660))
+    await agents.store.receive(\.timePassed)
+    #expect(await sleeps(until: [.seconds(665)]))
     await agents.pass(.seconds(600))
-    #expect(await sleeps(until: [.seconds(2 * 3600)]))
+    #expect(await sleeps(until: [.seconds(2 * 3600 + 5)]))
     await agents.hear(measured(nil, nil))
     await agents.pass(.seconds(3 * 86400))
     #expect(agents.store.state.sleepsUntil == nil)

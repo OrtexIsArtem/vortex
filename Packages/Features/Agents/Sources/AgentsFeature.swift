@@ -197,7 +197,8 @@ struct AgentsFeature: Sendable {
     return .merge(
       cancelling,
       .run { send in
-        try await clock.sleep(for: .seconds(moment.timeIntervalSince(now)))
+        // Else macOS wakes it up to a minute late.
+        try await clock.sleep(for: .seconds(moment.timeIntervalSince(now)), tolerance: .seconds(1))
         await send(.timePassed)
       }
       .cancellable(id: CancelID.sleep(until: moment), cancelInFlight: true)
@@ -265,7 +266,7 @@ struct AgentsFeature: Sendable {
       return .none
 
     case .lineOpened(State.limitLine), .earPressed:
-      return state.called == .chats ? .none : callChats(&state)
+      return callChats(&state)
 
     case let .lineOpened(line):
       let id = Chat.id(ofCard: line)

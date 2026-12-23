@@ -105,7 +105,7 @@ extension AgentsFeature.State {
   /// after.
   func markers(at now: Date) -> NotchIndicator? {
     let told = passed(isTold: true, at: now)
-    guard isRunning, now < (restsSince ?? .distantFuture) + Self.markersStay,
+    guard now < (restsSince ?? .distantFuture) + Self.markersStay,
       let larger = told.max(by: { $0.percent < $1.percent })
     else { return nil }
     func marker(of window: LimitWindow) -> [NotchIndicator.Item] {
