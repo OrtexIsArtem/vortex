@@ -42,8 +42,7 @@ public enum SecretsModule: FeatureModule {
     AnyView(SecretsSettingsView(store: store))
   }
 
-  /// Keys in Claude Code: done once Connect worked or Claude Code connected. The onboarding connects it together with the
-  /// other features of Claude.
+  /// Keys in Claude Code: done once Connect worked or Claude Code connected. It is made by itself as Keys are added.
   public static func makeOnboardingStep() -> OnboardingStep? {
     OnboardingStep(id: id, title: title, view: ClaudeCodeStepView(store: store)) { await store.connect() }
   }
@@ -69,7 +68,7 @@ public enum SecretsModule: FeatureModule {
     /// The Claude Code step shows now: its view appeared and hasn't gone.
     static var isStepShowing = false
 
-    /// QA mode: `keys press=connect|connectAgain|copyCommand|getClaudeCode` presses the Claude Code step's buttons,
+    /// QA mode: `keys press=connect|copyCommand|getClaudeCode` presses the Claude Code step's buttons,
     /// refused while the step doesn't show them; `press=allow|deny` answers the first request waiting;
     /// `add=<name> value=<value> [note=<text>]` saves a key as the form does; `claude=<command> [folder=<path>]` is Claude
     /// Code's `run` call as the MCP server hands it over, without the network or the token. The `keys` state section shows
@@ -95,7 +94,7 @@ public enum SecretsModule: FeatureModule {
           ))))
           return
         }
-        let stepPresses: Set<String> = ["connect", "connectAgain", "copyCommand", "getClaudeCode"]
+        let stepPresses: Set<String> = ["connect", "copyCommand", "getClaudeCode"]
         if let press = arguments["press"], stepPresses.contains(press), !isStepShowing {
           throw QAError("the Claude Code step's buttons are on the feature's catalog page, which isn't showing them")
         }
@@ -103,23 +102,18 @@ public enum SecretsModule: FeatureModule {
         case "allow", "deny":
           guard let id = state.approvals.first?.id else { throw QAError("no request is waiting for Allow") }
           store.send(arguments["press"] == "allow" ? .approveTapped(id) : .denyTapped(id))
-        case "connect", "connectAgain":
-          let again = arguments["press"] == "connectAgain"
-          let showsConnected = state.showsConnectAgain
-          guard state.canConnect, again == showsConnected else {
-            throw QAError("\(again ? "Connect again" : "Connect") isn't there or is disabled now")
-          }
+        case "connect":
+          // "Connect Claude Code", or "Try again" after a failure.
+          guard state.canConnect, !state.isClaudeStepDone else { throw QAError("Connect isn't there or is disabled now") }
           store.send(.connectTapped)
         case "copyCommand":
-          switch state.connect {
-          case .notInstalled, .failed: store.send(.copyConnectCommandTapped)
-          case .idle, .running, .added: throw QAError("Copy command shows only after Connect failed")
-          }
+          guard state.hasConnectFailed else { throw QAError("Copy command shows only after Connect failed") }
+          store.send(.copyConnectCommandTapped)
         case "getClaudeCode":
           guard state.connect == .notInstalled else { throw QAError("the link shows only when Claude Code isn't installed") }
           store.send(.getClaudeCodeTapped)
         default:
-          throw QAError("keys takes add=, claude=, or press=allow, deny, connect, connectAgain, copyCommand or getClaudeCode")
+          throw QAError("keys takes add=, claude=, or press=allow, deny, connect, copyCommand or getClaudeCode")
         }
       }
     }

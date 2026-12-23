@@ -51,7 +51,7 @@
         try need(isFlow && state.buttons.skipVisible, "Skip isn't shown")
         action = .skipTapped
       case "connect":
-        // "Connect Claude Code": on the page of a program's features, while one isn't connected, and once at a time.
+        // "Try again": on the page of a program's features, while one isn't connected, and once at a time.
         guard case let .step(id) = state.page, state.choosable.contains(where: { $0.id == id && $0.companion != nil })
         else { throw QAError("Connect is only on the page of a program's features") }
         try need(isFlow && state.buttons.skipVisible && state.connecting.isEmpty, "Connect isn't shown, or connects already")
@@ -185,7 +185,7 @@
       /// The Features page: what it offers, in order, and what is checked.
       var choosable: [FeatureID]
       var chosen: [FeatureID]
-      /// The last click on "Connect Claude Code": what it still has to connect, and why it couldn't connect a feature.
+      /// What is being connected to its program, and why a feature couldn't be.
       var connecting: [FeatureID]
       var connectProblems: [FeatureID: String]
       var saved: OnboardingProgress

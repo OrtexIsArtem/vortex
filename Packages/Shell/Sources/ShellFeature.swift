@@ -110,7 +110,7 @@ struct ShellFeature {
     var pendingFiles: [URL] = []
     /// What a feature not added keeps on disk, in bytes, for its page; read as the page shows. Missing: nothing kept.
     var dataSizes: [FeatureID: Int64] = [:]
-    /// The feature whose own setup step its page has shown since one came there.
+    /// The feature whose own setup step its page has shown since one came there, or that was added there and connected.
     var setupOnPage: FeatureID?
     /// When a feature that goes online last made a request, for its page in Settings › Features; read as the page
     /// shows. Missing: none yet.
@@ -1324,15 +1324,16 @@ struct ShellFeature {
         state.settings.featuresChosen = true
         // The end shows where Vortex lives: the notch window opens on the display the user is on, as the "Open Vortex"
         // shortcut opens it. Not over a page that waited for the same relaunch, nor in place of a window already open.
+        tellWhatIsConnected(state)
         guard !state.isOpen, !state.onboarding.isVisible else { return .none }
         return open(.hotkey, &state)
       }
     }
     .onChange(of: \.runningFeatures) { old, new in
-      Reduce { state, _ in
+      Reduce { state, action in
         // Home hears of the widgets even when only the order changed: its panel lists them in sidebar order.
         .merge(
-          syncRunning(from: old, to: new, &state),
+          syncRunning(from: old, to: new, isAdd: action.is(\.featureAdded), &state),
           .concatenate(
             tellHome(new.map(\.id), current: state.homeWidgets ?? []),
             readUtilityActions(new.map(\.id), current: state.utilityActions)
@@ -1466,10 +1467,12 @@ struct ShellFeature {
 
   /// However the features that run changed (added, removed, chosen, stopped after a crash): each one that stopped runs
   /// nothing anymore, and takes down its cover if it left one up; each new one starts, and the sidebar leaves a tab that
-  /// went, as Settings › Features leaves its page.
+  /// went, as Settings › Features leaves its page. One that works with a program is then connected to it by itself, if it
+  /// comes with Add (`isAdd`) or in the onboarding.
   private func syncRunning(
     from old: [FeatureDescriptor],
     to new: [FeatureDescriptor],
+    isAdd: Bool,
     _ state: inout State
   ) -> Effect<Action> {
     let stopped = old.filter { feature in !new.contains { $0.id == feature.id } }
@@ -1495,13 +1498,20 @@ struct ShellFeature {
       waitingFiles = (taker.id, state.pendingFiles)
       state.pendingFiles = []
     }
+    var connecting: [FeatureID] = []
+    if !state.isErasing, isAdd || !state.onboarding.progress.completed {
+      connecting = started.filter { $0.companion != nil && !state.onboarding.stepsDone.contains($0.id) }.map(\.id)
+      state.onboarding.connecting += connecting
+      // Its page says what came of it.
+      if isAdd, let id = connecting.first { state.setupOnPage = id }
+    }
     let cancellations: [Effect<Action>] = stopped.map { .cancel(id: CancelID.tabHotkey($0.id)) }
     let startedTabs = started.filter(\.hasTab).map(\.id)
     return .merge(
       droppedCover,
       .merge(cancellations),
       .merge(startedTabs.map(listenForTabHotkey)),
-      .run { [waitingFiles, isErasing = state.isErasing] _ in
+      .run { [waitingFiles, connecting, isErasing = state.isErasing] send in
         // While the launch's erases run nothing has started yet: the launch starts what runs once they are done.
         if !isErasing {
           for feature in stopped {
@@ -1515,8 +1525,22 @@ struct ShellFeature {
         if let waitingFiles {
           await features.receiveFiles(waitingFiles.id, waitingFiles.urls)
         }
+        // One after another: each writes into the program's own files.
+        for id in connecting { await send(.onboarding(.connectEnded(id, features.connect(id)))) }
       }
     )
+  }
+
+  /// The onboarding is over: a line at the notch says which program was connected on the way, as no page did.
+  private func tellWhatIsConnected(_ state: State) {
+    let connected = state.runningFeatures.first { $0.companion != nil && state.onboarding.stepsDone.contains($0.id) }
+    guard let program = connected?.companion?.name else { return }
+    @Shared(.notchCards) var cards
+    let line = NotchLine(
+      id: "connected", title: String(localized: "\(program) is connected", bundle: .module),
+      text: String(localized: "Open chats join after Claude restarts.", bundle: .module), staysFor: .seconds(6)
+    )
+    $cards.withLock { $0["onboarding"] = NotchCards(lines: [line]) }
   }
 
   /// Starts a feature; one that goes online has its hosts allowed first, so its first request finds them.

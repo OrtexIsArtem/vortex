@@ -2,7 +2,8 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// One click that connects a program to every feature that works with it, and beside each what became of it.
+/// The features that work with a program where one of them couldn't be connected to it: beside each what became of it, and
+/// one click that tries again.
 struct ConnectContent: View {
   let store: StoreOf<OnboardingFeature>
   let companion: Companion
@@ -19,7 +20,9 @@ struct ConnectContent: View {
           Button {
             store.send(.connectTapped)
           } label: {
-            Text("Connect \(companion.name)", bundle: .module)
+            // Nobody knows why after a relaunch.
+            store.connectProblems.isEmpty
+              ? Text("Connect \(companion.name)", bundle: .module) : Text("Try again", bundle: .module)
           }
           .buttonStyle(.primaryCapsule)
           .disabled(!store.connecting.isEmpty)

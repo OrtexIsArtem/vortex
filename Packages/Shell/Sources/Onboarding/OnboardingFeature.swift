@@ -37,10 +37,15 @@ struct OnboardingFeature {
     /// has looked.
     var companions: [FeatureID: FoundCompanion] = [:]
 
-    /// What the last click on a program's page still has to connect, the one under way first.
+    /// What is being connected to the program it works with, the one under way first: what was chosen here or added in the
+    /// catalog, as soon as it runs, or what a click on the program's page still has to.
     var connecting: [FeatureID] = []
-    /// Why it couldn't connect a feature.
+    /// Why a feature couldn't be connected.
     var connectProblems: [FeatureID: String] = [:]
+    /// The program that leaving the Features page connects checked features to.
+    var connects: Companion? {
+      choosable.first { $0.companion != nil && chosen.contains($0.id) && !stepsDone.contains($0.id) }?.companion
+    }
 
     /// The Features page's first group, on a Mac in a country some of its features are made for: those features, under
     /// the country's label.
@@ -217,7 +222,7 @@ struct OnboardingFeature {
         .filter { !$0.isGrantedInPlace && statuses[$0] != .notNeeded }
         .map(OnboardingPage.permission)
       // One page for a family, named by its first.
-      pages += steps.filter { family(of: $0).first == $0 }.map(OnboardingPage.step)
+      pages += steps.filter { family(of: $0).first == $0 && isOnTheWay($0) }.map(OnboardingPage.step)
       pages.append(.done)
       return pages
     }
@@ -238,6 +243,15 @@ struct OnboardingFeature {
     func family(of id: FeatureID) -> [FeatureID] {
       func app(_ id: FeatureID) -> String? { choosable.first { $0.id == id }?.companion?.app }
       return steps.filter { $0 == id || app($0) != nil && app($0) == app(id) }
+    }
+
+    /// Whether the page of a step is to be shown. What works with a program is connected by itself: its page is there only
+    /// for one that couldn't be, or of which nobody knows after a relaunch, and stays as long as the person is on it.
+    private func isOnTheWay(_ step: FeatureID) -> Bool {
+      guard choosable.first(where: { $0.id == step })?.companion != nil else { return true }
+      return family(of: step).contains {
+        !stepsDone.contains($0) && !connecting.contains($0) || progress.page == OnboardingPage.step($0).id
+      }
     }
 
     /// The saved page; one that no longer exists resumes at the next page in order, else Done. A page id this
@@ -516,7 +530,7 @@ struct OnboardingFeature {
     case featureToggled(FeatureID)
     case nextTapped
     case skipTapped
-    /// "Connect Claude Code", for what isn't connected yet.
+    /// "Try again" on a program's page, for what isn't connected yet.
     case connectTapped
     case connectEnded(FeatureID, String?)
     /// Done's final button: "Start using Vortex" or "Restart and start".

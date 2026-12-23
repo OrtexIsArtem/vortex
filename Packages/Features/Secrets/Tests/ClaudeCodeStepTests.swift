@@ -7,7 +7,7 @@ import VortexPlatform
 
 @testable import FeatureSecrets
 
-/// The onboarding's Claude Code step: Connect through a fake command client.
+/// Connecting Claude Code, through a fake command client.
 @MainActor
 struct ClaudeCodeStepTests {
   static let token = "tok3n-0123456789abcdef"
@@ -51,24 +51,6 @@ struct ClaudeCodeStepTests {
   static func shellPATH(_ path: String, printedBefore: String = "") -> CommandClient.Output {
     let marker = ClaudeFinder.pathMarker
     return CommandClient.Output(exitCode: 0, stdout: Data("\(printedBefore)\(marker)\n\(path)\n\(marker)\n".utf8))
-  }
-
-  /// "Connect again" runs as Connect does, with the spinner and the result shown under it; after a relaunch the step
-  /// still reads as added.
-  @Test
-  func connectAgainShowsItsRunAndARelaunchKeepsTheSuccess() async {
-    let store = makeStore([CommandClient.Output(exitCode: 1)])
-    #expect(!store.state.showsConnectAgain)
-    await store.send(.server(.sessionStarted(MCPSession(id: "s1", client: "Claude Code"))))
-    #expect(store.state.showsConnectAgain)
-    await store.send(.connectTapped) { $0.connect = .running }
-    await store.receive(\.connectFinished) { $0.connect = .notInstalled }
-
-    // Relaunched after a success: the run's state is gone, the saved success isn't.
-    let relaunched = SecretsFeature.State()
-    relaunched.$settings.withLock { $0.addedToClaudeCode = true }
-    #expect(relaunched.connect == .idle)
-    #expect(relaunched.showsConnectAgain)
   }
 
   /// 30 s on the clock end the step, however long the runs' own limits are: the shell's first start counts too.
@@ -252,7 +234,7 @@ struct ClaudeCodeStepTests {
     #expect(!state.canConnect)
   }
 
-  /// Under the page's buttons 137 pt are left in the catalog's window: whatever came of the click stands there whole.
+  /// Under the page's buttons 137 pt are left in the catalog's window: whatever came of it stands there whole.
   @Test
   func everyAnswerFitsOnTheFeaturesPage() {
     for connect in [SecretsFeature.ConnectStatus.idle, .added, .notInstalled, .failed(exitCode: 143)] {
@@ -260,6 +242,7 @@ struct ClaudeCodeStepTests {
       state.server = .listening(port: 47823)
       state.token = Self.token
       state.connect = connect
+      state.$settings.withLock { $0.addedToClaudeCode = connect == .added }
       let view = ClaudeCodeStepView(store: Store(initialState: state) { SecretsFeature() }).frame(width: 366)
       let height = NSHostingView(rootView: view).fittingSize.height
       #expect(height <= 130, "\(connect): \(height)")
@@ -277,7 +260,7 @@ struct ClaudeCodeStepTests {
     store.state.$settings.withLock { $0.addedToClaudeCode = true }
     await store.send(.portChanged(50_123))
     await store.send(.server(.listening(port: 50_123)))
-    #expect(status() != connected && !store.state.isClaudeStepDone && store.state.settings.port == 50_123)
+    #expect(status() != connected && !isStepDone && store.state.settings.port == 50_123)
   }
 
   @Test
@@ -290,10 +273,10 @@ struct ClaudeCodeStepTests {
     #expect(runs.value.isEmpty)
   }
 
-  /// The onboarding's one click for all of Claude's features: it waits for the server, which has only just begun to start,
-  /// and hears once it is over how it ended.
+  /// Just added, Keys are connected by themselves: that waits for the server, which has only begun to start, and hears once
+  /// it is over how it ended.
   @Test
-  func theOnboardingsClickWaitsForTheServerAndHearsHowItEnded() async {
+  func justAddedItWaitsForTheServerAndHearsHowItEnded() async {
     func click(_ server: SecretsFeature.ServerStatus, _ result: CommandClient.Output? = nil) async -> String? {
       let test = makeStore([Self.shellPATH("/usr/bin")] + [result].compactMap(\.self), server: .starting)
       let store = Store(initialState: test.state) { SecretsFeature() } withDependencies: { $0 = test.dependencies }

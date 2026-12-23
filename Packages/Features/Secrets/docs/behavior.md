@@ -33,22 +33,20 @@
 - Vortex keeps no log of uses: Claude Code shows every command in its own history, and a key shows when a command last ran with it (a command stopped while running counts).
 
 ## The step that connects Claude Code
-- In the onboarding one click connects Claude Code to Keys and to Agents, on the shell's page (Shell's onboarding.md). For Keys it waits while the server starts, then does what "Connect" does, and gives the page nothing once that worked, else why not: "Claude Code isn't installed", the line with the exit code, or "Claude can't reach the keys" where the server doesn't run.
-- The feature's catalog page shows the step until it is done: the button "Connect Claude Code" and under it what came of the click, all of it above the window's edge. What Keys are for the page says itself.
-- "Connect" is enabled only while the server listens, and hidden when it failed to start: the step then shows the Keys card's "Claude can't reach the keys" with the port, the reason ("Port 47823 is taken", or "An unexpected error occurred": the system's own words go only to the log) and "Pick another port in Settings › Features › Keys".
+- As Keys are added, in the onboarding or in the catalog, the shell connects them to Claude Code by itself: that waits while the server starts, then does what the button does. Where it couldn't, the onboarding's page (Shell's onboarding.md) says why: "Claude Code isn't installed", the line with the exit code, or "Claude can't reach the keys" where the server doesn't run.
+- The feature's catalog page shows the step until it is done, all of it above the window's edge: why it didn't work, if it didn't, over "Try again"; the button reads "Connect Claude Code" for who hasn't tried, as with Keys from an older version. What Keys are for the page says itself.
+- The button is enabled only while the server listens, and hidden when it failed to start: the step then shows the Keys card's "Claude can't reach the keys" with the port, the reason ("Port 47823 is taken", or "An unexpected error occurred": the system's own words go only to the log) and "Pick another port in Settings › Features › Keys".
 - Without the MCP token (the keychain refused it, such as after its prompt was denied) the server doesn't start, and the card says "Vortex could not get its token from the keychain. Restart Vortex and click Always Allow when macOS asks."; turning Keys on again asks too.
 - Connect runs the user's own `claude`, else the newest copy that the Claude app keeps for itself, as Agents do (`ClaudeCodeClient.copies`): the app's chats read the same settings. None found reads as not installed.
 - For the user's own the shell (zsh, bash or fish) is asked only for its PATH, between two `__vortex_claude_path__` lines (5 s): what startup files print is never read. Vortex looks in each absolute directory of it, then in ~/.local/bin, ~/.claude/local (an old install .zshrc reaches by an alias), /opt/homebrew/bin and /usr/local/bin.
 - It runs only an absolute path to an existing executable file, checked before the run.
 - The connect command then runs with that path (25 s), through CommandClient, as Keys' `run`, non-interactive (`shell -c`), so nothing lands in shell history.
-- The whole step stops 30 s after Connect on the clock, the shell's first start included: the run is stopped and the failure line shows exit code 143.
+- The whole step stops 30 s after it began on the clock, the shell's first start included: the run is stopped and the failure line shows exit code 143.
 - In QA `claude` is where `sim set claude=command|app|none` says, and `sim shell match="mcp add" exit=0` answers for it.
 - The token goes in the environment (`VORTEX_MCP_TOKEN`), never into the command Vortex builds, the screen, the logs, QA's state or snapshots; output is never kept.
 - That guards Vortex's own outputs only: while it runs, the user's other programs can see the token in the shell's environment and in `claude`'s arguments, and Claude Code then keeps it in ~/.claude.json.
-- Success: "Added to Claude Code ✓ — start a new Claude Code session to use your keys.", saved as `addedToClaudeCode`.
+- Success: "Connected ✓", saved as `addedToClaudeCode`, and until a session is live "Open chats join after Claude restarts."
 - `claude` missing: "Claude Code isn't installed" with the link to claude.com/claude-code; any other failure, the time limit included: one fixed line with the exit code. Both add "Copy command" (concealed) and "Run it in Terminal".
-- A client connected before (`hasConnected`) or connected now shows "Connected ✓"; then, or after a success (also from before a relaunch, which shows the success line), the main "Connect" becomes a quiet "Connect again".
-- "Connect again" shows the spinner and its result like "Connect".
-- The step is done (`onboardingStepsDone` gets `secrets`) on success, on `hasConnected`, or while a session is live; checked at start too.
+- The step is done (`onboardingStepsDone` has `secrets`) after a success, once a client has connected (`hasConnected`), or while a session is live; checked at start too. After a new port it isn't any more.
 - In a QA run, 47823 (the user's own Vortex) counts as taken: Settings refuses it, and a port of 47823 found in secrets.json is never served on; the status says "Not running: Port 47823 is taken".
 - While Vortex is blocked (a required permission is off), the MCP server goes on, and a request can be answered only on its card, as the window doesn't open.

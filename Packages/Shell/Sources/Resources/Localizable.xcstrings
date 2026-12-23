@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ is connected" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ підʼєднано"
+          }
+        }
+      }
+    },
     "%@ removed" : {
       "comment" : "Undo toast; the argument is the feature's name",
       "localizations" : {
@@ -366,6 +376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Підʼєднати %@"
+          }
+        }
+      }
+    },
+    "Connecting %@…" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підʼєднання %@…"
           }
         }
       }
@@ -813,6 +833,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Наступний запит"
+          }
+        }
+      }
+    },
+    "Next, Vortex adds itself to %@" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Далі Vortex додасть себе в %@"
+          }
+        }
+      }
+    },
+    "Next, Vortex adds itself to %@ and asks for: %@" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Далі Vortex додасть себе в %1$@ й попросить: %2$@"
           }
         }
       }
@@ -1545,6 +1585,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Щоб усе працювало, надайте Vortex кілька дозволів. Це займе хвилину."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спробувати ще раз"
           }
         }
       }

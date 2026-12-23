@@ -323,6 +323,44 @@ struct CatalogTests {
     #expect(!store.state.showsSetup("secrets"))
   }
 
+  /// Add connects what works with a program to it, once it runs, and its page says so until one leaves it. Undo leaves that
+  /// to the feature, and what is connected already is left alone.
+  @Test
+  func addConnectsAtOnce() async {
+    let keys = OnboardingCompanionTests.keys, calls = CallLog(), ends = AsyncStream.makeStream(of: String?.self)
+    let store = shell.makeStore(features: [.timer, keys]) {
+      $0.addedFeatures = ["timer"]
+      $0.seenFeatures = ["timer", "secrets"]
+    }
+    store.exhaustivity = .off
+    store.dependencies.featuresClient.setEnabled = { id, isEnabled in calls.record("\(id) \(isEnabled)") }
+    store.dependencies.featuresClient.connect = { id in
+      calls.record("connect \(id)")
+      return await ends.stream.first { _ in true } ?? nil
+    }
+    @Shared(.onboardingStepsDone) var stepsDone
+    await shell.openByHover(store)
+    await store.send(.tabSelected(.catalogPage("secrets")))
+    await store.send(.featureAdded("secrets"))
+    #expect(store.state.onboarding.connecting == ["secrets"])
+    #expect(await calls.next() == "secrets true")
+    #expect(await calls.next() == "connect secrets")
+    $stepsDone.withLock { $0 = ["secrets"] }
+    ends.continuation.yield(nil)
+    await store.receive(\.onboarding.connectEnded)
+    #expect(store.state.onboarding.connecting.isEmpty && store.state.showsSetup("secrets"))
+
+    await store.send(.featureRemoved("secrets"))
+    await store.send(.featureAdded("secrets"))
+    #expect(store.state.onboarding.connecting.isEmpty)
+    $stepsDone.withLock { $0 = [] }
+    await store.send(.featureRemoved("secrets"))
+    await store.send(.undoRemoveTapped)
+    #expect(store.state.onboarding.connecting.isEmpty)
+    await store.finish()
+    #expect(calls.all.filter { $0.hasPrefix("connect") }.count == 1)
+  }
+
   /// What a removed feature couldn't take back outside Vortex stands on its page, with a command to copy, until the
   /// feature is added again.
   @Test

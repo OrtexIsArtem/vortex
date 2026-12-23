@@ -2,8 +2,8 @@ import ComposableArchitecture
 import Foundation
 import VortexCore
 
-/// Vortex's plugin in Claude Code. One click brings it; it goes as the feature is removed and comes back with it. Taken
-/// away inside Claude Code it stays away until the next click: Vortex mends nothing by itself.
+/// Vortex's plugin in Claude Code. It comes as the feature is added, or with a click; it goes as the feature is removed and
+/// comes back with it. Taken away inside Claude Code it stays away until the next click: Vortex mends nothing by itself.
 extension AgentsFeature {
   struct Connection: Equatable {
     enum Command: Equatable {
@@ -14,7 +14,7 @@ extension AgentsFeature {
     var running: Command?
     /// What was wished meanwhile: it comes next, and only the last wish counts.
     var next: Command?
-    /// What the last click came to, if it didn't connect.
+    /// What the last try came to, if it didn't connect.
     var refusal: ClaudeConnection.Outcome?
     /// The bridge can't listen, though the feature runs: nobody hears the chats until the next click.
     var isDeaf = false
@@ -120,7 +120,8 @@ extension AgentsFeature {
 
   func run(_ command: Connection.Command, _ state: inout State) -> Effect<Action> {
     guard state.connection.running == nil else {
-      state.connection.next = command
+      // What runs already isn't run twice.
+      state.connection.next = command == state.connection.running ? nil : command
       return .none
     }
     state.connection.running = command
@@ -145,7 +146,7 @@ extension AgentsFeature {
 }
 
 extension Store where State == AgentsFeature.State, Action == AgentsFeature.Action {
-  /// "Connect" on the onboarding's page of Claude, see `OnboardingStep.connect`.
+  /// The feature was added, or "Try again" was clicked on the onboarding's page of Claude, see `OnboardingStep.connect`.
   func connect() async -> String? {
     send(.connection(.connectTapped))
     for await isConnecting in publisher.map(\.connection.isConnecting).values where !isConnecting { break }

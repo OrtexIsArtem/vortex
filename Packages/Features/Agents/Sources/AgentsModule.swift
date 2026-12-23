@@ -58,10 +58,9 @@ public enum AgentsModule: TablessModule {
     ]
   }
 
-  /// Connecting Claude Code, which its catalog page shows until it is done; the onboarding connects it together with
-  /// the other features of Claude.
+  /// Connecting Claude Code, by itself as the feature is added; its catalog page shows it until it is done.
   public static func makeOnboardingStep() -> OnboardingStep? {
-    OnboardingStep(id: id, title: title, view: ConnectStepView(store: store)) { await store.connect() }
+    OnboardingStep(id: id, title: title, view: ConnectView(store: store)) { await store.connect() }
   }
 
   /// The plugin comes back with the feature and goes with it.

@@ -69,7 +69,7 @@ struct SecretsFeature: Sendable {
   static let defaultTimeout = 60
   static let timeouts = 1...180
 
-  /// Where the onboarding's "Connect" stands.
+  /// Where connecting Claude Code stands.
   enum ConnectStatus: Equatable, Sendable {
     case idle
     case running
@@ -134,7 +134,7 @@ struct SecretsFeature: Sendable {
     var token: String?
     @Shared(.secretsSettings) var settings
     @Shared(.notchCards) var cards
-    /// The onboarding's Claude Code step.
+    /// The Claude Code step.
     var connect = ConnectStatus.idle
     /// Ports this Vortex never serves on: in a QA run, the user's own Vortex's default port, as two
     /// listeners may share a port and Claude Code's requests would then reach the run.
@@ -147,7 +147,7 @@ struct SecretsFeature: Sendable {
       settings.addedToClaudeCode || settings.hasConnected || !sessions.isEmpty
     }
 
-    /// The connect command run from the onboarding, with the absolute path of the `claude` Vortex found: the token comes
+    /// The connect command as Vortex runs it itself, with the absolute path of the `claude` it found: the token comes
     /// from `tokenVariable`, so the command itself never holds it, and nothing the shell prints shows.
     func connectRunCommand(claude: String) -> String {
       let claude = ClaudeFinder.shellQuoted(claude)
@@ -208,7 +208,7 @@ struct SecretsFeature: Sendable {
     case commandEnded(MCPCall.ID, ran: Bool)
     case copyConnectCommandTapped
     case portChanged(Int)
-    /// "Connect" or "Connect again" in the onboarding's Claude Code step.
+    /// "Connect Claude Code" or "Try again", or Vortex by itself as Keys are added.
     case connectTapped
     case connectFinished(ConnectStatus)
     /// `connectLimit` passed while Connect still runs.
@@ -511,11 +511,10 @@ struct SecretsFeature: Sendable {
     }
   }
 
-  /// The onboarding offers Next instead of Skip once the step is done.
+  /// The catalog's page shows the step until it is done, and anew after another port.
   private func markClaudeStep(_ isDone: Bool) {
-    guard isDone else { return }
     @Shared(.onboardingStepsDone) var done
-    $done.withLock { _ = $0.insert(Self.id) }
+    $done.withLock { $0 = isDone ? $0.union([Self.id]) : $0.subtracting([Self.id]) }
   }
 
   /// Runs the connect command with the `claude` that Agents would use too (`ClaudeCodeClient.copies`), in the user's

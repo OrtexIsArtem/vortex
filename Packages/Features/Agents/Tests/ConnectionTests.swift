@@ -6,7 +6,8 @@ import VortexCore
 
 @testable import FeatureAgents
 
-/// Vortex's plugin in Claude Code: one click brings it, removing the feature takes it away, and nothing else touches it.
+/// Vortex's plugin in Claude Code: adding the feature or one click brings it, removing the feature takes it away, and
+/// nothing else touches it.
 @MainActor
 struct ConnectionTests {
   let agents = AgentsHarness()
@@ -59,9 +60,9 @@ struct ConnectionTests {
     #expect(ConnectView.openChats(chats(true, true)) == nil && ConnectView.openChats([]) == nil)
   }
 
-  /// The onboarding's one click for all of Claude's features hears once it is over how it ended.
+  /// Added, it is connected by itself, and the shell hears once that is over how it ended.
   @Test(arguments: [ClaudeConnection.Outcome.connected, .notInstalled, .tooOld, .forbidden, .failed])
-  func theOnboardingHearsHowItEnded(outcome: ClaudeConnection.Outcome) async {
+  func theShellHearsHowItEnded(outcome: ClaudeConnection.Outcome) async {
     let store = Store(initialState: AgentsFeature.State(isRunning: true)) {
       AgentsFeature()
     } withDependencies: {
@@ -93,6 +94,16 @@ struct ConnectionTests {
     #expect(agents.commands.value == ["disconnect", "refresh", "listen", "connect"])
     await agents.connects(.connected)
     #expect(store.state.settings.isConnected && isStepDone)
+    // Added in the catalog the shell connects it as well, just before or after: that is one and the same.
+    await store.send(.stopped)
+    await agents.disconnects(true)
+    agents.commands.setValue([])
+    await store.send(.started)
+    await store.receive(\.connection.begun)
+    await store.send(.connection(.connectTapped))
+    await store.send(.connection(.begun))
+    await agents.connects(.connected)
+    #expect(agents.commands.value.filter { $0 == "connect" }.count == 1 && connection.running == nil)
     // From now on it only asks.
     await store.send(.stopped)
     await agents.disconnects(true)
@@ -122,7 +133,6 @@ struct ConnectionTests {
     await store.send(.started)
     await store.receive(\.connection.begun)
     await store.send(.stopped)
-    await agents.disconnects(true)
     await agents.disconnects(true)
     #expect(!store.state.settings.isConnected && connection.running == nil)
     #expect(agents.commands.value.filter { $0 == "connect" }.count == 1)

@@ -7,7 +7,7 @@ import VortexPlatform
 @testable import VortexShell
 
 /// The features that work with someone else's program (`FeatureDescriptor.companion`) are a group of the onboarding's
-/// Features page, and come checked where its command is, if they name it.
+/// Features page, and come checked where its command is, if they name it. Leaving the page connects them to it.
 @MainActor
 struct OnboardingCompanionTests {
   let onboarding = ShellOnboardingTests()
@@ -107,13 +107,123 @@ struct OnboardingCompanionTests {
     #expect(looks.value == 0)
   }
 
+  // MARK: - Connected by themselves
+
+  static let keys: FeatureDescriptor = {
+    var keys = FeatureDescriptor(id: "secrets", title: "Keys", symbol: "key", hasOnboardingStep: true)
+    keys.companion = Companion(app: "com.anthropic.claudefordesktop", name: "Claude Code", label: "For Claude")
+    return keys
+  }()
+
+  /// "start <id>" and "connect <id>", in order.
+  let calls = CallLog()
+
+  /// The Features page with these checked. One that can be connected marks its step done; the others say why not.
+  func features(chosen: Set<FeatureID>, problems: [FeatureID: String] = [:]) async -> TestStoreOf<ShellFeature> {
+    let all = [FeatureDescriptor.home, .timer, Self.agents, Self.keys]
+    let store = onboarding.makeStore(
+      progress: .at(.features), disabled: all.map(\.id).filter { !chosen.contains($0) }, statuses: nil, features: all,
+      stepFeatures: ["agents", "secrets"], featuresChosen: false
+    )
+    store.dependencies.fileClient.info = { _ in nil }
+    store.dependencies.appsClient.isInstalled = { _ in false }
+    store.dependencies.featuresClient.setEnabled = { [calls] id, _ in calls.record("start \(id)") }
+    store.dependencies.featuresClient.connect = { [calls] id in
+      calls.record("connect \(id)")
+      @Shared(.onboardingStepsDone) var stepsDone
+      if problems[id] == nil { $stepsDone.withLock { _ = $0.insert(id) } }
+      return problems[id]
+    }
+    await onboarding.launch(store, OnboardingNeeds.allOff)
+    return store
+  }
+
+  func hasStepPage(_ store: TestStoreOf<ShellFeature>) -> Bool {
+    store.state.onboarding.pages.contains { if case .step = $0 { true } else { false } }
+  }
+
+  @Test
+  func nextConnectsWhatWasChosen() async { await connects(leaving: .nextTapped) }
+
+  @Test
+  func closingTheWindowConnectsWhatWasChosen() async { await connects(leaving: .closeTapped) }
+
+  /// One after another, and only once all of them run, while the person goes on: their page isn't on the way.
+  private func connects(leaving: OnboardingFeature.Action) async {
+    let store = await features(chosen: ["timer", "agents", "secrets"])
+    #expect(store.state.onboarding.connects?.name == "Claude Code" && calls.all.isEmpty)
+    await store.send(.onboarding(leaving))
+    #expect(store.state.onboarding.connecting == ["agents", "secrets"] && !hasStepPage(store))
+    await store.receive(\.onboarding.connectEnded)
+    #expect(store.state.onboarding.connecting == ["secrets"] && !hasStepPage(store))
+    await store.receive(\.onboarding.connectEnded)
+    #expect(store.state.onboarding.connecting.isEmpty && !hasStepPage(store))
+    #expect(calls.all == ["start timer", "start agents", "start secrets", "connect agents", "connect secrets"])
+  }
+
+  @Test
+  func whatWasntChosenIsntConnected() async {
+    let store = await features(chosen: ["timer"])
+    #expect(store.state.onboarding.connects == nil)
+    await store.send(.onboarding(.nextTapped))
+    #expect(store.state.onboarding.connecting.isEmpty && !hasStepPage(store))
+    #expect(await calls.next() == "start timer")
+    await store.finish()
+    #expect(calls.all == ["start timer"])
+  }
+
+  /// Their page then stands in its place, with the reason and another try.
+  @Test
+  func oneThatCouldntBeConnectedBringsTheirPage() async {
+    let store = await features(chosen: ["agents", "secrets"], problems: ["secrets": "Exit code 1"])
+    await store.send(.onboarding(.nextTapped))
+    await store.receive(\.onboarding.connectEnded)
+    await store.receive(\.onboarding.connectEnded)
+    #expect(store.state.onboarding.connectProblems == ["secrets": "Exit code 1"])
+    await onboarding.clock.advance(by: .milliseconds(300))
+    #expect(store.state.onboarding.nextPage == .step("agents") && !store.state.onboarding.leavingFinishes)
+    // Connected at last it stays until he goes on.
+    await store.send(.onboarding(.nextTapped))
+    store.dependencies.featuresClient.connect = { _ in
+      @Shared(.onboardingStepsDone) var stepsDone
+      $stepsDone.withLock { _ = $0.insert("secrets") }
+      return nil
+    }
+    await store.send(.onboarding(.connectTapped))
+    #expect(store.state.onboarding.connecting == ["secrets"] && store.state.onboarding.page == .step("agents"))
+    await store.receive(\.onboarding.connectEnded)
+    #expect(store.state.onboarding.page == .step("agents") && store.state.onboarding.buttons.nextVisible)
+  }
+
+  /// What was connected on the way is told at the notch once the onboarding is over.
+  @Test
+  func itsEndTellsWhatIsConnected() async {
+    let lines = await linesAtTheEnd(chosen: ["agents"])
+    #expect(lines.count == 1 && lines.first?.title.contains("Claude Code") == true && lines.first?.text != nil)
+  }
+
+  @Test
+  func itsEndTellsNothingElse() async {
+    #expect(await linesAtTheEnd(chosen: ["timer"]).isEmpty)
+  }
+
+  private func linesAtTheEnd(chosen: Set<FeatureID>) async -> [NotchLine] {
+    let store = await features(chosen: chosen)
+    @SharedReader(.notchCards) var cards
+    await store.send(.onboarding(.nextTapped))
+    if chosen.contains("agents") { await store.receive(\.onboarding.connectEnded) }
+    #expect(cards.isEmpty)
+    await onboarding.clock.advance(by: .milliseconds(300))
+    await store.send(.onboarding(.nextTapped))
+    #expect(store.state.onboarding.progress.completed)
+    return cards.values.flatMap(\.lines)
+  }
+
   /// Under "For Claude" stand both, wherever that group is; whoever has the command needn't have keys for it.
   @Test
   func theyAreAGroupOfTheirOwn() {
-    var keys = FeatureDescriptor(id: "secrets", title: "Keys", symbol: "key")
-    keys.companion = Companion(app: "com.anthropic.claudefordesktop", name: "Claude Code", label: "For Claude")
     var state = OnboardingFeature.State()
-    state.choosable = [.timer, Self.agents, keys, .alerts]
+    state.choosable = [.timer, Self.agents, Self.keys, .alerts]
     #expect(state.companionFeatures.map(\.id) == ["agents", "secrets"])
     #expect(state.choosableFeatures.map(\.id) == ["timer", FeatureDescriptor.alerts.id])
     // The country has the first say.

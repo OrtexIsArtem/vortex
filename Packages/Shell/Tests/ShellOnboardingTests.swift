@@ -26,6 +26,7 @@ struct ShellOnboardingTests {
     appVersion: AppVersion = Self.thisVersion,
     askedBefore: Set<Permission> = [],
     features: [FeatureDescriptor] = OnboardingNeeds.all + [.shelf],
+    stepFeatures: Set<FeatureID> = [],
     featuresChosen: Bool = true,
     locale: Locale = Locale(identifier: ""),
     timeZone: TimeZone = .gmt
@@ -39,6 +40,7 @@ struct ShellOnboardingTests {
       settings: settings,
       features: features,
       onboarding: progress,
+      stepFeatures: stepFeatures,
       appVersion: appVersion,
       askedBefore: askedBefore,
       locale: locale,

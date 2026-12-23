@@ -7,4 +7,4 @@
 
 - Stored in DataFolder/secrets.json, with whether Claude Code has connected once (the tab then stops showing how); a new port forgets that.
 - The status line says that the server waits for Claude Code, "Connected ✓" once that has connected or Vortex was added to it, that the server starts, or why it could not: the port taken, an unexpected error (the system's words go only to the log), or no token from the keychain.
-- `addedToClaudeCode` in secrets.json: the onboarding's Connect worked once, so the step stays done after a relaunch.
+- `addedToClaudeCode` in secrets.json: connecting worked once, so the step stays done after a relaunch.

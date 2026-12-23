@@ -113,8 +113,13 @@ struct FeaturePageView: View {
           .id(NoRoomOnHome.id)
       }
 
-      // The feature's own setup comes under the buttons, which stay where Add was.
-      if store.state.showsSetup(feature.id), let step = FeatureViews.shared.onboardingStep(feature.id) {
+      // The feature's own setup comes under the buttons, which stay where Add was, once it isn't about to be done by itself.
+      if let program = feature.companion?.name, store.onboarding.connecting.contains(feature.id) {
+        HStack(spacing: 8) {
+          ProgressView().controlSize(.small)
+          Text("Connecting \(program)…", bundle: .module)
+        }
+      } else if store.state.showsSetup(feature.id), let step = FeatureViews.shared.onboardingStep(feature.id) {
         step.view
           .task(id: feature.id) { store.send(.setupShown(feature.id)) }
       }

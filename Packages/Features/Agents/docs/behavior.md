@@ -42,7 +42,7 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 - A chat at rest leaves the list 12 h after its last event, by the wall's clock; a closed one at once. The list starts anew with Vortex.
 
 ## Connecting
-- One click adds Vortex's plugin to Claude Code. If that fails the step says why: not installed (with the link), too old, blocked by the organization, or only that it didn't work.
+- As the feature is added, in the onboarding or in the catalog, Vortex's plugin is added to Claude Code; later one click does it. If that fails the step says why, with "Try again": not installed (with the link), too old, blocked by the organization, or only that it didn't work.
 - Vortex looks whether the plugin is there as it starts and whenever the step or the settings show. Taken away in Claude Code it stays away until the next click.
 - "Open chats join after Claude restarts": they were open before the plugin came. Once one of them is heard it says how many are ("Hears 2 of 3 open chats"), and nothing once all are.
 - "Show an example" calls a card whose answers go to nobody.

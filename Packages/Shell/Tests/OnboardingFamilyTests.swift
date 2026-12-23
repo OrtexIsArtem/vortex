@@ -5,8 +5,8 @@ import VortexCore
 
 @testable import VortexShell
 
-/// Features that work with the same program (`Companion.app`) are connected on one page with one click, one after another;
-/// each has its own result there.
+/// Features that work with the same program (`Companion.app`) share a page, which is on the way only for one that couldn't
+/// be connected: one click there connects what isn't yet, one after another, each with its own result.
 @MainActor
 struct OnboardingFamilyTests {
   let onboarding = OnboardingFeatureTests()
@@ -71,6 +71,22 @@ struct OnboardingFamilyTests {
     #expect(makeStore(page: "secrets", steps: ["secrets"]).state.page == .step("secrets"))
     // The first of them has gone since: the page after it in the order, else the last.
     #expect(makeStore(page: "agents", steps: ["editor"]).state.page != .step("agents"))
+  }
+
+  /// Connected, or being connected by themselves, they need no page. After a relaunch nobody knows what became of them.
+  @Test
+  func theirPageIsOnlyForWhatIsntConnected() {
+    func isThere(done: Set<FeatureID> = [], connecting: [FeatureID] = [], at page: OnboardingPage = .basics) -> Bool {
+      var state = makeStore(done: done).state
+      state.progress.page = page.id
+      state.connecting = connecting
+      return state.pages.contains(.step("agents"))
+    }
+    #expect(isThere() && isThere(done: ["agents"]) && isThere(connecting: ["secrets"]))
+    #expect(!isThere(connecting: ["agents", "secrets"]) && !isThere(done: ["agents"], connecting: ["secrets"]))
+    #expect(!isThere(done: ["agents", "secrets"]))
+    // It doesn't go from under the pointer.
+    #expect(isThere(connecting: ["agents", "secrets"], at: .step("agents")) && isThere(done: ["agents", "secrets"], at: .step("secrets")))
   }
 
   @Test

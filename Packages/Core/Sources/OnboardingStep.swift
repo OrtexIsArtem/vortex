@@ -9,8 +9,9 @@ public struct OnboardingStep {
   public var title: LocalizedStringResource
   public var view: AnyView
   /// For a feature with a `companion`: connects it, as the button on `view` does, and returns once that is over, with a
-  /// line that says why it couldn't. The onboarding then connects all features of that companion on one page, in place of
-  /// their views.
+  /// line that says why it couldn't. The shell calls it by itself as the feature is added, in the onboarding or in the
+  /// catalog, right after it has started. In the onboarding only what couldn't be connected has a page, one for all
+  /// features of that companion in place of their views.
   public var connect: (@MainActor () async -> String?)?
 
   @MainActor

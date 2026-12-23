@@ -66,8 +66,11 @@ struct FeaturesPage: View {
       VStack(alignment: .leading, spacing: 2) {
         Text("\(store.chosen.count) of \(store.choosable.count) features chosen", bundle: .module)
           .foregroundStyle(VortexColor.secondaryText)
-        Text("Next, Vortex asks for: \(asks)", bundle: .module)
-          .foregroundStyle(VortexColor.tertiaryText)
+        if let next {
+          next
+            .foregroundStyle(VortexColor.tertiaryText)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       .font(.system(size: 11.5))
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,6 +83,17 @@ struct FeaturesPage: View {
       .keyboardShortcut(.defaultAction)
       .disabled(!store.buttons.nextEnabled)
     }
+  }
+
+  /// What comes next: Vortex adds itself to the program that checked features work with, which may have been checked by it,
+  /// and asks for permissions; nil without either.
+  private var next: Text? {
+    guard let program = store.connects?.name else {
+      return asks.isEmpty ? nil : Text("Next, Vortex asks for: \(asks)", bundle: .module)
+    }
+    return asks.isEmpty
+      ? Text("Next, Vortex adds itself to \(program)", bundle: .module)
+      : Text("Next, Vortex adds itself to \(program) and asks for: \(asks)", bundle: .module)
   }
 
   /// The permissions the next pages ask for, from what the chosen features and utilities need.

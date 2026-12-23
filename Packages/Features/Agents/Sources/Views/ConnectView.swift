@@ -2,8 +2,9 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// Connecting Claude Code: the feature's one step of setup, on its page in the catalog, in the onboarding and in its
-/// settings. Before, the button and what it does; after, which chats are heard already and how a question will look.
+/// Claude Code's connection, on the feature's page in the catalog until it is made, and in its settings. Agents that are
+/// added are connected by themselves: the button and what it does is for one who isn't, with the reason after a failure.
+/// Then, which chats are heard already and how a question will look.
 struct ConnectView: View {
   let store: StoreOf<AgentsFeature>
   @Environment(\.isWindowOpen) private var isWindowOpen
@@ -86,22 +87,5 @@ struct ConnectView: View {
       .font(.system(size: 11.5))
       .foregroundStyle(VortexColor.tertiaryText)
       .fixedSize(horizontal: false, vertical: true)
-  }
-}
-
-/// The onboarding's page of it and the catalog's, where one may leave it for later.
-struct ConnectStepView: View {
-  let store: StoreOf<AgentsFeature>
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      ConnectView(store: store)
-      Spacer(minLength: 12)
-      if !store.isConnected {
-        Text("You can do this later in Settings › Features › Agents.", bundle: .module)
-          .font(.system(size: 11.5))
-          .foregroundStyle(VortexColor.tertiaryText)
-      }
-    }
   }
 }

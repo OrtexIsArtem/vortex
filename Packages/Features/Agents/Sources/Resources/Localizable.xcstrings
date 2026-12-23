@@ -1082,17 +1082,6 @@
         }
       }
     },
-    "You can do this later in Settings › Features › Agents." : {
-      "comment" : "At the bottom of the onboarding's page",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Це можна зробити пізніше в Параметрах › Функції › Агенти."
-          }
-        }
-      }
-    },
     "Your organization blocks plugins in Claude Code" : {
       "comment" : "Connecting failed",
       "localizations" : {
