@@ -379,6 +379,43 @@ struct LimitCardsTests {
     #expect(agents.lines.isEmpty && agents.cards.isEmpty)
   }
 
+  // MARK: The settings
+
+  /// Each by itself.
+  @Test
+  func offTheLineAndTheMarkerGoTheNumbersStay() async {
+    await agents.hear(.began, from: .test("works"))
+    await agents.hear(.asks())
+    await agents.hear(measured(72, 91))
+    await passes("limit")
+    await agents.store.send(.limitSwitched(.week, false))
+    #expect(agents.markers == marker("5h 72%", nil, inOneEar: "5h 72%"))
+    await agents.store.send(.limitSwitched(.fiveHour, false))
+    #expect(agents.markers == nil && agents.cards.first?.meters.map(\.value) == [0.72, 0.91])
+    // The next period isn't told either; on again it is.
+    await agents.hear(measured(3, 91))
+    await agents.hear(measured(75, 91))
+    #expect(agents.lines.isEmpty)
+    await agents.store.send(.limitSwitched(.fiveHour, true))
+    #expect(agents.lines.map(\.id) == ["limit"])
+    await agents.store.send(.limitSwitched(.fiveHour, false))
+    #expect(agents.lines.isEmpty && agents.markers == nil)
+  }
+
+  @Test
+  func aNewThresholdCountsAtOnce() async {
+    await agents.hear(.began)
+    await agents.hear(measured(20, 75))
+    #expect(agents.lines.isEmpty)
+    await agents.store.send(.thresholdChosen(.week, 70))
+    #expect(agents.lines.map(\.id) == ["limit"])
+    await passes("limit")
+    #expect(agents.markers == marker(nil, "w 75%", inOneEar: "w 75%"))
+    await agents.store.send(.thresholdChosen(.week, 90))
+    #expect(agents.lines.isEmpty && agents.markers == nil)
+    #expect(agents.store.state.settings.fiveHour.threshold == 70)
+  }
+
   // MARK: A real run
 
   /// What Claude Code said while its limits grew, through both halves of the feature: the numbers jump, one is missing now

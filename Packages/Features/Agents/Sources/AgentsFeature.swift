@@ -67,6 +67,8 @@ struct AgentsFeature: Sendable {
     case timePassed
     case connection(ConnectionAction)
     case finishedTasksChosen(AgentsSettings.FinishedTasks)
+    case limitSwitched(LimitWindow, Bool)
+    case thresholdChosen(LimitWindow, Int)
   }
 
   enum CancelID: Hashable {
@@ -153,6 +155,14 @@ struct AgentsFeature: Sendable {
 
       case let .finishedTasksChosen(tasks):
         state.$settings.withLock { $0.finishedTasks = tasks }
+        return .none
+
+      case let .limitSwitched(window, isOn):
+        state.$settings.withLock { $0[window].isOn = isOn }
+        return .none
+
+      case let .thresholdChosen(window, threshold):
+        state.$settings.withLock { $0[window].threshold = threshold }
         return .none
       }
     }

@@ -3,9 +3,11 @@ import Foundation
 /// One of the account's two limits: what the person set for it, its last number, and until when the notch is silent about
 /// it. It has no clock: whoever asks says what time it is.
 struct Limit: Codable, Equatable, Sendable {
+  static let thresholds = Array(stride(from: 50, through: 95, by: 5))
+
   /// The notch tells of it.
   var isOn = true
-  /// From how much on, in percent: 50…95 by 5.
+  /// From how much on, in percent: one of `thresholds`.
   var threshold: Int { didSet { armIfUnder() } }
   private(set) var percent: Int?
   /// When it starts over; nil: Claude Code didn't say.

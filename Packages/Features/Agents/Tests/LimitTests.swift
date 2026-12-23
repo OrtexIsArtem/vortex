@@ -28,6 +28,7 @@ struct LimitTests {
     let settings = AgentsSettings()
     #expect(settings[.fiveHour] == Limit(threshold: 70) && settings[.week] == Limit(threshold: 90))
     #expect(settings[.fiveHour].isOn && settings[.week].isOn)
+    #expect(Limit.thresholds == [50, 55, 60, 65, 70, 75, 80, 85, 90, 95])
   }
 
   @Test

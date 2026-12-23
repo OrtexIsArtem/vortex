@@ -106,6 +106,16 @@
         }
       }
     },
+    "5-hour limit in the notch" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ліміт на 5 годин у вирізі"
+          }
+        }
+      }
+    },
     "5-hour limit reached" : {
       "localizations" : {
         "uk" : {
@@ -453,6 +463,16 @@
         }
       }
     },
+    "from %lld%%" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "від %lld%%"
+          }
+        }
+      }
+    },
     "Hears %lld of %lld open chats. The rest join after a restart." : {
       "comment" : "Under Connected: how many of the open chats already talk to Vortex",
       "localizations" : {
@@ -744,6 +764,16 @@
         }
       }
     },
+    "Visible while Claude works, and 5 more minutes." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видно, поки Claude працює, і ще 5 хвилин."
+          }
+        }
+      }
+    },
     "Vortex adds a small plugin to Claude Code. It tells Vortex when Claude asks, finishes or nears a limit. Nothing leaves this Mac." : {
       "comment" : "Under Connect Claude Code",
       "localizations" : {
@@ -783,6 +813,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тиждень"
+          }
+        }
+      }
+    },
+    "Weekly limit in the notch" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тижневий ліміт у вирізі"
           }
         }
       }
