@@ -228,9 +228,10 @@ struct PluginRulesTests {
 
   /// A hook on every tool, though it only passes the calls on, keeps web pages and searches from moving to the background.
   @Test
-  func ofAllToolsItHooksTheBoxAndTheThreeThatOpenASite() {
+  func ofAllToolsItHooksTheBoxAndTheFourTheAppAsksAbout() {
     #expect(mod.value("tools.join()")
-      == "mcp__ccd_turn__wrap_up,mcp__Claude_Browser__navigate,mcp__Claude_Browser__preview_start,mcp__Claude_Browser__browser_batch")
+      == "mcp__ccd_turn__wrap_up,mcp__Claude_Browser__navigate,mcp__Claude_Browser__preview_start,mcp__Claude_Browser__browser_batch,"
+      + "mcp__ccd_session__start_session")
   }
 
   /// Claude Code reads the file before it runs it, and takes none of it if anything is assigned to the name of a function
@@ -239,23 +240,48 @@ struct PluginRulesTests {
   func nothingIsAssignedToANameOfItsFunctions() throws {
     let file = String(decoding: try #require(ClaudePlugin(socket: "/s").files()["vortex-notch/hooks/register.js"]), as: UTF8.self)
     let names = file.matches(of: /function\*? (\w+)\(\$/).map(\.1)
-    #expect(names == ["run", "tell", "listen", "answer"])
+    #expect(names == ["run", "tell", "watch", "listen", "answer"])
     for name in names { #expect(!file.contains(try Regex("[^.\\w]\(name) = ")), "\(name)") }
   }
 
-  // MARK: - A site that the app may be asking about
+  // MARK: - What the app may be asking about
 
-  /// Claude opens a site, which takes until `comes` or `breaks`.
-  func open(_ tool: String, _ input: String) {
+  /// Claude calls a tool, which takes until `comes` or `breaks`.
+  func call(_ tool: String, _ input: String) {
     mod.run("""
       var comes, breaks
       work = () => new Promise((resolve, reject) => { [comes, breaks] = [resolve, reject] })
-      hooks['tool.call']({ tool: 'mcp__Claude_Browser__\(tool)', ...\(input) }).catch(() => {})
+      hooks['tool.call']({ tool: 'mcp__\(tool)', ...\(input) }).catch(() => {})
       """)
   }
 
-  /// What was told of sites, in short: "example.com", then "" as it is over.
-  var sites: String? { mod.value("said.filter(message => message.event === 'site').map(message => message.body.site ?? '').join('|')") }
+  func open(_ tool: String, _ input: String) { call("Claude_Browser__" + tool, input) }
+
+  /// What was told of it, in short: "example.com", then "" as it is over.
+  var sites: String? { slow("site") }
+
+  func slow(_ what: String) -> String? {
+    mod.value("said.filter(message => message.event === 'slow').map(message => message.body.\(what) ?? '').join('|')")
+  }
+
+  /// Whether he trusts the folder of a new chat, or wants one at all. Unasked it takes no time.
+  @Test(arguments: [
+    ("folder", "/Users/me/notes", "{ initiation: 'user_asked', title: 'Tidy up', cwd: '/Users/me/notes' }"),
+    ("task", "Tidy up", "{ initiation: 'offer', title: 'Tidy up' }"),
+  ])
+  func aSlowNewChatIsTold(what: String, name: String, input: String) {
+    call("ccd_session__start_session", input)
+    mod.run("pass(2_999)")
+    #expect(slow(what) == "")
+    mod.run("pass(1)")
+    #expect(slow(what) == name)
+    mod.run("pass(60_000); comes({ result: 'Started' })")
+    #expect(slow(what) == name + "|")
+    call("ccd_session__start_session", input)
+    mod.run("pass(40); comes({ result: 'Started' })")
+    mod.run("pass(60_000)")
+    #expect(slow(what) == name + "|")
+  }
 
   @Test(arguments: [
     ("navigate", "{ url: 'https://example.com/a?b' }", 10_000), ("preview_start", "{ url: 'example.com' }", 10_000),

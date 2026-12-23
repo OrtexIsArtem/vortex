@@ -3,6 +3,7 @@
 const TELL = '__TELL__'
 const LISTEN = '__LISTEN__'
 const BOX = 'mcp__ccd_turn__wrap_up'
+const START = 'mcp__ccd_session__start_session'
 const PERSON = ['composer', 'bridge', 'sdk']
 
 let told = Promise.resolve()
@@ -42,6 +43,21 @@ function tell($, event, body = {}) {
 function site(url) {
   const host = /^(?:https?:\/\/)?(?:[^\s/\\?#]*@)?([^\s/\\?#:@.]+(?:\.[^\s/\\?#:@.]+)+)/i.exec(url)?.[1].toLowerCase()
   return host === undefined || /\.localhost$|^[\d.]+$/.test(host) ? undefined : host
+}
+
+/** The app tells nobody that it asks the person: only the time shows it. `what` is told once this has taken so long. */
+async function watch($, e, next, patience, what) {
+  let isTold = false
+  const wait = what && $.clock.after(patience, () => {
+    isTold = true
+    tell($, 'slow', what)
+  })
+  try {
+    return await next(e)
+  } finally {
+    wait?.cancel()
+    if (isTold) tell($, 'slow')
+  }
 }
 
 /** The end of a text; half a character at the cut would make the whole message unreadable. */
@@ -111,27 +127,19 @@ export function register(on) {
     if (e.agentId === undefined) box = { ask: e.ask, recap: e.recap, blocked: e.blocked, actions: e.actions }
     return next(e)
   })
-  // The app tells nobody that it asks about a site: only the time shows it. A batch does other things too.
+  // Whether Claude may open a site. A batch does other things too.
   on('tool.call', {
     tool: ['mcp__Claude_Browser__navigate', 'mcp__Claude_Browser__preview_start', 'mcp__Claude_Browser__browser_batch'],
   }, async ($, e, next) => {
     const opens = (e.actions ?? [{ name: 'navigate', input: e }])
       .filter(action => action.name === 'navigate').map(action => site(action.input?.url)).filter(Boolean)
     const asked = opens.find(name => !sites.has(name))
-    let isTold = false
-    const wait = asked && $.clock.after(e.actions ? 40_000 : 10_000, () => {
-      isTold = true
-      tell($, 'site', { site: asked })
-    })
-    let result
-    try {
-      return result = await next(e)
-    } finally {
-      wait?.cancel()
-      if (result?.result !== undefined && !result.isError) opens.forEach(name => sites.add(name))
-      if (isTold) tell($, 'site')
-    }
+    const result = await watch($, e, next, e.actions ? 40_000 : 10_000, asked && { site: asked })
+    if (result?.result !== undefined && !result.isError) opens.forEach(name => sites.add(name))
+    return result
   })
+  // Whether the person trusts the folder of a new chat, or wants one for a task at all. Unasked it takes no time.
+  on('tool.call', { tool: START }, ($, e, next) => watch($, e, next, 3_000, e.cwd ? { folder: e.cwd } : { task: e.title }))
   // As a wait begins and as it ends; nobody asks for the rest.
   on('session.state', ($, e, next) => {
     const waits = e.status === 'waiting'

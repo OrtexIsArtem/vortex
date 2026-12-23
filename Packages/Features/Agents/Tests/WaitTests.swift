@@ -284,31 +284,31 @@ struct WaitTests {
     #expect(agents.cards == cards)
   }
 
-  // MARK: - A site that the Claude app may be asking about
+  // MARK: - What the Claude app may be asking about
 
   /// The app is the one that shows the question, whatever chat stands in it.
-  @Test
-  func theSitesCard() async {
-    await agents.hear(.opens(site: "example.com"), from: .test("a"))
-    await agents.hear(.opens(site: "example.com"), from: .test("a"))
+  @Test(arguments: [AppsQuestion.site("example.com"), .folder("example.com"), .task("Look at example.com")])
+  func theGuesssCard(question: AppsQuestion) async {
+    await agents.hear(.mayAsk(question), from: .test("a"))
+    await agents.hear(.mayAsk(question), from: .test("a"))
     let card = agents.cards.first
-    #expect(agents.cards.count == 1 && card?.id == "a/site-1" && card?.text?.contains("example.com") == true)
+    #expect(agents.cards.count == 1 && card?.id == "a/guess-1" && card?.text?.contains("example.com") == true)
     #expect(card?.life == .untilSeen && card?.app == Chat.claudeAppID && card?.buttons.map(\.id) == ["open"])
-    await agents.hear(.opens(site: nil), from: .test("a"))
+    await agents.hear(.mayAsk(nil), from: .test("a"))
     #expect(agents.cards.isEmpty)
     // Another one is another card.
-    await agents.hear(.opens(site: "swift.org"), from: .test("a"))
-    #expect(agents.cards.map(\.id) == ["a/site-2"])
+    await agents.hear(.mayAsk(.site("swift.org")), from: .test("a"))
+    #expect(agents.cards.map(\.id) == ["a/guess-2"])
     await agents.hear(.asleep, from: .test("a"))
     #expect(agents.cards.isEmpty)
   }
 
   /// The person has seen it: that it goes on is no news.
   @Test
-  func aSiteThatWasSeenStaysAway() async {
-    await agents.hear(.opens(site: "example.com"))
-    await agents.store.send(.notch(.ended(card: "a/site-1")))
-    await agents.hear(.opens(site: "example.com"))
+  func aGuessThatWasSeenStaysAway() async {
+    await agents.hear(.mayAsk(.site("example.com")))
+    await agents.store.send(.notch(.ended(card: "a/guess-1")))
+    await agents.hear(.mayAsk(.site("example.com")))
     #expect(agents.cards.isEmpty)
   }
 
@@ -316,8 +316,8 @@ struct WaitTests {
   @Test
   func besideAPermissionItIsASecondCard() async {
     await agents.hear(.asks(.test(1)))
-    await agents.hear(.opens(site: "example.com"))
-    #expect(agents.cards.map(\.id) == ["a/site-2", "a/wait-1"])
+    await agents.hear(.mayAsk(.site("example.com")))
+    #expect(agents.cards.map(\.id) == ["a/guess-2", "a/wait-1"])
     await agents.store.send(.chatsTapped)
     #expect(agents.cards.last?.rows.map(\.opens) == ["a/wait-1"])
   }

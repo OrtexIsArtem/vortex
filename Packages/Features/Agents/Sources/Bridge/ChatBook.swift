@@ -259,8 +259,8 @@ extension ChatBook.Entry {
       if let failure { kinds += [.failed(failure)] }
       hasFailed = failure == nil
       failure = nil
-    case let .mod(.opens(site)):
-      kinds += [.opens(site: site)]
+    case let .mod(.mayAsk(question)):
+      kinds += [.mayAsk(question)]
     case let .mod(.measured(measure)):
       kinds += [.measured(measure)]
     case .mod(.answered):

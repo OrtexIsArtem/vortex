@@ -57,8 +57,8 @@ struct ChatEvent: Equatable, Sendable {
     case goesOn
     /// The turn ended with an error.
     case failed(Failure)
-    /// The Claude app takes long to open this site and may be asking about it; nil: that is over.
-    case opens(site: String?)
+    /// The Claude app takes long with this and may be asking the person about it; nil: that is over.
+    case mayAsk(AppsQuestion?)
     /// What Claude Code measured after an answer. It isn't something the chat did: `lastEvent` stays.
     case measured(Measure)
     /// The Claude app stopped its idle process; the chat is still there.
@@ -112,6 +112,16 @@ enum Prompt: Equatable, Sendable {
   case form(server: String, message: String?, isSignIn: Bool)
   /// Only that it waits.
   case other
+}
+
+/// What the Claude app asks and tells nobody.
+enum AppsQuestion: Equatable, Sendable {
+  /// Whether Claude may open it.
+  case site(String)
+  /// Whether the person trusts this folder, in which a new chat is to start.
+  case folder(String)
+  /// Whether a new chat is to do this task.
+  case task(String)
 }
 
 /// What the Claude app's own tools do, which has no name for people.

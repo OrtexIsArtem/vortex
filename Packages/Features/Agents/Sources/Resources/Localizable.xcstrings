@@ -116,6 +116,17 @@
         }
       }
     },
+    "A new chat in the folder %@" : {
+      "comment" : "Under \"Claude may be waiting in the chat\": the Claude app may be asking whether to trust this folder",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новий чат у папці %@"
+          }
+        }
+      }
+    },
     "Agents" : {
       "comment" : "The feature's name",
       "localizations" : {

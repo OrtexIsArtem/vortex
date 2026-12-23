@@ -134,10 +134,10 @@ struct ChatBookTests {
   /// second look at one, a quick one, this Mac's own, "back" or a batch that opens none.
   @Test
   func recordedTheSites() throws {
-    let told = try play("site-355", claudeApps: [78544]).compactMap { event -> String?? in
-      if case let .opens(site) = event.kind { .some(site) } else { nil }
+    let told = try play("site-355", claudeApps: [78544]).compactMap { event -> AppsQuestion?? in
+      if case let .mayAsk(question) = event.kind { .some(question) } else { nil }
     }
-    #expect(told == ["example.com", nil, "pub.dev", nil, "stopped.example", nil])
+    #expect(told == [.site("example.com"), nil, .site("pub.dev"), nil, .site("stopped.example"), nil])
   }
 
   /// The mod doesn't know of its agents; the hook on the turn's end does.

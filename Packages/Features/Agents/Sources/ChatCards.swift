@@ -24,7 +24,7 @@ extension AgentsFeature.State {
 
   /// What a chat asks, what matters most last: that is where its row among the chats leads.
   func cards(of chat: ChatState) -> [NotchCard] {
-    [questionCard(of: chat), siteCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
+    [questionCard(of: chat), guessCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
   }
 
   private func calledCard(at now: Moment) -> NotchCard? {
@@ -105,11 +105,15 @@ extension AgentsFeature.State {
     ] + card.buttons
   }
 
-  /// The app tells nobody that it asks about a site, so this is a guess. In front the app shows its question itself.
-  private func siteCard(of chat: ChatState) -> NotchCard? {
-    guard let site = chat.site, !site.isOver else { return nil }
-    var card = card(site.card, of: chat, title: String(localized: "Claude may be waiting in the chat", bundle: .module))
-    card.text = String(localized: "Opens \(site.name)", bundle: .module)
+  /// In front the app shows its question itself.
+  private func guessCard(of chat: ChatState) -> NotchCard? {
+    guard let guess = chat.guess, !guess.isOver else { return nil }
+    var card = card(guess.card, of: chat, title: String(localized: "Claude may be waiting in the chat", bundle: .module))
+    card.text = switch guess.question {
+    case let .site(name): String(localized: "Opens \(name)", bundle: .module)
+    case let .folder(name): String(localized: "A new chat in the folder \(name)", bundle: .module)
+    case let .task(title): title
+    }
     card.app = Chat.claudeAppID
     return card
   }

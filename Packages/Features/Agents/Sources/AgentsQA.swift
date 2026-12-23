@@ -75,7 +75,7 @@
     /// - `waits prompt=command|file|page|tool|plan|question|form|signIn|other [text=] [reason=] [count=]`;
     /// - `asks tool=<name> input=<its input as JSON> [lies=<place>] [request=<number>]`: what the bridge makes of it, with an
     ///   answer here or without; a file is there and lies where the input says, or as a hook would tell it (`Ask.lies`);
-    /// - `opens [site=]`: a site that takes long, or, without one, that it is over;
+    /// - `mayAsk [site=|in=<folder>|task=]`: what the app takes long with, or, without any, that it is over;
     /// - `failed failure=overloaded|signIn|payment|limit|other`;
     /// - `measured [fiveHour=] [week=] [context=] [resets=<minutes>]`: percentages; those it names start over in `resets`
     ///   minutes, else when they last said, at first the five hours in two hours, the week in three days.
@@ -119,14 +119,17 @@
         )
       case "waits": return .waits(try prompt(arguments))
       case "asks": return try asks(arguments)
-      case "opens": return .opens(site: arguments["site"])
+      case "mayAsk":
+        return .mayAsk(
+          arguments["site"].map { .site($0) } ?? arguments["in"].map { .folder($0) } ?? arguments["task"].map { .task($0) }
+        )
       case "goesOn": return .goesOn
       case "failed": return .failed(try one(of: failures, arguments["failure"] ?? "", "failure"))
       case "measured": return .measured(measure(arguments, in: state))
       case "asleep": return .asleep
       case "closed": return .closed
       default:
-        throw QAError("agents takes heard=opened|named|wrote|began|ended|stopped|waits|asks|goesOn|opens|failed|measured|asleep|closed")
+        throw QAError("agents takes heard=opened|named|wrote|began|ended|stopped|waits|asks|goesOn|mayAsk|failed|measured|asleep|closed")
       }
     }
 

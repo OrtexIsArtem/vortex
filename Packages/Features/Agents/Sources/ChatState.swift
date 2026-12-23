@@ -8,7 +8,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   var chat: Chat
   var question: AskedQuestion?
   var wait: Wait?
-  var site: SlowSite?
+  var guess: Guess?
   var failure: FailedTurn?
   /// Since when it works: from its first turn on, whoever began it, until one ends with none of its agents left.
   var worksSince: Duration?
@@ -37,7 +37,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   /// `tells` says which finished work is news.
   mutating func hear(_ kind: ChatEvent.Kind, at time: Moment, tells: AgentsSettings.FinishedTasks) {
     switch kind {
-    case .named, .asleep, .opens, .measured: break
+    case .named, .asleep, .mayAsk, .measured: break
     default: lastEvent = time.date
     }
     switch kind {
@@ -83,8 +83,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
       wait(for: request.prompt, request, since: time.awake)
     case .goesOn:
       wait = nil
-    case let .opens(name):
-      if site?.name != name { site = name.map { SlowSite(card: newCard("site"), name: $0) } }
+    case let .mayAsk(question):
+      if guess?.question != question { guess = question.map { Guess(card: newCard("guess"), question: $0) } }
     case let .failed(failure):
       worksSince = nil
       lastTurn = EndedTurn(at: time.date, isAnswer: false)
@@ -92,7 +92,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
     case .asleep:
       question?.isAnswerable = false
       wait = nil
-      site = nil
+      guess = nil
       worksSince = nil
     }
   }
@@ -153,7 +153,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   mutating func end(_ card: String) {
     if question?.card == card { question?.stage = .over }
     if wait?.card == card { wait?.stage = .over }
-    if site?.card == card { site?.isOver = true }
+    if guess?.card == card { guess?.isOver = true }
     if failure?.card == card { failure?.stage = .over }
   }
 
@@ -214,10 +214,10 @@ struct Wait: Equatable, Sendable {
   var words: String?
 }
 
-/// A site that the Claude app takes long to open: maybe it asks about it.
-struct SlowSite: Equatable, Sendable {
+/// The Claude app takes long with something: maybe it asks about it.
+struct Guess: Equatable, Sendable {
   let card: String
-  let name: String
+  let question: AppsQuestion
   /// The person has seen it, or its time is up: no card.
   var isOver = false
 }
