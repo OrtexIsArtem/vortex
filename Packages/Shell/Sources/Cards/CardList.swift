@@ -14,19 +14,18 @@ struct CardList: View {
   @State private var pointed: String?
 
   var body: some View {
-    let rows = page.card.rows, longest = rows.map(\.sample.count).max() ?? 0
     VStack(spacing: 0) {
       ViewThatFits(in: .vertical) {
         list
         EndWithinARow(isOff: page.isWriting) {
           CardScroll { list }
           // Only to be measured.
-          ForEach(rows) { self.row($0).hidden() }
+          ForEach(page.card.rows) { self.row($0).hidden() }
         }
       }
       .layoutPriority(1)
-      if longest > 0 {
-        CardSample(lines: (rows.first { $0.id == pointed } ?? rows[0]).sample, height: min(longest, 10))
+      if let shown {
+        CardSample(lines: shown.sample, height: min(page.card.rows.map(\.sample.count).max() ?? 0, 10))
           .modifier(AmongAnswers(request: page.id))
           .padding(.horizontal, CardMetrics.padding)
           .padding(.top, 6)
@@ -34,6 +33,12 @@ struct CardList: View {
           .padding(.bottom, page.card.buttons.contains { $0.kind == .main } ? 8 : 0)
       }
     }
+  }
+
+  /// The row whose sample stands in the frame; none on a card without samples.
+  private var shown: NotchCard.Row? {
+    let rows = page.card.rows
+    return rows.contains { !$0.sample.isEmpty } ? rows.first { $0.id == pointed } ?? rows.first : nil
   }
 
   private var list: some View {
@@ -64,8 +69,8 @@ struct CardList: View {
   private func row(_ row: NotchCard.Row) -> some View {
     CardListRow(
       row: row, request: page.id, isWhole: !page.card.isCalledFor, isTicked: page.card.takesSeveral ? page.ticks.contains(row.id) : nil,
-      press: { send(.buttonPressed(page.id, button: row.id)) },
-      point: page.card.rows.contains { !$0.sample.isEmpty } ? { pointed = row.id } : nil
+      isShown: row.id == shown?.id, press: { send(.buttonPressed(page.id, button: row.id)) },
+      point: shown == nil ? nil : { pointed = row.id }
     )
   }
 }
@@ -170,6 +175,8 @@ private struct CardListRow: View {
   let isWhole: Bool
   /// Nil: the card takes one answer, which needs no tick.
   let isTicked: Bool?
+  /// Its sample stands in the frame.
+  let isShown: Bool
   let press: () -> Void
   /// The pointer rests on it; on its way to another row, or to the frame below them, it doesn't. Nil: nobody asks.
   let point: (() -> Void)?
@@ -221,15 +228,15 @@ private struct CardListRow: View {
     .contentShape(Rectangle())
   }
 
-  /// Quiet under the pointer, and brighter once the row is the answer. The panel tells where the pointer is: it never has
-  /// the keyboard.
+  /// Quiet under the pointer and as long as the frame shows its sample, and brighter once the row is the answer. The panel
+  /// tells where the pointer is: it never has the keyboard.
   private var fill: some View {
     GeometryReader { row in
       let isTaken = stage.answer(to: request) == self.row.id
       let isUnderPointer = panel?.pointer.map { row.frame(in: CardList.space).contains($0) } ?? false
       RoundedRectangle(cornerRadius: 10, style: .continuous)
         .fill(isTaken ? VortexColor.track : VortexColor.raised)
-        .opacity(isTaken || isUnderPointer ? 1 : 0)
+        .opacity(isTaken || isUnderPointer || isShown ? 1 : 0)
         .padding(.horizontal, CardMetrics.padding / 2)
         // Off the lines between the rows.
         .padding(.vertical, 2)

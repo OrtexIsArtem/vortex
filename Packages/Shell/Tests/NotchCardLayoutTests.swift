@@ -606,6 +606,29 @@ struct NotchCardLayoutTests {
     while height() != first { try await Task.sleep(for: .milliseconds(10)) }
   }
 
+  /// So one sees whose sample that is: its row stays lit, also as the pointer goes on to the frame. Without samples none is.
+  @Test(.timeLimit(.minutes(10)))
+  func theRowInTheFrameStaysLit() async throws {
+    let film = CardFilm(content(samples(2, 30, 4)), at: place)
+    /// Beside their words.
+    func lit(_ film: CardFilm) -> [Bool] {
+      film.run(0.1)
+      return [0, 1, 2].map { film.light(in: CGRect(x: 400, y: 124 + 44 * $0 + 20, width: 8, height: 8)) > 0.05 }
+    }
+    film.comeOut()
+    film.run(1)
+    #expect(lit(film) == [true, false, false])
+    film.model.movePointer(to: CGPoint(x: 100, y: 124 + 44 + 20), in: 440)
+    while lit(film) != [false, true, false] { try await Task.sleep(for: .milliseconds(10)) }
+    film.model.movePointer(to: CGPoint(x: 100, y: 124 + 3 * 44 + 40), in: 440)
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(lit(film) == [false, true, false])
+    let bare = CardFilm(content(question("Which?", ["a", "b", "c"])), at: place)
+    bare.comeOut()
+    bare.run(1)
+    #expect(lit(bare) == [false, false, false])
+  }
+
   /// Over one that is wider than the frame two fingers sideways move that, and elsewhere they turn the card.
   @Test
   func overAWideSampleTheCardDoesntTurn() {
