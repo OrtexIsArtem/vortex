@@ -71,14 +71,14 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     }
   }
 
-  /// One of several things to choose from, as a chat in a list: full width, 44 pt. A click sends
+  /// One of several things to choose from, as a chat in a list or an answer: full width, at least 44 pt. A click sends
   /// `.pressed(card:button:)` with its id, or, with `opens`, brings out another card.
   public struct Row: Equatable, Sendable, Identifiable {
     public var id: String
     public var title: String
     /// Grey, after the title.
     public var text: String?
-    /// Grey, on a line of its own under the title: what an option means.
+    /// Grey, under the title: what an option means. Never cut on a card that asks.
     public var detail: String?
     /// Grey, at the right, as "waits 3 min".
     public var note: String?
@@ -108,6 +108,11 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     /// Ends as `app` comes to the front, or after an hour at the Mac.
     case untilSeen
   }
+
+  /// What is asked must stand there whole where a click answers it. So on a card with an answer a title up to so many
+  /// letters is never cut, nor is the title of a button or a row up to so many. Longer ones may lose their end.
+  public static let longestTitle = 600
+  public static let longestAnswer = 60
 
   /// Unique within its feature.
   public var id: String

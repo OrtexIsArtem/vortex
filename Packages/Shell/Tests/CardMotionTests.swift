@@ -11,7 +11,8 @@ struct CardMotionTests {
 
   /// No word is ever outside the black, neither as a card comes and goes nor as one way breaks into another: he may turn the
   /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 2 as
-  /// high without them, 4 low, 6 a box that scrolls and 9 options, both the highest there is, 7 a box that fits.
+  /// high without them, 4 low, 6 a box that scrolls and 9 options, both as high as others may be, 7 a box that fits. A long
+  /// question is higher than all of them.
   @Test
   func noWordLeavesTheBlack() async {
     let deaf = CardRules.deafTime / .seconds(1)
@@ -55,6 +56,19 @@ struct CardMotionTests {
       $0.answer("1")
       $0.goBack()
     }
+    func question(_ index: Int) -> CardContent {
+      sample(9, index, of: 2) { card in
+        card.title = String(repeating: "Where should the settings live? ", count: 12)
+        for row in card.rows.indices { card.rows[row].detail = String(repeating: "Easy to read. ", count: 5 * (row + 1)) }
+      }
+    }
+    await expectInside("a box, then a long question, then answered", from: sample(6, of: 2)) {
+      $0.show(question(2))
+      $0.watch(deaf)
+      $0.answer("1")
+      $0.goBack()
+    }
+    await expectInside("a long question, then a box", from: question(1)) { $0.show(sample(6, 2, of: 2)) }
     await expectInside("a box, then answers one under another", from: sample(7, of: 2)) { $0.show(sample(3, 2, of: 2)) }
     await expectInside("a box in a line's place", from: line) { $0.show(sample(6)) }
     await expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }

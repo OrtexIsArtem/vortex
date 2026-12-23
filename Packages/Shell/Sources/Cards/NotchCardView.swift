@@ -21,6 +21,8 @@ struct NotchCardView: View {
         HStack(alignment: .top, spacing: 0) {
           question
             .padding(.top, Self.questionTop)
+            // Or the first of its rows reads as the last line of a long one.
+            .padding(.bottom, card.rows.isEmpty || card.isCalledFor ? 0 : Self.answersTop)
             .cardWords([page.id.card, card.title, text ?? ""], turn: 0)
           // Its place is always kept, but on a card no other request joins: the text doesn't move as one does.
           if !card.isCalledFor {
@@ -134,8 +136,7 @@ struct NotchCardView: View {
 
   private var question: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(verbatim: card.title)
-        .font(.system(size: 15, weight: .semibold))
+      title
         .layoutPriority(1)
       if let text {
         Text(verbatim: text)
@@ -145,9 +146,25 @@ struct NotchCardView: View {
           .lineLimit(card.box == nil ? 3 : nil)
       }
     }
-    .lineLimit(3)
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.leading, CardMetrics.padding)
+  }
+
+  /// Where a click answers it, it is never cut, and stands there smaller if it takes more than three lines. Where nothing
+  /// does, it ends after three.
+  @ViewBuilder private var title: some View {
+    let title = Text(verbatim: card.title), large = title.font(.system(size: 15, weight: .semibold))
+    if CardButtons(card).main?.kind == .open || card.title.unicodeScalars.count > NotchCard.longestTitle {
+      large.lineLimit(3)
+    } else {
+      // Room for three of its lines, not for four.
+      HeightOffer(height: { _ in 60 }) {
+        ViewThatFits(in: .vertical) {
+          large
+          title.font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+    }
   }
 
   /// `‹ 1 of 2 ›` beside the question's first line. Its left half goes back and its right half on, each 44 pt to click at
@@ -219,8 +236,11 @@ struct NotchCardView: View {
     return Button {
       send(.buttonPressed(page.id, button: button.id))
     } label: {
+      // One too long for a row of its own goes on in the next line: what a click says stands there whole.
       Text(verbatim: button.title)
-        .lineLimit(1)
+        .lineLimit(button.title.unicodeScalars.count > NotchCard.longestAnswer ? 1 : nil)
+        .multilineTextAlignment(.center)
+        .padding(.vertical, Self.capsuleInset)
         .frame(maxWidth: isWide ? .infinity : nil)
     }
     .buttonStyle(CardButtonStyle(look: isWhite ? .white : button.kind == .open ? .text : isTaken ? .white : .quiet, isTaken: isTaken))
@@ -324,7 +344,7 @@ struct NotchCardView: View {
   private static let questionTop: CGFloat = 3
   /// From the question to the answers' targets, and from a target's edge to its capsule.
   private static let answersTop: CGFloat = 8
-  private static let capsuleInset: CGFloat = 4
+  fileprivate static let capsuleInset: CGFloat = 4
   /// More than within a meter.
   private static let betweenMeters: CGFloat = 10
 }
@@ -397,6 +417,7 @@ private struct CardButtonStyle: ButtonStyle {
       }
     }
     .modifier(Press(isPressed: configuration.isPressed))
+    .padding(.vertical, NotchCardView.capsuleInset)
     .frame(
       minWidth: VortexMetrics.hitTarget, minHeight: VortexMetrics.hitTarget,
       // A bare word, however short, begins where the texts above it do.

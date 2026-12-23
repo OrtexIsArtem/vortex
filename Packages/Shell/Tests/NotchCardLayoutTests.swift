@@ -148,13 +148,72 @@ struct NotchCardLayoutTests {
     card.meters = ["a", "b", "c"].map { .init(id: $0, title: text, value: 0.7) }
     card.metersNote = text
     let shown = Shown(content(card, count: 2), at: place)
-    #expect(shown.size.width == 440 && shown.size.height > 300 && shown.size.height <= 380)
+    #expect(shown.size.width == 440 && shown.size.height > 300 && shown.size.height <= 560)
     #expect(shown.clicks(down: 220).map(\.action) == ["yes", "no", "open"].map(press))
     #expect(shown.clicks(down: 420).map(\.action).prefix(2) == [.hidePressed(Self.id), .nextPressed])
     card.rows = [.init(id: "row", title: text, text: text, note: text)]
     let list = Shown(content(card), at: place)
-    #expect(list.size.width == 440 && list.size.height <= 380)
+    #expect(list.size.width == 440 && list.size.height <= 560)
     #expect(list.clicks(down: 220).map(\.action) == ["row", "yes", "no", "open"].map(press))
+  }
+
+  /// Where a click answers, all of the question stands there: three lines large, more of them smaller. Where nothing answers,
+  /// and beyond what the bridge lets pass, it ends after three.
+  @Test
+  func aQuestionStandsThereWhole() {
+    func height(_ count: Int, buttons: [NotchCard.Button] = [.open], rows: Int = 2) -> CGFloat {
+      var card = question(lines(count), Array(repeating: "", count: rows))
+      card.buttons = buttons
+      return content(card).size(at: place).height
+    }
+    /// The same words alone.
+    func text(_ count: Int, _ size: CGFloat) -> CGFloat {
+      let text = Text(verbatim: lines(count)).font(.system(size: size, weight: .semibold))
+      return NSHostingController(rootView: text).sizeThatFits(in: CGSize(width: 440, height: 1000)).height
+    }
+    let answers: [NotchCard.Button] = [.yes, .no, .open]
+    // The rows keep their distance from a long one, as the buttons do.
+    #expect(abs(height(3) - height(1) - (3 + text(3, 15) + 8 - 44)) <= 1)
+    for count in [4, 5, 9] {
+      let more = text(count, 13) - text(3, 15)
+      #expect(abs(height(count) - height(3) - more) <= 1)
+      #expect(abs(height(count, buttons: answers, rows: 0) - height(3, buttons: answers, rows: 0) - more) <= 1)
+    }
+    #expect(height(9, rows: 0) == height(3, rows: 0))
+    // Not one letter less than the bridge lets pass.
+    func words(_ count: Int) -> CGFloat {
+      content(question(String(String(repeating: "Чому так? ", count: 100).prefix(count - 1)) + "?", ["a"])).size(at: place).height
+    }
+    #expect(words(NotchCard.longestTitle) > words(400) + 60 && words(NotchCard.longestTitle + 1) < words(200))
+  }
+
+  /// An answer says all that the click sends and what it means; the more there is, the higher its row.
+  @Test
+  func anAnswerStandsThereWhole() {
+    func height(_ title: String, _ detail: String?) -> CGFloat {
+      var card = question("Which?", [])
+      card.rows = [.init(id: "0", title: title, detail: detail), .init(id: "1", title: "Other")]
+      return content(card).size(at: place).height
+    }
+    let line = height("a", "b\nc\nd") - height("a", "b\nc")
+    #expect(line == 15 && height("a", "b") == height("a", nil) && height("a", "b\nc") == height("a", "b") + line)
+    #expect(height("a", String(repeating: "Довге речення ", count: 30)) >= height("a", "b") + 5 * line)
+    #expect(height(String(repeating: "Ш", count: NotchCard.longestAnswer), "b") == height("a", "b") + 16)
+    // Of the person's own list each is one line, whatever its name is.
+    var list = chats(2)
+    list.rows[0].title = Self.huge
+    #expect(content(list).size(at: place) == content(chats(2)).size(at: place))
+  }
+
+  /// A button with more words than a row holds goes on in the next line, up to what the bridge lets pass.
+  @Test
+  func aButtonStandsThereWhole() {
+    func height(_ title: String) -> CGFloat {
+      content(card([.init(id: "yes", title: title, kind: .main), .init(id: "no", title: "No", kind: .other)])).size(at: place).height
+    }
+    func letters(_ count: Int) -> CGFloat { height(String(repeating: "Ш", count: count)) }
+    #expect(height("a\nb\nc") == height("a\nb") + 16)
+    #expect(letters(NotchCard.longestAnswer) > letters(NotchCard.longestAnswer + 1))
   }
 
   /// Rewritten while it is out, as "Done" is into "Done: 3 chats", a line keeps its outline. One row or two, it is 44 pt
@@ -380,6 +439,73 @@ struct NotchCardLayoutTests {
     #expect(shown.size.height - CGFloat(list) >= 50)
     #expect(shown.scrollToTheEnd())
     #expect(shown.clicks(down: 30).last?.action == press("6") && shown.clicks(down: 30).last?.points == 44)
+  }
+
+  /// Claude's question with its options: what each means, a text of lines.
+  func question(_ title: String, _ details: [String]) -> NotchCard {
+    var card = card([.open])
+    card.title = title
+    card.text = nil
+    card.rows = details.enumerated().map { .init(id: "\($0)", title: "Answer \($0)", detail: $1.isEmpty ? nil : $1) }
+    return card
+  }
+
+  func lines(_ count: Int) -> String { Array(repeating: "Why not", count: count).joined(separator: "\n") }
+
+  /// As long as his are: all of it is in sight at once, under the highest notch.
+  @Test
+  func aRealQuestionFits() {
+    var card = question(
+      """
+      Стрічка чатів у чілці може показувати всі відкриті чати або лише ті, що чекають на вас чи щойно закінчили. Перше корисніше, \
+      коли чатів мало, друге не заважає, коли їх багато. Як зробити за замовчуванням, поки налаштувань для цього немає?
+      """,
+      [
+        """
+        Показує кожен відкритий чат, навіть якщо він мовчить уже годину. Ви завжди бачите, скільки їх і де вони, але список \
+        швидко стає довгим: шість рядків видно одразу, решту доведеться гортати, і те, що чекає, може загубитися серед решти.
+        """,
+        """
+        Лише ті, де потрібні ви, і ті, що закінчили за останню годину. Список короткий, але чату, який просто працює, у ньому \
+        немає: щоб побачити його, треба відкрити Claude або почекати.
+        """,
+        "Спершу ті, що чекають, далі всі інші, найновіші вгорі. Нічого не губиться, але список усе одно буває довгим.",
+      ]
+    )
+    card.meters = [.init(id: "5h", title: "5 hours", value: 0.72), .init(id: "week", title: "Week", value: 0.4)]
+    let shown = Shown(content(card), at: highNotch)
+    #expect(shown.size.height > 380 && shown.size.height <= 560 && !shown.scrollToTheEnd(), "\(shown.size)")
+    #expect(shown.clicks(down: 30).map(\.action) == ["0", "1", "2", "open"].map(press))
+  }
+
+  /// More than fits scrolls under the question, which stays with the way to the chat and the limits. However high the rows are,
+  /// the last one in sight ends within its words.
+  @Test(arguments: 1...12)
+  func answersThatDontFitScroll(lines count: Int) {
+    let details = [count, 9, 3, 12].map { lines($0) }
+    let shown = Shown(content(question(lines(8), details)), at: highNotch)
+    let column = shown.clicks(down: 30), heights = [count, 9, 3, 12].map { max(CGFloat(29 + 15 * $0), 44) }
+    let answers = column.dropLast()
+    #expect(shown.size.height <= 560 && shown.size.height > 480 && column.last?.action == press("open"))
+    #expect(answers.map(\.action) == answers.indices.map { press("\($0)") } && answers.count >= 2)
+    for (index, answer) in answers.enumerated() {
+      let isLast = index == answers.count - 1
+      #expect(isLast ? (30...heights[index] - 11).contains(CGFloat(answer.points)) : abs(CGFloat(answer.points) - heights[index]) <= 2)
+    }
+    #expect(shown.scrollToTheEnd())
+    #expect(shown.clicks(down: 30).map(\.action).suffix(2) == [press("3"), press("open")])
+  }
+
+  /// A card with a question is higher than others, but never than the display, nor than a card is with anything else.
+  @Test
+  func theDisplayHasTheLastWord() {
+    func height(_ card: NotchCard, _ display: CGFloat) -> CGFloat {
+      let visible = CGRect(x: 0, y: 0, width: 1024, height: display)
+      return content(card).size(at: .menuBar(icon: CGRect(x: 500, y: display, width: 22, height: 24), visibleFrame: visible)).height
+    }
+    let long = question(lines(8), [lines(20), lines(20)])
+    #expect((530...560).contains(height(long, 900)) && (450...486).contains(height(long, 500)))
+    #expect(height(permission(Array(repeating: "a", count: 90)), 900) <= 380 && height(chats(20), 900) <= 380)
   }
 
   /// The options of a question, with the way to the chat and the limits below, all of them in sight.

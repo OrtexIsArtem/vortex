@@ -2,7 +2,7 @@ import SwiftUI
 import VortexCore
 
 /// The rows of a card, one under another, and what it says under them. What doesn't fit scrolls, and ends within a row: so
-/// it shows that there is more.
+/// it shows that there is more. In a list that the person calls for each is one line; an answer stands there whole.
 struct CardList: View {
   /// Where the pointer is on the card, as `CardPanelModel` knows it.
   static let space = NamedCoordinateSpace.named("card")
@@ -15,6 +15,8 @@ struct CardList: View {
       list
       EndWithinARow {
         CardScroll { list }
+        // Only to be measured.
+        ForEach(page.card.rows) { self.row($0).hidden() }
       }
     }
   }
@@ -22,7 +24,7 @@ struct CardList: View {
   private var list: some View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(page.card.rows) { row in
-        CardListRow(row: row, request: page.id) { send(.buttonPressed(page.id, button: row.id)) }
+        self.row(row)
           .overlay(alignment: .top) {
             if row.id != page.card.rows.first?.id {
               Hairline()
@@ -43,14 +45,24 @@ struct CardList: View {
       }
     }
   }
+
+  private func row(_ row: NotchCard.Row) -> some View {
+    CardListRow(row: row, request: page.id, isWhole: !page.card.isCalledFor) { send(.buttonPressed(page.id, button: row.id)) }
+  }
 }
 
-/// Leaves its one view as many whole rows as there is room for, and of one more just the words, which fade there.
+/// Leaves its first view, which scrolls, the room there is, but for what would end it between the words of two rows: they
+/// fade there. The rows are its other views.
 private struct EndWithinARow: Layout {
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let (row, words) = (VortexMetrics.hitTarget, CGFloat(32))
-    let height = proposal.height.map { max((($0 - words) / row).rounded(.down) * row + words, 0) }
-    return subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
+    let room = proposal.height ?? .infinity
+    var (top, end) = (CGFloat.zero, CGFloat.zero)
+    for row in subviews.dropFirst() {
+      let height = row.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)).height
+      if top + 32 <= room { end = min(room, top + height - 12) }
+      top += height
+    }
+    return subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: end))
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -58,11 +70,12 @@ private struct EndWithinARow: Layout {
   }
 }
 
-/// `Fix the login tests  server      waits 3 min`: the title is cut first, the rest never. What an option means stands
+/// `Fix the login tests  server      waits 3 min`: the title is cut first, the rest never. What an answer means stands
 /// under it.
 private struct CardListRow: View {
   let row: NotchCard.Row
   let request: NotchCardsFeature.Request.ID
+  let isWhole: Bool
   let press: () -> Void
   @Environment(CardPanelModel.self) private var panel: CardPanelModel?
   @Environment(\.cardStage) private var stage
@@ -96,16 +109,15 @@ private struct CardListRow: View {
             .layoutPriority(2)
         }
       }
-      if let detail = row.detail {
-        Text(verbatim: detail)
-          .font(.system(size: 11.5))
-      }
+      if let detail = row.detail { Text(verbatim: detail) }
     }
     .font(.system(size: 12))
     .foregroundStyle(VortexColor.secondaryText)
-    .lineLimit(1)
+    .lineLimit(isWhole ? nil : 1)
+    .fixedSize(horizontal: false, vertical: true)
     .padding(.horizontal, CardMetrics.padding)
-    .frame(height: VortexMetrics.hitTarget)
+    .padding(.vertical, 6)
+    .frame(minHeight: VortexMetrics.hitTarget)
     .contentShape(Rectangle())
   }
 

@@ -59,6 +59,6 @@ struct CardBoxTests {
     var said = 0
     let view = CardContentView(content: content(3), place: layout.place) { _ in said += 1 }
     let size = NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: 440, height: CardMetrics.maxHeight))
-    #expect(size.height > 200 && said == 0)
+    #expect(size.height > 200 && size.height < CardMetrics.height && said == 0)
   }
 }

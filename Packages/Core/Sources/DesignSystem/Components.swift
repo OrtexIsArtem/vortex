@@ -47,7 +47,7 @@ public struct PrimaryCapsuleButtonStyle: ButtonStyle {
     configuration.label
       .font(.system(size: fontSize, weight: .semibold))
       .padding(.horizontal, 14)
-      .frame(height: height)
+      .frame(minHeight: height)
       .background(Capsule().fill(VortexColor.accent))
       .foregroundStyle(VortexColor.onAccent)
       .opacity(configuration.isPressed ? 0.8 : 1)
@@ -73,7 +73,7 @@ public struct QuietCapsuleButtonStyle: ButtonStyle {
     configuration.label
       .font(.system(size: fontSize, weight: .medium))
       .padding(.horizontal, 14)
-      .frame(height: height)
+      .frame(minHeight: height)
       .background(Capsule().fill(VortexColor.raised))
       .foregroundStyle(VortexColor.primaryText)
       .opacity(configuration.isPressed ? 0.7 : 1)

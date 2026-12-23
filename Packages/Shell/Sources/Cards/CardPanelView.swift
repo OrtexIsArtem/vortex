@@ -79,9 +79,11 @@ struct CardContentView: View {
   var body: some View {
     switch content {
     case let .card(page):
-      NotchCardView(page: page, send: send)
-        .frame(width: place.cardWidth)
-        .transition(CardRows())
+      HeightOffer(height: { min($0, place.maxHeight(of: page.card) - place.notchHeight) }) {
+        NotchCardView(page: page, send: send)
+          .frame(width: place.cardWidth)
+      }
+      .transition(CardRows())
     case let .line(news):
       NotchLineView(line: news.line) { send(.linePressed(news.id)) }
         .frame(width: place.lineWidth)
@@ -221,8 +223,37 @@ enum CardMetrics {
   static let lineWidth: CGFloat = 400
   /// What the notch has over this, a card and a line have more.
   static let notchWidth: CGFloat = 200
-  static let maxHeight: CGFloat = 380
+  /// A card's; one with a question has more, as that stands there whole with all it can be answered with.
+  static let height: CGFloat = 380
+  static let maxHeight: CGFloat = 560
   static let padding: CGFloat = 16
+}
+
+extension CardPlace {
+  /// The notch's height included. Every display with a notch has room for the highest.
+  fileprivate func maxHeight(of card: NotchCard) -> CGFloat {
+    let height = card.box == nil && !card.isCalledFor ? CardMetrics.maxHeight : CardMetrics.height
+    guard case let .menuBar(_, visible) = self else { return height }
+    return min(height, visible.height - ScreenGeometry.menuBarGap - ScreenGeometry.menuBarMargin)
+  }
+}
+
+/// Offers its one view another height than it got itself, and is as large as that view then is.
+struct HeightOffer: Layout {
+  /// Of what it got; without a limit that is infinite.
+  let height: @Sendable (CGFloat) -> CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    subviews[0].sizeThatFits(offer(proposal))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews[0].place(at: bounds.origin, proposal: offer(proposal))
+  }
+
+  private func offer(_ proposal: ProposedViewSize) -> ProposedViewSize {
+    ProposedViewSize(width: proposal.width, height: height(proposal.height ?? .infinity))
+  }
 }
 
 extension CardContent {

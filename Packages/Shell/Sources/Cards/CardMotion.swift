@@ -10,8 +10,8 @@ import VortexPlatform
 enum CardMotion {
   /// The black drops out of the notch, a little too far, and settles.
   static let drop = Spring(response: 0.28, dampingRatio: 0.76)
-  /// How far below its place the edge may go on the way.
-  static let overshoot: CGFloat = 12
+  /// How far below its place the edge of the highest card may go on the way.
+  static let overshoot: CGFloat = 16
 
   /// The black goes back into the notch as soon as its rows have gone.
   static func back(isAnswered: Bool) -> Animation {
