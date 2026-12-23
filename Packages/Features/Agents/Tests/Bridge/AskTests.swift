@@ -139,6 +139,20 @@ struct AskTests {
     #expect(box("/a", "/b\u{202E}")?.first == "→ /b⟨U+202E⟩")
   }
 
+  /// A file that is written whole takes the place of the one that is there.
+  @Test
+  func aWriteKnowsWhetherItsFileIsThere() {
+    func isNew(_ found: String, tool: String = "Write") -> Bool? {
+      var ask = Ask(tool: tool, input: ["file_path": "/a/b"])
+      ask.lies(at: found)
+      #expect(ask.request != nil)
+      return ask.request?.isNew
+    }
+    #expect(isNew("/a\n/b") == true && isNew("/a/b\n") == false && isNew("/c\n") == false)
+    #expect(isNew("/a/b\n", tool: "Edit") == nil && isNew("/a\n/b", tool: "Read") == nil)
+    #expect(Ask(tool: "Bash", input: ["command": "ls"]).request?.isNew == nil)
+  }
+
   /// Then a click could allow another file than the card says.
   @Test
   func whereNobodyKnowsIsOnlyForTheChat() {

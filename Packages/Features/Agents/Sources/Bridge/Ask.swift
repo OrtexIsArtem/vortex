@@ -33,7 +33,7 @@ struct Ask: Equatable, Sendable {
       if Self.reasonAbove(prompt) != nil { input["description"] = nil }
       let lines = Self.lines(of: tool, input), folders = path == nil ? Self.folders(suggestions, beside: lines) : []
       guard folders.count <= 3, Self.fit(folders + lines), path.map(Self.isWhole) != false else { break }
-      request = Request(number: 0, prompt: prompt, lines: folders + lines, options: [])
+      request = Request(number: 0, prompt: prompt, lines: folders + lines, options: [], isNew: tool == "Write" ? true : nil)
     }
   }
 
@@ -44,6 +44,7 @@ struct Ask: Equatable, Sendable {
     self.path = nil
     let parts = found.components(separatedBy: "\n"), place = parts.joined()
     if !Self.isAt(place, path) { request.lines.insert(contentsOf: Self.wordForWord("→ " + place), at: 0) }
+    if request.isNew != nil { request.isNew = parts.last != "" }
     let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isWhole(place)
     self.request = isKnown && Self.fit(request.lines) ? request : nil
   }

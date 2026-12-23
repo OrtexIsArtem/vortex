@@ -6,6 +6,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
 - The card tells all that Claude Code's own dialog tells. So where a link leads stands first in the frame, `→ /Users/me/Library/LaunchAgents`: the folder that a command reaches and doesn't name, and the file, read or changed, that lies elsewhere than its path says.
 - Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
+- The title of a Write says whether it makes a new file or replaces the one that is there.
 - Claude's own question with two to four options has them as rows, each with what it means; a click on one answers it, and "Other, in the chat" leads there. The question and its answers stand there whole.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
 - The card goes with the click. If the chat still waits for that very request 2 s later, "Couldn't send the answer" comes in its place, with the way to the chat.

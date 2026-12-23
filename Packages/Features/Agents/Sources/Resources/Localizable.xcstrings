@@ -375,6 +375,17 @@
         }
       }
     },
+    "Create %@?" : {
+      "comment" : "A card's title: Claude waits for a permission to write this new file",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Створити %@?"
+          }
+        }
+      }
+    },
     "Deletes files" : {
       "localizations" : {
         "uk" : {
@@ -711,6 +722,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запушити два коміти?"
+          }
+        }
+      }
+    },
+    "Replace %@?" : {
+      "comment" : "A card's title: Claude waits for a permission to write this file anew, which is there already",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замінити %@?"
           }
         }
       }

@@ -118,6 +118,8 @@ struct Request: Equatable, Sendable {
   var lines: [NotchCard.Box.Line]
   /// Two to four for a question, none for a permission.
   var options: [Option]
+  /// Whether the file that Claude wants to write is there yet; nil when it wants something else.
+  var isNew: Bool?
 }
 
 enum Decision: Equatable, Sendable {

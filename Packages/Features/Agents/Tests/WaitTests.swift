@@ -113,6 +113,24 @@ struct WaitTests {
     #expect(cards.allSatisfy { $0.life == .untilAnswered && $0.rows.isEmpty })
   }
 
+  /// A new file is made, one that is there is replaced, and any other tool changes it. It is so also once an answer was lost.
+  @Test
+  func theTitleSaysWhatBecomesOfTheFile() async {
+    var titles: [String] = []
+    for isNew in [nil, true, false] {
+      var request = Request.test(1, .file("users.txt"))
+      request.isNew = isNew
+      await agents.hear(.asks(request))
+      titles.append(agents.cards[0].title)
+      await agents.press("allow", on: agents.cards[0].id)
+      await agents.clock.advance(by: .seconds(2))
+      await agents.store.receive(\.waitTimedOut)
+      #expect(agents.cards[0].title != titles.last && agents.cards[0].text == titles.last)
+      await agents.hear(.goesOn)
+    }
+    #expect(Set(titles).count == 3 && titles.allSatisfy { $0.contains("users.txt") })
+  }
+
   /// A click on an option answers; anything else is said in the chat.
   @Test
   func aQuestionHasItsOptionsAsRows() async {

@@ -58,7 +58,8 @@ extension AgentsFeature.State {
 
   private func waitCard(of chat: ChatState) -> NotchCard? {
     guard let wait = chat.wait else { return nil }
-    var card = card(wait.card, of: chat, title: wait.prompt.title)
+    let title = wait.request?.title ?? wait.prompt.title
+    var card = card(wait.card, of: chat, title: title)
     if chat.chat.hasMod {
       card.life = .untilAnswered
     } else {
@@ -71,7 +72,7 @@ extension AgentsFeature.State {
       if let request = wait.request { offer(request, on: &card) } else { card.text = wait.prompt.text }
     case .notSent:
       card.title = String(localized: "Couldn't send the answer", bundle: .module)
-      card.text = wait.prompt.title
+      card.text = title
     }
     return card
   }
@@ -179,6 +180,14 @@ extension AgentsFeature.State {
     if let last = there.compactMap(\.wroteAt).max() { return chat.wroteAt == last ? app : nil }
     let isAlone = there.count == 1 && open?.contains { $0.chat.app == app && $0.chat.id != chat.id } != true
     return isAlone ? app : nil
+  }
+}
+
+extension Request {
+  /// To write a file whole is to make a new one, or to put it in another's place.
+  fileprivate var title: String {
+    guard case let .file(name) = prompt, let isNew else { return prompt.title }
+    return isNew ? String(localized: "Create \(name)?", bundle: .module) : String(localized: "Replace \(name)?", bundle: .module)
   }
 }
 
