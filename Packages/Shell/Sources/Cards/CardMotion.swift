@@ -15,12 +15,18 @@ enum CardMotion {
 
   /// The black goes back into the notch as soon as its rows have gone.
   static func back(isAnswered: Bool) -> Animation {
-    .spring(response: 0.26, dampingFraction: 1).delay(isAnswered ? joy : 0.05)
+    .spring(homeward).delay(isAnswered ? joy : 0.05)
   }
 
+  /// The answer just given goes there a little ahead of the black, which starts a frame early by itself while it still moves
+  /// from something else.
+  static let home = Animation.spring(homeward).delay(joy - 0.03)
+  private static let homeward = Spring(response: 0.26, dampingRatio: 1)
+
   /// Another request, or other words: the edge and the rows that stay move as one, up only once the old words have gone.
+  /// One turn soon after another adds to it: SwiftUI would merge two springs with one delay, and drop the second delay.
   static func turn(isLower: Bool, isAnswered: Bool) -> Animation {
-    .spring(response: 0.3, dampingFraction: 0.9).delay((isLower ? 0.05 : 0) + (isAnswered ? hold : 0))
+    .interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.9)).delay((isLower ? 0.05 : 0) + (isAnswered ? hold : 0))
   }
 
   /// The black where it doesn't come out of a notch.
@@ -115,11 +121,12 @@ extension EnvironmentValues {
   @Entry fileprivate var holdsAnswer = false
 }
 
-/// The black of a card or a line: its bud at progress 0, all of it at 1. The sides get there before the edge at the
-/// bottom, so whatever that uncovers has its full width, and go last on the way back.
+/// The black of a card or a line in its full size, `rect`: its bud at progress 0, all of it at 1. The sides get there before
+/// the edge at the bottom, so whatever that uncovers has its full width, and go last on the way back.
+///
+/// Its size is the layout's, as the places of the rows are, so at a turn they move as one.
 struct CardOutline: Shape {
   var progress: CGFloat
-  var size: CGSize
   let bud: CGRect
   let hasEars: Bool
   /// It hangs from the top edge of the screen, with shoulders there; otherwise it has corners all around.
@@ -127,22 +134,16 @@ struct CardOutline: Shape {
   /// For a hairline around it.
   var inset: CGFloat = 0
 
-  var animatableData: AnimatablePair<CGFloat, CGSize.AnimatableData> {
-    get { AnimatablePair(progress, size.animatableData) }
-    set {
-      progress = newValue.first
-      size.animatableData = newValue.second
-    }
+  var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
   }
-
-  /// How far down it reaches now.
-  var height: CGFloat { bud.height + (size.height - bud.height) * max(progress, 0) }
 
   func path(in rect: CGRect) -> Path {
     let sides = 1 - pow(1 - min(max(progress, 0), 1), 3)
-    let origin = rect.midX - size.width / 2
-    let left = origin + bud.minX * (1 - sides)
-    let right = origin + bud.maxX + (size.width - bud.maxX) * sides
+    let left = rect.minX + bud.minX * (1 - sides)
+    let right = rect.minX + bud.maxX + (rect.width - bud.maxX) * sides
+    let height = bud.height + (rect.height - bud.height) * max(progress, 0)
     if hangs {
       let radius = hasEars ? EarsMetrics.cornerRadius : VortexMetrics.notchCornerRadius
       return HangingShape(
@@ -160,28 +161,7 @@ struct CardOutline: Shape {
 extension CardOutline {
   /// With Reduce Motion it has its full size from the first frame on: it fades.
   init(_ stage: CardStage, hangs: Bool, reduceMotion: Bool) {
-    self.init(
-      progress: stage.isOut || reduceMotion ? 1 : 0, size: stage.size, bud: stage.bud, hasEars: stage.hasEars, hangs: hangs
-    )
-  }
-}
-
-/// The answer just given goes into the notch in proportion to the black. It moves by the same numbers as the outline, also
-/// while that is still on its way out, so it never leaves the black.
-struct GoingHome: GeometryEffect {
-  var outline: CardOutline
-  let isOn: Bool
-
-  var animatableData: CardOutline.AnimatableData {
-    get { outline.animatableData }
-    set { outline.animatableData = newValue }
-  }
-
-  func effectValue(size: CGSize) -> ProjectionTransform {
-    guard isOn, outline.size.height > 0 else { return ProjectionTransform() }
-    let scale = outline.height / outline.size.height
-    let middle = (size.width - outline.size.width) / 2 + outline.bud.midX
-    return ProjectionTransform(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: middle * (1 - scale), ty: 0))
+    self.init(progress: stage.isOut || reduceMotion ? 1 : 0, bud: stage.bud, hasEars: stage.hasEars, hangs: hangs)
   }
 }
 

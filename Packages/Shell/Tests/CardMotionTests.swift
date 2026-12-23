@@ -9,35 +9,48 @@ import VortexCore
 struct CardMotionTests {
   static let place = CardPlace.notch(CGRect(x: 0, y: 0, width: 185, height: 32), earWidth: 0)
 
-  /// The black a moment after it began to drop.
-  func black(_ size: CGSize, at time: Double) -> CGRect {
-    let progress = CardMotion.drop.value(target: 1.0, time: time)
-    let outline = CardOutline(progress: progress, size: size, bud: Self.place.bud(for: size), hasEars: false, hangs: true)
-    return outline.path(in: CGRect(origin: .zero, size: size)).boundingRect
-  }
-
-  /// At every moment whatever shows of a row lies inside the black: at a card's bottom the answers, the words under its
-  /// rows or the limits, at its sides the row that comes first, under a line's title its second row. A word is seen from 2 % on, its blur with it.
-  @Test(arguments: [(440, 205, 3, 10), (440, 205, 2, 16), (440, 110, 2, 16), (440, 380, 3, 10), (440, 380, 2, 14), (460, 380, 2, 16), (400, 76, 1, 6), (400, 76, 0, 22)])
-  func theBlackIsAheadOfEveryRow(width: CGFloat, height: CGFloat, turn: Int, room: CGFloat) {
-    let size = CGSize(width: width, height: height)
-    for time in stride(from: 0, through: 0.6, by: 1.0 / 120) {
-      let black = black(size, at: time)
-      for (turn, isLast) in [(turn, true), (0, false)] {
-        let shown = CardMotion.row.value(target: 1.0, time: max(time - CardMotion.rowDelay(turn), 0))
-        guard shown > 0.02 else { continue }
-        let blur = CardMotion.rowBlur * (1 - shown)
-        if isLast { #expect(height - room - CardMotion.rowTravel * (1 - shown) + blur < black.maxY, "\(Int(time * 1000)) ms") }
-        #expect(black.minX < CardMetrics.padding - blur && black.maxX > width - CardMetrics.padding + blur, "\(Int(time * 1000)) ms")
-      }
+  /// No word is ever outside the black, neither as a card comes and goes nor as one way breaks into another: he may turn the
+  /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 4 low.
+  @Test
+  func noWordLeavesTheBlack() {
+    let deaf = CardRules.deafTime / .seconds(1)
+    func expectInside(_ way: Comment, from first: CardContent, for time: Double = 1, _ go: (CardFilm) -> Void) {
+      let film = CardFilm(first, at: Self.place)
+      film.comeOut()
+      film.watch(time)
+      go(film)
+      film.watch(0.5)
+      // The hairline over the limits ends in the edge's own softness.
+      #expect(film.mostOutside < 10, way)
     }
+    let highest = sample(1) { $0.rows = (1...9).map { .init(id: "\($0)", title: "Chat \($0)") } }
+    expectInside("the highest comes and goes", from: highest) { $0.goBack() }
+    expectInside("turned to a lower one as it comes", from: sample(3, of: 2), for: 0.3) { $0.show(sample(1, 2, of: 2)) }
+    expectInside("two lower ones", from: sample(3, of: 3)) { $0.show(sample(1, 2, of: 3)); $0.watch(0.3); $0.show(sample(4, 3, of: 3)) }
+    expectInside("a lower one, then hidden", from: sample(3, of: 2)) { $0.show(sample(1, 2, of: 2)); $0.watch(deaf); $0.goBack() }
+    expectInside("a higher one, then hidden", from: sample(4, of: 2)) { $0.show(sample(3, 2, of: 2)); $0.watch(deaf); $0.goBack() }
+    // The rules let it out a moment before the black begins to drop.
+    expectInside("answered at once", from: sample(4), for: deaf - 0.05) { $0.answer("open"); $0.goBack() }
+    expectInside("both answered", from: sample(3, of: 2)) {
+      $0.answer("delete")
+      $0.show(sample(1))
+      $0.watch(CardMotion.hold + deaf)
+      $0.answer("yes")
+      $0.goBack()
+    }
+    expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }
   }
 
   /// The edge overshoots, and the panel has room for that.
   @Test
   func thePanelHasRoomForTheEdge() {
     let size = CGSize(width: 440, height: CardMetrics.maxHeight)
-    let lowest = stride(from: 0, through: 1, by: 1.0 / 120).map { black(size, at: $0).maxY }.max() ?? 0
+    let edges = stride(from: 0, through: 1, by: 1.0 / 120).map { time in
+      let progress = CardMotion.drop.value(target: 1.0, time: time)
+      let outline = CardOutline(progress: progress, bud: Self.place.bud(for: size), hasEars: false, hangs: true)
+      return outline.path(in: CGRect(origin: .zero, size: size)).boundingRect.maxY
+    }
+    let lowest = edges.max() ?? 0
     #expect(lowest > size.height + 2 && lowest < size.height + CardMotion.overshoot)
   }
 
@@ -47,7 +60,7 @@ struct CardMotionTests {
   func theCardGoesFromTheClosedNotchAndBackIntoIt(earWidth: CGFloat, laterEarWidth: CGFloat) {
     let size = CGSize(width: 440, height: 205)
     func bud(of stage: CardStage) -> CGRect {
-      let outline = CardOutline(progress: 0, size: size, bud: stage.bud, hasEars: stage.hasEars, hangs: true)
+      let outline = CardOutline(progress: 0, bud: stage.bud, hasEars: stage.hasEars, hangs: true)
       return outline.path(in: CGRect(origin: .zero, size: size)).boundingRect
     }
     func closedNotch(earWidth: CGFloat) -> CGRect {
@@ -61,19 +74,17 @@ struct CardMotionTests {
     #expect(bud(of: model.stage) == closedNotch(earWidth: laterEarWidth))
   }
 
-  /// The answer goes home with the black, wherever that is on its way: it never leaves it.
-  @Test(arguments: [0, 0.2, 0.5, 0.9, 1, 1.05])
-  func theAnswerGoesHomeInsideTheBlack(progress: CGFloat) {
-    let size = CGSize(width: 440, height: 205), panel = CGRect(x: 0, y: 0, width: 460, height: 380)
-    let outline = CardOutline(progress: progress, size: size, bud: Self.place.bud(for: size), hasEars: false, hangs: true)
-    let way = GoingHome(outline: outline, isOn: true).effectValue(size: panel.size)
-    let corners = [CGPoint(x: 10, y: 205), CGPoint(x: 450, y: 205)].map { $0.applying(way) }
-    let black = outline.path(in: panel).boundingRect
-    #expect(corners.allSatisfy { abs($0.y - black.maxY) < 0.01 })
-    #expect(progress > 1 || corners[0].x >= black.minX && corners[1].x <= black.maxX)
+  // MARK: What a panel shows
+
+  func sample(_ number: Int, _ index: Int = 1, of count: Int = 1, _ change: (inout NotchCard) -> Void = { _ in }) -> CardContent {
+    var card = CardSamples.cards[number - 1]
+    change(&card)
+    return .card(CardPage(id: .init(feature: CardSamples.feature, card: card.id), card: card, index: index, count: count))
   }
 
-  // MARK: What a panel shows
+  var line: CardContent {
+    .line(.init(id: .init(feature: CardSamples.feature, line: "b"), line: CardSamples.lines[1], cameAtTheMac: .zero))
+  }
 
   func page(
     _ id: String, _ index: Int, of count: Int, title: String = "Push?", answer: NotchCard.Button.Kind = .main, isOver: Bool = false
@@ -132,15 +143,32 @@ struct CardMotionTests {
     expectWaking(film, "as the card comes")
     film.show(page("b", 2, of: 3))
     expectWaking(film, "as it turns")
-    film.model.take("yes", of: .init(feature: "claude", card: "b"))
+    film.answer("yes")
     film.show(page("c", 2, of: 2))
     expectWaking(film, after: CardMotion.hold, "after an answer")
 
-    let news = NotchLine(id: "done", title: "Done", staysFor: .seconds(3))
-    let line = CardFilm(.line(.init(id: .init(feature: "claude", line: "done"), line: news, cameAtTheMac: .zero)), at: Self.place)
-    line.comeOut()
-    line.run(1)
-    line.show(page("a", 1, of: 1))
-    expectWaking(line, "in a line's place")
+    let news = CardFilm(line, at: Self.place)
+    news.comeOut()
+    news.run(1)
+    news.show(page("a", 1, of: 1))
+    expectWaking(news, "in a line's place")
+  }
+
+  /// The one who waits stands on the white answer, and is gone once the request needs none.
+  @Test
+  func theOneWhoWaitsStandsOnlyOnAnAnswer() {
+    func eyes(_ film: CardFilm) -> Double {
+      film.run(1)
+      // Right above the button.
+      return film.light(in: CGRect(x: 370, y: film.model.stage.size.height - 72, width: 54, height: 18))
+    }
+    let film = CardFilm(page("a", 1, of: 1), at: Self.place)
+    film.comeOut()
+    #expect(eyes(film) > 0.9)
+    film.show(page("a", 1, of: 1, isOver: true))
+    #expect(eyes(film) < 0.1)
+    let quiet = CardFilm(page("a", 1, of: 1, answer: .other), at: Self.place)
+    quiet.comeOut()
+    #expect(eyes(quiet) < 0.1)
   }
 }

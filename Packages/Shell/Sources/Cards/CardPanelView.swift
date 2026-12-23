@@ -149,20 +149,29 @@ struct CardPanelView: View {
   var body: some View {
     let stage = model.stage
     let outline = CardOutline(stage, hangs: model.place.notch != nil, reduceMotion: reduceMotion)
+    let goesHome = model.isAnswered && !stage.isOut && !reduceMotion
     ZStack(alignment: .top) {
       CardBlack(outline: outline)
-        // Its place doesn't hang on the panel's height, which follows the card's.
+        .frame(width: stage.size.width, height: stage.size.height)
         .overlay(alignment: .top) {
           CardContentView(content: model.content, place: model.place, send: send)
             // The notch's height at the top stays free of anything to press.
             .padding(.top, model.place.notchHeight)
+            // The answer just given goes into the notch in proportion to the black.
+            .animation(CardMotion.home) {
+              $0.scaleEffect(
+                goesHome ? stage.bud.height / stage.size.height : 1,
+                anchor: UnitPoint(x: stage.bud.midX / stage.size.width, y: 0)
+              )
+            }
             .frame(maxWidth: .infinity)
             .frame(height: CardMetrics.maxHeight, alignment: .top)
-            .modifier(GoingHome(outline: outline, isOn: model.isAnswered && !stage.isOut && !reduceMotion))
         }
         .id(reduceMotion ? stage.size.height : 0)
         .transition(CardExchange())
     }
+    // Its place doesn't hang on the panel's height, which follows the card's.
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .environment(\.cardStage, stage)
     .environment(model)
     .sensoryFeedback(.alignment, trigger: model.ticks)
