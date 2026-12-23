@@ -42,6 +42,9 @@ struct ClaudePluginTests {
       #expect(hook.timeout == (isEnd ? 2 : 3))
       #expect(hook.async == (isEnd ? nil : true))
     }
+    // The mod tells its messages with the same line.
+    let line = try #require(hooks["Stop"]?.command).replacingOccurrences(of: "/hook || true", with: "/mod/$0")
+    #expect(try Mod().value("TELL") == "exec \(line)")
   }
 
   /// Allowing and denying is the person's, in the chat: nothing Vortex writes knows how to.
@@ -63,9 +66,8 @@ struct ClaudePluginTests {
       #expect(hook.command.contains(" --unix-socket \(word) "))
     }
     let mod = try Mod(socket: path)
-    #expect(mod.value("SOCKET") == path)
-    mod.run("hooks['session.start']({})")
-    #expect(mod.value("spawned[0].slice(0, 2).join(' ')") == "/bin/sh -c")
-    #expect(mod.value("spawned[0][2]")?.contains(" --unix-socket \(word) ") == true)
+    for line in ["TELL", "LISTEN"] {
+      #expect(mod.value(line)?.contains(" --unix-socket \(word) ") == true)
+    }
   }
 }

@@ -29,32 +29,30 @@ struct Mod {
 
   /// `said`: what the mod told Vortex. `sent`: what it said in the chat. `print`: a line of the helper.
   static let claudeCode = """
-    const said = [], sent = [], spawned = [], hooks = {}, passed = []
-    let print, agents = [], refusal, isVortexThere = true
+    const said = [], sent = [], hooks = {}, passed = []
+    let print, helpers = 0, agents = [], refusal, isVortexThere = true
     const needsVortex = () => { if (!isVortexThere) throw new Error('gone') }
     const $ = {
       process: {
         hookEnv: async () => ({ CLAUDE_PID: '7', CLAUDE_CODE_SESSION_ATTENDED: '1' }),
-        spawn: ({ argv }) => {
-          spawned.push(argv)
-          return { async *[Symbol.asyncIterator]() {
+        spawn: ({ argv: [shell, flag, line, event], env, input }) => ({ async *[Symbol.asyncIterator]() {
+          if (event) {
             needsVortex()
-            while (true) yield { stream: 'stdout', text: await new Promise(resolve => { print = resolve }) }
-          } }
-        },
+            return said.push({ event, body: JSON.parse(input), env })
+          }
+          helpers += 1
+          needsVortex()
+          while (true) yield { stream: 'stdout', text: await new Promise(resolve => { print = resolve }) }
+        } }),
       },
-      http: { fetch: async (url, options) => {
-        needsVortex()
-        said.push({ ...options, path: url.slice('http://vortex/'.length), body: JSON.parse(options.body) })
-      } },
       session: { id: async () => 's', root: async () => '/p' },
       agent: { list: async () => { needsVortex(); return agents } },
       prompt: { submit: async prompt => { sent.push(prompt); return refusal ? { drop: refusal } : prompt } },
     }
     register((name, hook) => { hooks[name] = event => hook($, event, async seen => { passed.push(seen === event); return seen }) })
 
-    const paths = () => said.map(message => message.path.slice('mod/'.length)).join()
-    const last = path => said.filter(message => message.path === 'mod/' + path).pop()?.body
+    const events = () => said.map(message => message.event).join()
+    const last = event => said.filter(message => message.event === event).pop()?.body
     // A turn that shows a box with `ask` and ends.
     const ask = async (ask, ...labels) => {
       await hooks['turn.start']({})
@@ -85,11 +83,10 @@ struct PluginRulesTests {
         await hooks['turn.complete']({ reason: 'answer', answer: 'Ready.' })
       })()
       """)
-    #expect(mod.value("paths()") == "wrote,turn,end")
+    #expect(mod.value("events()") == "wrote,turn,end")
     #expect(mod.value("last('end')") == #"{"session_id":"s","cwd":"/p","reason":"answer","agents":0,"recap":"Two commits.","text":"Ready.","#
       + #""question":{"number":1,"title":"Push?","answers":["Push","Not yet"],"isBlocking":true}}"#)
-    #expect(mod.value("said[0].headers") == #"{"content-type":"application/json","x-pid":"7","x-attended":"1"}"#)
-    #expect(mod.value("said.every(message => message.socketPath === '/s' && message.method === 'POST')") == "true")
+    #expect(mod.value("said[0].env") == #"{"CLAUDE_PID":"7","CLAUDE_CODE_SESSION_ATTENDED":"1"}"#)
   }
 
   /// Half an emoji at the cut would make the whole message unreadable, its question with it.
@@ -113,7 +110,7 @@ struct PluginRulesTests {
         await hooks['turn.complete']({ reason: 'answer', answer: 'Still there.' })
       })()
       """)
-    #expect(mod.value("paths()") == "turn,end,turn,end")
+    #expect(mod.value("events()") == "turn,end,turn,end")
     #expect(mod.value("last('end')") == #"{"session_id":"s","cwd":"/p","reason":"answer","agents":2,"text":"Still there."}"#)
     mod.run(#"print('{"question":1,"answer":0}\n')"#)
     #expect(mod.value("sent") == #"[{"text":"Push","asUser":true}]"#)
@@ -128,7 +125,7 @@ struct PluginRulesTests {
     #expect(mod.value("sent") == "[]")
     mod.run(#"print('{"question":1,"answer":1}\n{"question":1,"answer":1}\n')"#)
     #expect(mod.value("sent") == #"[{"text":"Not yet","asUser":true}]"#)
-    let answered = "said.filter(message => message.path === 'mod/answered').map(message => [message.body.question, message.body.isSent])"
+    let answered = "said.filter(message => message.event === 'answered').map(message => [message.body.question, message.body.isSent])"
     #expect(mod.value(answered) == "[[9,false],[1,false],[null,false],[1,true],[1,false]]")
   }
 
@@ -147,7 +144,7 @@ struct PluginRulesTests {
     mod.run("hooks['prompt.submit']({ origin: { kind: '\(kind)' } })")
     mod.run(#"print('{"question":1,"answer":0}\n')"#)
     #expect(mod.value("sent") == "[]")
-    #expect(mod.value("paths()") == "turn,end,wrote,answered")
+    #expect(mod.value("events()") == "turn,end,wrote,answered")
   }
 
   @Test
@@ -186,7 +183,7 @@ struct PluginRulesTests {
     mod.run("isVortexThere = false")
     mod.run(Self.everything)
     #expect(mod.value("results") == mod.value("Object.keys(all)"))
-    #expect(mod.value("[said.length, spawned.length]") == "[0,2]")
+    #expect(mod.value("[said.length, helpers]") == "[0,2]")
     mod.run("isVortexThere = true; ask('Push?', 'Push')")
     mod.run(#"print('{"question":2,"answer":0}\n')"#)
     #expect(mod.value("sent.length") == "1")

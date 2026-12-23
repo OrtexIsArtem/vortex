@@ -10,15 +10,19 @@ struct ChatBook {
     var pid: Int32
     var life = Life.open
     var isWaiting = false
-    /// What it waits for: a hook tells, a moment before or after the mod says that it waits.
+    // With the mod its word says when, and a hook's, a moment before or after it, what.
     var prompt: Prompt?
+    var failure: Failure?
+    /// The mod has said that the turn failed, and no hook how.
+    var hasFailed = false
+    var runningAgents = 0
   }
 
   /// The longest silent comes first.
   private var entries: [Entry] = []
   /// The processes with the mod, and those that are scripts.
-  private var mods: Set<Int32> = []
-  private var scripts: Set<Int32> = []
+  private(set) var mods: Set<Int32> = []
+  private(set) var scripts: Set<Int32> = []
 
   /// What a message means; nothing when nobody sits there.
   mutating func hear(_ message: Message) -> [ChatEvent] {
@@ -36,11 +40,7 @@ struct ChatBook {
     entry.chat.hasMod = mods.contains(speaker.pid)
     // A hook's folder may be one that Claude went into.
     if isMod { entry.chat.folder = message.folder }
-    if speaker.isInTheClaudeApp {
-      entry.chat.home = .claudeApp
-    } else if speaker.entry != nil {
-      entry.chat.home = .app(speaker.app)
-    }
+    entry.chat.home = speaker.isInTheClaudeApp ? .claudeApp : .app(speaker.app)
     var kinds = entry.hear(message.event)
     if let name = message.name, name != entry.chat.name {
       entry.chat.name = name
@@ -58,22 +58,25 @@ struct ChatBook {
 
   /// Whether a person's chat speaks, and not a script. Every message teaches who has the mod and who is a script.
   mutating func hears(_ speaker: Speaker, isMod: Bool) -> Bool {
-    let isScript = switch speaker.entry {
-    case nil: scripts.contains(speaker.pid)
-    case "cli", "claude-vscode": false
-    case "claude-desktop": !speaker.isInTheClaudeApp
-    default: true
+    let isPersons = switch speaker.entry {
+    case "cli", "claude-vscode": speaker.isAttended != false
+    case "claude-desktop": speaker.isAttended != false && speaker.isInTheClaudeApp
+    default: false
     }
-    guard !isScript, speaker.isAttended != false else {
+    guard isPersons else {
       scripts.insert(speaker.pid)
       return false
     }
-    if isMod, speaker.isAttended == true { mods.insert(speaker.pid) }
-    return switch speaker.entry {
-    case nil: speaker.isAttended == true
-    case "claude-vscode": mods.contains(speaker.pid)
-    default: true
+    if isMod, mods.insert(speaker.pid).inserted {
+      for index in entries.indices where entries[index].pid == speaker.pid { entries[index].chat.hasMod = true }
     }
+    // An old script inside a chat of VS Code looks like the chat, but has no mod.
+    return speaker.entry != "claude-vscode" || mods.contains(speaker.pid)
+  }
+
+  /// A chat that has spoken, as it is now, and the process it spoke from.
+  func chat(_ id: Chat.ID) -> (chat: Chat, pid: Int32)? {
+    entries.first { $0.chat.id == id }.map { ($0.chat, $0.pid) }
   }
 
   /// A process is gone, maybe without a word.
@@ -94,7 +97,8 @@ struct ChatBook {
 }
 
 extension ChatBook.Entry {
-  /// What a hook says the mod says better, but for a start, an end, an error and what a wait is for.
+  /// The mod says most things better than a hook, as it knows who wrote and when a wait is over. Its words come in their
+  /// order; a hook's may overtake them.
   mutating func hear(_ event: Message.Event) -> [ChatEvent.Kind] {
     // Without the mod nobody says that a wait is over: the next word shows it.
     var kinds: [ChatEvent.Kind] = []
@@ -106,10 +110,11 @@ extension ChatBook.Entry {
     case .hook(.starts):
       kinds += [.opened]
     case let .hook(.fails(failure)):
-      kinds += [.failed(failure)]
+      if chat.hasMod, !hasFailed { self.failure = failure } else { kinds += [.failed(failure)] }
+      hasFailed = false
     case let .hook(.ends(isOther)):
       life = isOther && chat.home == .claudeApp ? .asleep : .closed
-      isWaiting = false
+      (isWaiting, prompt) = (false, nil)
       kinds += [life == .asleep ? .asleep : .closed]
     case let .hook(.asks(prompt)):
       self.prompt = prompt
@@ -118,6 +123,8 @@ extension ChatBook.Entry {
     case let .hook(.prompt(isPersons)):
       if !chat.hasMod { kinds += isPersons ? [.wrote, .began] : [.began] }
     case let .hook(.stops(turn)):
+      // The mod doesn't know of a workflow's.
+      runningAgents = turn.runningAgents
       if !chat.hasMod { kinds += [.ended(turn)] }
 
     case .mod(.wrote):
@@ -128,11 +135,18 @@ extension ChatBook.Entry {
       isWaiting = true
       kinds += [.waits(prompt ?? .other)]
     case .mod(.state(isWaiting: false)):
-      if isWaiting { kinds += [.goesOn] }
-      (isWaiting, prompt) = (false, nil)
-    case let .mod(.ends(turn)):
-      (isWaiting, prompt) = (false, nil)
+      if isWaiting {
+        (isWaiting, prompt) = (false, nil)
+        kinds += [.goesOn]
+      }
+    case var .mod(.ends(turn)):
+      turn.runningAgents = max(turn.runningAgents, runningAgents)
+      (isWaiting, prompt, runningAgents) = (false, nil, 0)
       kinds += [.ended(turn)]
+    case .mod(.fails):
+      if let failure { kinds += [.failed(failure)] }
+      hasFailed = failure == nil
+      (isWaiting, prompt, failure) = (false, nil, nil)
     case .mod(.answered):
       break
     }

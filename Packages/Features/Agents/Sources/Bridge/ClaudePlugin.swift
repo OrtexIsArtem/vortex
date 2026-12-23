@@ -36,7 +36,7 @@ struct ClaudePlugin {
       ]),
       "\(Self.name)/hooks/register.js": Data(
         try String(contentsOf: mod, encoding: .utf8)
-          .replacingOccurrences(of: "'__SOCKET__'", with: Self.string(socket))
+          .replacingOccurrences(of: "'__TELL__'", with: Self.string("exec " + curl("-m 2 -o /dev/null --data-binary @-", "mod/$0")))
           .replacingOccurrences(of: "'__LISTEN__'", with: Self.string("exec " + curl("-N -X POST", "answers")))
           .utf8
       ),

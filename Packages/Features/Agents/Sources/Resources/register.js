@@ -1,30 +1,27 @@
 // Vortex's part in a chat of Claude Code: it tells Vortex, on this Mac only, what the chat does, and sends the answer
 // clicked at the notch as the person's own message. It changes nothing Claude reads, permits nothing and holds nothing up.
-const SOCKET = '__SOCKET__'
+const TELL = '__TELL__'
+const LISTEN = '__LISTEN__'
 const BOX = 'mcp__ccd_turn__wrap_up'
 const PERSON = ['composer', 'bridge', 'sdk']
 
-let who = null
 let told = Promise.resolve()
 let box = null
 let number = 0
 let question = null
 let isListening = false
 
-/** Who speaks, in the hooks' own words. */
-const headers = env => ({
-  'content-type': 'application/json', 'x-pid': env.CLAUDE_PID ?? '', 'x-attended': env.CLAUDE_CODE_SESSION_ATTENDED ?? '',
-})
-
-/** One after another, so that Vortex hears things in their order; nothing waits for it. */
+/**
+ * One after another, so that Vortex hears things in their order, and with a small program each, as the hooks do it: the
+ * chat's next turn would wait for a request of the mod's own, and so for a Vortex that hangs. The words go by its input,
+ * as anyone on this Mac can read the arguments of a program.
+ */
 function tell($, event, body = {}) {
   told = told.then(async () => {
     try {
-      who ??= headers(await $.process.hookEnv())
-      await $.http.fetch('http://vortex/' + event, {
-        method: 'POST', socketPath: SOCKET, timeoutMs: 1500, headers: who,
-        body: JSON.stringify({ session_id: await $.session.id(), cwd: await $.session.root(), ...body }),
-      })
+      const input = JSON.stringify({ session_id: await $.session.id(), cwd: await $.session.root(), ...body })
+      const env = await $.process.hookEnv()
+      for await (const _ of $.process.spawn({ argv: ['/bin/sh', '-c', TELL, event], env, input }));
     } catch {}
   })
 }
@@ -32,14 +29,14 @@ function tell($, event, body = {}) {
 /** The end of a text; half a character at the cut would make the whole message unreadable. */
 const end = text => String(text).slice(-2000).replace(/^[\udc00-\udfff]/, '')
 
-/** Waits for the clicks in a small program of its own: a request held here would hold up the chat itself. */
+/** Waits for the clicks, in a small program too. */
 async function listen($) {
   if (isListening) return
   isListening = true
   try {
     const env = await $.process.hookEnv()
     let text = ''
-    for await (const piece of $.process.spawn({ argv: ['/bin/sh', '-c', '__LISTEN__'], env })) {
+    for await (const piece of $.process.spawn({ argv: ['/bin/sh', '-c', LISTEN], env })) {
       if (piece.stream !== 'stdout') continue
       text += piece.text
       const lines = text.split('\n')
@@ -60,7 +57,7 @@ async function answer($, line) {
     question = null
     try { isSent = (await $.prompt.submit({ text, asUser: true })).drop === undefined } catch {}
   }
-  tell($, 'mod/answered', { question: click?.question, isSent })
+  tell($, 'answered', { question: click?.question, isSent })
 }
 
 export function register(on) {
@@ -72,14 +69,14 @@ export function register(on) {
   on('prompt.submit', ($, e, next) => {
     if (PERSON.includes(e.origin?.kind)) {
       question = null
-      tell($, 'mod/wrote')
+      tell($, 'wrote')
     }
     return next(e)
   })
   on('turn.start', ($, e, next) => {
     if (e.agentId === undefined) {
       box = null
-      tell($, 'mod/turn')
+      tell($, 'turn')
     }
     return next(e)
   })
@@ -88,7 +85,7 @@ export function register(on) {
     return next(e)
   })
   on('session.state', ($, e, next) => {
-    tell($, 'mod/state', { status: e.status, waitingFor: e.waitingFor })
+    tell($, 'state', { status: e.status, waitingFor: e.waitingFor })
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
@@ -100,7 +97,7 @@ export function register(on) {
       if (isAsked) question = { number: ++number, answers }
       let agents = 0
       try { agents = (await $.agent.list()).filter(agent => ['pending', 'running'].includes(agent.status)).length } catch {}
-      tell($, 'mod/end', {
+      tell($, 'end', {
         reason: e.reason, agents, recap: box?.recap, text: end(result?.text ?? e.answer ?? ''),
         question: isAsked ? { number, title: box.ask, answers, isBlocking: box.blocked === true } : undefined,
       })

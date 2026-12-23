@@ -46,15 +46,15 @@ struct ChatBookTests {
 
   @Test
   func recordedTheClaudeApp() throws {
-    let events = try play("app-355-team", claudeApps: [5957])
+    let events = try play("app-355-team", claudeApps: [31962])
     let first = Question(number: 1, title: "Push these commits?", answers: ["Push", "Not yet"], isBlocking: false)
     let second = Question(number: 2, title: "Again?", answers: ["Yes"], isBlocking: false)
     #expect(kinds(events) == [
       .opened, .wrote, .began, Self.ended(first),
       // A click answered it.
       .began, Self.ended(),
-      // Vortex was away for the first of these.
-      .began, Self.ended(), .wrote, .began, Self.ended(second), .asleep,
+      // Vortex came back in the middle of the first of these.
+      .wrote, .began, Self.ended(), .wrote, .began, Self.ended(second), .asleep,
     ])
     #expect(events.allSatisfy { $0.chat.home == .claudeApp && $0.chat.folder == "proj" })
     // The very first word is a hook's, and the mod speaks right after it.
@@ -66,11 +66,11 @@ struct ChatBookTests {
 
   @Test
   func recordedAQuestionWithOptionsAndAScriptInside() throws {
-    let events = try play("agents-355", claudeApps: [8507])
+    let events = try play("agents-355", claudeApps: [22547])
     #expect(kinds(events) == [
       .opened, .wrote, .began, Self.ended(), .wrote, .began, Self.ended(),
-      .wrote, .began, .waits(.other), .waits(.question("Which color?", count: 1)), .goesOn, Self.ended(),
-      .wrote, .began, .waits(.other), .waits(.command("touch a.txt", reason: "Test command")), .goesOn, Self.ended(),
+      .wrote, .began, .waits(.question("Which color?", count: 1)), .goesOn, Self.ended(),
+      .wrote, .began, .waits(.command("touch a.txt", reason: "Test command")), .goesOn, Self.ended(),
       .wrote, .began, Self.ended(isAnswer: false), .asleep,
     ])
     #expect(Set(events.map(\.chat.id)).count == 1)
@@ -79,9 +79,30 @@ struct ChatBookTests {
   /// It ends its turn at once and wakes the chat when it is done; so does a command, which isn't an agent.
   @Test
   func recordedAnAgentInTheBackground() throws {
-    #expect(try kinds(play("bg-354", claudeApps: [7509])) == [
+    #expect(try kinds(play("bg-354", claudeApps: [22903])) == [
       .opened, .wrote, .began, Self.ended(agents: 1), .began, Self.ended(),
       .wrote, .began, Self.ended(), .began, Self.ended(), .asleep,
+    ])
+  }
+
+  /// The mod doesn't know of its agents; the hook on the turn's end does.
+  @Test
+  func recordedAWorkflowInTheBackground() throws {
+    #expect(try kinds(play("flow-355", claudeApps: [25605])) == [
+      .opened, .wrote, .began, Self.ended(agents: 1), .began, Self.ended(), .asleep,
+    ])
+  }
+
+  /// Two commands in one answer are asked for one after another. An error that comes at once is told by the hook before
+  /// the mod has told of the turn's beginning.
+  @Test
+  func recordedTwoCommandsAndEveryError() throws {
+    #expect(try kinds(play("errors-355", claudeApps: [32232])) == [
+      .opened, .wrote, .began, Self.ended(),
+      .wrote, .began, .waits(.command("touch p1.txt", reason: "Test command")), .goesOn,
+      .waits(.command("touch p2.txt", reason: "Test command")), .goesOn, Self.ended(),
+      .wrote, .began, .failed(.signIn), .wrote, .began, .failed(.limit), .wrote, .began, .failed(.other),
+      .wrote, .began, .failed(.other), .wrote, .began, .failed(.overloaded), .asleep,
     ])
   }
 
@@ -92,11 +113,11 @@ struct ChatBookTests {
     let events = try play("term-354")
     #expect(kinds(events) == [
       .opened, .wrote, .began, Self.ended(),
-      .wrote, .began, .waits(.other), .waits(Self.command1), .goesOn, Self.ended(),
+      .wrote, .began, .waits(Self.command1), .goesOn, Self.ended(),
       .wrote, .began, .failed(.overloaded), .closed,
       .opened, .wrote, .began, Self.ended(), .closed,
     ])
-    expectTwoChatsInITerm(events, untilTheClear: 14)
+    expectTwoChatsInITerm(events, untilTheClear: 13)
   }
 
   /// Without the mod nobody says that the command was allowed: the wait ends with the chat's next word.
@@ -130,7 +151,7 @@ struct ChatBookTests {
   /// 2.1.220 tells a script inside a chat of the app nothing else than the chat itself: only its program gives it away.
   @Test
   func anOldScriptInTheAppIsKnownByItsProgram() throws {
-    #expect(try kinds(play("life-220", claudeApps: [6357])) == [.opened, .wrote, .began, Self.ended(), .asleep])
+    #expect(try kinds(play("life-220", claudeApps: [25048])) == [.opened, .wrote, .began, Self.ended(), .asleep])
   }
 
   // MARK: - The rows no run has
@@ -146,7 +167,8 @@ struct ChatBookTests {
   }
 
   static func mod(_ path: String, _ more: [String: Any] = [:], id: String = id, pid: Int32 = 7, program: URL = command) -> Message? {
-    message("/mod/\(path)", more, id: id, cwd: "/Users/me/proj", pid: pid, headers: ["x-attended": "1"], program: program)
+    let headers = ["x-attended": "1", "x-entry": program == claudeApp ? "claude-desktop" : "cli", "x-app": iTerm.bundleID]
+    return message("/mod/\(path)", more, id: id, cwd: "/Users/me/proj", pid: pid, headers: headers, program: program)
   }
 
   static func message(
@@ -163,10 +185,11 @@ struct ChatBookTests {
   /// What comes of `messages`, one after another, in a new book.
   func hear(_ messages: Message?...) -> [ChatEvent.Kind] {
     var book = ChatBook()
-    return messages.flatMap { $0.map { book.hear($0) } ?? [] }.map(\.kind)
+    return kinds(messages.flatMap { $0.map { book.hear($0) } ?? [] })
   }
 
-  /// The mod says that it waits, a hook what for, a hundredth of a second before or after.
+  /// The mod says that it waits, a hook what for, a hundredth of a second before or after: even before the mod has said
+  /// that the turn began.
   @Test
   func detailsBeforeOrAfterTheWait() {
     let wait = Self.mod("state", ["status": "waiting", "waitingFor": "permission prompt"])
@@ -175,12 +198,19 @@ struct ChatBookTests {
     let command = ChatEvent.Kind.waits(.command("ls", reason: nil))
     #expect(hear(Self.mod("turn"), wait, details, onward) == [.began, .waits(.other), command, .goesOn])
     #expect(hear(Self.mod("turn"), details, wait, onward) == [.began, command, .goesOn])
+    #expect(hear(Self.mod("wrote"), details, onward, Self.mod("turn"), wait) == [.wrote, .began, command])
     // A command that nobody had to be asked about says nothing, and nothing of it is left for the next wait.
-    #expect(hear(Self.mod("turn"), details, Self.mod("end", ["reason": "answer"]), Self.mod("turn"), wait) == [
+    #expect(hear(Self.mod("turn"), details, Self.mod("end", ["reason": "answer", "text": "Ready."]), Self.mod("turn"), wait) == [
       .began, Self.ended(), .began, .waits(.other),
     ])
     // Vortex came while it waited: a hook was the first to speak.
     #expect(hear(details, wait, onward) == [command, command, .goesOn])
+  }
+
+  @Test
+  func aMenuThatThePersonOpensIsNoWait() {
+    let menu = Self.mod("state", ["status": "waiting", "waitingFor": "dialog open"])
+    #expect(hear(menu, Self.mod("state", ["status": "idle"])) == [])
   }
 
   /// No UUID, which would go into a link; no JSON; an event, a path or a program nobody knows; nobody sits there.
@@ -198,11 +228,9 @@ struct ChatBookTests {
     for headers in [["x-entry": "cli", "x-attended": "0"], ["x-entry": "sdk-ts", "x-attended": "1"], ["x-entry": "claude-desktop"], [:]] {
       #expect(hear(Self.hook("SessionStart", headers: headers)) == [])
     }
-    // VS Code's chat once its mod has spoken: a script inside keeps the entry.
-    let code = ["x-entry": "claude-vscode"]
-    #expect(hear(Self.hook("SessionStart", headers: code), Self.mod("turn"), Self.hook("SessionStart", headers: code)) == [.began, .opened])
-    // What a script's mod says after its hook showed what it is.
-    #expect(hear(Self.hook("SessionStart", headers: ["x-entry": "claude-desktop"]), Self.mod("turn")) == [])
+    // VS Code's chat once its mod has spoken: an old script inside keeps the entry.
+    let start = Self.hook("SessionStart", headers: ["x-entry": "claude-vscode"])
+    #expect(hear(start, Self.mod("turn"), start) == [.began, .opened])
   }
 
   @Test
@@ -244,8 +272,32 @@ struct ChatBookTests {
     for error in ["billing_error", "account_on_hold"] { #expect(failure(error) == [.failed(.payment)]) }
     #expect(failure("rate_limit") == [.failed(.limit)])
     for error in ["unknown", "invalid_request", "something_new"] { #expect(failure(error) == [.failed(.other)]) }
-    // The mod's word of the same end says less.
-    #expect(Self.mod("end", ["reason": "error"]) == nil)
+  }
+
+  /// So Claude Code ends a turn whose prompt the person refuses with Esc.
+  @Test
+  func anAnswerWithoutAWordIsAStop() {
+    #expect(hear(Self.mod("end", ["reason": "answer", "text": ""])) == [Self.ended(isAnswer: false)])
+    #expect(hear(Self.mod("end", ["reason": "answer", "text": "", "recap": "Two commits."])) == [Self.ended()])
+  }
+
+  /// With the mod an error is told once, after the turn's beginning, whichever of the two speaks first.
+  @Test
+  func anErrorEndsItsOwnTurn() {
+    let hook = Self.hook("StopFailure", ["error": "rate_limit"])
+    let turn = Self.mod("turn"), end = Self.mod("end", ["reason": "error"])
+    #expect(hear(Self.mod("wrote"), hook, turn, end, turn) == [.wrote, .began, .failed(.limit), .began])
+    #expect(hear(turn, end, hook, turn, hook, end) == [.began, .failed(.limit), .began, .failed(.limit)])
+  }
+
+  /// The mod doesn't know of a workflow's agents; without the hook's word before its own they aren't waited for.
+  @Test
+  func agentsThatOnlyTheHookKnows() {
+    let stop = Self.hook("Stop", ["background_tasks": [["type": "workflow"], ["type": "subagent"], ["type": "shell"]]])
+    let end = Self.mod("end", ["reason": "answer", "text": "They work on.", "agents": 1])
+    #expect(hear(Self.mod("turn"), stop, end, Self.mod("turn"), end) == [
+      .began, Self.ended(agents: 2), .began, Self.ended(agents: 1),
+    ])
   }
 
   @Test
@@ -329,9 +381,9 @@ struct ChatBookTests {
   @Test
   func longTextsAreCut() {
     let long = "a" + String(repeating: "x", count: 5000) + "z"
-    #expect(hear(Self.hook("Stop", ["last_assistant_message": long])) == [
-      .ended(TurnEnd(isAnswer: true, text: String(long.suffix(2000)), runningAgents: 0)),
-    ])
+    let end = TurnEnd(isAnswer: true, text: String(long.suffix(2000)), runningAgents: 0)
+    #expect(Self.hook("Stop", ["last_assistant_message": long])?.event == .hook(.stops(end)))
+    #expect(Self.mod("end", ["reason": "answer", "text": long])?.event == .mod(.ends(end)))
     #expect(hear(Self.hook("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": long]])) == [
       .waits(.command(String(long.prefix(2000)), reason: nil)),
     ])

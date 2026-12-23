@@ -7,7 +7,7 @@ struct Speaker: Equatable, Sendable {
   var pid: Int32
   /// Whether a person sits there; nil where Claude Code doesn't tell.
   var isAttended: Bool?
-  /// How it was started; nil: the mod itself, which doesn't tell.
+  /// How it was started.
   var entry: String?
   /// Its program is one of the Claude app's. A script inside a chat of the app keeps the chat's `entry`, not its program.
   var isInTheClaudeApp: Bool
@@ -17,9 +17,14 @@ struct Speaker: Equatable, Sendable {
   init(_ headers: [String: String], program: URL?, runningApps: [AppInfo]) {
     pid = headers["x-pid"].flatMap { Int32($0) } ?? 0
     isAttended = ["0": false, "1": true][headers["x-attended"] ?? ""]
-    entry = headers["x-entry"].flatMap { $0.isEmpty ? nil : $0 }
-    isInTheClaudeApp = program?.path.hasPrefix(ClaudeFinder.appFolder.path + "/") == true
+    entry = headers["x-entry"]
+    isInTheClaudeApp = Self.isTheClaudeApps(program)
     app = runningApps.first { $0.bundleID == headers["x-app"] }
+  }
+
+  /// The system tells where a program really lies, so links on the way to the app's folder are followed too.
+  static func isTheClaudeApps(_ program: URL?) -> Bool {
+    program?.resolvingSymlinksInPath().path.hasPrefix(ClaudeFinder.appFolder.resolvingSymlinksInPath().path + "/") == true
   }
 }
 
@@ -47,6 +52,7 @@ struct Message: Equatable, Sendable {
     case turn
     case state(isWaiting: Bool)
     case ends(TurnEnd)
+    case fails
     /// What became of a click.
     case answered(question: Int, isSent: Bool)
   }
@@ -124,21 +130,32 @@ extension Message.Mod {
     case "/mod/turn":
       self = .turn
     case "/mod/state":
-      self = .state(isWaiting: body.text("status") == "waiting")
+      self = .state(isWaiting: OpenChat.Status(body.text("status"), waitingFor: body.text("waitingFor")) == .waiting)
     case "/mod/end":
-      // The hook on an error tells it better.
-      guard let reason = body.text("reason"), reason != "error" else { return nil }
-      self = .ends(
-        TurnEnd(
-          isAnswer: reason != "aborted", question: (body["question"] as? [String: Any]).flatMap(Question.init),
-          recap: body.text("recap"), text: body.end(of: "text"), runningAgents: body["agents"] as? Int ?? 0
-        )
+      guard let reason = body.text("reason") else { return nil }
+      var turn = TurnEnd(
+        isAnswer: reason != "aborted", question: (body["question"] as? [String: Any]).flatMap(Question.init),
+        recap: body.text("recap"), text: body.end(of: "text"), runningAgents: body["agents"] as? Int ?? 0
       )
+      // Esc at a prompt ends the turn too, as an answer without a word.
+      if turn.question == nil, turn.recap == nil, turn.text.isEmpty { turn.isAnswer = false }
+      self = reason == "error" ? .fails : .ends(turn)
     case "/mod/answered":
       guard let question = body["question"] as? Int else { return nil }
       self = .answered(question: question, isSent: body["isSent"] as? Bool == true)
     default:
       return nil
+    }
+  }
+}
+
+extension OpenChat.Status {
+  /// In the words of Claude Code, which counts a menu that the person has opened as a wait of its own.
+  init(_ status: String?, waitingFor: String?) {
+    self = switch status {
+    case "busy": .working
+    case "waiting" where waitingFor != "dialog open": .waiting
+    default: .idle
     }
   }
 }
