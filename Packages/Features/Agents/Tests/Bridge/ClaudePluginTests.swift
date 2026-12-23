@@ -27,7 +27,7 @@ struct ClaudePluginTests {
   }
 
   /// Vortex gone or hung, a hook still ends by itself, before Claude Code would have to stop it, prints nothing and
-  /// never fails; and Claude Code doesn't wait for it, but at a chat's end.
+  /// never fails; and Claude Code doesn't wait for it, but at a chat's end. A script says only that it is one.
   @Test
   func everyHookIsSilentAndEndsByItself() throws {
     let hooks = try hooks()
@@ -37,13 +37,14 @@ struct ClaudePluginTests {
     for (event, hook) in hooks {
       let isEnd = event == "SessionEnd"
       #expect(hook.type == "command")
-      #expect(hook.command.hasPrefix("/usr/bin/curl -q -s -m \(isEnd ? 1 : 2) -o /dev/null "))
+      let isScript = #"[ "$CLAUDE_CODE_SESSION_ATTENDED" = 0 ] || "#
+      #expect(hook.command.hasPrefix("\(event == "SessionStart" ? "" : isScript)/usr/bin/curl -q -s -m \(isEnd ? 1 : 2) -o /dev/null "))
       #expect(hook.command.hasSuffix(" http://vortex/hook || true"))
       #expect(hook.timeout == (isEnd ? 2 : 3))
       #expect(hook.async == (isEnd ? nil : true))
     }
     // The mod tells its messages with the same line.
-    let line = try #require(hooks["Stop"]?.command).replacingOccurrences(of: "/hook || true", with: "/mod/$0")
+    let line = try #require(hooks["SessionStart"]?.command).replacingOccurrences(of: "/hook || true", with: "/mod/$0")
     #expect(try Mod().value("TELL") == "exec \(line)")
   }
 

@@ -48,12 +48,14 @@ struct ClaudePlugin {
   ]
 
   /// Runs in the background, so Claude Code never waits for it; only a chat's end does, for a second at most, as on
-  /// 2.1.220 a hook in the background gets no words of it.
+  /// 2.1.220 a hook in the background gets no words of it. Of a script only the start is told: `claude` lists it among the
+  /// chats, and nothing else tells them apart.
   private func hook(on event: String) -> [String: Any] {
     let isEnd = event == "SessionEnd"
+    let unlessScript = event == "SessionStart" ? "" : #"[ "$CLAUDE_CODE_SESSION_ATTENDED" = 0 ] || "#
     var hook: [String: Any] = [
       "type": "command",
-      "command": curl("-m \(isEnd ? 1 : 2) -o /dev/null --data-binary @-", "hook") + " || true",
+      "command": unlessScript + curl("-m \(isEnd ? 1 : 2) -o /dev/null --data-binary @-", "hook") + " || true",
       "timeout": isEnd ? 2 : 3,
     ]
     if !isEnd { hook["async"] = true }

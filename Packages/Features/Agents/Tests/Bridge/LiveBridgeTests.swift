@@ -93,7 +93,7 @@ struct LiveBridgeTests {
     await say("/mod/turn", chat: Self.b, pid: 2)
     let (first, second) = await (openLine(pid: 1), openLine(pid: 2))
     async let isSent = bridge.answer(Self.b, 4, 1)
-    #expect(await second.hear() == #"{"question":4,"answer":1}"#)
+    #expect(await second.hear() == #"{"chat":"\#(Self.b)","question":4,"answer":1}"#)
     // Not this one's.
     await say("/mod/answered", ["question": 4, "isSent": false], chat: Self.a, pid: 1)
     await say("/mod/answered", ["question": 3, "isSent": false], chat: Self.b, pid: 2)
@@ -117,7 +117,7 @@ struct LiveBridgeTests {
     let line = await openLine()
     #expect(await !bridge.answer(Self.a, 1, 0))
     #expect(start.duration(to: clock.now) == .seconds(2))
-    #expect(await line.hear() == #"{"question":1,"answer":0}"#)
+    #expect(await line.hear() == #"{"chat":"\#(Self.a)","question":1,"answer":0}"#)
     _ = events
   }
 
@@ -144,7 +144,7 @@ struct LiveBridgeTests {
     let new = await openLine()
     await old.closed()
     async let isSent = bridge.answer(Self.a, 1, 0)
-    #expect(await new.hear() == #"{"question":1,"answer":0}"#)
+    #expect(await new.hear() == #"{"chat":"\#(Self.a)","question":1,"answer":0}"#)
     await say("/mod/answered", ["question": 1, "isSent": true])
     #expect(await isSent)
     _ = events

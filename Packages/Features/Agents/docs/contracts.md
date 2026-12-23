@@ -27,7 +27,7 @@
 - It comes over a socket file, DataFolder/Agents/vortex.sock, which only this user's programs can open: HTTP, one `POST` a message, answered at once with nothing.
 - If the listener fails, or the file is taken away, alone or with the folder, Vortex writes the plugin's files anew and listens again after 5 s; the lines it holds live on. Only where it can't listen at all does the stream of events end.
 - Seven hooks tell of a chat's start and end, the person's words, a permission, a form, a turn's end and its error. They print nothing, so none can allow or deny; Claude Code waits only for the one at the end, a second at most.
-- The mod, register.js, tells who wrote, when a turn begins and ends, when a wait begins and is over, and Claude's question. Claude Code has mods from 2.1.287 on, in the Claude app from 2.1.286 on.
+- The mod, register.js, tells who wrote, when a turn begins and ends, when a wait begins and is over (of the chat's state nothing else), and Claude's question. Claude Code has mods from 2.1.287 on, in the Claude app from 2.1.286 on.
 - It also tells how much of the 5-hour and the weekly limit is used and how full the chat is, as Claude Code measures it after a turn and as a limit moves by a point: whole percents, rounded down. Either limit may be missing; limits of other kinds are left out.
 - Both tell with the same `curl`, a small program for each message: for a request of the mod's own the chat's next turn would wait.
 - The words go by that program's input, never in its arguments, which anyone on the Mac can read.
@@ -45,11 +45,11 @@
 ## Who is heard
 - Chats of a terminal and of the Claude app; in the app only from a program of the app's own folder, as a script inside a chat passes for the chat by all else.
 - A chat in VS Code from its mod's first word on: it is the one thing that a script inside it doesn't have.
-- Never one where Claude Code says that nobody sits there: `claude -p`, the SDK, and a session in the background (`claude --bg`), also while a person writes in it.
+- Never one where Claude Code says that nobody sits there: `claude -p`, the SDK, and a session in the background (`claude --bg`), also while a person writes in it. Such a one tells only its start: `claude agents` lists a script like a chat, and nothing else tells them apart.
 - `openChats()` leaves scripts and sessions in the background out, and calls a chat heard that has spoken, or that came after the plugin and before this Vortex. The app of a terminal's chat that hasn't spoken is the one its process runs in; under tmux it stays unknown.
 
 ## What it can do
 - All that comes in is data and may be anyone's: over a megabyte, nested deeper than 64 levels, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
-- A click goes down the line that the chat's mod holds open, as `{"question":1,"answer":0}`. The mod says the words Claude itself proposed, once, and only while that question lives.
+- A click goes down the line that the chat's mod holds open, as `{"chat":"<its id>","question":1,"answer":0}`. The mod says the words Claude itself proposed, once, only while that question lives and never during a turn, as Claude Code would keep them until its end.
 - The question dies as the person writes, by an answer, a stop or the next question; a turn that a background task began leaves it.
 - An answer counts as sent once the mod says so within 2 s.

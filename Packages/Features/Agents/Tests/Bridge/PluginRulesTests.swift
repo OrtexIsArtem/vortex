@@ -27,25 +27,27 @@ struct Mod {
     context.evaluateScript("(x => typeof x === 'string' ? x : JSON.stringify(x))(\(expression))")?.toString()
   }
 
-  /// `said`: what the mod told Vortex. `sent`: what it said in the chat. `print`: a line of the helper.
+  /// `said`: what the mod told Vortex. `sent`: what it said in the chat. `print`: a line of the helper. `road`: what a
+  /// message waits for on its way.
   static let claudeCode = """
     const said = [], sent = [], hooks = {}, matchers = {}, passed = []
-    let print, helpers = 0, agents = [], refusal, isVortexThere = true
+    let print, helpers = 0, agents = [], refusal, isVortexThere = true, session = 's', isAttended = '1', road
     const needsVortex = () => { if (!isVortexThere) throw new Error('gone') }
     const $ = {
       process: {
-        hookEnv: async () => ({ CLAUDE_PID: '7', CLAUDE_CODE_SESSION_ATTENDED: '1' }),
+        hookEnv: async () => ({ CLAUDE_PID: '7', CLAUDE_CODE_SESSION_ATTENDED: isAttended }),
         spawn: ({ argv: [shell, flag, line, event], env, input }) => ({ async *[Symbol.asyncIterator]() {
           if (event) {
             needsVortex()
-            return said.push({ event, body: JSON.parse(input), env })
+            said.push({ event, body: JSON.parse(input), env })
+            return await road
           }
           helpers += 1
           needsVortex()
           while (true) yield { stream: 'stdout', text: await new Promise(resolve => { print = resolve }) }
         } }),
       },
-      session: { id: async () => 's', root: async () => '/p' },
+      session: { id: async () => session, root: async () => '/p' },
       agent: { list: async () => { needsVortex(); return agents } },
       prompt: { submit: async prompt => { sent.push(prompt); return refusal ? { drop: refusal } : prompt } },
     }
@@ -71,6 +73,11 @@ struct PluginRulesTests {
   init() throws {
     mod = try Mod()
     mod.run("hooks['session.start']({})")
+  }
+
+  /// A click comes from Vortex.
+  func click(_ question: Int, _ answer: Int, in chat: String = "s", of mod: Mod? = nil) {
+    (mod ?? self.mod).run(#"print('{"chat":"\#(chat)","question":\#(question),"answer":\#(answer)}\n')"#)
   }
 
   /// The app's own actions (commit, merge…) aren't answers, and the turn is told in its order.
@@ -115,28 +122,44 @@ struct PluginRulesTests {
       """)
     #expect(mod.value("events()") == "turn,end,turn,end")
     #expect(mod.value("last('end')") == #"{"session_id":"s","cwd":"/p","reason":"answer","agents":2,"text":"Still there."}"#)
-    mod.run(#"print('{"question":1,"answer":0}\n')"#)
+    click(1, 0)
     #expect(mod.value("sent") == #"[{"text":"Push","asUser":true}]"#)
   }
 
-  /// Two numbers and nothing else: no words come in from outside, and one click says one thing once.
+  /// Only the chat and two numbers: no words come in from outside, and one click says one thing once.
   @Test
   func aClickNamesTheLivingQuestionByItsNumbers() {
     mod.run("ask('Push?', 'Push', 'Not yet')")
-    mod.run(#"print('{"question":9,"answer":0}\n{"ques')"#)
-    mod.run(#"print('tion":1,"answer":5}\nnonsense\n{}\n')"#)
+    mod.run(#"print('{"chat":"s","question":9,"answer":0}\n{"ques')"#)
+    mod.run(#"print('tion":1,"chat":"s","answer":5}\nnonsense\n{}\n')"#)
+    // The person has cleared that chat since.
+    click(1, 0, in: "another")
     #expect(mod.value("sent") == "[]")
-    mod.run(#"print('{"question":1,"answer":1}\n{"question":1,"answer":1}\n')"#)
+    mod.run(#"print('{"chat":"s","question":1,"answer":1}\n{"chat":"s","question":1,"answer":1}\n')"#)
     #expect(mod.value("sent") == #"[{"text":"Not yet","asUser":true}]"#)
     let answered = "said.filter(message => message.event === 'answered').map(message => [message.body.question, message.body.isSent])"
-    #expect(mod.value(answered) == "[[9,false],[1,false],[null,false],[1,true],[1,false]]")
+    #expect(mod.value(answered) == "[[9,false],[1,false],[null,false],[1,false],[1,true],[1,false]]")
+  }
+
+  /// Claude Code would keep it until the turn ends, whatever the person writes meanwhile, and nothing takes it back then.
+  @Test
+  func aClickDuringATurnIsRefusedAtOnce() {
+    mod.run("ask('Push?', 'Push', 'Not yet')")
+    // An agent in the background is back, and Claude works on what it brought.
+    mod.run("hooks['turn.start']({})")
+    click(1, 0)
+    #expect(mod.value("[sent.length, last('answered').isSent]") == "[0,false]")
+    // An agent's own turn holds nothing up.
+    mod.run("hooks['turn.complete']({ reason: 'answer', answer: 'Done.' }); hooks['turn.start']({ agentId: 'a' })")
+    click(1, 0)
+    #expect(mod.value("sent") == #"[{"text":"Push","asUser":true}]"#)
   }
 
   /// Claude Code may drop the answer, as after a stop.
   @Test
   func aRefusalIsSaid() {
     mod.run("refusal = 'the session was stopped'; ask('Push?', 'Push')")
-    mod.run(#"print('{"question":1,"answer":0}\n')"#)
+    click(1, 0)
     #expect(mod.value("last('answered')") == #"{"session_id":"s","cwd":"/p","question":1,"isSent":false}"#)
   }
 
@@ -145,7 +168,7 @@ struct PluginRulesTests {
   func aMessageInTheChatKillsIt(kind: String) {
     mod.run("ask('Push?', 'Push')")
     mod.run("hooks['prompt.submit']({ origin: { kind: '\(kind)' } })")
-    mod.run(#"print('{"question":1,"answer":0}\n')"#)
+    click(1, 0)
     #expect(mod.value("sent") == "[]")
     #expect(mod.value("events()") == "turn,end,wrote,answered")
   }
@@ -154,14 +177,41 @@ struct PluginRulesTests {
   func aStopKillsIt() {
     mod.run("ask('Push?', 'Push')")
     mod.run("hooks['turn.complete']({ reason: 'aborted' })")
-    mod.run(#"print('{"question":1,"answer":0}\n')"#)
+    click(1, 0)
     #expect(mod.value("sent") == "[]")
+  }
+
+  /// Vortex hears things in their order. On a slow Mac a word may still wait for its turn as the person clears the chat.
+  @Test
+  func aWordAtATimeAndEachOfItsOwnChat() {
+    mod.run("let arrive; road = new Promise(resolve => { arrive = resolve })")
+    mod.run("ask('Drop the table?', 'Drop it')")
+    #expect(mod.value("events()") == "turn")
+    mod.run("session = 'another'; arrive()")
+    #expect(mod.value("said.map(message => [message.event, message.body.session_id])") == #"[["turn","s"],["end","s"]]"#)
   }
 
   /// A hook on every tool, though it only passes the calls on, keeps web pages and searches from moving to the background.
   @Test
   func ofAllToolsItHooksTheBoxAlone() {
     #expect(mod.value("matchers") == #"{"tool.call":{"tool":"mcp__ccd_turn__wrap_up"}}"#)
+  }
+
+  /// Nobody asks for the others.
+  @Test
+  func onlyTheBeginningAndTheEndOfAWaitAreTold() {
+    mod.run("(async () => { for (const status of ['busy', 'idle', 'busy', 'waiting', 'waiting', 'busy', 'idle']) await hooks['session.state']({ status }) })()")
+    #expect(mod.value("said.map(message => message.body.status)") == #"["waiting","waiting","busy"]"#)
+  }
+
+  /// `claude -p` and the SDK: no program is started for what nobody hears.
+  @Test
+  func aScriptSaysNothing() throws {
+    let mod = try Mod()
+    mod.run("isAttended = '0'")
+    mod.run(Self.everything)
+    #expect(mod.value("results") == mod.value("Object.keys(all)"))
+    #expect(mod.value("[said.length, helpers]") == "[0,0]")
   }
 
   /// On a busy Mac the word of it comes late.
@@ -209,7 +259,7 @@ struct PluginRulesTests {
     #expect(mod.value("results") == mod.value("Object.keys(all)"))
     #expect(mod.value("[said.length, helpers]") == "[0,2]")
     mod.run("isVortexThere = true; ask('Push?', 'Push')")
-    mod.run(#"print('{"question":2,"answer":0}\n')"#)
+    click(2, 0, of: mod)
     #expect(mod.value("sent.length") == "1")
   }
 }

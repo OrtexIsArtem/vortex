@@ -117,7 +117,7 @@ actor LiveBridge {
     guard let pid = book.chat(chat)?.pid, let line = lines[pid] else { return false }
     let (words, word) = AsyncStream.makeStream(of: Bool.self)
     clicks[chat, default: [:]][question] = word
-    line.send(#"{"question":\#(question),"answer":\#(index)}"#)
+    line.send(#"{"chat":"\#(chat)","question":\#(question),"answer":\#(index)}"#)
     let patience = Task {
       try await clock.sleep(for: .seconds(2))
       word.finish()
