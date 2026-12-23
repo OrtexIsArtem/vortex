@@ -12,7 +12,7 @@ struct CardMotionTests {
   /// No word is ever outside the black, neither as a card comes and goes nor as one way breaks into another: he may turn the
   /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 2 as
   /// high without them, 4 low, 6 a box that scrolls and 9 options, both as high as others may be, 7 a box that fits. A long
-  /// question is higher than all of them.
+  /// question is higher than all of them. 10 has a white button under its rows, 11 a sample.
   @Test
   func noWordLeavesTheBlack() async {
     let deaf = CardRules.deafTime / .seconds(1)
@@ -75,7 +75,13 @@ struct CardMotionTests {
       (page.isWriting, page.takesWords, page.draft) = (true, true, draft)
       return .card(page)
     }
-    for number in [1, 9] {
+    await expectInside("answers with samples, then with ticks, then answered", from: sample(11, of: 2)) {
+      $0.show(sample(10, 2, of: 2))
+      $0.watch(deaf)
+      $0.answer("answer")
+      $0.goBack()
+    }
+    for number in [1, 9, 10] {
       await expectInside("a line to write in, which grows, then the answers, and the line again, sent", from: sample(number)) {
         $0.show(written(number, ""))
         $0.watch(deaf)
@@ -254,5 +260,11 @@ struct CardMotionTests {
     let quiet = CardFilm(page("a", 1, of: 1, answer: .other), at: Self.place)
     quiet.comeOut()
     #expect(eyes(quiet) < 0.1)
+    // Under rows too, and it stays there as another card like that takes its place.
+    let below = CardFilm(sample(10) { $0.meters = [] }, at: Self.place)
+    below.comeOut()
+    #expect(eyes(below) > 0.8)
+    below.show(sample(10) { ($0.id, $0.meters) = ("b", []); $0.rows.removeLast() })
+    #expect(eyes(below) > 0.8)
   }
 }

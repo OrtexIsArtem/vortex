@@ -75,7 +75,7 @@ extension NotchCard {
   /// What a click on it answers. Another question in its place, or other answers, are deaf at first and come in anew: the
   /// click may be meant for the last ones. How long a row has waited (`note`) is nothing to a click.
   var asked: [String?] {
-    [title] + (box?.words ?? []) + rows.flatMap { [$0.id, $0.title, $0.text, $0.detail, $0.opens, "\($0.isButton)"] }
+    [title] + (box?.words ?? []) + rows.flatMap { [$0.id, $0.title, $0.text, $0.detail, $0.opens, "\($0.isButton)"] + $0.sample }
       + buttons.flatMap { [$0.id, $0.title, $0.kind.rawValue] }
   }
 }

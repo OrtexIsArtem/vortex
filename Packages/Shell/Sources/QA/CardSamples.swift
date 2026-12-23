@@ -12,8 +12,9 @@
 
     /// 1, a question with two answers; 2, a long one with none, from another chat; 3, answers too long for one row; 4, a
     /// problem, which starts in the mark; 5, what the person calls for: three chats, the first of which waits with 1; 6 to
-    /// 8, permissions: for a command that doesn't fit, for a change and for something dangerous; 9, four options. 1, 2 and 9
-    /// take own words too.
+    /// 8, permissions: for a command that doesn't fit, for a change and for something dangerous; 9, four options; 10, some of
+    /// which can be chosen together; 11, each with a sample, the last one longer than its frame; 12, a plan, which can only
+    /// be rejected here. 1, 2, 9, 10 and 11 take own words too.
     static let cards = [
       NotchCard(
         id: "1",
@@ -129,7 +130,71 @@
         app: app,
         life: .untilAnswered
       ),
+      NotchCard(
+        id: "10",
+        sender: "Claude",
+        topic: text("Agents", "Агенти"),
+        place: "vortex",
+        title: text("Which notifications should be on? You can choose several.", "Які сповіщення увімкнути? Можна вибрати кілька."),
+        rows: [
+          .init(id: "0", title: text("A sound", "Звук"), detail: text("Short, with a new request", "Короткий, з новим запитом")),
+          .init(id: "1", title: text("A banner", "Банер"), detail: text("Pops up on the desktop", "Спливає на робочому столі")),
+          .init(id: "2", title: text("A badge", "Бейдж"), detail: text("A number on the app’s icon", "Лічильник на іконці застосунку")),
+        ],
+        takesSeveral: true,
+        buttons: [open, write(text("Other…", "Інше…")), .init(id: "answer", title: text("Answer", "Відповісти"), kind: .main)],
+        meters: limits,
+        app: app,
+        life: .untilAnswered
+      ),
+      NotchCard(
+        id: "11",
+        sender: "Claude",
+        topic: text("Agents", "Агенти"),
+        place: "vortex",
+        title: text("Which layout for the card?", "Який макет картки вибрати?"),
+        rows: [
+          .init(
+            id: "0", title: text("Compact", "Компактний"), detail: text("One line, the least room", "Один рядок, найменше місця"),
+            sample: layout([text("Command: ls -la", "Команда: ls -la") + "   " + text("[Yes] [No]", "[Так] [Ні]")])
+          ),
+          .init(
+            id: "1", title: text("Regular", "Звичайний"), detail: text("A title, a text and buttons", "Заголовок, текст і кнопки"),
+            sample: layout([text("Run a command?", "Виконати команду?"), "ls -la", "", text("[Yes] [No]", "[Так] [Ні]")])
+          ),
+          .init(
+            id: "2", title: text("Detailed", "Докладний"),
+            detail: text("With all it touches and one more button", "З усім, що вона зачіпає, і ще однією кнопкою"),
+            sample: layout([
+              text("Run a command?", "Виконати команду?"), "ls -la", "", text("It reads:", "Вона читає:"), "  ~/vortex", "  ~/vortex/Packages", "",
+              text("It changes nothing.", "Вона нічого не змінює."), "", text("[Yes] [No] [Always]", "[Так] [Ні] [Завжди]"),
+            ])
+          ),
+        ],
+        buttons: [open, write(text("Other…", "Інше…"))],
+        meters: limits,
+        app: app,
+        life: .untilAnswered
+      ),
+      NotchCard(
+        id: "12",
+        sender: "Claude",
+        topic: text("Agents", "Агенти"),
+        place: "vortex",
+        title: text("The plan is ready", "План готовий"),
+        text: text("The cards that are left", "Картки, що лишилися"),
+        buttons: [open, .init(id: "reject", title: text("Reject", "Відхилити"), kind: .other)],
+        meters: limits,
+        app: app,
+        life: .untilAnswered
+      ),
     ]
+
+    /// Lines in a frame, as Claude draws one.
+    private static func layout(_ lines: [String]) -> [String] {
+      let width = 36, edge = "+" + String(repeating: "-", count: width + 2) + "+"
+      return [edge] + lines.map { "| " + $0.padding(toLength: width, withPad: " ", startingAt: 0) + " |" } + [edge]
+    }
 
     private static func permission(_ id: String, title: String, reason: String? = nil, _ box: NotchCard.Box) -> NotchCard {
       NotchCard(

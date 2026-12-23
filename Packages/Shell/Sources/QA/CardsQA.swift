@@ -29,11 +29,12 @@
       }
     }
 
-    /// `card sample=<1–9>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–9>|a|b`: its feature
+    /// `card sample=<1–12>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–12>|a|b`: its feature
     /// takes it back; `card press=<button or row id>|hide|previous|next|line`: a click on what shows, a line being one
     /// button; `card press=read`: a box that scrolls was read to its end; `card write=<text>`: typed into the line that
     /// `press=write` has opened and then sends, `press=back` leaves it, and `press=copy` takes words that nobody takes any more;
-    /// `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both.
+    /// `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both; `card
+    /// point=<x>,<y>`: it rests there, from the card's top left corner, as on a row whose sample is to show.
     static func perform(_ arguments: [String: String], store: StoreOf<NotchCardsFeature>) throws {
       let cards = CardSamples.cards.map(\.id)
       let lines = CardSamples.lines.map(\.id)
@@ -52,9 +53,11 @@
         line.insertText(text, replacementRange: line.selectedRange())
       } else if let place = arguments["pointer"], ["in", "out"].contains(place) {
         CardController.shared.qaMovePointer(isInPlace: place == "in")
+      } else if let place = arguments["point"]?.split(separator: ",").compactMap({ Double($0) }), place.count == 2 {
+        CardController.shared.qaPoint(at: CGPoint(x: place[0], y: place[1]))
       } else {
         throw QAError(
-          "card takes sample=<1–9>, line=a|b, remove=<1–9>|a|b, press=<button or row id>|hide|previous|next|line|read|back|copy, write=<text> or pointer=in|out"
+          "card takes sample=<1–12>, line=a|b, remove=<1–12>|a|b, press=<button or row id>|hide|previous|next|line|read|back|copy, write=<text>, pointer=in|out or point=<x>,<y>"
         )
       }
     }

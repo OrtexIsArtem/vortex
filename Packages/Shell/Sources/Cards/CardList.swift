@@ -2,21 +2,36 @@ import SwiftUI
 import VortexCore
 
 /// The rows of a card, one under another, and what it says under them. What doesn't fit scrolls, and ends within a row: so
-/// it shows that there is more. In a list that the person calls for each is one line; an answer stands there whole.
+/// it shows that there is more. In a list that the person calls for each is one line; an answer stands there whole, and
+/// below them all a sample of one.
 struct CardList: View {
   /// Where the pointer is on the card, as `CardPanelModel` knows it.
   static let space = NamedCoordinateSpace.named("card")
 
   let page: CardPage
   let send: (NotchCardsFeature.Action) -> Void
+  /// The row the pointer has last rested on.
+  @State private var pointed: String?
 
   var body: some View {
-    ViewThatFits(in: .vertical) {
-      list
-      EndWithinARow(isOff: page.isWriting) {
-        CardScroll { list }
-        // Only to be measured.
-        ForEach(page.card.rows) { self.row($0).hidden() }
+    let rows = page.card.rows, longest = rows.map(\.sample.count).max() ?? 0
+    VStack(spacing: 0) {
+      ViewThatFits(in: .vertical) {
+        list
+        EndWithinARow(isOff: page.isWriting) {
+          CardScroll { list }
+          // Only to be measured.
+          ForEach(rows) { self.row($0).hidden() }
+        }
+      }
+      .layoutPriority(1)
+      if longest > 0 {
+        CardSample(lines: (rows.first { $0.id == pointed } ?? rows[0]).sample, height: min(longest, 10))
+          .modifier(AmongAnswers(request: page.id))
+          .padding(.horizontal, CardMetrics.padding)
+          .padding(.top, 6)
+          // The eyes of the one who waits on a white button stay below it.
+          .padding(.bottom, page.card.buttons.contains { $0.kind == .main } ? 8 : 0)
       }
     }
   }
@@ -48,8 +63,60 @@ struct CardList: View {
 
   private func row(_ row: NotchCard.Row) -> some View {
     CardListRow(
-      row: row, request: page.id, isWhole: !page.card.isCalledFor, isTicked: page.card.takesSeveral ? page.ticks.contains(row.id) : nil
-    ) { send(.buttonPressed(page.id, button: row.id)) }
+      row: row, request: page.id, isWhole: !page.card.isCalledFor, isTicked: page.card.takesSeveral ? page.ticks.contains(row.id) : nil,
+      press: { send(.buttonPressed(page.id, button: row.id)) },
+      point: page.card.rows.contains { !$0.sample.isEmpty } ? { pointed = row.id } : nil
+    )
+  }
+}
+
+/// What an answer would look like, drawn in letters: in a frame with room for so many lines, or fewer where the card has none.
+/// What is larger scrolls both ways, and fades where there is more.
+private struct CardSample: View {
+  let lines: [String]
+  let height: Int
+  @State private var isLonger = false
+  @State private var isWider = false
+
+  var body: some View {
+    // Three lines at least.
+    HeightOffer(height: { max($0, 56) }) {
+      Text(verbatim: String(repeating: "\n", count: height - 1))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .hidden()
+    }
+    .overlay {
+      ScrollView([.horizontal, .vertical]) {
+        Text(verbatim: lines.joined(separator: "\n"))
+          .fixedSize()
+          .padding(.horizontal, 10)
+          .padding(.vertical, 7)
+          .onGeometryChange(for: [Bool].self) { sample in
+            let shown = sample.bounds(of: .scrollView) ?? .infinite
+            return [shown.maxY < sample.size.height - 1, shown.maxX < sample.size.width - 1]
+          } action: { more in
+            (isLonger, isWider) = (more[0], more[1])
+          }
+      }
+      .defaultScrollAnchor(.topLeading)
+      .scrollIndicators(.never)
+      .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
+      .mask { fade(isLonger, .top, .bottom, in: VStackLayout(spacing: 0)) }
+      .mask { fade(isWider, .leading, .trailing, in: HStackLayout(spacing: 0)) }
+      .id(lines)
+    }
+    .font(.system(size: 11.5, design: .monospaced))
+    .foregroundStyle(VortexColor.secondaryText)
+    .background(VortexColor.raised, in: .rect(cornerRadius: 8, style: .continuous))
+  }
+
+  private func fade(_ isOn: Bool, _ start: UnitPoint, _ end: UnitPoint, in stack: some Layout) -> some View {
+    AnyLayout(stack) {
+      Rectangle()
+      LinearGradient(colors: [.black, isOn ? .clear : .black], startPoint: start, endPoint: end)
+        .frame(width: end == .trailing ? 20 : nil, height: end == .bottom ? 20 : nil)
+    }
   }
 }
 
@@ -104,6 +171,8 @@ private struct CardListRow: View {
   /// Nil: the card takes one answer, which needs no tick.
   let isTicked: Bool?
   let press: () -> Void
+  /// The pointer rests on it; on its way to another row, or to the frame below them, it doesn't. Nil: nobody asks.
+  let point: (() -> Void)?
   @Environment(CardPanelModel.self) private var panel: CardPanelModel?
   @Environment(\.cardStage) private var stage
 
@@ -164,6 +233,10 @@ private struct CardListRow: View {
         .padding(.horizontal, CardMetrics.padding / 2)
         // Off the lines between the rows.
         .padding(.vertical, 2)
+        .task(id: point != nil && isUnderPointer ? panel?.pointer : nil) {
+          guard let point, isUnderPointer, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+          point()
+        }
     }
   }
 }

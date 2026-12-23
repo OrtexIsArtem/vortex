@@ -301,13 +301,24 @@ final class CardController {
       acceptsKey: false, takesFirstClick: true, root: root, content: CardPanelView(model: model, send: send)
     )
     var swipe = Swipe()
-    panel.onScroll = { event in
+    panel.onScroll = { [unowned root] event in
+      guard !root.scrollsSideways(at: event.locationInWindow) else { return }
       let step = swipe.step(event.phase, by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
       if let step { (onSwipe ?? send)(step < 0 ? .previousPressed : .nextPressed) }
     }
     panel.onEscape = { send(.writingEnded) }
     panel.onKeyboardLost = { send(.writingEnded) }
     return panel
+  }
+}
+
+extension NSView {
+  /// Whether something wider than its frame, as a sample, lies at this point of the window: there two fingers move that.
+  fileprivate func scrollsSideways(at point: CGPoint) -> Bool {
+    guard let scroll = self as? NSScrollView, let all = scroll.documentView else {
+      return subviews.contains { $0.scrollsSideways(at: point) }
+    }
+    return all.frame.width > scroll.contentView.bounds.width + 1 && scroll.bounds.contains(scroll.convert(point, from: nil))
   }
 }
 
@@ -363,6 +374,12 @@ struct Swipe {
     func qaMovePointer(isInPlace: Bool) {
       qaIsPointerInPlace = isInPlace
       pointerMoved()
+    }
+
+    /// It rests on a point of the card, from its top left corner: what lies there shows it.
+    func qaPoint(at point: CGPoint) {
+      guard let model = out?.model else { return }
+      model.movePointer(to: point, in: model.stage.size.width)
     }
   }
 #endif

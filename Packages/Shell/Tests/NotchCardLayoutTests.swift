@@ -104,11 +104,19 @@ struct NotchCardLayoutTests {
       panel.contentView?.layoutSubtreeIfNeeded()
     }
 
+    /// The pointer goes there, from the content's top left corner.
+    func point(_ x: CGFloat, _ y: CGFloat) { model.movePointer(to: CGPoint(x: x, y: y), in: size.width) }
+
+    /// All that scrolls on it, from the top.
+    var scrolls: [NSScrollView] {
+      func find(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(find) }
+      return panel.contentView.map(find) ?? []
+    }
+
     /// Scrolls to the end of what doesn't fit, or so much of the way there; false: all of it does. By an even way: `clicks`
     /// stand at odd points, and a click right on the edge between two rows is neither's.
     func scrollToTheEnd(_ part: CGFloat = 1) -> Bool {
-      func find(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(find).first }
-      guard let scroll = panel.contentView.flatMap(find), let all = scroll.documentView else { return false }
+      guard let scroll = scrolls.first, let all = scroll.documentView else { return false }
       let end = (all.frame.height - scroll.contentView.bounds.height) * part
       scroll.contentView.scroll(to: CGPoint(x: 0, y: (end / 2).rounded(.up) * 2))
       scroll.reflectScrolledClipView(scroll.contentView)
@@ -543,6 +551,69 @@ struct NotchCardLayoutTests {
     #expect(none.clicks(across: 32 + 40 + 44 + 8 + 21).map(\.points) == [440])
     #expect(none.clicks(across: plain.height - 65).map(\.action) == ["open", "write"].map(press))
     #expect(one.clicks(across: plain.height - 65).map(\.action) == ["open", "write", "yes"].map(press))
+  }
+
+  // MARK: Samples
+
+  /// Rows with a sample of so many lines each.
+  func samples(_ lines: Int..., detail: String = "a", line: String = "+--+") -> NotchCard {
+    var card = question("Which?", lines.map { _ in detail })
+    for (row, count) in lines.enumerated() { card.rows[row].sample = Array(repeating: line, count: count) }
+    return card
+  }
+
+  /// As high as the longest of them, up to ten lines, whichever row it belongs to.
+  @Test
+  func theFrameHasRoomForTheLongestSample() {
+    func height(_ card: NotchCard) -> CGFloat { content(card).size(at: place).height }
+    let line = height(samples(6, 0)) - height(samples(5, 0))
+    #expect(line > 10 && height(samples(1, 0)) == height(samples(0, 0)) + 6 + 14 + line)
+    #expect(height(samples(0, 5)) == height(samples(5, 3)))
+    #expect(height(samples(10, 1)) == height(samples(9, 1)) + line && height(samples(60, 1)) == height(samples(10, 1)))
+  }
+
+  /// Where the card has less room the frame gives way first, by whole lines, down to three. Only then the rows scroll.
+  @Test(arguments: [1, 3, 4, 12])
+  func theRowsComeBeforeTheFrame(lines count: Int) throws {
+    let shown = Shown(content(samples(60, 1, 1, detail: lines(count))), at: highNotch)
+    let column = shown.clicks(down: 30).map(\.action), scrolls = shown.scrolls.map(\.frame.height)
+    let room = (try #require(scrolls.last) - 14) / 14
+    #expect(shown.size.height <= 560 && column.first == press("0") && column.last == press("open"))
+    #expect(room == room.rounded() && (count == 1 ? room == 10 : room < 10 && shown.size.height > 560 - 14), "\(scrolls)")
+    if count == 12 {
+      #expect(room == 3 && scrolls.count == 2, "\(scrolls)")
+    } else {
+      #expect(room > 3 && scrolls.count == 1 && column == ["0", "1", "2", "open"].map(press), "\(scrolls)")
+    }
+  }
+
+  /// The first one's shows until the pointer rests on another row, and stays there as it goes on to the frame.
+  @Test(.timeLimit(.minutes(10)))
+  func theFrameShowsTheRowThePointerRestsOn() async throws {
+    let shown = Shown(content(samples(2, 30, 4)), at: place)
+    /// Of the sample, not of its frame.
+    func height() -> CGFloat? {
+      shown.panel.contentView?.layoutSubtreeIfNeeded()
+      return shown.scrolls.first?.documentView?.frame.height
+    }
+    let first = try #require(height()), long: CGFloat = 30 * 14 + 14, rows: CGFloat = 32 + 40 + 44 + 8
+    shown.point(100, rows + 44 + 20)
+    while height() != long { try await Task.sleep(for: .milliseconds(10)) }
+    shown.point(100, shown.size.height - 34 - 44 - 30)
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(height() == long)
+    shown.point(100, rows + 20)
+    while height() != first { try await Task.sleep(for: .milliseconds(10)) }
+  }
+
+  /// Over one that is wider than the frame two fingers sideways move that, and elsewhere they turn the card.
+  @Test
+  func overAWideSampleTheCardDoesntTurn() {
+    for (line, turns) in [(String(repeating: "x", count: 90), false), ("x", true)] {
+      let shown = Shown(content(samples(5, 1, line: line), count: 2), at: place)
+      #expect(shown.swipe(by: -50, at: shown.size.height - 34 - 44 - 30) == (turns ? .nextPressed : nil))
+      #expect(shown.swipe(by: -50, at: 60) == .nextPressed)
+    }
   }
 
   // MARK: A box
