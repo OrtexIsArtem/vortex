@@ -1535,9 +1535,13 @@ struct ShellFeature {
     )
   }
 
-  /// The onboarding is over: a line at the notch says which program was connected on the way, as no page did.
+  /// The onboarding is over: a line at the notch says which program was connected on the way, as no page did. Nothing
+  /// passes while one of its features isn't: their page has said what is wrong.
   private func tellWhatIsConnected(_ state: State) {
-    let connected = state.runningFeatures.first { $0.companion != nil && state.onboarding.stepsDone.contains($0.id) }
+    let companions = state.runningFeatures.filter { $0.companion != nil }
+    let connected = companions.first { feature in
+      companions.allSatisfy { $0.companion?.app != feature.companion?.app || state.onboarding.stepsDone.contains($0.id) }
+    }
     guard let program = connected?.companion?.name else { return }
     @Shared(.notchCards) var cards
     let line = NotchLine(

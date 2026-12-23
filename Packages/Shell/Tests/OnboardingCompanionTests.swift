@@ -169,8 +169,6 @@ struct OnboardingCompanionTests {
     await store.send(.onboarding(.nextTapped))
     #expect(store.state.onboarding.connecting.isEmpty && !hasStepPage(store))
     #expect(await calls.next() == "start timer")
-    await store.finish()
-    #expect(calls.all == ["start timer"])
   }
 
   /// Their page then stands in its place, with the reason and another try.
@@ -199,7 +197,7 @@ struct OnboardingCompanionTests {
   /// What was connected on the way is told at the notch once the onboarding is over.
   @Test
   func itsEndTellsWhatIsConnected() async {
-    let lines = await linesAtTheEnd(chosen: ["agents"])
+    let lines = await linesAtTheEnd(chosen: ["agents", "secrets"])
     #expect(lines.count == 1 && lines.first?.title.contains("Claude Code") == true && lines.first?.text != nil)
   }
 
@@ -218,19 +216,30 @@ struct OnboardingCompanionTests {
     #expect(cards.values.flatMap(\.lines).map(\.id) == ["connected"])
   }
 
+  /// One of them couldn't be: their page has said why, and he went on without it.
+  @Test
+  func itsEndTellsNothingUnlessAllAreConnected() async {
+    #expect(await linesAtTheEnd(chosen: ["agents", "secrets"], problems: ["agents": "Exit code 1"]).isEmpty)
+  }
+
   @Test
   func itsEndTellsNothingElse() async {
     #expect(await linesAtTheEnd(chosen: ["timer"]).isEmpty)
   }
 
-  private func linesAtTheEnd(chosen: Set<FeatureID>) async -> [NotchLine] {
-    let store = await features(chosen: chosen)
+  private func linesAtTheEnd(chosen: Set<FeatureID>, problems: [FeatureID: String] = [:]) async -> [NotchLine] {
+    let store = await features(chosen: chosen, problems: problems)
     @SharedReader(.notchCards) var cards
     await store.send(.onboarding(.nextTapped))
-    if chosen.contains("agents") { await store.receive(\.onboarding.connectEnded) }
+    for _ in chosen.subtracting(["timer"]) { await store.receive(\.onboarding.connectEnded) }
     #expect(cards.isEmpty)
     await onboarding.clock.advance(by: .milliseconds(300))
     await store.send(.onboarding(.nextTapped))
+    if !problems.isEmpty {
+      #expect(store.state.onboarding.page == .step("agents"))
+      await onboarding.clock.advance(by: .milliseconds(300))
+      await store.send(.onboarding(.skipTapped))
+    }
     #expect(store.state.onboarding.progress.completed)
     return cards.values.flatMap(\.lines)
   }

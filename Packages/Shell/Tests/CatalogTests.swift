@@ -357,6 +357,8 @@ struct CatalogTests {
     await store.send(.featureRemoved("secrets"))
     await store.send(.undoRemoveTapped)
     #expect(store.state.onboarding.connecting.isEmpty)
+    // The settings are saved, the last thing that waits.
+    await shell.clock.advance(by: .seconds(1))
     await store.finish()
     #expect(calls.all.filter { $0.hasPrefix("connect") }.count == 1)
   }
