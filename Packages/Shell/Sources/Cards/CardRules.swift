@@ -129,11 +129,14 @@ extension NotchCardsFeature.State {
   }
 
   private mutating func settle(_ look: inout Look) {
+    isDeaf = !look.hasPassed(CardRules.deafTime, since: open?.inSightSince)
+      || !look.hasPassed(.milliseconds(300), since: open?.stay.pointerInsideSince)
     for request in requests where request.phase == .new && look.hasPassed(.seconds(1), since: request.cameAt) {
       requests[id: request.id]?.phase = .waiting
     }
-    // One that its feature took back stays only for the person: for his words, or while he is at it.
-    let isHeld = isWriting || open?.stay.pointerInsideSince != nil
+    // One that its feature took back stays only for the person: for his words, or while he is at it. One that hasn't heard
+    // him yet he could never have answered.
+    let isHeld = isWriting || open?.stay.pointerInsideSince != nil && !isDeaf
     for request in requests where request.isTakenBack && !request.keepsWords && !(isHeld && open?.inSight == request.id) {
       remove(request.id, at: look.time)
     }
@@ -151,8 +154,6 @@ extension NotchCardsFeature.State {
     letOut(&look)
     letLineOut(&look)
     letMarkSleep(&look)
-    isDeaf = !look.hasPassed(CardRules.deafTime, since: open?.inSightSince)
-      || !look.hasPassed(.milliseconds(300), since: open?.stay.pointerInsideSince)
   }
 
   // MARK: What features ask
@@ -318,14 +319,14 @@ extension NotchCardsFeature.State {
     }
   }
 
-  /// All that waits in the mark comes back, the oldest in sight.
-  private mutating func callBack(at time: Duration) {
-    guard open == nil, let oldest = inMark.first else { return }
-    for request in inMark + requests.filter(\.isTakenBack) {
+  /// All that waits in the mark comes back, the oldest in sight, or the one that a row has named.
+  private mutating func callBack(_ named: Request.ID? = nil, at time: Duration) {
+    guard open == nil, let first = named ?? inMark.first?.id else { return }
+    for request in inMark + requests.filter({ $0.isTakenBack || $0.id == named }) {
       requests[id: request.id]?.comeOut()
       requests[id: request.id]?.isCalled = true
     }
-    openCard(on: oldest.id, isCalled: true, at: time)
+    openCard(on: first, isCalled: true, at: time)
   }
 
   /// The person wants this one now: it comes out alone, whatever holds it back, and what was out goes into the mark.
@@ -447,7 +448,8 @@ extension NotchCardsFeature.State {
         let named = Request.ID(feature: id.feature, card: named)
         guard let other = requests[id: named], other.phase != .over else { return }
         end(id, at: time)
-        return call(for: named, at: next)
+        putAway(to: .folded)
+        return callBack(named, at: next)
       }
       if card.takesSeveral {
         requests[id: id]?.ticks.formSymmetricDifference([button])

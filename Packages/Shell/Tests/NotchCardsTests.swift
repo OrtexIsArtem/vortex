@@ -440,6 +440,28 @@ struct NotchCardsTests {
     #expect(await cards.answers(0).isEmpty)
   }
 
+  /// While it was still deaf to him he couldn't have answered it: it goes at once, whether it has just come into sight or
+  /// the pointer to it.
+  @Test(arguments: [false, true])
+  func takenBackBeforeItHeardHimItGoesAtOnceAlsoUnderThePointer(isAnswered: Bool) async {
+    await bringOut(.question("push"), .question("merge"))
+    if isAnswered {
+      await cards.pointer(isInside: true)
+      await cards.pass(.seconds(1))
+      await cards.press("yes")
+      #expect(cards.inSight == "merge" && cards.state.isDeaf)
+      // The answer stays for a moment, and only then the next one's half second begins.
+      await cards.pass(.seconds(CardMotion.hold) + .milliseconds(499))
+      await cards.takeBack("merge")
+      #expect(cards.inSight == nil && cards.state.requests.count == 1)
+    } else {
+      await cards.pointer(isInside: true)
+      await cards.pass(.milliseconds(299))
+      await cards.takeBack("push")
+      #expect(cards.inSight == "merge" && !cards.state.isOver)
+    }
+  }
+
   /// It goes too as the person turns the card or presses Hide.
   @Test(arguments: [false, true])
   func takenBackUnderThePointerItGoesAsHeTurnsTheCardOrHidesIt(hides: Bool) async {
@@ -535,6 +557,7 @@ struct NotchCardsTests {
     #expect(cards.inSight == "push")
     // Also under the pointer, where the one taken back still stands: it makes way, and the new one comes in its time.
     await cards.pointer(isInside: true)
+    await cards.pass(.milliseconds(500))
     await cards.takeBack("push")
     #expect(cards.state.isOver)
     await cards.ask(.question("push"))
@@ -1009,7 +1032,8 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.mark == nil)
   }
 
-  /// It comes out alone, in place of the card with the row, and from then on as one called back from the mark.
+  /// It comes out in place of the card with the row, with all that the mark holds beside it, and from then on they are as if
+  /// called back from the mark: so the questions of one chat go by one after another.
   @Test
   func aRowBringsOutTheCardItNames() async {
     await bringOut(.question("push"), .question("merge"))
@@ -1017,7 +1041,7 @@ struct NotchCardsTests {
     await cards.pass(.milliseconds(500))
     await cards.press("a")
     #expect(await cards.answers(1) == ["claude": [.ended(card: "chats")]])
-    #expect(cards.inSight == "merge" && cards.position == "1 of 1" && cards.state.isDeaf)
+    #expect(cards.inSight == "merge" && cards.position == "2 of 2" && cards.state.isDeaf && cards.state.mark == nil)
     // The row stays lit for a moment before the card comes.
     await cards.pass(.seconds(CardMotion.hold) + .milliseconds(499))
     await cards.hide()
@@ -1025,7 +1049,10 @@ struct NotchCardsTests {
     await cards.pass(.milliseconds(1))
     await cards.hide()
     #expect(await cards.answers(2) == ["claude": [.ended(card: "chats"), .ended(card: "merge")]])
-    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    #expect(cards.inSight == "push" && cards.position == "1 of 1")
+    await cards.pass(.milliseconds(500))
+    await cards.hide()
+    #expect(cards.inSight == nil && cards.state.mark == nil)
     #expect(await cards.panel(4) == ["present", "present called", "present called", "dismiss"])
   }
 

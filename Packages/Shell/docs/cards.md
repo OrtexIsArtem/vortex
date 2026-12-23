@@ -31,7 +31,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - An answer ends the request, and the next one's 0.5 s begin as that comes. `open` puts the whole card away: a request that waits `untilAnswered` is hidden, one `untilSeen` is over, the others fold.
 - Hide puts the request in sight into the mark; one called back from there ends. A request that joins a card called back wasn't called back itself. After it the oldest one left comes into sight. After an answer the next one to its right does, so several questions go by one after another; at the end, the oldest one left.
 - The arrows and two fingers sideways turn the card, one request at a time, and stop at the ends; two fingers tick the trackpad as it turns. They do so over a text that scrolls too; scrolling up and down never turns it.
-- A request its feature takes back goes at once; one in sight under the pointer stays with its buttons off, "No answer needed any more", until the pointer leaves, the card turns or Hide.
+- A request its feature takes back goes at once; one in sight under the pointer that already heard answers stays with its buttons off, "No answer needed any more", until the pointer leaves, the card turns or Hide.
 - Vortex opening or an alarm puts the card away, and its requests wait again; those called back are hidden.
 - Its app coming to the front ends a request `untilSeen`, wherever it is, and folds one `untilAnswered` that is out.
 - While a card is out, its feature shows nothing in the ears. While a card or a line is out, hovering the notch opens nothing.
@@ -48,7 +48,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - With a `sample` in any row a frame under them shows that of the row where the pointer last rested (0.1 s), the first one's until then: on its way down to the frame it changes nothing. That row stays lit. One without a sample leaves the frame empty.
 - The frame has room for the longest sample, ten lines at most, whichever it shows. Where the card has less room it gives way first, down to three lines, and only then the rows scroll. A longer or a wider sample scrolls and fades where there is more; over a wider one two fingers sideways move that and don't turn the card. The main button doesn't wait for its end.
 - In a list that the person calls for a row is one line of 44 pt, its title cut first.
-- A click on a row is an answer. With `opens` it ends this card and brings out the one it names, alone, as from the mark; if that one is over or isn't asked, the click does nothing.
+- A click on a row is an answer. With `opens` it ends this card and brings out the one it names, with all that the mark holds beside it, as a click on the mark does; if that one is over or isn't asked, the click does nothing.
 - A row with `isButton` false takes no click and doesn't light up under the pointer.
 
 ## A card the person calls for
