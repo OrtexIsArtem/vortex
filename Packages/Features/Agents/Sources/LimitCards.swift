@@ -35,8 +35,8 @@ extension AgentsFeature.State {
 
   /// Notes who works and which limit is used up. Once that is back, the chats it stopped are no news any more.
   mutating func followLimits(at now: Date) {
-    // An old terminal never tells that Esc has stopped a turn.
-    let isWorking = chats.contains { $0.chat.hasMod && $0.worksSince != nil }
+    // An old terminal never tells that Esc has stopped a turn, and who waits for the person stands still.
+    let isWorking = chats.contains { $0.chat.hasMod && $0.worksSince != nil && $0.wait == nil }
     restsSince = isWorking ? nil : restsSince ?? now
     let last = usedUp
     usedUp = LimitWindow.allCases.filter { settings[$0].known(at: now) == 100 }

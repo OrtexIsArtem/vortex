@@ -119,6 +119,26 @@
       #expect(notch.ears.isEmpty)
     }
 
+    /// He hides what a chat waits for, and again as the mark has brought it back: he'll see to it in the chat. Nothing at
+    /// the notch is left of it, nor the marker of a limit, for however long the chat waits.
+    @Test
+    func whatHeHidesTwiceLeavesNothing() async {
+      await notch.hear(.began, from: .claude("a"))
+      await notch.hear(.measured(fiveHour: 72), from: .claude("a"))
+      await notch.pass(.seconds(7))
+      await notch.hear(.waits(.command("make", reason: nil)), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/wait-1" && notch.ears == [.text("5h 72%")])
+      await notch.hide()
+      #expect(notch.inSight == nil && notch.mark == 1)
+      await notch.clickTheMark()
+      await notch.pass(.seconds(1))
+      await notch.hide()
+      #expect(notch.inSight == nil && notch.mark == nil)
+      await notch.pass(.seconds(300))
+      #expect(notch.ears.isEmpty)
+    }
+
     /// He comes back to what is true then: the newest number, or nothing once the limit has started over.
     @Test
     func theWordAboutALimitWaitsForHim() async {
@@ -212,6 +232,13 @@
       guard let card = shell.open?.inSight else { return }
       await take(.buttonPressed(card, button: button))
     }
+
+    func hide() async {
+      guard let card = shell.open?.inSight else { return }
+      await take(.hidePressed(card))
+    }
+
+    func clickTheMark() async { await take(.markPressed) }
 
     /// Nobody touches the Mac, for long enough.
     func goAway() async {

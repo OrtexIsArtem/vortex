@@ -327,6 +327,21 @@ struct LimitCardsTests {
     #expect(agents.markers == nil)
   }
 
+  /// It stands still until the person answers, and that can be days.
+  @Test(.timeLimit(.minutes(1)))
+  func aChatThatWaitsForHimIsNotAtWork() async {
+    await agents.hear(.began)
+    await agents.hear(measured(72, 20))
+    await passes("limit")
+    await agents.hear(.waits(.command("make", reason: nil)))
+    await agents.pass(.seconds(299))
+    #expect(agents.markers != nil)
+    await agents.pass(.seconds(1))
+    #expect(agents.markers == nil)
+    await agents.hear(.goesOn)
+    #expect(agents.markers != nil)
+  }
+
   /// Whatever ends the work: a stop, an error, the chat's own end or its sleep.
   @Test(.timeLimit(.minutes(1)), arguments: [ChatEvent.Kind.stopped, .failed(.overloaded), .closed, .asleep])
   func everyEndOfWorkCounts(event: ChatEvent.Kind) async {
