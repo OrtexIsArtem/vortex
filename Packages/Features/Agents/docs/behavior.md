@@ -23,7 +23,7 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 
 ## Done, and errors
 - Work lasts from a chat's first turn, whoever began it, until one ends with none of its agents running. In an old terminal, which doesn't tell that Esc has stopped a turn, it begins anew with what the person writes. While the Mac sleeps nobody works or waits: that time doesn't count.
-- As it ends, "Done in 12 min · <name>" passes for 3 s with the first sentence of what came of it; which tasks, settings.md says. A question comes instead of it, and what the person stops is never done.
+- As it ends, "Done in 12 min · <name>" passes for 3 s with the first sentence of what came of it; which tasks, settings.md says. A question or a suggested task comes instead of it, and what the person stops is never done.
 - Several since the line last passed are one line, "Done: 3 chats"; a click on it calls the chats, on any other its chat.
 - An error passes for 10 s and says what to do: its servers are overloaded, sign in again, a payment problem, or only that there is one. Of a used-up limit see below.
 - Passed unopened it leaves "!" in the mark until the chat goes on, unless the chat's app was in front.

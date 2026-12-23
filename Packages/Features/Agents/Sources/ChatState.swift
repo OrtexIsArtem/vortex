@@ -77,7 +77,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
       guard turn.runningAgents == 0, let since = worksSince else { return }
       worksSince = nil
       let duration = time.awake - since
-      if turn.isAnswer, turn.asked == nil, tells.includes(duration) {
+      if turn.isAnswer, turn.asked == nil, turn.tasks.isEmpty, tells.includes(duration) {
         finished = FinishedWork(duration: duration, recap: turn.recap)
       }
     case let .waits(prompt):

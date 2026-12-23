@@ -76,6 +76,16 @@ struct DoneTests {
     #expect(agents.store.state.chats[id: "new"]?.finished?.duration == .seconds(300))
   }
 
+  /// So does a task that Claude suggests, the news of this turn.
+  @Test
+  func aSuggestedTaskInsteadOfDone() async {
+    await agents.works(.seconds(600), ends: .ended(TurnEnd(isAnswer: true, text: "Ready.", runningAgents: 0, tasks: [.tidyUp], number: 2)))
+    #expect(agents.lines.isEmpty && agents.cards.map(\.id) == ["a/task-1"])
+    // It still stands there, but the next turn's work is news of its own.
+    await agents.works(.seconds(600))
+    #expect(agents.lines.map(\.id) == ["done"] && agents.cards.map(\.id) == ["a/task-1"])
+  }
+
   /// A question comes instead, whatever runs on. Nor is it done as the person stops it, as it breaks or goes to sleep.
   @Test
   func aQuestionInsteadOfDone() async {
