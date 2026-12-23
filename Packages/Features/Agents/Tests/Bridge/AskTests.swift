@@ -1,0 +1,153 @@
+import Foundation
+import Testing
+import VortexCore
+
+@testable import FeatureAgents
+
+/// What a permission's card shows of its request, and what goes back to Claude Code.
+struct AskTests {
+  /// The box, a line each: "−" and "+" stand for what goes and what comes; nil: only the chat can answer.
+  func box(_ tool: String, _ input: [String: Any]) -> [String]? {
+    Ask(tool: tool, input: input).request?.lines.map { line in
+      (line.kind == .removed ? "−" : line.kind == .added ? "+" : "") + line.text
+    }
+  }
+
+  func question(_ change: (inout [String: Any]) -> Void = { _ in }) -> [String: Any] {
+    var question: [String: Any] = [
+      "question": "Which color?", "header": "Color", "multiSelect": false,
+      "options": [["label": "Red", "description": "warm"], ["label": "Blue"]],
+    ]
+    change(&question)
+    return question
+  }
+
+  // MARK: - What is shown
+
+  @Test
+  func everyToolByItsLines() {
+    let bash = Ask(tool: "Bash", input: ["command": "cd app\nmake test", "description": "Run the tests", "timeout": 5000])
+    #expect(bash.prompt == .command("cd app\nmake test", reason: "Run the tests") && bash.request?.prompt == bash.prompt)
+    #expect(bash.request?.lines.map(\.text) == ["cd app", "make test", "timeout: 5000"])
+    let edit = ["file_path": "/Users/me/proj/Login.swift", "old_string": "let a = 1\nlet b = 2", "new_string": "let a = 2"]
+    #expect(box("Edit", edit) == ["/Users/me/proj/Login.swift", "−let a = 1", "−let b = 2", "+let a = 2"])
+    #expect(box("Write", ["file_path": "/a.txt", "content": "one\n\ntwo\n"]) == ["/a.txt", "+one", "+", "+two", "+"])
+    #expect(box("NotebookEdit", ["notebook_path": "/a.ipynb", "new_source": "x", "cell_id": "7"]) == ["/a.ipynb", "+x", "cell_id: 7"])
+    #expect(box("WebFetch", ["url": "https://example.com/a", "prompt": "Sum up"]) == ["https://example.com/a", "prompt: Sum up"])
+    #expect(box("mcp__github__create_issue", ["title": "Bug", "labels": ["a", "b"]])
+      == ["mcp__github__create_issue", #"labels: ["a","b"]"#, "title: Bug"])
+    #expect(box("Skill", [:]) == ["Skill"])
+  }
+
+  /// One we don't know may be the one that matters.
+  @Test(arguments: [
+    ("Bash", "command"), ("Edit", "file_path"), ("Write", "file_path"), ("NotebookEdit", "notebook_path"), ("WebFetch", "url"),
+    ("mcp__x__y", "title"),
+  ])
+  func everyFieldIsShown(tool: String, main: String) {
+    let lines = box(tool, [main: "a", "made_up": ["b": 1, "a": [true, NSNull()]], "dangerous": true]) ?? []
+    #expect(Set(lines).isSuperset(of: ["dangerous: true", #"made_up: {"a":[true,null],"b":1}"#]))
+    // The tool's name stands in for what it works on when that isn't a text.
+    #expect(box(tool, [main: 7, "description": "x"]) == [tool] + ["\(main): 7", "description: x"].sorted())
+  }
+
+  /// The next lines of a text can't pass for other fields.
+  @Test
+  func aFieldLooksLikeOne() {
+    #expect(box("mcp__x__y", ["title": "Bug\nprivate: true"]) == ["mcp__x__y", "title: Bug", "  private: true"])
+    #expect(box("mcp__x__y", ["title": "Bug\r\nprivate: true"]) == ["mcp__x__y", "title: Bug⟨U+000D⟩", "  private: true"])
+    #expect(box("mcp__x__y", ["title\nprivate": true]) == ["mcp__x__y", "title", "  private: true"])
+  }
+
+  /// As Claude wrote it: 19.99 isn't 19.989999999999998.
+  @Test
+  func aNumberIsShownAsItIs() throws {
+    let input = try JSONSerialization.jsonObject(with: Data(#"{"a":19.99,"b":[0.1,-5,5000,true,null,12345678901234567890123]}"#.utf8))
+    #expect(try box("x", #require(input as? [String: Any])) == ["x", "a: 19.99", "b: [0.1,-5,5000,true,null,12345678901234567890123]"])
+  }
+
+  /// A character that draws nothing could hide what a command does.
+  @Test
+  func whatCantBeSeenIsWrittenOut() {
+    for (hidden, shown) in [
+      "\u{202E}": "202E", "\u{200B}": "200B", "\u{E0041}": "E0041", "\u{3164}": "3164", "\r": "000D", "\u{1B}": "001B",
+      "\u{2028}": "2028", "\u{FFF9}": "FFF9", "\u{2800}": "2800", "\u{FFFC}": "FFFC", "\u{F850}": "F850", "\u{E00}": "0E00",
+    ] {
+      #expect(box("Bash", ["command": "rm \(hidden)a"]) == ["rm ⟨U+\(shown)⟩a"])
+      #expect(box("x", ["a": ["\(hidden)": "\(hidden)"]])?.last?.components(separatedBy: "⟨U+\(shown)⟩").count == 3 || hidden < " ")
+    }
+    for plain in ["їжак", "é", "e\u{0301}", "a\tb", "a\u{00A0}b", "日本", "😀"] { #expect(box("Bash", ["command": plain]) == [plain]) }
+  }
+
+  // MARK: - What only the chat can answer
+
+  @Test
+  func tooLongIsOnlyForTheChat() {
+    func lines(_ count: Int) -> String { Array(repeating: "x", count: count).joined(separator: "\n") }
+    #expect(box("Bash", ["command": lines(200)])?.count == 200)
+    #expect(box("Bash", ["command": lines(201)]) == nil)
+    #expect(box("Bash", ["command": lines(199), "timeout": 1])?.count == 200)
+    #expect(box("Bash", ["command": lines(200), "timeout": 1]) == nil)
+    #expect(box("Bash", ["command": String(repeating: "x", count: 20_000)])?.count == 1)
+    #expect(box("Bash", ["command": String(repeating: "x", count: 20_001)]) == nil)
+  }
+
+  /// They would turn the order in which a command is drawn.
+  @Test
+  func rightToLeftIsOnlyForTheChat() {
+    for letter in ["א", "ع", "\u{0660}", "\u{FE8D}", "\u{10800}", "\u{1E900}"] {
+      #expect(box("Bash", ["command": "rm \(letter)"]) == nil)
+      #expect(box("mcp__x__y", ["a": [letter]]) == nil)
+    }
+  }
+
+  /// A plan and a form have windows of their own.
+  @Test
+  func aPlanAndAFormAreOnlyForTheChat() {
+    let plan = Ask(tool: "ExitPlanMode", input: ["plan": "1. Look"])
+    #expect(plan.prompt == .plan("1. Look") && plan.request == nil && plan.answer(.allow) == nil)
+    #expect(Ask(.form(server: "github", message: nil, isSignIn: true)).request == nil)
+  }
+
+  @Test
+  func whichQuestionsFit() {
+    func options(_ questions: [[String: Any]]) -> [Request.Option]? {
+      Ask(tool: "AskUserQuestion", input: ["questions": questions]).request?.options
+    }
+    let red = ["label": "Red"]
+    #expect(options([question()]) == [.init(title: "Red", text: "warm"), .init(title: "Blue")])
+    #expect(options([question { $0["options"] = Array(repeating: red, count: 4) }])?.count == 4)
+    #expect(options([question(), question()]) == nil)
+    #expect(options([question { $0["multiSelect"] = true }]) == nil)
+    for count in [0, 1, 5] { #expect(options([question { $0["options"] = Array(repeating: red, count: count) }]) == nil) }
+    #expect(options([question { $0["options"] = [red, ["label": "Blue", "preview": "<svg>"]] }]) == nil)
+    #expect(options([question { $0["options"] = [red, ["description": "cold"]] }]) == nil)
+    #expect(options([]) == nil)
+    // Only so much of a name is shown; whole it goes back.
+    let long = String(repeating: "x", count: 5000)
+    #expect(options([question { $0["options"] = [red, ["label": long]] }])?.last?.title.count == 200)
+  }
+
+  // MARK: - What goes back
+
+  /// Letter by letter: never a rule for later, never a changed command.
+  @Test
+  func onlyThisOneCall() {
+    let ask = Ask(tool: "Bash", input: ["command": "git push"])
+    #expect(ask.answer(.allow) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}"#)
+    #expect(ask.answer(.deny) == #"{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user refused this. "#
+      + #"Don't try another way to do it; ask what they want instead."},"hookEventName":"PermissionRequest"}}"#)
+    #expect(ask.answer(.option(0)) == nil)
+  }
+
+  /// The label as Claude wrote it, in the question's own input.
+  @Test
+  func anOptionGoesBackWithItsQuestion() {
+    let ask = Ask(tool: "AskUserQuestion", input: ["questions": [question()], "metadata": ["source": "x"]])
+    #expect(ask.answer(.option(1)) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedInput":"#
+      + #"{"answers":{"Which color?":"Blue"},"metadata":{"source":"x"},"questions":[{"header":"Color","multiSelect":false,"#
+      + #""options":[{"description":"warm","label":"Red"},{"label":"Blue"}],"question":"Which color?"}]}},"#
+      + #""hookEventName":"PermissionRequest"}}"#)
+    for decision in [Decision.allow, .deny, .option(2), .option(-1)] { #expect(ask.answer(decision) == nil) }
+  }
+}

@@ -332,9 +332,12 @@ struct ChatBookTests {
     #expect(prompt("ExitPlanMode", ["plan": "1. Look"]) == [.waits(.plan("1. Look"))])
     #expect(prompt("mcp__github__create_issue", ["title": "x"]) == [.waits(.tool("github"))])
     #expect(prompt("Skill") == [.waits(.tool("Skill"))])
-    // Not the shape it should have: at least the tool.
+    // Not the shape it should have: at least the tool. What isn't an input isn't shown as one.
     #expect(prompt("Bash", ["command": 7]) == [.waits(.tool("Bash"))])
     #expect(prompt("AskUserQuestion") == [.waits(.tool("AskUserQuestion"))])
+    for body in [["tool_name": "Bash"], ["tool_name": "Bash", "tool_input": "ls"], ["tool_input": [:]]] as [[String: Any]] {
+      #expect(Self.hook("PermissionRequest", body) == nil)
+    }
     let form = ["mcp_server_name": "github", "message": "Who?", "mode": "form"]
     #expect(hear(Self.hook("Elicitation", form)) == [.waits(.form(server: "github", message: "Who?", isSignIn: false))])
     #expect(hear(Self.hook("Elicitation", form.merging(["mode": "url"]) { $1 })) == [

@@ -12,7 +12,7 @@ struct ChatBook {
     var isWaiting = false
     // With the mod its word says when, and a hook's, a moment before or after it, what.
     /// What Claude Code has asked the person and when, the oldest first, twenty at most.
-    var asked: [(prompt: Prompt, at: Date)] = []
+    var asked: [(ask: Ask, at: Date)] = []
     var failure: Failure?
     /// The mod has said that the turn failed, and no hook how.
     var hasFailed = false
@@ -98,7 +98,7 @@ struct ChatBook {
 }
 
 extension ChatBook.Entry {
-  private var wait: ChatEvent.Kind { .waits(asked.first?.prompt ?? .other) }
+  private var wait: ChatEvent.Kind { .waits(asked.first?.ask.prompt ?? .other) }
 
   /// The mod says most things better than a hook, as it knows who wrote and when a wait is over. Its words come in their
   /// order; a hook's may overtake them.
@@ -119,8 +119,8 @@ extension ChatBook.Entry {
       life = isOther && chat.home == .claudeApp ? .asleep : .closed
       (isWaiting, asked) = (false, [])
       kinds += [life == .asleep ? .asleep : .closed]
-    case let .hook(.asks(prompt, time)):
-      asked = asked.suffix(19) + [(prompt, time)]
+    case let .hook(.asks(ask, time)):
+      asked = asked.suffix(19) + [(ask, time)]
       if !chat.hasMod { isWaiting = true }
       if isWaiting, asked.count == 1 { kinds += [wait] }
     case let .hook(.prompt(isPersons)):

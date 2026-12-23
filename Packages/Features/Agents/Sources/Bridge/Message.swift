@@ -41,7 +41,7 @@ struct Message: Equatable, Sendable {
     /// The person's words; or a background task's, which wakes the chat in the person's place.
     case prompt(isPersons: Bool)
     /// And when it came.
-    case asks(Prompt, at: Date)
+    case asks(Ask, at: Date)
     case stops(TurnEnd)
     case fails(Failure)
     /// `isOther`: the person didn't end it in the chat itself.
@@ -108,10 +108,11 @@ extension Message.Hook {
     case "UserPromptSubmit":
       self = .prompt(isPersons: body.text("prompt")?.hasPrefix("<task-notification>") != true)
     case "PermissionRequest":
-      self = .asks(Prompt(tool: body.text("tool_name") ?? "", input: body["tool_input"] as? [String: Any] ?? [:]), at: time)
+      guard let tool = body["tool_name"] as? String, let input = body["tool_input"] as? [String: Any] else { return nil }
+      self = .asks(Ask(tool: tool, input: input), at: time)
     case "Elicitation":
       let server = body.text("mcp_server_name", 200) ?? ""
-      self = .asks(.form(server: server, message: body.text("message"), isSignIn: body.text("mode") == "url"), at: time)
+      self = .asks(Ask(.form(server: server, message: body.text("message"), isSignIn: body.text("mode") == "url")), at: time)
     case "Stop":
       // A command or a watch that goes on isn't Claude's work.
       let tasks = body["background_tasks"] as? [[String: Any]] ?? []
@@ -198,28 +199,6 @@ extension Measure.Limit {
   }
 }
 
-extension Prompt {
-  /// What a tool asks to do; its bare name when its input has another shape than Claude Code's tools have.
-  fileprivate init(tool: String, input: [String: Any]) {
-    func file(_ key: String) -> Prompt? { input.text(key).map { .file($0.lastPathComponent) } }
-    let known: Prompt? = switch tool {
-    case "Bash": input.text("command").map { .command($0, reason: input.text("description")) }
-    case "Edit", "Write": file("file_path")
-    case "NotebookEdit": file("notebook_path")
-    case "WebFetch": input.text("url").map { .page($0) }
-    case "ExitPlanMode": input.text("plan").map { .plan($0) }
-    case "AskUserQuestion":
-      (input["questions"] as? [[String: Any]]).flatMap { questions in
-        questions.first?.text("question").map { .question($0, count: questions.count) }
-      }
-    default: nil
-    }
-    // mcp__<server>__<tool>
-    let parts = tool.components(separatedBy: "__")
-    self = known ?? .tool(String((parts.count > 2 && parts[0] == "mcp" ? parts[1] : tool).prefix(200)))
-  }
-}
-
 extension Failure {
   fileprivate init(_ error: String, text: String) {
     self = switch error {
@@ -235,12 +214,12 @@ extension Failure {
 
 extension String {
   /// Of a path that a message names, which stays a text: a URL made of it would look for it on the disk.
-  fileprivate var lastPathComponent: String { (self as NSString).lastPathComponent }
+  var lastPathComponent: String { (self as NSString).lastPathComponent }
 }
 
 extension [String: Any] {
   /// A text of a message's body.
-  fileprivate func text(_ key: String, _ length: Int = 2000) -> String? {
+  func text(_ key: String, _ length: Int = 2000) -> String? {
     (self[key] as? String).map { String($0.prefix(length)) }
   }
 
