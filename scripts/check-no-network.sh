@@ -81,9 +81,10 @@ if [ -n "$testable" ]; then
 fi
 
 # A command can reach the network (curl), so processes start only in the two Platform clients made for it, and
-# commands run only in Keys and, a fixed few of `claude` alone, in Platform's ClaudeCodeClient.
+# commands run only in Keys and, a fixed few of `claude` alone, in Platform's ClaudeCodeClient. A test of Agents runs
+# Claude Code's part: the hook that Vortex writes for it, in the shell.
 processes=$(search '(^|[^A-Za-z0-9_])(Process(\(|\.run)|NSTask|posix_spawn)' |
-  grep -vE '^Packages/Platform/(Sources/Clients/(CommandClient|SystemClient)|Tests/CommandClientTests)\.swift:' || true)
+  grep -vE '^Packages/(Platform/(Sources/Clients/(CommandClient|SystemClient)|Tests/CommandClientTests)|Features/Agents/Tests/Bridge/HookShellTests)\.swift:' || true)
 # The live command client is reached only in its own file and its tests.
 live=$(search 'CommandClient\.liveValue' |
   grep -vE '^Packages/Platform/(Sources/Clients/CommandClient|Tests/CommandClientTests)\.swift:' || true)

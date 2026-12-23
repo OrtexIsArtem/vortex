@@ -54,7 +54,8 @@ struct ClaudePlugin {
     let (command, more): (String, [String: Any]) = switch event {
     case "PermissionRequest":
       // A day is the longest that anyone waits.
-      (#"{ n=$(\#(curl("-m 2 --data-binary @-", "hook"))) && [ -n "$n" ] && \#(curl("-N -X POST", "wait/$n")); }"#, ["timeout": 86400])
+      (curl("-m 2 --data-binary @-", "hook") + " | { IFS= read -r n; IFS= read -r p; "
+        + #"[ -n "$n" ] && { \#(look) & \#(curl("-N -X POST", "wait/$n")); }; }"#, ["timeout": 86400])
     case "SessionEnd":
       (curl("-m 1 -o /dev/null --data-binary @-", "hook"), ["timeout": 2])
     default:
@@ -63,6 +64,14 @@ struct ClaudePlugin {
     // Of a script only the start is told: `claude` lists it among the chats, and nothing else tells them apart.
     let unlessScript = event == "SessionStart" ? "" : #"[ "$CLAUDE_CODE_SESSION_ATTENDED" = 0 ] || "#
     return more.merging(["type": "command", "command": unlessScript + command + " || true"]) { $1 }
+  }
+
+  /// The number of a request may come with a file, `p`: this tells where that really lies, past every link, or of a new one
+  /// where the nearest folder does that is there. The path is Claude's, so the shell only ever carries it; and the wait goes
+  /// on beside it, for a disk that is gone may keep the look for minutes.
+  private var look: String {
+    #"{ [ -n "$p" ] && { q=$p; until r=$(/usr/bin/stat -f %R -- "$p") || [ -z "$p" ]; do p=${p%/*}; done; "#
+      + #"[ -n "$r" ] && printf '%s\n%s' "$r" "${q#"$p"}"; } | \#(curl("-m 2 --data-binary @-", "place/$n")); } >/dev/null 2>&1"#
   }
 
   /// A call to Vortex that says who speaks, in the words of Claude Code's own environment. `-q`: whatever the person

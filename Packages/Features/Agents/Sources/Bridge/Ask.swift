@@ -7,6 +7,8 @@ struct Ask: Equatable, Sendable {
   let prompt: Prompt
   /// Nil: only the chat can answer it. Its number is the book's to give.
   var request: Request?
+  /// The file it is about, until its hook has said where that really lies.
+  private(set) var path: String?
   /// What the hook prints for each option of a question.
   private var picks: [String] = []
 
@@ -26,12 +28,24 @@ struct Ask: Equatable, Sendable {
       request = Request(number: 0, prompt: prompt, lines: [], options: options.map(\.option))
       picks = options.map(\.pick)
     default:
+      path = Self.files[tool].map { input[$0] as? String ?? "" }
       var input = input
       if Self.reasonAbove(prompt) != nil { input["description"] = nil }
-      let lines = Self.lines(of: tool, input), folders = Self.folders(suggestions, beside: lines)
-      guard folders.count <= 3, Self.fit(folders + lines) else { break }
+      let lines = Self.lines(of: tool, input), folders = path == nil ? Self.folders(suggestions, beside: lines) : []
+      guard folders.count <= 3, Self.fit(folders + lines), path.map(Self.isPlain) != false else { break }
       request = Request(number: 0, prompt: prompt, lines: folders + lines, options: [])
     }
+  }
+
+  /// `found`: where the file really lies, or the nearest folder that is there, and on the next line the rest of the path;
+  /// nothing if nobody knows. When that isn't what the request says, it stands at the top.
+  mutating func lies(at found: String) {
+    guard let path, var request else { return }
+    self.path = nil
+    let parts = found.components(separatedBy: "\n"), place = parts.joined()
+    if !Self.isAt(place, path) { request.lines.insert(contentsOf: Self.wordForWord("→ " + place), at: 0) }
+    let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isPlain(place)
+    self.request = isKnown && Self.fit(request.lines) ? request : nil
   }
 
   /// What the hook prints, a line of JSON; nil: nothing that answers this request. It allows this one call as it is,
@@ -136,6 +150,15 @@ struct Ask: Equatable, Sendable {
     let words = lines.flatMap { $0.text.split { " \t\"'`=<>;|&(){},:".contains($0) } }
     let named = words.flatMap { [$0, $0[..<($0.lastIndex(of: "/") ?? $0.startIndex)]] }
     return Set(folders).filter { folder in !named.contains { isAt(folder, $0) } }.sorted().flatMap { wordForWord("→ " + $0) }
+  }
+
+  /// The tools that work on one file, and what they call it.
+  private static let files = ["Read": "file_path", "Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"]
+
+  /// A whole path in one line that means the same to Claude Code and to the shell: no `..`, which is another folder to each
+  /// of them once a link stands before it.
+  private static func isPlain(_ path: String) -> Bool {
+    path.utf8.count <= 1024 && path.wholeMatch(of: /(\/(?!\.\.?(\/|$))[^\/\n]+)+/.matchingSemantics(.unicodeScalar)) != nil
   }
 
   /// macOS itself keeps `/tmp` in `/private`.

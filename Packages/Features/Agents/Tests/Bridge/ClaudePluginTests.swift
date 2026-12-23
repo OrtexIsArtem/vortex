@@ -51,18 +51,21 @@ struct ClaudePluginTests {
     #expect(try Mod().value("TELL") == "exec \(line)")
   }
 
-  /// 2 s for a number, then a day for the click. Without a number, as without Vortex, it ends at once and prints nothing:
-  /// Claude Code asks by itself, as it does all the time.
+  /// 2 s for a number and 2 s to say where the file lies, then a day for the click. What it does with them HookShellTests
+  /// watches.
   @Test
   func aPermissionsHookTakesANumberAndWaits() throws {
     let hooks = try hooks()
     let hook = try #require(hooks["PermissionRequest"])
     #expect(hook.type == "command" && hook.timeout == 86400 && hook.async == nil)
+    #expect(hook.command.hasPrefix(Self.unlessScript + "/usr/bin/curl ") && hook.command.hasSuffix("} || true"))
     // The same call as the others', but that its answer is read.
     let call = try #require(hooks["SessionStart"]?.command)
       .replacingOccurrences(of: " || true", with: "").replacingOccurrences(of: " -o /dev/null", with: "")
-    let wait = call.replacingOccurrences(of: "-m 2 --data-binary @-", with: "-N -X POST").replacingOccurrences(of: "/hook", with: "/wait/$n")
-    #expect(hook.command == #"\#(Self.unlessScript){ n=$(\#(call)) && [ -n "$n" ] && \#(wait); } || true"#)
+    let wait = call.replacingOccurrences(of: "-m 2 --data-binary @-", with: "-N -X POST")
+    let calls = [call, call.replacingOccurrences(of: "/hook", with: "/place/$n"), wait.replacingOccurrences(of: "/hook", with: "/wait/$n")]
+    #expect(calls.map { hook.command.components(separatedBy: $0).count } == [2, 2, 2])
+    #expect(hook.command.components(separatedBy: "curl").count == 4)
   }
 
   /// Allowing and denying is the person's, by a click that only Vortex knows of: nothing in the files knows how to.

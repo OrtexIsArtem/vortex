@@ -87,12 +87,23 @@ struct ChatBook {
 
   /// A hook comes to wait for the click. The first one keeps the place, and what is over nobody waits for.
   mutating func hold(_ number: Int) -> (isHeld: Bool, events: [ChatEvent]) {
+    guard !held.contains(number), let events = change(number, { $0.isHeld = true }) else { return (false, []) }
+    return (true, events)
+  }
+
+  /// The hook has looked where the file of its request lies.
+  mutating func lies(_ number: Int, at found: String) -> [ChatEvent] {
+    change(number) { $0.ask.lies(at: found) } ?? []
+  }
+
+  /// Nil: it is over.
+  private mutating func change(_ number: Int, _ change: (inout Asked) -> Void) -> [ChatEvent]? {
     for index in entries.indices {
-      guard let place = entries[index].asked.firstIndex(where: { $0.number == number && !$0.isHeld }) else { continue }
-      entries[index].asked[place].isHeld = true
-      return (true, news(of: index))
+      guard let place = entries[index].asked.firstIndex(where: { $0.number == number }) else { continue }
+      change(&entries[index].asked[place])
+      return news(of: index)
     }
-    return (false, [])
+    return nil
   }
 
   /// Its hook has waited for a while, and the chat hasn't said that it waits too. Claude Code may ask only once every hook has
@@ -172,7 +183,7 @@ struct ChatBook {
 extension ChatBook.Entry {
   /// The request that the chat waits for, once it can be answered here: the oldest, one at a time.
   var shown: Request? {
-    guard isWaiting, let first = asked.first, first.isHeld else { return nil }
+    guard isWaiting, let first = asked.first, first.isHeld, first.ask.path == nil else { return nil }
     return first.ask.request
   }
 

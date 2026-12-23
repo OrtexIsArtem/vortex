@@ -74,6 +74,9 @@ actor LiveBridge {
       hooks[number] = hold(call, in: &group) { _ in await self.forgetHook(number) }
       tell(events)
       group.addTask { await self.letGo(number) }
+    } else if path.hasPrefix("/place/"), let number = Int(path.dropFirst(7)) {
+      call.answer(HTTPResponse(status: 200))
+      tell(book.lies(number, at: String(decoding: call.request.body, as: UTF8.self)))
     } else if let message = Message(call.request, from: speaker, at: time) {
       await hear(message, call)
     } else {
@@ -87,15 +90,18 @@ actor LiveBridge {
     }
   }
 
-  /// Claude Code waits for no word but a permission's, whose hook gets the number of its request, or nothing. The rest is
-  /// answered at once: which apps run only the main thread knows.
+  /// Claude Code waits for no word but a permission's, whose hook gets the number of its request and the file to look at, or
+  /// nothing. The rest is answered at once: which apps run only the main thread knows.
   private func hear(_ message: Message, _ call: LocalCall) async {
-    let asks = if case .hook(.asks) = message.event { true } else { false }
-    if !asks { call.answer(HTTPResponse(status: 200)) }
+    let ask: Ask? = if case let .hook(.asks(ask, _)) = message.event { ask } else { nil }
+    if ask == nil { call.answer(HTTPResponse(status: 200)) }
     if case let .mod(.answered(question, isSent)) = message.event { clicks[message.chat]?[question]?.yield(isSent) }
     let running = await apps.running()
     let (events, number) = book.hear(message, running: running)
-    if asks { call.answer(HTTPResponse(status: 200, body: Data((number.map { "\($0)" } ?? "").utf8))) }
+    if let ask {
+      let words = number.map { ["\($0)", ask.path].compactMap { $0 }.joined(separator: "\n") } ?? ""
+      call.answer(HTTPResponse(status: 200, body: Data(words.utf8)))
+    }
     tell(events)
   }
 

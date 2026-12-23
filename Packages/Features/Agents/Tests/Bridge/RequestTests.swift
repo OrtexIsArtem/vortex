@@ -23,7 +23,7 @@ struct RequestTests {
     _ book: inout ChatBook, _ command: String = "ls", chat: String = ChatBookTests.id, pid: Int32 = 7, at time: TimeInterval = 1.02,
     more: [String: Any] = [:], headers: [String: String] = ["x-entry": "cli"], program: URL = ChatBookTests.command
   ) -> (events: [ChatEvent], number: Int?) {
-    let body = more.merging(["tool_name": "Bash", "tool_input": ["command": command]]) { $1 }
+    let body = more.merging(["tool_name": "Bash", "tool_input": ["command": command]]) { more, _ in more }
     let message = ChatBookTests.hook("PermissionRequest", body, id: chat, pid: pid, headers: headers, program: program, at: time)
     return message.map { book.hear($0, running: []) } ?? ([], nil)
   }
@@ -90,6 +90,38 @@ struct RequestTests {
     }
     #expect(numbers.count == 2500 && Set(numbers).count == 2500)
     #expect(numbers.allSatisfy { $0 > 0 })
+  }
+
+  /// The hook looks where the file lies while it waits, and either word may come first. Until both are there the card has only
+  /// the way to the chat.
+  @Test(arguments: [false, true])
+  func aFilesButtonsComeOnceItWasLookedAt(isLookFirst: Bool) throws {
+    var book = Self.book()
+    func ask() throws -> Int {
+      try #require(Self.ask(&book, more: ["tool_name": "Write", "tool_input": ["file_path": "/a/b", "content": "x"]]).number)
+    }
+    let number = try ask()
+    #expect(Self.state("waiting", at: 1).map { book.hear($0) }?.map(\.kind) == [.waits(.file("b"))])
+    let steps = [{ book.hold(number).events }, { book.lies(number, at: "/c\n/b") }]
+    #expect((isLookFirst ? steps[1] : steps[0])() == [])
+    guard case let .asks(request)? = (isLookFirst ? steps[0] : steps[1])().first?.kind else {
+      Issue.record("Not asked")
+      return
+    }
+    #expect(request.number == number && request.lines.first?.text == "→ /c/b")
+    // Another word is none.
+    #expect(book.lies(number, at: "/a\n/b") == [] && book.lies(number &+ 1, at: "/a\n/b") == [])
+    #expect(book.decide(number, .allow) != nil)
+  }
+
+  /// Then its hook goes, and Claude Code asks by itself.
+  @Test
+  func aFileThatNobodyFoundIsOnlyForTheChat() throws {
+    var book = Self.book()
+    let number = try #require(Self.ask(&book, more: ["tool_name": "Edit", "tool_input": ["file_path": "/a/b"]]).number)
+    _ = (book.hold(number), Self.state("waiting", at: 1).map { book.hear($0) })
+    #expect(book.held == [number] && book.decide(number, .allow) == nil)
+    #expect(book.lies(number, at: "") == [] && book.held == [] && book.decide(number, .allow) == nil)
   }
 
   // MARK: - Which of them it waits for

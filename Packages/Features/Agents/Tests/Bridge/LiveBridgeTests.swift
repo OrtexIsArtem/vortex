@@ -48,11 +48,13 @@ struct LiveBridgeTests {
 
   /// A process says something of its chat; returns what Vortex answers.
   @discardableResult
-  func say(_ path: String, _ more: [String: Any] = [:], chat: String = a, pid: Int32 = 1, isAttended: Bool = true) async -> String {
+  func say(
+    _ path: String, _ more: [String: Any] = [:], text: String? = nil, chat: String = a, pid: Int32 = 1, isAttended: Bool = true
+  ) async -> String {
     let body = more.merging(["session_id": chat, "cwd": "/Users/me/proj"]) { $1 }
     let request = HTTPRequest(
       method: "POST", path: path, headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": isAttended ? "1" : "0"],
-      body: (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+      body: text.map { Data($0.utf8) } ?? (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
     )
     let (answers, answer) = AsyncStream.makeStream(of: HTTPResponse.self)
     socket.continuation.yield(LocalCall(request: request, answer: { answer.yield($0) }, hold: { fatalError("Held") }))
@@ -203,6 +205,36 @@ struct LiveBridgeTests {
     await first.line.closed()
     #expect(await second.line.hear() == nil)
     #expect(await first.line.hear() == nil)
+  }
+
+  /// With its number the hook gets the file to look at, and the answers come once it has.
+  @Test
+  func theHookSaysWhereAFileLies() async throws {
+    let bridge = makeBridge()
+    var events = bridge.listen().makeAsyncIterator()
+    await say("/mod/turn")
+    #expect(await events.next()?.kind == .began)
+    await say("/mod/state", ["status": "waiting", "at": Self.vortexBegan.timeIntervalSince1970 * 1000 - 20])
+    #expect(await events.next()?.kind == .waits(.other))
+    func ask(_ tool: String, _ input: [String: Any]) async -> [String] {
+      await say("/hook", ["hook_event_name": "PermissionRequest", "tool_name": tool, "tool_input": input]).components(separatedBy: "\n")
+    }
+    let answer = await ask("Edit", ["file_path": "/a/$(x) b", "new_string": "c"])
+    #expect(answer.count == 2 && answer.last == "/a/$(x) b")
+    #expect(await events.next()?.kind == .waits(.file("$(x) b")))
+    let number = try #require(answer.first.flatMap { Int($0) })
+    let line = await openLine("/wait/\(number)")
+    await say("/place/\(number)", text: "/c\n/$(x) b")
+    guard case let .asks(request)? = await events.next()?.kind else {
+      Issue.record("Not asked")
+      return
+    }
+    #expect(request.lines.map(\.text) == ["→ /c/$(x) b", "/a/$(x) b", "c"])
+    await bridge.decide(number, .deny)
+    #expect(await line.hear()?.contains("deny") == true)
+    // Every other request gets its number alone, and a word on none changes nothing.
+    #expect(await ask("Bash", ["command": "ls"]).count == 1)
+    for number in ["0", "x"] { #expect(await say("/place/\(number)", text: "/c\n") == "") }
   }
 
   /// In plan and auto mode Claude Code may ask only once every hook has ended, and this one would wait for a click on a card

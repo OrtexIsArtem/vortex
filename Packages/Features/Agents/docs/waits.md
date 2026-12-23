@@ -4,7 +4,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 
 ## Answered at the notch
 - A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
-- A command may reach a folder through a link and not name it. Claude Code does, so that folder stands first in the frame: `→ /Users/me/Library/LaunchAgents`.
+- The card tells all that Claude Code's own dialog tells. So where a link leads stands first in the frame, `→ /Users/me/Library/LaunchAgents`: the folder that a command reaches and doesn't name, and the file, read or changed, that lies elsewhere than its path says.
 - Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
 - Claude's own question with two to four options has them as rows; a click on one answers it, and "Other, in the chat" leads there.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
@@ -13,13 +13,14 @@ When Claude stands still for a word of the person, a card says what for. One che
 
 ## Answered only in the chat
 - A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole.
-- That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, and more than three folders that only Claude Code names.
+- That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, more than three folders that only Claude Code names, a path with `..` and a file that nobody found.
 - Such a card has only the way there. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 
 ## What a click can allow
 - A permission's hook gives its request and gets a number, or nothing, and ends; then it waits at `/wait/<number>`, a day at most, while Claude Code asks in its own window as well. The first step takes 2 s at most, so a hung Vortex holds nobody up.
 - In plan and auto mode Claude Code may ask only once every hook has ended. So a hook waits on only if its chat says within 2 s that it waits too; otherwise it goes, and the card that comes then has only the way to the chat.
 - No number: without the mod, as nobody would say that the wait is over; for an agent in the background of a terminal, whose own dialog waits for the hooks; for a plan, a form, several questions, and what the card can't show whole.
+- With the number of a request about one file (Read, Write, Edit, NotebookEdit) the hook gets its path, looks where that really lies, a new file as its nearest folder does, and tells it at `/place/<number>`. The answers come once it has. It looks beside the wait, so a disk that is gone keeps nobody.
 - A number is random and never comes again. The first hook that waits for it keeps the place, any other gets nothing.
 - The answer goes to the hook of the very request that was shown, once: this one call as it is, never a rule for later or a changed command, or one option of a question. As a request ends, however it does, its hook is let go without a word, and Claude Code asks by itself.
 - The risk that stays: a program of this user could sit down at the socket file in Vortex's place and allow everything. It could as well give Claude Code a hook of its own.

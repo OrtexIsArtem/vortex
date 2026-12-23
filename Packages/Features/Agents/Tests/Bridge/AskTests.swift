@@ -46,10 +46,11 @@ struct AskTests {
     ("mcp__x__y", "title"),
   ])
   func everyFieldIsShown(tool: String, main: String) {
-    let lines = box(tool, [main: "a", "made_up": ["b": 1, "a": [true, NSNull()]], "dangerous": true]) ?? []
+    let lines = box(tool, [main: "/a", "made_up": ["b": 1, "a": [true, NSNull()]], "dangerous": true]) ?? []
     #expect(Set(lines).isSuperset(of: ["dangerous: true", #"made_up: {"a":[true,null],"b":1}"#]))
-    // The tool's name stands in for what it works on when that isn't a text.
-    #expect(box(tool, [main: 7, "description": "x"]) == [tool] + ["\(main): 7", "description: x"].sorted())
+    // The tool's name stands in for what it works on when that isn't a text. Without a path to look at there is no box.
+    let isFile = ["Edit", "Write", "NotebookEdit"].contains(tool)
+    #expect(box(tool, [main: 7, "description": "x"]) == (isFile ? nil : [tool] + ["\(main): 7", "description: x"].sorted()))
   }
 
   /// The next lines of a text can't pass for other fields.
@@ -111,6 +112,54 @@ struct AskTests {
     #expect(box("ls /tmp/x", writes("/tmp/x", "/private/tmp/x")) == ["ls /tmp/x"])
     #expect(box("ls", rule("domain:example.com"), rule("npm run *"), ["type": "addRules"], [:]) == ["ls"])
     #expect(box("ls", writes("/a", "/b", "/c"))?.count == 4 && box("ls", writes("/a", "/b", "/c", "/d")) == nil)
+  }
+
+  /// What the hook has found of a file stands at the top where the request says another path: a link leads elsewhere.
+  @Test
+  func whereAFileReallyLiesStandsAtTheTop() {
+    func box(_ path: String, _ real: String, _ rest: String = "", tool: String = "Read", key: String = "file_path") -> [String]? {
+      var ask = Ask(tool: tool, input: [key: path], suggestions: [["directories": ["/elsewhere"]]])
+      #expect(ask.path == path && ask.request != nil)
+      ask.lies(at: "\(real)\n\(rest)")
+      #expect(ask.path == nil)
+      return ask.request?.lines.map(\.text)
+    }
+    for (tool, key) in ["Read": "file_path", "Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"] {
+      let same = box("/a/b c", "/a/b c", tool: tool, key: key)
+      #expect(same != nil && box("/a/b c", "/a", "/b c", tool: tool, key: key) == same)
+      #expect(box("/a/b c", "/x", "/b c", tool: tool, key: key) == ["→ /x/b c"] + (same ?? []))
+    }
+    // Also to a folder that the path itself lies in.
+    #expect(box("/a/b/c", "/a", "/c")?.first == "→ /a/c" && box("/a/b", "/a")?.first == "→ /a")
+    // macOS keeps these there itself.
+    #expect(box("/tmp/a", "/private/tmp/a") == ["Read", "file_path: /tmp/a"])
+    #expect(box("/private/tmp/a", "/tmp/a")?.first == "→ /tmp/a")
+    #expect(box("/a", "/b\u{202E}")?.first == "→ /b⟨U+202E⟩")
+  }
+
+  /// Then a click could allow another file than the card says.
+  @Test
+  func whereNobodyKnowsIsOnlyForTheChat() {
+    for found in ["", "\n", "\n/a/b", "/a/b", "/a\n/b\n", "/a/c\nd\n", "a\n/b", "/\n/b", "/a\n/../b", "/\u{5D0}\n"] {
+      var ask = Ask(tool: "Write", input: ["file_path": "/a/b"])
+      ask.lies(at: found)
+      #expect(ask.request == nil, "\(found)")
+    }
+    // What the shell would take for another path than Claude Code.
+    let long = "/" + String(repeating: "a", count: 1024)
+    for path in ["", "a", "~/a", "/", "/a/", "//a", "/a//b", "/a/./b", "/a/../b", "/a\nb", "/a\n", "/a\r\nb", "/a/..", long] {
+      #expect(box("Read", ["file_path": path]) == nil && box("NotebookEdit", ["notebook_path": path]) == nil, "\(path)")
+    }
+    #expect(box("Edit", ["old_string": "a"]) == nil && box("Edit", ["file_path": 7]) == nil)
+    #expect(box("Read", ["file_path": "/a/...b/.c"]) != nil && box("Read", ["file_path": String(long.dropLast())]) != nil)
+  }
+
+  /// Only these four work on one file. All the rest is as it was.
+  @Test
+  func nothingElseIsLookedAt() {
+    for (tool, input) in [("Bash", ["command": "ls"]), ("Glob", ["path": "/a"]), ("mcp__x__y", ["file_path": "/a"])] {
+      #expect(Ask(tool: tool, input: input).path == nil && box(tool, input) != nil)
+    }
   }
 
   // MARK: - What only the chat can answer

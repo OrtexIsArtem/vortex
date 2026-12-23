@@ -72,8 +72,8 @@
     /// - `opened`, `named`, `wrote`, `began`, `stopped`, `goesOn`, `asleep`, `closed`;
     /// - `ended [text=] [recap=] [agents=<still running>] [question= [answers=a|b] [number=] [blocking=true]]`;
     /// - `waits prompt=command|file|page|tool|plan|question|form|signIn|other [text=] [reason=] [count=]`;
-    /// - `asks tool=<name> input=<its input as JSON> [request=<number>]`: what the bridge makes of it, with an answer here
-    ///   or without;
+    /// - `asks tool=<name> input=<its input as JSON> [lies=<place>] [request=<number>]`: what the bridge makes of it, with an
+    ///   answer here or without; a file is there and lies where the input says, or as a hook would tell it (`Ask.lies`);
     /// - `opens [site=]`: a site that takes long, or, without one, that it is over;
     /// - `failed failure=overloaded|signIn|payment|limit|other`;
     /// - `measured [fiveHour=] [week=] [context=] [resets=<minutes>]`: percentages; those it names start over in `resets`
@@ -146,7 +146,8 @@
     private static func asks(_ arguments: [String: String]) throws -> ChatEvent.Kind {
       let input = try? JSONSerialization.jsonObject(with: Data((arguments["input"] ?? "").utf8)) as? [String: Any]
       guard let tool = arguments["tool"], let input else { throw QAError("asks takes tool=<name> input=<its input as JSON>") }
-      let ask = Ask(tool: tool, input: input)
+      var ask = Ask(tool: tool, input: input)
+      if let path = ask.path { ask.lies(at: arguments["lies"] ?? path + "\n") }
       guard var request = ask.request else { return .waits(ask.prompt) }
       request.number = Int(arguments["request"] ?? "") ?? 1
       return .asks(request)
