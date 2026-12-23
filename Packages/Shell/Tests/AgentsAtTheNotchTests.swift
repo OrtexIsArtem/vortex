@@ -1,0 +1,200 @@
+// A build without Agents, as any feature can be removed, leaves this out.
+#if canImport(FeatureAgents)
+  import ComposableArchitecture
+  import Foundation
+  import Testing
+  import VortexCore
+  import VortexPlatform
+
+  @testable import FeatureAgents
+  @testable import VortexShell
+
+  /// Agents with the shell's own rules for cards, as in the app: what Claude's chats say goes in, what stands at the notch
+  /// comes out. Each half has tests of its own; here is what shows only between the two.
+  @MainActor
+  struct AgentsAtTheNotchTests {
+    let notch = JoinedNotch()
+
+    /// He answers in an old terminal, which never tells of it: nothing may light up later, whether he stays or goes.
+    @Test
+    func whatIsAnsweredInAnOldTerminalLeavesNoMark() async {
+      let old = Chat(id: "a", folder: "vortex", home: .app(JoinedNotch.iTerm), hasMod: false)
+      await notch.bring(forward: JoinedNotch.iTerm.bundleID)
+      await notch.hear(.waits(.command("swift test", reason: nil)), from: old)
+      await notch.pass(.seconds(60))
+      #expect(notch.inSight == nil && notch.mark == nil)
+      await notch.bring(forward: "com.apple.Safari")
+      await notch.pass(.seconds(60))
+      #expect(notch.inSight == nil && notch.mark == nil)
+      // The next one finds him elsewhere: it comes out, and goes as he comes to the terminal.
+      await notch.hear(.goesOn, from: old)
+      await notch.hear(.waits(.tool("github")), from: old)
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/wait-2")
+      await notch.bring(forward: JoinedNotch.iTerm.bundleID)
+      await notch.bring(forward: "com.apple.Safari")
+      await notch.pass(.seconds(60))
+      #expect(notch.inSight == nil && notch.mark == nil)
+    }
+
+    /// What holds Claude's work up waits for as long as it takes; once its chat sleeps nobody there would hear the answer,
+    /// and it ends like any other question, after an hour at the Mac.
+    @Test
+    func aQuestionNobodyCanAnswerAnyMoreEnds() async {
+      await notch.hear(.asks(isBlocking: true), from: .claude("a"))
+      await notch.hear(.asks(isBlocking: true), from: .claude("b"))
+      await notch.pass(.seconds(900))
+      #expect(notch.mark == 2)
+      await notch.hear(.asleep, from: .claude("a"))
+      await notch.pass(.seconds(2699))
+      #expect(notch.mark == 2)
+      await notch.pass(.seconds(1))
+      #expect(notch.mark == 1)
+      await notch.pass(.seconds(72 * 3600))
+      #expect(notch.mark == 1)
+    }
+
+    /// Vortex has just started and hasn't seen him write yet. The Claude app comes forward with one of its chats, and
+    /// nobody knows with which: no question goes, but the one he answers there.
+    @Test
+    func theAppComingForwardEndsNoOtherChatsQuestion() async {
+      await notch.bring(forward: "com.apple.Safari")
+      await notch.hear(.asks(), from: .claude("a"))
+      await notch.hear(.asks("Delete the branch?"), from: .claude("b"))
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/question-1" && notch.count == 2)
+      await notch.bring(forward: Chat.claudeAppID)
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/question-1" && notch.count == 2)
+      await notch.hear(.wrote, from: .claude("a"))
+      #expect(notch.inSight == "b/question-1" && notch.count == 1)
+      // From now on the app shows the chat he wrote to: the other's still waits.
+      await notch.bring(forward: "com.apple.Safari")
+      await notch.bring(forward: Chat.claudeAppID)
+      #expect(notch.inSight == "b/question-1")
+    }
+
+    /// One chat asks, and one of its agents stands still at a prompt: a press answers only what it was drawn for.
+    @Test
+    func aPressAnswersItsOwnCard() async {
+      await notch.hear(.asks(number: 7), from: .claude("a"))
+      await notch.hear(.waits(.question("Which color?", count: 1)), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/question-1" && notch.count == 2)
+      // So would a numbered button on the other card be heard.
+      await notch.tell(.pressed(card: "a/wait-2", button: "1"))
+      #expect(notch.sent.isEmpty && notch.inSight == "a/question-1")
+      await notch.press("1")
+      #expect(notch.sent == ["a 7 1"] && notch.inSight == "a/wait-2" && notch.count == 1)
+      // The next card has only just come: this click was still meant for the first.
+      await notch.press("open")
+      #expect(notch.inSight == "a/wait-2")
+      await notch.pass(.seconds(1))
+      await notch.press("open")
+      #expect(notch.sent == ["a 7 1"] && notch.inSight == nil && notch.mark == 1)
+      await notch.hear(.goesOn, from: .claude("a"))
+      #expect(notch.mark == nil)
+    }
+  }
+
+  /// The feature's store and the shell's rules on one clock. The test stands for the chats and for a person who sits at
+  /// the Mac and neither types nor points at the notch.
+  @MainActor
+  final class JoinedNotch {
+    static let iTerm = AppInfo(bundleID: "com.googlecode.iterm2", name: "iTerm2")
+
+    private let agents: StoreOf<AgentsFeature>
+    private var shell = NotchCardsFeature.State()
+    private let time = LockIsolated(Duration.zero)
+    private let frontApp = LockIsolated<String?>(nil)
+    private let answers = LockIsolated<[String]>([])
+
+    init() {
+      agents = Store(initialState: AgentsFeature.State(isRunning: true)) {
+        AgentsFeature()
+      } withDependencies: { [time, frontApp, answers] in
+        $0.defaultInMemoryStorage = InMemoryStorage()
+        $0.defaultFileStorage = .inMemory
+        $0.awakeTime = { time.value }
+        $0.date = DateGenerator { Date(timeIntervalSince1970: 1_766_400_000 + time.value / .seconds(1)) }
+        $0.activeAppClient.frontmost = { frontApp.value }
+        $0.appsClient.open = { _, _ in }
+        $0.agentsBridge.answer = { chat, question, index in
+          answers.withValue { $0.append("\(chat) \(question) \(index)") }
+          return true
+        }
+      }
+    }
+
+    // MARK: At the notch
+
+    /// The request on the card, and how many there are on it.
+    var inSight: String? { shell.inSight?.id }
+    var count: Int? { shell.position?.count }
+    /// How many wait in the mark.
+    var mark: Int? { shell.mark?.count }
+    /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
+    var sent: [String] { answers.value }
+
+    // MARK: What happens
+
+    func hear(_ kind: ChatEvent.Kind, from chat: Chat) async {
+      await agents.send(.heard(ChatEvent(chat: chat, kind: kind))).finish()
+      await take(.cardsChanged(agents.state.cards, stopped: []))
+    }
+
+    /// The feature hears what became of a card.
+    func tell(_ answer: NotchCardAnswer) async {
+      await agents.send(.notch(answer)).finish()
+      await take(.cardsChanged(agents.state.cards, stopped: []))
+    }
+
+    func bring(forward app: String) async {
+      frontApp.setValue(app)
+      await take(.frontAppChanged(app))
+    }
+
+    /// A click on a button of the card in sight.
+    func press(_ button: String) async {
+      guard let card = shell.open?.inSight else { return }
+      await take(.buttonPressed(card, button: button))
+    }
+
+    /// Time passes, and the shell looks at its rules whenever one of them waits for it.
+    func pass(_ duration: Duration) async {
+      let end = time.value + duration
+      while let look = shell.nextLook, look <= end {
+        time.setValue(max(look, time.value))
+        await take(.timePassed)
+      }
+      time.setValue(end)
+    }
+
+    /// As the shell's reducer does, whose effects only carry this out.
+    private func take(_ action: NotchCardsFeature.Action) async {
+      shell.take(action, at: time.value)
+      shell.settle(at: time.value)
+      if shell.pace != nil, !shell.isPersonRead {
+        shell.take(.personRead(Person()), at: time.value)
+        shell.settle(at: time.value)
+      }
+      let answers = shell.answers
+      shell.answers = []
+      for answer in answers { await tell(answer.answer) }
+    }
+  }
+
+  extension Chat {
+    fileprivate static func claude(_ id: String) -> Chat {
+      Chat(id: id, folder: "vortex", home: .claudeApp, hasMod: true)
+    }
+  }
+
+  extension ChatEvent.Kind {
+    /// A turn ends with the box of the Claude app.
+    fileprivate static func asks(_ title: String = "Push two commits?", number: Int = 1, isBlocking: Bool = false) -> Self {
+      let question = Question(number: number, title: title, answers: ["Push", "Not yet"], isBlocking: isBlocking)
+      return .ended(TurnEnd(isAnswer: true, question: question, text: "", runningAgents: 0))
+    }
+  }
+#endif
