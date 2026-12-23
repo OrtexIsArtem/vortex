@@ -356,14 +356,15 @@ extension NotchCardsFeature.State {
     }
   }
 
-  /// The request in sight leaves the card for `phase`. The oldest one left comes into sight; the card goes with the last.
+  /// The request in sight leaves the card for `phase`. The oldest one left that still asks comes into sight; the card goes
+  /// with the last such one, and what is taken back comes beside the next.
   private mutating func leaveSight(for phase: Request.Phase, at time: Duration) {
     guard let open else { return }
     requests[id: open.inSight]?.phase = phase
-    if let oldest = onCard.first {
+    if let oldest = onCard.first(where: { !$0.isTakenBack }) {
       self.open?.turn(to: oldest.id, at: time)
     } else {
-      self.open = nil
+      putAway(to: .folded)
     }
   }
 

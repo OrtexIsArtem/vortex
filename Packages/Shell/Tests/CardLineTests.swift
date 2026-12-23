@@ -126,6 +126,25 @@ struct CardLineTests {
     #expect(lines(2) - lines(1) == 16 && lines(4) - lines(1) == 48 && lines(9) == lines(4))
   }
 
+  /// "Draft…" takes the room of the button's own word, and that one its: a row that just fits mustn't become a stack as he
+  /// leaves some words, with the white answer where "Open chat" was.
+  @Test(arguments: [false, true]) func leavingADraftMovesNothing(proposes: Bool) {
+    func content(_ letters: Int, draft: String) -> CardContent {
+      var card = NotchCard.words("push")
+      card.buttons.removeAll { $0.kind == .other || $0.kind == .main && !proposes }
+      card.buttons[0].title = String(repeating: "a", count: letters)
+      card.buttons[card.buttons.count - 1].title = "Something else…"
+      return .card(CardPage(id: Self.id, card: card, draft: draft, takesWords: true))
+    }
+    let moved = (1...60).filter { content($0, draft: "").size(at: Self.place) != content($0, draft: "так").size(at: Self.place) }
+    #expect(moved.isEmpty)
+    let rows = ["", "так"].map { draft in
+      let shown = Shown(content(1, draft: draft), at: Self.place)
+      return shown.clicks(across: shown.size.height - 30).map { "\($0.points) pt: \($0.action)" }
+    }
+    #expect(rows[0] == rows[1] && rows[0].count == (proposes ? 3 : 2))
+  }
+
   /// It grows as the same line, with the caret where he writes, also with Reduce Motion, where what is new fades in.
   @Test(arguments: [false, true]) func theLineStaysTheSameAsItGrows(reduceMotion: Bool) throws {
     let model = CardPanelModel(content: Self.content(draft: "a"), place: Self.place, isOut: true)

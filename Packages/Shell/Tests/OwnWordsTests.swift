@@ -216,6 +216,25 @@ struct OwnWordsTests {
     #expect(await cards.answers(0).isEmpty)
   }
 
+  /// They never come into sight by themselves: what still waits comes first, and with nothing else left the card goes.
+  @Test(arguments: [false, true]) func whatStillWaitsComesBeforeOldWords(isAnswered: Bool) async {
+    await bringOut(.words("push"))
+    await write("так")
+    await cards.send(.writingEnded)
+    await cards.pass(.seconds(20))
+    await cards.takeBack("push")
+    await bringOut(.words("merge"), .words("deploy"))
+    #expect(cards.inSight == "merge" && cards.position == "2 of 3")
+    for next in ["deploy", nil] {
+      if isAnswered { await cards.press("yes") } else { await cards.hide() }
+      #expect(cards.inSight == next)
+      await cards.pass(.seconds(1))
+    }
+    #expect(cards.state.mark?.count == (isAnswered ? nil : 2) && draft() == "так")
+    await bringOut(.words("later"))
+    #expect(cards.inSight == "later" && cards.position == "2 of 2")
+  }
+
   /// Sent words leave nothing behind, nor do words he has given up for a proposed answer.
   @Test(arguments: ["write", "yes"]) func anAnswerTakesTheWordsAlong(button: String) async {
     await bringOut(.words("push"))

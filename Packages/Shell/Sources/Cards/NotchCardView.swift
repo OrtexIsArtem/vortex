@@ -264,15 +264,20 @@ struct NotchCardView: View {
     case .write: .lastText
     default: isTaken ? .white : .quiet
     }
+    let title = Text(verbatim: button.title), draft = Text("Draft…", bundle: .module)
     return Button {
       send(.buttonPressed(page.id, button: button.id))
     } label: {
+      ZStack(alignment: look == .lastText ? .trailing : .center) {
+        // As wide with a draft as without: a row that just fits mustn't become a stack as he leaves some words.
+        if button.kind == .write { (page.hasWords ? title : draft).hidden() }
+        button.kind == .write && page.hasWords ? draft : title
+      }
       // One too long for a row of its own goes on in the next line: what a click says stands there whole.
-      (button.kind == .write && page.hasWords ? Text("Draft…", bundle: .module) : Text(verbatim: button.title))
-        .lineLimit(button.title.unicodeScalars.count > NotchCard.longestAnswer ? 1 : nil)
-        .multilineTextAlignment(.center)
-        .padding(.vertical, Self.capsuleInset)
-        .frame(minWidth: isMain ? Self.mainWords : nil, maxWidth: isWide ? .infinity : nil)
+      .lineLimit(button.title.unicodeScalars.count > NotchCard.longestAnswer ? 1 : nil)
+      .multilineTextAlignment(.center)
+      .padding(.vertical, Self.capsuleInset)
+      .frame(minWidth: isMain ? Self.mainWords : nil, maxWidth: isWide ? .infinity : nil)
     }
     .buttonStyle(CardButtonStyle(look: look, isTaken: isTaken))
     .modifier(WakingAnswer(isWhite: isWhite, isUnread: isUnread))
