@@ -208,7 +208,8 @@ private struct CardWords: Transition {
 /// A card in a line's place, or a line in a card's: the rows of one go as those of the other come.
 struct CardRows: Transition {
   func body(content: Content, phase: TransitionPhase) -> some View {
-    content.environment(\.isCardRowIn, phase.isIdentity)
+    // Within a whole card that comes or goes they do as that does.
+    content.transformEnvironment(\.isCardRowIn) { $0 = $0 && phase.isIdentity }
   }
 }
 
