@@ -11,11 +11,12 @@ import VortexCore
 struct CardControllerTests {
   let cards = CardsHarness()
   let controller: CardController
+  private let notch = LockIsolated(CGRect(x: -20_000, y: -20_000, width: 185, height: 32))
   private let pointer = LockIsolated(CGPoint.zero)
 
   init() {
     controller = CardController(
-      place: { (.notch(CGRect(x: -20_000, y: -20_000, width: 185, height: 32), earWidth: 0), nil) },
+      place: { [notch] in (.notch(notch.value, earWidth: 0), nil) },
       pointer: { [pointer] in pointer.value }
     )
     controller.install(store: cards.store)
@@ -38,6 +39,24 @@ struct CardControllerTests {
     #expect(await events.next() == .pointerChanged(isInside: true))
     await cards.press("yes")
     #expect(await events.next() == .pointerChanged(isInside: false))
+  }
+
+  /// The black of a line that is out becomes the card's, in one panel; at another notch it is a new one.
+  @Test
+  func aCardTakesOverTheBlackOfTheLineBeforeIt() async throws {
+    await cards.tell(.news("done"))
+    await cards.pass(.seconds(1))
+    controller.present(isCalled: false)
+    let panel = try #require(controller.qaPanel)
+    defer { controller.qaPanel?.close() }
+    #expect(cards.line == "done")
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(1.5))
+    controller.present(isCalled: false)
+    #expect(cards.inSight == "push" && controller.qaPanel === panel)
+    notch.withValue { $0.origin.x -= 5_000 }
+    controller.present(isCalled: false)
+    #expect(controller.qaPanel !== panel)
   }
 
   /// A panel that has ever let clicks through takes those beside its outline from then on, so a called one never does.

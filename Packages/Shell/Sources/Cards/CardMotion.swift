@@ -82,6 +82,9 @@ struct CardStage: Equatable {
   var side: CGFloat = 0
   /// Until the card goes on to something else than what follows it.
   var taken: Taken?
+
+  /// What comes after an answer waits for it.
+  var wait: Double { taken == nil ? 0 : CardMotion.hold }
 }
 
 extension EnvironmentValues {
@@ -146,12 +149,13 @@ struct CardRow<Content: View>: View {
   var body: some View {
     let isIn = stage.isOut && isCardIn
     let holds = hasAnswers && stage.taken != nil
-    // The group moves a stack, not views that come and go.
+    // The group moves a stack, not views that come and go, and one as wide as the card, whatever they say.
     VStack(spacing: 0) { content }
+      .frame(maxWidth: .infinity)
       .geometryGroup()
       .environment(\.isCardRowIn, isIn || holds)
       .environment(\.holdsAnswer, holds)
-      .animation(isIn ? CardMotion.rowIn(turn) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
+      .animation(isIn ? CardMotion.rowIn(turn, after: stage.wait) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
         $0.blur(radius: isIn || holds || reduceMotion ? 0 : CardMotion.rowBlur)
           .opacity(isIn ? 1 : 0)
           .offset(y: isIn || holds || reduceMotion ? 0 : -CardMotion.rowTravel)
@@ -191,13 +195,20 @@ private struct CardWords: Transition {
       content
         .environment(\.isCardRowIn, isRowIn && (isIn || holds))
         .geometryGroup()
-        .animation(isIn ? CardMotion.rowIn(turn, after: stage.taken == nil ? 0 : CardMotion.hold) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
+        .animation(isIn ? CardMotion.rowIn(turn, after: stage.wait) : holds ? CardMotion.answerOut : CardMotion.rowOut) {
           $0.blur(radius: isIn || reduceMotion ? 0 : CardMotion.rowBlur)
             .opacity(isIn ? 1 : 0)
             // As far as it stands from the card's side: it never gets there.
             .offset(x: reduceMotion || !slides ? 0 : -phase.value * stage.side * CardMetrics.padding)
         }
     }
+  }
+}
+
+/// A card in a line's place, or a line in a card's: the rows of one go as those of the other come.
+struct CardRows: Transition {
+  func body(content: Content, phase: TransitionPhase) -> some View {
+    content.environment(\.isCardRowIn, phase.isIdentity)
   }
 }
 

@@ -4,9 +4,10 @@ import SwiftUI
 import VortexCore
 import VortexPlatform
 
-/// Draws what is out at the closed notch (NotchCardsFeature): a card, or a line of news, each time in a new panel that
-/// grows out of the notch right below its ears, or drops under the menu bar icon on a display without one. A new panel
-/// can't be stuck on another Space (`VortexPanel.replacement`).
+/// Draws what is out at the closed notch (NotchCardsFeature): a card, or a line of news, in a panel that grows out of the
+/// notch right below its ears, or drops under the menu bar icon on a display without one. What takes the place of
+/// something that is out keeps its panel, so there is one black; otherwise the panel is new, as that can't be stuck on
+/// another Space (`VortexPanel.replacement`).
 ///
 /// It only draws the feature's state and reports the pointer; the views send what the person presses.
 @MainActor
@@ -64,6 +65,25 @@ final class CardController {
     guard let store, let shown = store.shown, let content = CardContent(store.state),
       let (place, ears) = findPlace()
     else { return }
+    isPointerInside = nil
+    if let out, !isCalled, hangs(content, at: place, where: out.panel) {
+      self.out = Out(shown: shown, panel: out.panel, model: out.model)
+      redraw()
+    } else {
+      bringOut(content, as: shown, at: place, below: ears)
+    }
+    // Once a panel has let clicks through, macOS gives it also those beside its outline: one that was called never does.
+    if !isCalled || WindowController.shared.isQAVisible { takeClicks(after: CardRules.deafTime) }
+    pointerMoved()
+  }
+
+  /// Whether it would hang from the same point as `panel`: then its black goes on.
+  private func hangs(_ content: CardContent, at place: CardPlace, where panel: VortexPanel) -> Bool {
+    let last = panel.frame, next = frame(for: content.size(at: place), at: place)
+    return panel.isOnActiveSpace && last.maxY == next.maxY && abs(last.midX - next.midX) < 1
+  }
+
+  private func bringOut(_ content: CardContent, as shown: NotchCardsFeature.Shown, at place: CardPlace, below ears: NSWindow?) {
     let last = out
     let model = CardPanelModel(content: content, place: place)
     let panel = Self.makePanel(
@@ -72,7 +92,6 @@ final class CardController {
     )
     let out = Out(shown: shown, panel: panel, model: model)
     self.out = out
-    isPointerInside = nil
     panel.setFrame(frame(for: model.stage.size, at: place, isMoving: true), display: true)
     if let ears {
       panel.order(.below, relativeTo: ears.windowNumber)
@@ -80,9 +99,6 @@ final class CardController {
       panel.orderFrontRegardless()
     }
     last.map(close)
-    // Once a panel has let clicks through, macOS gives it also those beside its outline: one that was called never does.
-    if !isCalled || WindowController.shared.isQAVisible { takeClicks(after: CardRules.deafTime) }
-    pointerMoved()
     if content.id != last?.model.content.id { announce(content) }
 
     // Grows on the next run loop turn, after the notch's outline has been drawn once.
@@ -129,8 +145,8 @@ final class CardController {
     }
   }
 
-  /// What is out changed: the next request slides in and the outline follows its height, its top edge in place. The panel
-  /// has room for both while they move.
+  /// What is out changed: the next request slides in, or a card comes in a line's place, and the outline follows, its top
+  /// edge in place. The panel has room for both while they move, and no shadow of the last one.
   private func redraw() {
     guard let store, let content = CardContent(store.state), let out, out.shown == store.shown else { return }
     let (panel, model) = (out.panel, out.model)
@@ -138,6 +154,7 @@ final class CardController {
     if content.id != model.content.id { announce(content) }
     let last = model.stage.size
     let size = content.size(at: model.place)
+    if size != last { panel.hasShadow = false }
     panel.setFrame(panel.frame.union(frame(for: size, at: model.place, isMoving: true)), display: true)
     animate(CardMotion.turn(isLower: size.height < last.height, isAnswered: model.isAnswered)) {
       model.show(content, size: size)

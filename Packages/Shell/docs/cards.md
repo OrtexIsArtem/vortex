@@ -48,7 +48,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 
 ## How they move
 - The black comes first and its words follow, row after row; on the way back the words go first. No word is ever cut by the edge or outside the black (CardMotionTests).
-- The black grows out of the closed notch with its ears and goes back into the ears of that moment; what a card takes from the ears fades as it comes, and what comes back waits for the black.
+- The black grows out of the closed notch with its ears and goes back into the ears of that moment; what a card takes from the ears fades as it comes, and what comes back waits for the black. What takes the place of a card or a line that is out keeps its black and its panel: only the words change, and the edge follows.
 - The white button is at its full white as answers begin to count. The answer pressed lights up and stays alone for 0.12 s, then the card goes back or turns.
 - On the card the one who waits stands on the white button: it comes last, looks where the pointer is, is glad of an answer and goes back with the card. It takes no clicks and no room, and VoiceOver doesn't see it.
 - Turning the card with two fingers ticks the trackpad.

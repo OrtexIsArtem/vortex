@@ -57,14 +57,22 @@ enum CardContent: Equatable {
   }
 }
 
+/// Each as wide as its place says: what is out keeps its width as something else takes its place.
 struct CardContentView: View {
   let content: CardContent
+  let place: CardPlace
   let send: (NotchCardsFeature.Action) -> Void
 
   var body: some View {
     switch content {
-    case let .card(page): NotchCardView(page: page, send: send)
-    case let .line(news): NotchLineView(line: news.line) { send(.linePressed(news.id)) }
+    case let .card(page):
+      NotchCardView(page: page, send: send)
+        .frame(width: place.cardWidth)
+        .transition(CardRows())
+    case let .line(news):
+      NotchLineView(line: news.line) { send(.linePressed(news.id)) }
+        .frame(width: place.lineWidth)
+        .transition(CardRows())
     }
   }
 }
@@ -145,10 +153,11 @@ struct CardPanelView: View {
       CardBlack(stage: stage, hangs: model.place.notch != nil)
         // Its place doesn't hang on the panel's height, which follows the card's.
         .overlay(alignment: .top) {
-          CardContentView(content: model.content, send: send)
+          CardContentView(content: model.content, place: model.place, send: send)
             // The notch's height at the top stays free of anything to press.
             .padding(.top, model.place.notchHeight)
-            .frame(width: stage.size.width, height: CardMetrics.maxHeight, alignment: .top)
+            .frame(maxWidth: .infinity)
+            .frame(height: CardMetrics.maxHeight, alignment: .top)
             // The answer goes into the notch with the edge: in proportion to it, so it never leaves the black.
             .scaleEffect(
               goesHome ? stage.bud.height / stage.size.height : 1, anchor: UnitPoint(x: stage.bud.midX / stage.size.width, y: 0)
@@ -200,13 +209,12 @@ enum CardMetrics {
 }
 
 extension CardContent {
-  /// Its size at `place`, the notch's height included: as wide as the place says, and as high as its text up to a limit.
+  /// Its size at `place`, the notch's height included: as high as its text, up to a limit.
   @MainActor
   func size(at place: CardPlace) -> CGSize {
-    let width = if case .card = self { place.cardWidth } else { place.lineWidth }
-    let view = CardContentView(content: self) { _ in }.padding(.top, place.notchHeight).frame(width: width)
-    let limit = CGSize(width: width, height: CardMetrics.maxHeight)
-    let height = NSHostingController(rootView: view).sizeThatFits(in: limit).height
-    return CGSize(width: width, height: min(height.rounded(.up), limit.height))
+    let view = CardContentView(content: self, place: place) { _ in }.padding(.top, place.notchHeight)
+    let limit = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CardMetrics.maxHeight)
+    let size = NSHostingController(rootView: view).sizeThatFits(in: limit)
+    return CGSize(width: size.width, height: min(size.height.rounded(.up), limit.height))
   }
 }

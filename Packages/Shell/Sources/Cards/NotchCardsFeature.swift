@@ -130,7 +130,7 @@ struct NotchCardsFeature {
     var stay: Stay
   }
 
-  /// What is out at the notch: each comes in a panel of its own.
+  /// What is out at the notch: the panel is told of each.
   enum Shown: Equatable, Sendable {
     case card
     case line(News.ID)

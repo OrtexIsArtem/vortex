@@ -97,7 +97,7 @@ struct NotchLinesTests {
       if let line = cards.line, line != seen.last { seen.append(line) }
     }
     #expect(seen == ["limit", "done", "tests", "threshold"])
-    // Each is a panel of its own.
+    // The panel is told of each.
     #expect(await cards.panel(4) == ["present", "present", "present", "present"])
   }
 
