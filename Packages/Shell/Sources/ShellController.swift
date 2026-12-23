@@ -204,7 +204,7 @@ public final class ShellController: NSObject {
     let onboarding = store.scope(state: \.onboarding, action: \.onboarding)
     let controller = OnboardingWindowController.shared
     controller.install(
-      window: OnboardingView(store: onboarding, step: { FeatureViews.shared.onboardingStep($0) }),
+      window: OnboardingView(store: onboarding, features: store.features) { FeatureViews.shared.onboardingStep($0) },
       panel: GuidePanelView(store: onboarding)
     )
     controller.onClose = { [store] in store.send(.onboarding(.closeTapped)) }

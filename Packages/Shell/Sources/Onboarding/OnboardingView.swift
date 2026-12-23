@@ -6,6 +6,7 @@ import VortexPlatform
 /// The onboarding window's content: a page of the onboarding, or a single permission's page.
 struct OnboardingView: View {
   let store: StoreOf<OnboardingFeature>
+  let features: [FeatureDescriptor]
   /// A running feature's own step, made the first time its page shows (`FeatureViews`).
   let step: @MainActor (FeatureID) -> OnboardingStep?
 
@@ -14,6 +15,7 @@ struct OnboardingView: View {
       switch store.presentation {
       case .flow(.window):
         page(store.page)
+          .environment(\.isWindowOpen, true)
       case let .single(single, .window):
         SinglePermissionPage(store: store, single: single)
       case .hidden, .flow(.panel), .single(_, .panel):
@@ -44,10 +46,11 @@ struct OnboardingView: View {
       PageScaffold(store: store, title: Text(permission.title)) {
         HardPermissionContent(store: store, permission: permission, isSingle: false)
       }
-    case let .step(feature):
-      if let step = step(feature) {
+    case let .step(id):
+      if let step = step(id), let feature = features.first(where: { $0.id == id }) {
         PageScaffold(store: store, title: Text(step.title)) {
-          step.view
+          // Each step's own: the film one went without is there on the next.
+          StepContent(feature: feature, step: step).id(id)
         }
       } else {
         PageScaffold(store: store, title: Text(verbatim: "")) { EmptyView() }
@@ -125,7 +128,8 @@ struct PageScaffold<Content: View>: View {
 }
 
 /// A page's title and content, above its footer: laid out in full when they fit, scrolling when a long translation
-/// doesn't, so no text is ever cut short. Content that ends with a `Spacer` keeps it while it fits.
+/// doesn't, so no text is ever cut short. Content that ends with a `Spacer` keeps it while it fits. It is one view
+/// whether it fits or not, so what stands on it keeps its state as the text gets longer.
 struct FittingPage<Content: View>: View {
   /// The width and height a page's column gets in full, above the footer and its hairline and the space kept under it.
   static var columnSpace: CGSize {
@@ -136,21 +140,19 @@ struct FittingPage<Content: View>: View {
   @ViewBuilder let content: Content
 
   var body: some View {
-    ViewThatFits(in: .vertical) {
-      column
+    GeometryReader { page in
       ScrollView(.vertical) {
-        column
+        VStack(alignment: .leading, spacing: 0) {
+          content
+          Spacer(minLength: 16)
+        }
+        .frame(maxWidth: .infinity, minHeight: page.size.height, alignment: .leading)
+        .padding(.horizontal, 40)
       }
       .scrollBounceBehavior(.basedOnSize)
     }
-  }
-
-  private var column: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      content
-      Spacer(minLength: 16)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    // The page's margins scroll with it: the bar stands at the window's edge, and no focus ring is cut.
+    .padding(.horizontal, -40)
   }
 }
 
@@ -276,6 +278,32 @@ struct PermissionRowView: View {
 
   private var reasons: String {
     (store.catalog.entry(for: permission)?.reasons ?? []).map { String(localized: $0) }.joined(separator: " ")
+  }
+}
+
+// MARK: - A feature's step
+
+/// A feature's own setup, and above it the feature's film from the catalog: one sees what one is about to connect. Words
+/// come first, though: once both don't fit on the page, as with an error and what to do about it, the film is gone, and
+/// stays away on the next try, so that the button doesn't move under the pointer.
+struct StepContent: View {
+  let feature: FeatureDescriptor
+  let step: OnboardingStep
+  @State private var showsFilm = true
+
+  var body: some View {
+    let room = FittingPage<EmptyView>.columnSpace.height
+    VStack(alignment: .leading, spacing: 16) {
+      if showsFilm {
+        FeaturePreviewView(feature: feature)
+          .frame(width: FeaturePreviewView.size.width, height: FeaturePreviewView.size.height)
+          .frame(maxWidth: .infinity)
+      }
+      step.view
+    }
+    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY > room + 1 } action: { isTooLong in
+      if isTooLong { showsFilm = false }
+    }
   }
 }
 

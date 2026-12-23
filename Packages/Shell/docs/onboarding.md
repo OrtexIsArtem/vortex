@@ -28,7 +28,7 @@
 - After "Turn on", more clicks on it do nothing until the status changes or, for notifications, macOS's prompt is answered; for 2 s at most (15 s for notifications).
 - Next works only when every permission on the page is on; Skip shows only while one is off and none of those is required.
 - A required permission that is off shows "Required": no Skip, Next disabled, and Done's final button disabled. One that can be skipped shows "Optional" while it is off, with Skip beside the disabled Next.
-- A feature's step shows Skip until the feature marks it done, then only Next.
+- A feature's step shows the feature's film from the catalog (catalog.md) above its own setup; once both don't fit, as with an error, the film is gone until the next page. It has Skip until the feature marks it done, then only Next.
 - Navigation buttons ignore clicks for 300 ms after each page change.
 
 ## Restarts

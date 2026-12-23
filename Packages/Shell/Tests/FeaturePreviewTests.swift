@@ -1,4 +1,5 @@
 import AppKit
+import ComposableArchitecture
 import SwiftUI
 import Testing
 import VortexCore
@@ -32,9 +33,9 @@ struct FeaturePreviewTests {
   }
 
   /// A window off every display, holding `host`.
-  func offScreenWindow(_ host: NSView) -> NSWindow {
+  func offScreenWindow(_ host: NSView, size: CGSize = FeaturePreviewView.size) -> NSWindow {
     let window = NSWindow(
-      contentRect: CGRect(x: -20_000, y: -20_000, width: 400, height: 250),
+      contentRect: CGRect(origin: CGPoint(x: -20_000, y: -20_000), size: size),
       styleMask: .borderless,
       backing: .buffered,
       defer: false
@@ -46,12 +47,46 @@ struct FeaturePreviewTests {
 
   /// The colour the preview shows away from its symbol and its rounded corners, as drawn now.
   func shownColor(_ host: NSView) throws -> NSColor {
+    let bitmap = try picture(host)
+    let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+    return try #require(bitmap.colorAt(x: Int(40 * scale), y: Int(30 * scale))?.usingColorSpace(.sRGB))
+  }
+
+  func picture(_ host: NSView) throws -> NSBitmapImageRep {
     host.layoutSubtreeIfNeeded()
     host.displayIfNeeded()
     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
     host.cacheDisplay(in: host.bounds, to: bitmap)
-    let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
-    return try #require(bitmap.colorAt(x: Int(40 * scale), y: Int(30 * scale))?.usingColorSpace(.sRGB))
+    return bitmap
+  }
+
+  /// Where `host` shows a colour, from its top left corner, once it does; nil: nowhere for so long.
+  func area(of isColor: (NSColor) -> Bool, in host: NSView, within time: Duration) async throws -> CGRect? {
+    let start = ContinuousClock.now
+    while ContinuousClock.now - start < time {
+      if let area = try area(of: isColor, in: host) { return area }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    return nil
+  }
+
+  /// The same as drawn now.
+  func area(of isColor: (NSColor) -> Bool, in host: NSView) throws -> CGRect? {
+    let (width, height) = (Int(host.bounds.width), Int(host.bounds.height))
+    let picture = try #require(try picture(host).cgImage)
+    var points = [UInt8](repeating: 0, count: width * height * 4)
+    points.withUnsafeMutableBytes { points in
+      CGContext(
+        data: points.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+      )?.draw(picture, in: host.bounds)
+    }
+    return (0..<width * height).reduce(nil) { area, index in
+      let parts = points[index * 4..<index * 4 + 3].map { CGFloat($0) / 255 }
+      guard isColor(NSColor(srgbRed: parts[0], green: parts[1], blue: parts[2], alpha: 1)) else { return area }
+      let point = CGRect(x: index % width, y: index / width, width: 1, height: 1)
+      return area?.union(point) ?? point
+    }
   }
 
   /// The colour the preview shows once `isShown` holds of it, or after 30 s: a still takes a moment to read alone,
@@ -138,5 +173,57 @@ struct FeaturePreviewTests {
     #expect(!isRed(first) && !isBlue(first), "the first frame of Tasks' page shows \(first)")
     let shown = try await shownColor(host, once: isBlue)
     #expect(isBlue(shown), "Tasks' page shows \(shown)")
+  }
+
+  // MARK: - The onboarding
+
+  /// A feature's setup, blue where its page counts as an open window: elsewhere no video would play.
+  struct Setup: View {
+    let height: CGFloat
+    @Environment(\.isWindowOpen) private var isWindowOpen
+    var body: some View { Color(nsColor: isWindowOpen ? .blue : .black).frame(height: height) }
+  }
+
+  /// The onboarding's page of a feature's own step, with a setup this high.
+  func stepPage(_ feature: FeatureDescriptor, setup height: CGFloat) -> OnboardingView {
+    var state = OnboardingFeature.State(progress: .at(.step(feature.id)))
+    state.steps = [feature.id]
+    state.presentation = .flow(.window)
+    return OnboardingView(store: Store(initialState: state) { OnboardingFeature() }, features: [feature]) {
+      OnboardingStep(id: $0, title: feature.title, view: Setup(height: height))
+    }
+  }
+
+  /// One sees what one is about to connect: the page of a feature's own step shows it too, in full above the setup. The
+  /// setup's words come first, though: once both don't fit, as with an error and what to do about it, it is gone, and
+  /// stays away on the next try, so that the button doesn't move under the pointer. The next step has its own.
+  @Test
+  func theOnboardingsStepShowsItAboveTheSetup() async throws {
+    let url = try still(.red)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let music = FeatureDescriptor(id: "music", title: "Music", symbol: "music.note", preview: FeaturePreview(still: url))
+    let tasks = FeatureDescriptor(id: "tasks", title: "Tasks", symbol: "checkmark.square", preview: FeaturePreview(still: url))
+    let host = NSHostingView(rootView: stepPage(music, setup: 40))
+    let window = offScreenWindow(host, size: OnboardingWindowController.windowSize)
+    defer { window.orderOut(nil) }
+    let shown = try await area(of: isRed, in: host, within: .seconds(30))
+    let film = try #require(shown)
+    let setup = try #require(try area(of: isBlue, in: host))
+    #expect(film.size == FeaturePreviewView.size && film.maxY < setup.minY, "\(film) above \(setup)")
+
+    // A little more to say: it goes on without a break, not anew from its placeholder.
+    host.rootView = stepPage(music, setup: 120)
+    #expect(try area(of: isRed, in: host) == film)
+    for height in [300.0, 40] {
+      host.rootView = stepPage(music, setup: height)
+      let setup = try #require(try area(of: isBlue, in: host))
+      #expect(try area(of: isRed, in: host) == nil && setup.minY == film.minY && setup.height == height, "\(setup)")
+    }
+
+    host.rootView = stepPage(tasks, setup: 40)
+    #expect(try await area(of: isRed, in: host, within: .seconds(30)) == film)
+    // Too long from the start: the setup stands alone at once.
+    host.rootView = stepPage(music, setup: 300)
+    #expect(try area(of: isBlue, in: host)?.minY == film.minY)
   }
 }
