@@ -113,8 +113,9 @@ struct FeaturePageView: View {
       }
 
       // The feature's own setup comes under the buttons, which stay where Add was.
-      if case .added(needsSetup: true) = state, let step = FeatureViews.shared.onboardingStep(feature.id) {
+      if store.state.showsSetup(feature.id), let step = FeatureViews.shared.onboardingStep(feature.id) {
         step.view
+          .task(id: feature.id) { store.send(.setupShown(feature.id)) }
       }
 
       if let leftover = store.state.leftover(feature.id) {

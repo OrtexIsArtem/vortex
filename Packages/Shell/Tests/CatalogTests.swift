@@ -298,6 +298,31 @@ struct CatalogTests {
     #expect(state.pageState("secrets") == .added(needsSetup: false))
   }
 
+  /// Done on the page, the step still says there what came of it, until one leaves the page.
+  @Test
+  func aStepDoneOnThePageStaysUntilOneLeavesIt() async {
+    let keys = FeatureDescriptor(id: "secrets", title: "Keys", symbol: "key.horizontal", hasOnboardingStep: true)
+    let store = shell.makeStore(features: [.timer, keys]) {
+      $0.addedFeatures = ["timer"]
+      $0.seenFeatures = ["timer", "secrets"]
+    }
+    store.exhaustivity = .off
+    @Shared(.onboardingStepsDone) var stepsDone
+    await shell.openByHover(store)
+    await store.send(.tabSelected(.catalogPage("secrets")))
+    #expect(!store.state.showsSetup("secrets"))
+    await store.send(.featureAdded("secrets"))
+    #expect(store.state.showsSetup("secrets"))
+    await store.send(.setupShown("secrets"))
+    $stepsDone.withLock { $0 = ["secrets"] }
+    #expect(store.state.showsSetup("secrets") && !store.state.showsSetup("timer"))
+    // The way on is the page's own button again.
+    #expect(store.state.pageState("secrets") == .added(needsSetup: false))
+    await store.send(.tabSelected(.catalog))
+    await store.send(.tabSelected(.catalogPage("secrets")))
+    #expect(!store.state.showsSetup("secrets"))
+  }
+
   /// What a removed feature couldn't take back outside Vortex stands on its page, with a command to copy, until the
   /// feature is added again.
   @Test

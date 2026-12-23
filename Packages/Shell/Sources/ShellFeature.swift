@@ -110,6 +110,8 @@ struct ShellFeature {
     var pendingFiles: [URL] = []
     /// What a feature not added keeps on disk, in bytes, for its page; read as the page shows. Missing: nothing kept.
     var dataSizes: [FeatureID: Int64] = [:]
+    /// The feature whose own setup step its page has shown since one came there.
+    var setupOnPage: FeatureID?
     /// When a feature that goes online last made a request, for its page in Settings › Features; read as the page
     /// shows. Missing: none yet.
     var lastRequests: [FeatureID: Date] = [:]
@@ -477,6 +479,13 @@ struct ShellFeature {
       return .added(needsSetup: feature.hasOnboardingStep && !onboarding.stepsDone.contains(id))
     }
 
+    /// Whether an added feature's page shows its own setup step: until it is done, and then, to say what came of it, as
+    /// long as one stays there.
+    func showsSetup(_ id: FeatureID) -> Bool {
+      guard case let .added(needsSetup) = pageState(id) else { return false }
+      return needsSetup || setupOnPage == id
+    }
+
     /// The catalog needs the large window; a feature's tab has the window it asked for, or the one with the utilities
     /// dock's strip while that is out, and every other tab the regular one.
     var windowSize: WindowSize {
@@ -702,6 +711,8 @@ struct ShellFeature {
     /// A feature's page showed: it reads what the feature keeps on disk.
     case featurePageShown(FeatureID)
     case dataSizeLoaded(FeatureID, Int64?)
+    /// A feature's page shows the feature's own setup step.
+    case setupShown(FeatureID)
     /// The page of a feature that goes online showed in Settings › Features, or the window opened on it: it reads when
     /// the feature last went online.
     case featureSettingsShown(FeatureID)
@@ -1197,6 +1208,10 @@ struct ShellFeature {
           state.dataSizes[id] = bytes
           return .none
 
+        case let .setupShown(id):
+          state.setupOnPage = id
+          return .none
+
         case let .featureSettingsShown(id):
           return .run { send in await send(.lastRequestLoaded(id, internetGate.lastRequest(id))) }
 
@@ -1365,6 +1380,8 @@ struct ShellFeature {
         // "No room on Home" speaks only for the page in view: it goes as the page is left, and a page coming into view
         // never shows an answer to a request made on an earlier visit.
         if !state.noRoomOnHome.isEmpty { state.$noRoomOnHome.withLock { $0 = [] } }
+        // So does a setup step that is done.
+        state.setupOnPage = nil
         // The dock's strip is Home's: it goes as Home's tab is left, however it is.
         state.isDockOpen = false
         return .none
