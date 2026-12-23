@@ -19,6 +19,8 @@ final class CardController {
     let shown: NotchCardsFeature.Shown
     let panel: VortexPanel
     let model: CardPanelModel
+
+    var isCard: Bool { if case .card = shown { true } else { false } }
   }
 
   private var store: StoreOf<NotchCardsFeature>?
@@ -66,7 +68,7 @@ final class CardController {
       let (place, ears) = findPlace()
     else { return }
     isPointerInside = nil
-    if let out, !isCalled, hangs(content, at: place, where: out.panel) {
+    if let out, !isCalled || out.isCard, hangs(content, at: place, where: out.panel) {
       self.out = Out(shown: shown, panel: out.panel, model: out.model)
       redraw()
     } else {

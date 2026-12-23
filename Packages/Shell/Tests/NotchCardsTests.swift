@@ -790,6 +790,160 @@ struct NotchCardsTests {
     #expect(cards.inSight == "push")
   }
 
+  // MARK: Called for
+
+  /// The person wants it now: nothing that holds the others back holds this one, not even its first second.
+  @Test(arguments: Hold.allCases)
+  func aCalledForCardComesWhateverHoldsOthersBack(hold: Hold) async {
+    switch hold {
+    case .itsApp: await cards.send(.frontAppChanged("claude"))
+    case .vortexOpen: await cards.send(.vortexOpenChanged(true))
+    case .alarm: await cards.send(.alarmChanged(isUnseen: true))
+    case .away:
+      cards.leave()
+      await cards.pass(.seconds(60))
+    case .typing: cards.startTyping()
+    case .placeTaken: cards.isPlaceTaken = true
+    }
+    await bringOut(.question("push", app: "claude"))
+    #expect(cards.inSight == nil && cards.state.requests.first?.held?.by == hold)
+    await cards.ask(.chats(app: "claude"))
+    #expect(cards.inSight == "chats" && cards.position == "1 of 1")
+    #expect(await cards.panel(1) == ["present called"])
+  }
+
+  /// It stays alone: what was out waits in the mark, and what comes meanwhile until it has gone.
+  @Test
+  func whatWasOutFoldsAndNewOnesWait() async {
+    await bringOut(.question("push"), .question("merge"))
+    await cards.ask(.chats())
+    #expect(cards.inSight == "chats" && cards.position == "1 of 1")
+    await cards.ask(.question("tests"))
+    await cards.pass(.milliseconds(19_999))
+    #expect(cards.inSight == "chats" && cards.position == "1 of 1")
+    await cards.pass(.milliseconds(1))
+    #expect(cards.inSight == "tests" && cards.position == "3 of 3")
+    #expect(await cards.panel(3) == ["present", "present called", "present"])
+  }
+
+  enum End: CaseIterable { case time, pointerLeft, hide, vortexOpen, alarm, another }
+
+  /// Whatever ends it, its feature hears of it, and nothing is left at the notch.
+  @Test(arguments: End.allCases)
+  func itNeverGoesIntoTheMark(end: End) async {
+    await cards.ask(.chats())
+    await cards.pass(.seconds(1))
+    switch end {
+    case .time:
+      await cards.pass(.milliseconds(18_999))
+      #expect(cards.inSight == "chats")
+      await cards.pass(.milliseconds(1))
+    case .pointerLeft:
+      await cards.pointer(isInside: true)
+      await cards.pass(.seconds(600))
+      await cards.pointer(isInside: false)
+      await cards.pass(.milliseconds(2_999))
+      #expect(cards.inSight == "chats")
+      await cards.pass(.milliseconds(1))
+    case .hide: await cards.hide()
+    case .vortexOpen: await cards.send(.vortexOpenChanged(true))
+    case .alarm: await cards.send(.alarmChanged(isUnseen: true))
+    case .another: await cards.ask(.chats("example"), from: "keys")
+    }
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "chats")]])
+    #expect(cards.inSight == (end == .another ? "example" : nil) && cards.state.mark == nil)
+    await cards.takeBack("chats")
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "chats")]])
+  }
+
+  @Test
+  func takenBackItGoesAtOnceAlsoUnderThePointer() async {
+    await cards.ask(.chats())
+    #expect(cards.inSight == "chats")
+    await cards.pointer(isInside: true)
+    await cards.pass(.seconds(1))
+    await cards.takeBack("chats")
+    #expect(cards.inSight == nil && cards.state.requests.isEmpty)
+    #expect(await cards.answers(0).isEmpty)
+  }
+
+  // MARK: Rows
+
+  /// A row answers as a button does, and as late; one that leads nowhere takes no click.
+  @Test
+  func aRowSendsItsId() async {
+    await cards.ask(.chats())
+    await cards.pass(.milliseconds(499))
+    await cards.press("b")
+    await cards.pass(.milliseconds(1))
+    await cards.press("c")
+    #expect(cards.inSight == "chats")
+    await cards.press("b")
+    #expect(await cards.answers(1) == ["claude": [.pressed(card: "chats", button: "b")]])
+    #expect(cards.inSight == nil && cards.state.mark == nil)
+  }
+
+  /// It comes out alone, in place of the card with the row, and from then on as one called back from the mark.
+  @Test
+  func aRowBringsOutTheCardItNames() async {
+    await bringOut(.question("push"), .question("merge"))
+    await cards.ask(.chats(opens: "merge"))
+    await cards.pass(.milliseconds(500))
+    await cards.press("a")
+    #expect(await cards.answers(1) == ["claude": [.ended(card: "chats")]])
+    #expect(cards.inSight == "merge" && cards.position == "1 of 1" && cards.state.isDeaf)
+    await cards.pass(.milliseconds(500))
+    await cards.hide()
+    #expect(await cards.answers(2) == ["claude": [.ended(card: "chats"), .ended(card: "merge")]])
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
+    #expect(await cards.panel(4) == ["present", "present called", "present called", "dismiss"])
+  }
+
+  /// The panel hears of each card that takes another's place: only it knows that the pointer is on it already.
+  @Test
+  func thePanelHearsOfTheCardThatARowBringsOut() async {
+    await bringOut(.question("push"))
+    await cards.pass(.milliseconds(500))
+    await cards.hide()
+    var list = NotchCard.chats("list", opens: "push")
+    list.isCalledFor = false
+    await bringOut(list)
+    await cards.pass(.milliseconds(500))
+    await cards.press("a")
+    #expect(cards.inSight == "push")
+    #expect(await cards.panel(4) == ["present", "dismiss", "present", "present called"])
+  }
+
+  /// It has been answered a moment ago, or was never there.
+  @Test(arguments: ["push", "gone"])
+  func aRowWhoseCardIsGoneDoesNothing(card: String) async {
+    await bringOut(.question("push"))
+    await cards.press("yes")
+    await cards.ask(.chats(opens: card))
+    await cards.pass(.seconds(1))
+    await cards.press("a")
+    #expect(cards.inSight == "chats")
+    #expect(await cards.answers(1) == ["claude": [.pressed(card: "push", button: "yes")]])
+  }
+
+  /// Another chat may have come under the pointer. How long one has waited changes nothing of what a click does.
+  @Test
+  func changedRowsAreDeafAtFirst() async {
+    var chats = NotchCard.chats()
+    await cards.ask(chats)
+    await cards.pass(.seconds(1))
+    chats.rows[0].note = "waits 4 min"
+    await cards.ask(chats)
+    #expect(!cards.state.isDeaf)
+    chats.rows.swapAt(0, 1)
+    await cards.ask(chats)
+    await cards.pass(.milliseconds(499))
+    await cards.press("a")
+    #expect(cards.inSight == "chats" && cards.state.isDeaf)
+    await cards.pass(.milliseconds(1))
+    #expect(!cards.state.isDeaf)
+  }
+
   // MARK: Long absences
 
   /// He leaves right after a reading, which with only the mark there comes once a minute.

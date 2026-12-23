@@ -70,24 +70,27 @@ struct NotchCardsFeature {
       cameOnceMore = true
     }
 
-    /// Where it goes as it leaves the card by itself.
-    func phaseOffTheCard(_ phase: Phase) -> Phase { isCalled ? .hidden : phase }
+    /// Where it goes as it leaves the card by itself. One the person called for never goes into the mark.
+    func phaseOffTheCard(_ phase: Phase) -> Phase { card.isCalledFor ? .over : isCalled ? .hidden : phase }
   }
 
   /// The card that is out.
   struct OpenCard: Equatable, Sendable {
+    /// The request it came out on: one that takes the place of this card has another.
+    let first: Request.ID
     private(set) var inSight: Request.ID
     private(set) var inSightSince: Duration
     /// Its feature took the request in sight back while the pointer was on it: it stays, switched off, until it leaves
     /// sight.
     var isOver = false
-    /// The person called the card back from the mark; it didn't come by itself.
+    /// The person called for the card, or called it back from the mark; it didn't come by itself.
     let isCalled: Bool
     var stay: Stay
 
     private static let length = Duration.seconds(20)
 
     init(on id: Request.ID, isCalled: Bool, at time: Duration) {
+      first = id
       inSight = id
       inSightSince = time
       self.isCalled = isCalled
@@ -132,7 +135,8 @@ struct NotchCardsFeature {
 
   /// What is out at the notch: the panel is told of each.
   enum Shown: Equatable, Sendable {
-    case card
+    /// By the request it came out on.
+    case card(Request.ID)
     case line(News.ID)
   }
 
@@ -205,13 +209,15 @@ struct NotchCardsFeature {
     var inSight: NotchCard? { open.flatMap { requests[id: $0.inSight]?.card } }
     /// The request in sight needs no answer any more: its buttons are off.
     var isOver: Bool { open?.isOver ?? false }
+    /// The person called for the card that is out: it stays alone.
+    var isCalledFor: Bool { inSight?.isCalledFor ?? false }
     /// The place of the request in sight on the card, from 1, and how many there are.
     var position: (index: Int, count: Int)? {
       onCard.firstIndex { $0.id == open?.inSight }.map { ($0 + 1, onCard.count) }
     }
 
     var line: NotchLine? { openLine.flatMap { news[id: $0.id]?.line } }
-    var shown: Shown? { open == nil ? openLine.map { .line($0.id) } : .card }
+    var shown: Shown? { open.map { .card($0.first) } ?? openLine.map { .line($0.id) } }
 
     /// Nothing is asked and nothing told: what goes on around doesn't matter.
     var isIdle: Bool { requests.isEmpty && news.isEmpty }

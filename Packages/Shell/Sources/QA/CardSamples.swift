@@ -11,7 +11,7 @@
     private static let app = "com.apple.Notes"
 
     /// 1, a question with two answers; 2, a long one with none, from another chat; 3, answers too long for one row; 4, a
-    /// problem, which starts in the mark.
+    /// problem, which starts in the mark; 5, what the person calls for: three chats, the first of which waits with 1.
     static let cards = [
       NotchCard(
         id: "1",
@@ -77,6 +77,22 @@
         buttons: [open],
         isProblem: true,
         startsInMark: true
+      ),
+      NotchCard(
+        id: "5",
+        sender: "Claude",
+        title: text("Chats", "Чати"),
+        rows: [
+          .init(id: "agents", title: text("Agents", "Агенти"), text: "vortex", note: text("waits 3 min", "чекає 3 хв"), opens: "1"),
+          .init(
+            id: "login",
+            title: text("Fix the login tests that fail every other night", "Виправити тести входу, що падають через ніч"),
+            text: "server",
+            note: text("works 12 min", "працює 12 хв")
+          ),
+          .init(id: "archive", title: "archive", note: text("done at 14:05", "готово о 14:05"), isButton: false),
+        ],
+        isCalledFor: true
       ),
     ]
 

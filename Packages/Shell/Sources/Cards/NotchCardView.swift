@@ -20,23 +20,34 @@ struct NotchCardView: View {
         HStack(alignment: .top, spacing: 0) {
           question
             .padding(.top, Self.questionTop)
-            .cardWords([page.id.card, card.title, card.text ?? ""], turn: 0)
-          ZStack(alignment: .topTrailing) {
-            // Its place is always kept: the text doesn't move as a second request joins.
-            Color.clear.frame(width: VortexMetrics.hitTarget * 2, height: VortexMetrics.hitTarget)
-            if page.count > 1 { pager.cardWords("pager", turn: 0, slides: false) }
+            .cardWords([page.id.card, card.title, text ?? ""], turn: 0)
+          // Its place is always kept, but on a card no other request joins: the text doesn't move as one does.
+          if !card.isCalledFor {
+            ZStack(alignment: .topTrailing) {
+              Color.clear.frame(width: VortexMetrics.hitTarget * 2, height: VortexMetrics.hitTarget)
+              if page.count > 1 { pager.cardWords("pager", turn: 0, slides: false) }
+            }
           }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
       }
       CardRow(turn: 2, hasAnswers: true) {
-        answers
-          // Another title or other buttons come with new ones, as they are deaf at first (`OpenCard.asksAnew`).
-          .cardWords([page.id.card, card.title] + card.buttons.flatMap { [$0.id, $0.title] }, turn: 1)
-          .padding(.horizontal, CardMetrics.padding)
-          .padding(.top, Self.answersTop)
-          // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
-          .padding(.bottom, card.meters.isEmpty ? 12 : 8)
+        VStack(spacing: 0) {
+          if !card.rows.isEmpty {
+            CardList(page: page, send: send)
+              .padding(.vertical, 4)
+          }
+          if card.rows.isEmpty || !card.buttons.isEmpty {
+            answers
+              .padding(.horizontal, CardMetrics.padding)
+              .padding(.vertical, Self.answersTop)
+          }
+        }
+        .modifier(SwitchedOff(isOn: page.isOver))
+        // The capsules stand 4 pt inside their targets: 16 pt from the card's edge, as at the sides, or 12 from the limits.
+        .padding(.bottom, card.meters.isEmpty ? 4 : 0)
+        // Another question or other answers come anew, as they are deaf at first (`NotchCard.asked`).
+        .cardWords([page.id.card] + card.asked, turn: 1)
       }
       .overlay(alignment: .topTrailing) {
         CardBuddy(page: page, isNeeded: CardButtons(card.buttons).main != nil && !page.isOver, mainWidth: mainWidth, edge: mainTop)
@@ -55,7 +66,11 @@ struct NotchCardView: View {
       }
     }
     .foregroundStyle(VortexColor.primaryText)
+    .coordinateSpace(CardList.space)
   }
+
+  /// Under the question; on a card with rows it stands under those.
+  private var text: String? { card.rows.isEmpty ? card.text : nil }
 
   // MARK: The rows
 
@@ -102,7 +117,7 @@ struct NotchCardView: View {
       Text(verbatim: card.title)
         .font(.system(size: 15, weight: .semibold))
         .layoutPriority(1)
-      if let text = card.text {
+      if let text {
         Text(verbatim: text)
           .font(.system(size: 13))
           .foregroundStyle(VortexColor.secondaryText)
@@ -158,8 +173,7 @@ struct NotchCardView: View {
     .accessibilityLabel(label)
   }
 
-  /// The answers in a row, or one under another where they don't fit one. A request that is over says so in their place,
-  /// so nothing moves under the pointer.
+  /// The answers in a row, or one under another where they don't fit one.
   private var answers: some View {
     let order = CardButtons(card.buttons)
     return ViewThatFits(in: .horizontal) {
@@ -173,22 +187,11 @@ struct NotchCardView: View {
         ForEach(order.fromTheMain) { button($0, isMain: $0 == order.main, isWide: true) }
       }
     }
-    .animation(CardMotion.rowOut) { $0.opacity(page.isOver ? 0 : 1) }
-    .disabled(page.isOver)
-    .overlay {
-      if page.isOver {
-        Text("No answer needed any more", bundle: .module)
-          .font(.system(size: 13))
-          .foregroundStyle(VortexColor.secondaryText)
-          .cardWords("over", turn: 0, slides: false)
-      }
-    }
   }
 
-  /// The one just pressed lights up, and the others go at once.
+  /// The one just pressed lights up.
   private func button(_ button: NotchCard.Button, isMain: Bool, isWide: Bool = false) -> some View {
-    let taken = stage.taken.flatMap { $0.request == page.id ? $0.button : nil }
-    let isTaken = taken == button.id
+    let isTaken = stage.answer(to: page.id) == button.id
     return Button {
       send(.buttonPressed(page.id, button: button.id))
     } label: {
@@ -198,7 +201,7 @@ struct NotchCardView: View {
     }
     .buttonStyle(CardButtonStyle(look: isMain ? .white : button.kind == .open ? .text : isTaken ? .white : .quiet, isTaken: isTaken))
     .modifier(WakingAnswer(isWhite: isMain))
-    .animation(CardMotion.rowOut) { $0.opacity(taken == nil || isTaken ? 1 : 0) }
+    .modifier(AmongAnswers(request: page.id, id: button.id))
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [stage] width in
       guard isMain else { return }
       // The one who waits leaps over to the middle of another button once the last one has gone.
@@ -262,6 +265,25 @@ struct NotchCardView: View {
   private static let capsuleInset: CGFloat = 4
   /// More than within a meter.
   private static let betweenMeters: CGFloat = 10
+}
+
+/// A request that is over says so in place of its answers, so nothing moves under the pointer.
+private struct SwitchedOff: ViewModifier {
+  let isOn: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .animation(CardMotion.rowOut) { $0.opacity(isOn ? 0 : 1) }
+      .disabled(isOn)
+      .overlay {
+        if isOn {
+          Text("No answer needed any more", bundle: .module)
+            .font(.system(size: 13))
+            .foregroundStyle(VortexColor.secondaryText)
+            .cardWords("over", turn: 0, slides: false)
+        }
+      }
+  }
 }
 
 /// The order a card's buttons stand in. Without an answer among them the white one is `open`.
@@ -346,7 +368,7 @@ private struct CardBuddy: View {
   var body: some View {
     let isIn = stage.isOut && isRowIn && isNeeded, isGlad = stage.taken != nil
     NotchBuddyView(
-      cue: .init(mood: page.card.isProblem ? .worried : .waiting, isGlad: isGlad, isOut: isIn, ground: page.id),
+      cue: .init(mood: page.card.isProblem ? .worried : .waiting, isGlad: isGlad, isOut: isIn, ground: page.id, wait: stage.wait),
       isOnCard: true, home: home, gaze: gaze
     )
     .frame(width: 0, height: 0, alignment: .bottom)

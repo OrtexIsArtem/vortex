@@ -71,6 +71,18 @@ struct Person: Equatable, Sendable {
   var isPlaceTaken = false
 }
 
+extension NotchCard {
+  /// What a click on it answers. Another question in its place, or other answers, are deaf at first and come in anew: the
+  /// click may be meant for the last ones. How long a row has waited (`note`) is nothing to a click.
+  var asked: [String?] {
+    [title] + rows.flatMap { [$0.id, $0.title, $0.text, $0.detail, $0.opens, "\($0.isButton)"] }
+      + buttons.flatMap { [$0.id, $0.title, $0.kind.rawValue] }
+  }
+
+  /// The ids of its rows and buttons, but for the rows that lead nowhere.
+  var pressable: [String] { rows.filter(\.isButton).map(\.id) + buttons.map(\.id) }
+}
+
 // MARK: - The rules
 
 extension NotchCardsFeature.State {
@@ -139,7 +151,7 @@ extension NotchCardsFeature.State {
     for id in requests.ids where !asked.contains(where: { $0.id == id }) {
       if open?.inSight != id {
         requests.remove(id: id)
-      } else if open?.stay.pointerInsideSince == nil || stopped.contains(id.feature) {
+      } else if open?.stay.pointerInsideSince == nil || stopped.contains(id.feature) || isCalledFor {
         leaveSight(for: nil, at: time)
       } else {
         // Nothing changes under the pointer by itself: the person may be about to click.
@@ -150,9 +162,10 @@ extension NotchCardsFeature.State {
       if isOver, open?.inSight == id { leaveSight(for: nil, at: time) }
       if let last = requests[id: id]?.card {
         requests[id: id]?.card = card
-        if open?.inSight == id, card.title != last.title || card.buttons != last.buttons { open?.asksAnew(at: time) }
+        if open?.inSight == id, card.asked != last.asked { open?.asksAnew(at: time) }
       } else {
         requests.append(Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time)))
+        if card.isCalledFor { call(for: id, at: time) }
       }
     }
   }
@@ -240,9 +253,9 @@ extension NotchCardsFeature.State {
     )
   }
 
-  /// What waits comes out once nothing holds it back.
+  /// What waits comes out once nothing holds it back, and once a card the person called for has gone.
   private mutating func letOut(_ look: inout Look) {
-    guard isPersonRead, requests.contains(where: { $0.phase == .waiting }) else { return }
+    guard isPersonRead, !isCalledFor, requests.contains(where: { $0.phase == .waiting }) else { return }
     let surroundings = surroundings(&look)
     var free: [Request.ID] = []
     for var request in requests where request.phase == .waiting {
@@ -293,6 +306,14 @@ extension NotchCardsFeature.State {
     openCard(on: oldest.id, isCalled: true, at: time)
   }
 
+  /// The person wants this one now: it comes out alone, whatever holds it back, and what was out goes into the mark.
+  private mutating func call(for id: Request.ID, at time: Duration) {
+    putAway(to: .folded)
+    requests[id: id]?.comeOut()
+    requests[id: id]?.isCalled = true
+    openCard(on: id, isCalled: true, at: time)
+  }
+
   /// A line makes way for a card at once.
   private mutating func openCard(on id: Request.ID, isCalled: Bool, at time: Duration) {
     if let openLine { end(openLine.id) }
@@ -303,7 +324,10 @@ extension NotchCardsFeature.State {
   private mutating func putAway(to phase: Request.Phase) {
     guard let open else { return }
     if open.isOver { requests.remove(id: open.inSight) }
-    for request in onCard { requests[id: request.id]?.phase = request.phaseOffTheCard(phase) }
+    for request in onCard {
+      requests[id: request.id]?.phase = request.phaseOffTheCard(phase)
+      if request.card.isCalledFor { answers.append(.init(feature: request.id.feature, answer: .ended(card: request.id.card))) }
+    }
     self.open = nil
   }
 
@@ -363,11 +387,15 @@ extension NotchCardsFeature.State {
   // MARK: Answers
 
   private mutating func press(_ button: String, of id: Request.ID, at time: Duration) {
-    guard open?.inSight == id, !isDeaf, !isOver, let card = inSight,
-      let button = card.buttons.first(where: { $0.id == button })
-    else { return }
-    answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button.id)))
-    if button.kind == .open {
+    guard open?.inSight == id, !isDeaf, !isOver, let card = inSight, card.pressable.contains(button) else { return }
+    if let named = card.rows.first(where: { $0.id == button })?.opens {
+      let named = Request.ID(feature: id.feature, card: named)
+      guard let request = requests[id: named], request.phase != .over else { return }
+      end(id, at: time)
+      return call(for: named, at: time)
+    }
+    answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button)))
+    if card.buttons.contains(where: { $0.id == button && $0.kind == .open }) {
       requests[id: id]?.phase = card.life == .untilAnswered ? .hidden : .over
       putAway(to: .folded)
     } else {

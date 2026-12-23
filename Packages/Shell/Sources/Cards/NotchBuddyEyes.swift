@@ -125,7 +125,9 @@ enum EyesMovement: CaseIterable {
 
   /// All but `leave` end in the still picture.
   func poses(for cue: NotchBuddyView.Cue) -> [(seconds: Double, pose: EyesPose)] {
-    steps.map { ($0, EyesPose(cue).with($1)) }
+    var poses = steps.map { (seconds: $0, pose: EyesPose(cue).with($1)) }
+    if self == .climb { poses[0].seconds += cue.wait }
+    return poses
   }
 
   func keyframes(for cue: NotchBuddyView.Cue) -> some Keyframes<EyesPose> {

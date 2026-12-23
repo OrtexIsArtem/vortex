@@ -163,6 +163,8 @@ struct TablessFeatureTests {
     shell.ask(.question("push"), chats)
     #expect(!shell.store.isOpen && !shell.store.cards.isVortexOpen)
     #expect(shell.store.cards.requests.map(\.id.card) == ["push", "chats"])
+    // Until the card hears its answers a click on the notch may be meant for what called it.
+    shell.look(after: .milliseconds(500))
     shell.click(on: nil)
     chats.title = "Three chats"
     shell.ask(.question("push"), chats)

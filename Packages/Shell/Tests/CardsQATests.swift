@@ -28,5 +28,12 @@ struct CardsQATests {
     state.open?.isOver = true
     #expect(isRefused("yes", in: state))
     #expect(try CardsQA.press("hide", in: state) == .hidePressed(ids[0]))
+
+    // A row is a button too, unless it leads nowhere.
+    let chats = NotchCardsFeature.Request.ID(feature: "claude", card: "chats")
+    state.requests = [.init(id: chats, card: .chats(), cameAt: .zero, cameAtTheMac: .zero, phase: .out)]
+    state.open = .init(on: chats, isCalled: true, at: .zero)
+    #expect(try CardsQA.press("a", in: state) == .buttonPressed(chats, button: "a"))
+    #expect(isRefused("c", in: state))
   }
 }

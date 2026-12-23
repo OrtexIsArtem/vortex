@@ -74,6 +74,15 @@ struct NotchBuddyTests {
     #expect(movement(Cue(isOut: false), Cue(isOut: false, stirs: 1)) == nil)
   }
 
+  /// The button of a request that follows an answer waits until that has gone, and so does the climb: its paws are black
+  /// and show on whatever is still there.
+  @Test
+  func theClimbWaitsForItsButton() {
+    func start(_ cue: Cue) -> Double? { EyesMovement.climb.poses(for: cue).first?.seconds }
+    #expect(start(Cue()) == CardMotion.climbDelay)
+    #expect(start(Cue(wait: CardMotion.hold)) == CardMotion.climbDelay + CardMotion.hold)
+  }
+
   /// Once a movement is over, it is the still picture of its mood, or at home.
   @Test(arguments: EyesMovement.allCases, Mood.allCases)
   func everyMovementEndsInAStillPicture(movement: EyesMovement, mood: Mood) {

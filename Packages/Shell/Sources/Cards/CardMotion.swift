@@ -94,6 +94,11 @@ struct CardStage: Equatable {
 
   /// What comes after an answer waits for it.
   var wait: Double { taken == nil ? 0 : isOut ? CardMotion.hold : CardMotion.joy }
+
+  /// The button or the row that answered this request.
+  func answer(to request: NotchCardsFeature.Request.ID) -> String? {
+    taken.flatMap { $0.request == request ? $0.button : nil }
+  }
 }
 
 extension EnvironmentValues {
@@ -199,6 +204,18 @@ struct CardRow<Content: View>: View {
           .opacity(isIn ? 1 : 0)
           .offset(y: isIn || holds || reduceMotion ? 0 : -CardMotion.rowTravel)
       }
+  }
+}
+
+/// One of the answers to a request, or with no `id` what stands among them: all but the one given goes at once.
+struct AmongAnswers: ViewModifier {
+  let request: NotchCardsFeature.Request.ID
+  var id: String?
+  @Environment(\.cardStage) private var stage
+
+  func body(content: Content) -> some View {
+    let given = stage.answer(to: request)
+    content.animation(CardMotion.rowOut) { $0.opacity(given == nil || given == id ? 1 : 0) }
   }
 }
 

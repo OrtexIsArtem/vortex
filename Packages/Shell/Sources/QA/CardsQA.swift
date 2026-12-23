@@ -9,7 +9,7 @@
   @MainActor
   enum CardsQA {
     static func install(store: StoreOf<NotchCardsFeature>) {
-      QA.registerWindow(id: "card", mode: { store.shown.map { $0 == .card ? "card" : "line" } }) {
+      QA.registerWindow(id: "card", mode: { store.open == nil ? store.openLine.map { _ in "line" } : "card" }) {
         CardController.shared.qaPanel
       }
       QA.registerState(section: "cards") { State(store.state) }
@@ -22,9 +22,9 @@
       }
     }
 
-    /// `card sample=<1–4>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–4>|a|b`: its feature
-    /// takes it back; `card press=<button id>|hide|previous|next|line`: a click on what shows, a line being one button;
-    /// `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both.
+    /// `card sample=<1–5>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–5>|a|b`: its feature
+    /// takes it back; `card press=<button or row id>|hide|previous|next|line`: a click on what shows, a line being one
+    /// button; `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both.
     static func perform(_ arguments: [String: String], store: StoreOf<NotchCardsFeature>) throws {
       let cards = CardSamples.cards.map(\.id)
       let lines = CardSamples.lines.map(\.id)
@@ -40,7 +40,7 @@
         CardController.shared.qaMovePointer(isInPlace: place == "in")
       } else {
         throw QAError(
-          "card takes sample=<1–4>, line=a|b, remove=<1–4>|a|b, press=<button id>|hide|previous|next|line or pointer=in|out"
+          "card takes sample=<1–5>, line=a|b, remove=<1–5>|a|b, press=<button or row id>|hide|previous|next|line or pointer=in|out"
         )
       }
     }
@@ -60,7 +60,7 @@
         guard isOn else { throw QAError("no arrow to press: the card shows \(position.index) of \(position.count)") }
         return control == "previous" ? .previousPressed : .nextPressed
       default:
-        let buttons = state.isOver ? [] : state.inSight?.buttons.map(\.id) ?? []
+        let buttons = state.isOver ? [] : state.inSight?.pressable ?? []
         guard buttons.contains(control) else {
           throw QAError("no button \(control); the card has \(buttons.isEmpty ? "none" : buttons.joined(separator: ", "))")
         }

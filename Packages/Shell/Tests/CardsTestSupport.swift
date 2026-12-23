@@ -286,6 +286,22 @@ extension NotchCard {
     )
   }
 
+  /// What the person calls for: a list, whose first row leads to another card and whose last one leads nowhere.
+  static func chats(_ id: String = "chats", opens: String? = nil, app: String? = nil) -> NotchCard {
+    NotchCard(
+      id: id,
+      sender: "Claude",
+      title: "Chats",
+      rows: [
+        Row(id: "a", title: "Fix the login", text: "server", note: "waits 3 min", opens: opens),
+        Row(id: "b", title: "Agents", text: "vortex", note: "works 12 min"),
+        Row(id: "c", title: "site", note: "done at 14:05", isButton: false),
+      ],
+      app: app,
+      isCalledFor: true
+    )
+  }
+
   /// Something that went wrong, which only lights the mark.
   static func problem(_ id: String, app: String? = nil) -> NotchCard {
     NotchCard(id: id, sender: "Claude", title: "Claude stopped", app: app, isProblem: true, startsInMark: true)

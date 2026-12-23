@@ -121,7 +121,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   public var title: String
   public var text: String?
   public var box: Box?
-  /// Under the text, above the buttons; six fit.
+  /// Under the question, above the buttons; on a card with rows `text` stands under them, as "and 3 more". Six fit, more
+  /// scroll.
   public var rows: [Row]
   public var buttons: [Button]
   public var meters: [Meter]

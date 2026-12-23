@@ -120,7 +120,7 @@ extension WhirlFrame {
     let still = still(new)
     switch (old.isOut, new.isOut) {
     case (false, false): return nil
-    case (false, true): return (climbs ? climb : peek) + [still]
+    case (false, true): return (climbs ? [WhirlFrame(time: new.wait, y: -15)] + climb : peek) + [still]
     case (true, false): return new.isGlad ? joy.prefix(5) + away : duck
     // An answer and the next request may come one after the other.
     case (true, true) where new.isGlad && (!old.isGlad || new.ground != old.ground): return joy + [still]

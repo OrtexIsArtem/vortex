@@ -16,9 +16,9 @@ struct CardMotionTests {
     return outline.path(in: CGRect(origin: .zero, size: size)).boundingRect
   }
 
-  /// At every moment whatever shows of a row lies inside the black: at a card's bottom the answers or the limits, at its
-  /// sides the row that comes first, under a line's title its second row. A word is seen from 2 % on, its blur with it.
-  @Test(arguments: [(440, 205, 3, 10), (440, 205, 2, 16), (440, 110, 2, 16), (440, 380, 3, 10), (460, 380, 2, 16), (400, 76, 1, 6), (400, 76, 0, 22)])
+  /// At every moment whatever shows of a row lies inside the black: at a card's bottom the answers, the words under its
+  /// rows or the limits, at its sides the row that comes first, under a line's title its second row. A word is seen from 2 % on, its blur with it.
+  @Test(arguments: [(440, 205, 3, 10), (440, 205, 2, 16), (440, 110, 2, 16), (440, 380, 3, 10), (440, 380, 2, 14), (460, 380, 2, 16), (400, 76, 1, 6), (400, 76, 0, 22)])
   func theBlackIsAheadOfEveryRow(width: CGFloat, height: CGFloat, turn: Int, room: CGFloat) {
     let size = CGSize(width: width, height: height)
     for time in stride(from: 0, through: 0.6, by: 1.0 / 120) {

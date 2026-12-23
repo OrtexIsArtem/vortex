@@ -59,6 +59,36 @@ struct CardControllerTests {
     #expect(controller.qaPanel !== panel)
   }
 
+  /// What the person calls for comes out where he is. There it takes over the black of a card; a line's panel is never
+  /// used again, as it has let clicks through.
+  @Test
+  func aCardCalledForTakesOverTheBlackOfACardAndNotOfALine() async throws {
+    await cards.tell(.news("done"))
+    await cards.pass(.seconds(1))
+    controller.present(isCalled: false)
+    defer { controller.qaPanel?.close() }
+    let line = try #require(controller.qaPanel)
+    await cards.ask(.chats())
+    controller.present(isCalled: true)
+    let chats = try #require(controller.qaPanel)
+    #expect(chats !== line)
+    await cards.takeBack("chats")
+    await bringOut("push")
+    controller.present(isCalled: false)
+    let push = try #require(controller.qaPanel)
+    await cards.ask(.chats("again"))
+    controller.present(isCalled: true)
+    #expect(cards.inSight == "again" && controller.qaPanel === push)
+    notch.withValue { $0.origin.x -= 5_000 }
+    controller.present(isCalled: true)
+    #expect(controller.qaPanel !== push)
+  }
+
+  private func bringOut(_ card: String) async {
+    await cards.ask(.question(card))
+    await cards.pass(.seconds(1.5))
+  }
+
   /// A panel that has ever let clicks through takes those beside its outline from then on, so a called one never does.
   @Test
   func onlyACardThatComesByItselfLetsClicksThroughAtFirst() async {

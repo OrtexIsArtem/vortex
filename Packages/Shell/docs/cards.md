@@ -15,6 +15,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 | The pointer is where the card would stand, or a mouse button is down | at once | – | the place is free |
 
 - One with `startsInMark` goes straight into the mark and never comes out by itself; while its app is in front it is silent as any other.
+- One the person called for (`isCalledFor`) waits for none of this and comes out at once, below.
 - What the person does is read every 0.25 s while something waits to come out, every second while they are away, every minute while there is only the mark or a card, and never without requests and lines.
 - Rewritten under its id a request changes in place: no new time and no new coming, and one that is over stays silent. Taken back and written again it is a new one.
 
@@ -22,7 +23,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - It hangs from the notch of the display with the pointer, or drops under the menu bar icon on a display without one; 440 pt wide, more on a wide notch or beside wide ears, and at most 380 high. New displays place it anew. It never takes the keyboard.
 - The folded requests come out with a new one, beside it in the order they came; the hidden stay in the mark. A request that comes while a card is out joins its end, and only the count changes.
 - After 20 s all of it folds. The pointer on it stops the time; once it has left, the rest goes on, at least 3 s, or exactly 3 s on a card called back. The 20 s start over as a request joins or another comes into sight.
-- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title or other buttons, and for 0.3 s after the pointer comes in. A turn does nothing for the first 0.25 s of the 0.5, while the last one still slides. For its first 0.5 s what came by itself lets clicks through to what is under it.
+- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title, other rows (not only another `note`) or other buttons, and for 0.3 s after the pointer comes in. A turn does nothing for the first 0.25 s of the 0.5, while the last one still slides. For its first 0.5 s what came by itself lets clicks through to what is under it.
 - An answer ends the request. `open` puts the whole card away: a request that waits `untilAnswered` is hidden, one `untilSeen` is over, the others fold.
 - Hide puts the request in sight into the mark; one called back from there ends. A request that joins a card called back wasn't called back itself. After an answer or Hide the oldest one left comes into sight.
 - The arrows and two fingers sideways turn the card, one request at a time, and stop at the ends; two fingers tick the trackpad as it turns.
@@ -30,6 +31,16 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - Vortex opening or an alarm puts the card away, and its requests wait again; those called back are hidden.
 - Its app coming to the front ends a request `untilSeen`, wherever it is, and folds one `untilAnswered` that is out.
 - While a card is out, its feature shows nothing in the ears. While a card or a line is out, hovering the notch opens nothing.
+
+## Rows
+- They stand under the question, above the buttons, 44 pt each; `text` then stands under them. What doesn't fit scrolls and fades at its lower edge, while the buttons and the limits stay in sight.
+- A click on a row is an answer. With `opens` it ends this card and brings out the one it names, alone, as from the mark; if that one is over or isn't asked, the click does nothing.
+- A row with `isButton` false takes no click and doesn't light up under the pointer.
+
+## A card the person calls for
+- It comes out on the display with the pointer, alone, whatever holds others back. Vortex's window closes for it, what was out folds, and new requests wait until it has gone.
+- It never goes into the mark: after its 20 s, 3 s after the pointer left it, with Hide, as Vortex opens, with an alarm or for another card the person calls for it ends, and its feature hears of it.
+- Its feature takes it back at once, also from under the pointer.
 
 ## The mark
 - It counts the folded, the hidden and the waiting requests that went into it; there is none while a card is out.
@@ -50,7 +61,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 ## How they move
 - The black comes first and its words follow, row after row; on the way back the words go first. No word is ever cut by the edge or outside the black (CardMotionTests).
 - The black grows out of the closed notch with its ears and goes back into the ears of that moment; what a card takes from the ears goes before the rest moves there, and what comes back waits for the black. What takes the place of a card or a line that is out keeps its black and its panel: only the words change, and the edge follows.
-- The white button is at its full white as answers begin to count. The answer pressed lights up and stays alone, 0.12 s before the next request comes or 0.18 s before the card goes back.
+- The white button is at its full white as answers begin to count. The answer pressed, a button or a row, lights up and stays alone, 0.12 s before the next request comes or 0.18 s before the card goes back.
 - On the card the one who waits climbs on the white button, last of all. It looks where the pointer is, leaps for joy at an answer, whichever it is, and goes home into the notch, hops over to the next request or, as a line takes the card's place, fades with the button. It takes no clicks and no room, covers no words, and VoiceOver doesn't see it.
 - With Reduce Motion nothing grows, slides or blinks: everything fades, in the same order.
 - Only transforms, opacities, blurs and the outline move, never the layout. Nothing runs while a card or the mark stands still, but for a blink or a look aside every 4–8 s, and none asleep, worried or with the display off.

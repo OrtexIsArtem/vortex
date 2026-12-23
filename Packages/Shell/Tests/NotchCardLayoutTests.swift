@@ -84,6 +84,16 @@ struct NotchCardLayoutTests {
       return sent.value.first
     }
 
+    /// Scrolls to the end of what doesn't fit; false: all of it does.
+    func scrollToTheEnd() -> Bool {
+      func find(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(find).first }
+      guard let scroll = panel.contentView.flatMap(find), let all = scroll.documentView else { return false }
+      scroll.contentView.scroll(to: CGPoint(x: 0, y: all.frame.height - scroll.contentView.bounds.height))
+      scroll.reflectScrolledClipView(scroll.contentView)
+      panel.contentView?.layoutSubtreeIfNeeded()
+      return true
+    }
+
     /// What the clicks along a line do, each action once, with how many points of the line do it.
     func clicks(across y: CGFloat) -> [(action: Action, points: Int)] {
       Self.runs(stride(from: 1, to: size.width, by: 2).map { click($0, y) })
@@ -121,6 +131,10 @@ struct NotchCardLayoutTests {
     #expect(shown.size.width == 440 && shown.size.height > 300 && shown.size.height <= 380)
     #expect(shown.clicks(down: 220).map(\.action) == ["yes", "no", "open"].map(press))
     #expect(shown.clicks(down: 420).map(\.action).prefix(2) == [.hidePressed(Self.id), .nextPressed])
+    card.rows = [.init(id: "row", title: text, text: text, note: text)]
+    let list = Shown(content(card), at: place)
+    #expect(list.size.width == 440 && list.size.height <= 380)
+    #expect(list.clicks(down: 220).map(\.action) == ["row", "yes", "no", "open"].map(press))
   }
 
   /// Rewritten while it is out, as "Done" is into "Done: 3 chats", a line keeps its outline. One row or two, it is 44 pt
@@ -209,6 +223,9 @@ struct NotchCardLayoutTests {
     #expect(shown.size == content(card(), count: 2).size(at: place))
     #expect(shown.clicks(down: 420).map(\.action) == [.hidePressed(Self.id), .nextPressed])
     #expect(shown.clicks(across: shown.size.height - 65).isEmpty)
+    let list = Shown(content(chats(3), isOver: true), at: place)
+    #expect(list.size == content(chats(3)).size(at: place))
+    #expect(list.clicks(down: 30).isEmpty)
   }
 
   /// A click acts at once while another app has the keyboard, and the card never takes it.
@@ -218,6 +235,77 @@ struct NotchCardLayoutTests {
     #expect(!shown.panel.canBecomeKey && !shown.panel.canBecomeMain)
     #expect(shown.click(420, 34) == .hidePressed(Self.id))
     #expect(!shown.panel.isKeyWindow)
+  }
+
+  // MARK: Rows
+
+  /// A list the person calls for.
+  func chats(_ count: Int, text: String? = nil) -> NotchCard {
+    NotchCard(
+      id: "push", sender: "Claude", title: "Chats", text: text,
+      rows: (1...count).map { .init(id: "\($0)", title: "Fix the login tests", text: "server", note: "waits 3 min") },
+      isCalledFor: true
+    )
+  }
+
+  /// Six stand whole under the highest notch there is, each 44 pt to click from edge to edge.
+  @Test
+  func sixRowsFit() {
+    let shown = Shown(content(chats(6)), at: .notch(CGRect(x: 0, y: 0, width: 220, height: 38), earWidth: 0))
+    let rows = shown.clicks(down: 30)
+    #expect(shown.size.height <= 380 && !shown.scrollToTheEnd())
+    #expect(rows.map(\.action) == (1...6).map { press("\($0)") })
+    #expect(rows.map(\.points) == Array(repeating: 44, count: 6))
+    #expect(shown.clicks(across: shown.size.height - 40).map(\.points) == [460])
+  }
+
+  /// With less room the rows scroll, and the limits under them stay in sight.
+  @Test
+  func rowsThatDontFitScroll() {
+    var card = chats(6, text: "and 3 more")
+    card.meters = [.init(id: "5h", title: "5 hours", value: 0.72)]
+    let shown = Shown(content(card), at: place)
+    #expect(shown.size.height == 380)
+    #expect(shown.click(30, 380 - 34) == nil)
+    let atFirst = shown.clicks(down: 30)
+    #expect(atFirst.map(\.action) == (1...6).map { press("\($0)") })
+    #expect(atFirst.prefix(5).allSatisfy { $0.points == 44 } && atFirst[5].points < 44)
+    #expect(shown.scrollToTheEnd())
+    let atTheEnd = shown.clicks(down: 30)
+    #expect(atTheEnd.last?.action == press("6") && atTheEnd.last?.points == 44)
+    #expect(atTheEnd.first?.action == press("2"))
+    #expect(shown.click(30, 380 - 34) == nil)
+  }
+
+  /// "and 3 more" is said after them: they begin where they would without it.
+  @Test
+  func theTextStandsUnderTheRows() {
+    let bare = Shown(content(chats(2)), at: place)
+    let shown = Shown(content(chats(2, text: "and 3 more")), at: place)
+    func start(_ shown: Shown) -> CGFloat? {
+      stride(from: CGFloat(40), to: 380, by: 1).first { shown.click(30, $0) == press("1") }
+    }
+    #expect(start(bare) != nil && start(bare) == start(shown))
+    #expect(shown.size.height > bare.size.height + 12)
+  }
+
+  /// A list with nothing in it is its title alone, which keeps as far from the card's edge as at the sides.
+  @Test
+  func anEmptyListIsItsTitle() {
+    let card = NotchCard(id: "push", sender: "Claude", title: "No open chats", isCalledFor: true)
+    let title: CGFloat = 32 + 40 + 3 + 18
+    #expect((title + 16...title + 24).contains(content(card).size(at: place).height))
+  }
+
+  /// One that leads nowhere is no button, though it takes the same place.
+  @Test
+  func aRowThatLeadsNowhereTakesNoClick() {
+    var card = chats(3)
+    let size = content(card).size(at: place)
+    card.rows[1].isButton = false
+    let shown = Shown(content(card), at: place)
+    #expect(shown.size == size)
+    #expect(shown.clicks(down: 30).map(\.action) == [press("1"), press("3")])
   }
 
   // MARK: Without an answer

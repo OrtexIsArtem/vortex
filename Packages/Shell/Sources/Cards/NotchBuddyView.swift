@@ -23,6 +23,8 @@ struct NotchBuddyView: View {
     var isOut = true
     /// What it stands on: it hops over to another.
     var ground: AnyHashable = 0
+    /// How long what was there before stays: a climb begins after that.
+    var wait = 0.0
     /// Grows by one each time it stirs: it blinks, every third time it looks aside.
     var stirs = 0
   }
