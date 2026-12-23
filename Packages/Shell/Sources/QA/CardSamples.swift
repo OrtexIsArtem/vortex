@@ -12,7 +12,8 @@
 
     /// 1, a question with two answers; 2, a long one with none, from another chat; 3, answers too long for one row; 4, a
     /// problem, which starts in the mark; 5, what the person calls for: three chats, the first of which waits with 1; 6 to
-    /// 8, permissions: for a command that doesn't fit, for a change and for something dangerous; 9, four options.
+    /// 8, permissions: for a command that doesn't fit, for a change and for something dangerous; 9, four options. 1, 2 and 9
+    /// take own words too.
     static let cards = [
       NotchCard(
         id: "1",
@@ -23,6 +24,7 @@
         text: text("The tests pass, everything is ready", "Тести пройшли, усе готово"),
         buttons: [
           open,
+          write(text("Other…", "Інше…")),
           .init(id: "no", title: text("Not yet", "Ще ні"), kind: .other),
           .init(id: "yes", title: text("Yes, push", "Так, пуш"), kind: .main),
         ],
@@ -43,7 +45,7 @@
           "Independent tests take longer and touch eleven files. Fixing two is quick, but the next change may break the others.",
           "Незалежні тести — це довше й одинадцять файлів. Виправити два швидко, але наступна зміна може зламати решту."
         ),
-        buttons: [open],
+        buttons: [open, write(text("Answer…", "Відповісти…"))],
         app: app
       ),
       NotchCard(
@@ -122,7 +124,7 @@
           .init(id: "2", title: "UserDefaults", detail: text("The least code, but hard to look into", "Найменше коду, але важко зазирнути")),
           .init(id: "3", title: text("The Keychain", "В’язка"), detail: text("Only for what is secret", "Лише для таємного")),
         ],
-        buttons: [.init(id: "open", title: text("Other, in the chat", "Інше, в чаті"), kind: .open)],
+        buttons: [open, write(text("Other…", "Інше…"))],
         meters: limits,
         app: app,
         life: .untilAnswered
@@ -202,6 +204,7 @@
     }
 
     private static let open = NotchCard.Button(id: "open", title: text("Open chat", "Відкрити чат"), kind: .open)
+    private static func write(_ title: String) -> NotchCard.Button { .init(id: "write", title: title, kind: .write) }
 
     private static func text(_ english: String, _ ukrainian: String) -> String {
       Bundle.module.preferredLocalizations.first == "uk" ? ukrainian : english

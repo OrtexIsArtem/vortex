@@ -3,6 +3,7 @@
 | What | Where | How long |
 | --- | --- | --- |
 | What chats say: names, folders, questions, commands, errors, how full they are | Only in memory: never in a file, a log or a macOS notification | Until the chat closes; all of it as the feature stops, can't listen any more, or Vortex quits |
+| What the person writes as an answer | Only in memory, and through the socket to its chat | Until it is sent, copied or hidden; lost as the feature stops or Vortex quits |
 | Settings | DataFolder/agents.json | Until Erase Data |
 | Of each limit the last number, when it was read and starts over, and until when the notch has told of it (`fiveHour`, `week`) | The same file | Until the next number, or Erase Data |
 | The plugin's files and the socket (contracts.md) | DataFolder/Agents/ | The socket while the feature runs, the files until Erase Data |

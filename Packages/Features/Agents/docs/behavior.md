@@ -5,10 +5,11 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 ## A question
 - An answer that ends with the next-step box of the Claude app brings out a card: the chat's name and folder, the question, the box's words under it, and its answers, the first one white. The box's own actions (commit, merge…) aren't offered.
 - Pairs of backticks and of `**` round words aren't drawn, neither in a question nor in its answers and what they mean; what goes back to Claude has them. A mark alone or in a path stays, as does a link, and a permission is shown word for word.
-- A click on an answer takes the card back at once and says that answer in that very chat. Nothing is ever answered without a click.
+- A click on an answer takes the card back at once and says that answer in that very chat. "Other…" brings a line to write in, and what the person sends goes the same way, letter for letter (Shell's own-words.md). Nothing is ever answered without his click or his Return.
 - If the chat refuses it, can't be reached or is silent for 2 s, the card comes back as "Couldn't send the answer" with the question and only the way to the chat; not if the chat has gone on meanwhile. While Claude works on what an agent or a timer brought, the chat refuses at once.
+- His own words come back on that card to be copied, also if the chat has gone on. Those that begin with "/" always do: Claude Code takes them for a command of its own.
 - Where a hook of the person's own holds each message up for over 2 s, the card says so too, though the answer still arrives.
-- Without the box, an answer whose last line ends with "?" is a question as well: that sentence is the title, and there is only the way to the chat. One further up, or in a web address, isn't.
+- Without the box, an answer whose last line ends with "?" is a question as well: that sentence is the title, and there are "Answer…" and the way to the chat. One further up, or in a web address, isn't.
 - It goes as the person writes in the chat, stops the turn or closes the chat, and as another question comes. An agent or a timer that wakes the chat leaves it; the same question again is the same card, with the words the box has now.
 - Once the Claude app has put an idle chat to sleep, its question stays without the answers: nobody there would hear them. A blocking one then waits no longer than any other.
 - A box marked as blocking waits until it is answered, any other question until the person has seen it, an hour at the Mac at most.
@@ -44,7 +45,7 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 - One click adds Vortex's plugin to Claude Code. If that fails the step says why: not installed (with the link), too old, blocked by the organization, or only that it didn't work.
 - Vortex looks whether the plugin is there as it starts and whenever the step or the settings show. Taken away in Claude Code it stays away until the next click.
 - "Open chats join after Claude restarts": they were open before the plugin came. Once one of them is heard it says how many are ("Hears 2 of 3 open chats"), and nothing once all are.
-- "Show an example" calls a card with two buttons that answer nobody.
+- "Show an example" calls a card whose answers go to nobody.
 - Remove takes the cards away at once, then the plugin, also one that was switched off in Claude Code; Undo, or adding it again, brings back one that was connected. If the plugin stays, the feature's page in the catalog shows the command that takes it out.
 - If Vortex can't listen to Claude Code at all, no chat has a card and it isn't connected, whatever `claude` says of the plugin; the step says that it didn't work, and each click tries anew.
 

@@ -18,14 +18,18 @@
       @Dependency(\.notchCardClient) var notchCards
       let answers = notchCards.answers(CardSamples.feature)
       Task {
-        for await answer in answers { QA.log("cards", "\(answer)") }
+        for await answer in answers {
+          // The person's own words stay out of every log.
+          if case let .wrote(card, text) = answer { QA.log("cards", "wrote \(text.count) letters on \(card)") } else { QA.log("cards", "\(answer)") }
+        }
       }
     }
 
     /// `card sample=<1–9>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–9>|a|b`: its feature
     /// takes it back; `card press=<button or row id>|hide|previous|next|line`: a click on what shows, a line being one
-    /// button; `card press=read`: a box that scrolls was read to its end; `card pointer=in|out`: the pointer is on what is
-    /// out, or where the next would stand, or away from both.
+    /// button; `card press=read`: a box that scrolls was read to its end; `card write=<text>`: typed into the line that
+    /// `press=write` has opened and then sends, `press=back` leaves it, and `press=copy` takes words that nobody takes any more;
+    /// `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both.
     static func perform(_ arguments: [String: String], store: StoreOf<NotchCardsFeature>) throws {
       let cards = CardSamples.cards.map(\.id)
       let lines = CardSamples.lines.map(\.id)
@@ -37,11 +41,16 @@
         CardSamples.takeBack(id)
       } else if let control = arguments["press"] {
         store.send(try press(control, in: store.state))
+      } else if let text = arguments["write"] {
+        guard let line = CardController.shared.qaPanel?.firstResponder as? CardTextView.Line, store.isWriting else {
+          throw QAError("no line to write in: card press=write opens it")
+        }
+        line.insertText(text, replacementRange: line.selectedRange())
       } else if let place = arguments["pointer"], ["in", "out"].contains(place) {
         CardController.shared.qaMovePointer(isInPlace: place == "in")
       } else {
         throw QAError(
-          "card takes sample=<1–9>, line=a|b, remove=<1–9>|a|b, press=<button or row id>|hide|previous|next|line|read or pointer=in|out"
+          "card takes sample=<1–9>, line=a|b, remove=<1–9>|a|b, press=<button or row id>|hide|previous|next|line|read|back|copy, write=<text> or pointer=in|out"
         )
       }
     }
@@ -63,6 +72,12 @@
       case "read":
         guard let box = state.inSight?.box else { throw QAError("nothing to read: the card has no box") }
         return .boxRead(id, box)
+      case "back":
+        guard state.isWriting else { throw QAError("no way back: nobody writes") }
+        return .writingEnded
+      case "copy":
+        guard let request = state.requests[id: id], request.keepsWords, !request.takesWords else { throw QAError("nothing to copy") }
+        return .copyPressed(id)
       default:
         let buttons = state.pressable
         guard buttons.contains(control) else {
@@ -77,8 +92,9 @@
       /// Every request in the order it came: "<id> <phase>", then " held=<what holds it back>" and " marked", as the mark
       /// counts it, while it waits.
       var requests: [String]
-      /// "<id> 1 of 2", then " called" for a card the mark called back, " over" once its buttons are off and " unread" as
-      /// long as its main answer waits for the end of the box; null without a card.
+      /// "<id> 1 of 2", then " called" for a card the mark called back, " over" once its buttons are off, " unread" as long
+      /// as its main answer waits for the end of the box, " writing" while its line is open and " draft=<how many letters>";
+      /// null without a card.
       var card: String?
       /// An answer and Hide do nothing yet.
       var isDeaf: Bool
@@ -99,7 +115,8 @@
         card = state.open.flatMap { open in
           state.position.map { "\(open.inSight.card) \($0.index) of \($0.count)" }
             .map { $0 + (open.isCalled ? " called" : "") + (state.isOver ? " over" : "") }
-            .map { $0 + (state.requests[id: open.inSight]?.isRead == false ? " unread" : "") }
+            .map { $0 + (state.requests[id: open.inSight]?.isRead == false ? " unread" : "") + (open.isWriting ? " writing" : "") }
+            .map { $0 + (state.requests[id: open.inSight].flatMap { $0.keepsWords ? " draft=\($0.draft.count)" : nil } ?? "") }
         }
         isDeaf = state.isDeaf
         mark = state.mark.map { "\($0.count)" + ($0.isProblem ? "!" : "") }

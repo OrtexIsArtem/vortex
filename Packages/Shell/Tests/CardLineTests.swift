@@ -64,6 +64,8 @@ struct CardLineTests {
   @Test func returnOnlySettlesLettersThatWait() throws {
     let card = try Written()
     card.line.setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+    // The arrow would send them as they stand there.
+    #expect(card.shown.said == [.typed(Self.id, "にほん")])
     card.line.doCommand(by: #selector(NSResponder.insertNewline))
     #expect(!card.line.hasMarkedText() && card.line.string == "にほん" && !card.shown.said.contains(Self.sent))
     card.line.doCommand(by: #selector(NSResponder.insertNewline))

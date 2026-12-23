@@ -20,7 +20,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - Rewritten under its id a request changes in place: no new time and no new coming, and one that is over stays silent. Taken back and written again it is a new one.
 
 ## The card
-- It hangs from the notch of the display with the pointer, or drops under the menu bar icon on a display without one; 440 pt wide, more on a wide notch or beside wide ears, and at most 380 high; one with a question, 560, or what the display has. New displays place it anew. It never takes the keyboard.
+- It hangs from the notch of the display with the pointer, or drops under the menu bar icon on a display without one; 440 pt wide, more on a wide notch or beside wide ears, and at most 380 high; one with a question, 560, or what the display has. New displays place it anew. It takes the keyboard only while the person writes an answer of his own: own-words.md, also where that bends a rule here.
 - Where a click answers it, the question is never cut: up to three lines of 15 pt, more of them in 13 pt. An answer takes a second line rather than lose its end. That is so up to 600 letters and 60 (`NotchCard.longestTitle`, `longestAnswer`); longer ones, and the question of a card that nothing answers, are cut.
 - The folded requests come out with a new one, beside it in the order they came; the hidden stay in the mark. A request that comes while a card is out joins its end, and only the count changes.
 - After 20 s all of it folds. The pointer on it stops the time; once it has left, the rest goes on, at least 3 s, or exactly 3 s on a card called back. The 20 s start over as a request joins or another comes into sight.
@@ -41,7 +41,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 
 ## Rows
 - They stand under the question, above the buttons, at least 44 pt each, with all of `detail` under their title; `text` then stands under them. What doesn't fit scrolls, ends within the words of a row and fades there, so it shows that there is more; the question, the buttons and the limits stay in sight.
-- The rows are the answers there: `open` is a bare word at the left, nobody stands on it, and there are no gaps between them.
+- The rows are the answers there: `open` and `write` are bare words at both ends, nobody stands on them, and there are no gaps between them.
 - In a list that the person calls for a row is one line of 44 pt, its title cut first.
 - A click on a row is an answer. With `opens` it ends this card and brings out the one it names, alone, as from the mark; if that one is over or isn't asked, the click does nothing.
 - A row with `isButton` false takes no click and doesn't light up under the pointer.

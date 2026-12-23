@@ -4,7 +4,7 @@ The app shell: the notch window, the menu bar icon, the sidebar, the catalog, Ho
 | File | What it covers |
 | --- | --- |
 | behavior.md | when the window opens and closes, which tab it shows, the utilities dock, a utility's cover, permission statuses and blocking |
-| cards.md | cards and lines of news features show at the closed notch: what holds them back, how long they stay, the mark |
+| cards.md, own-words.md | cards and lines of news features show at the closed notch: what holds them back, how long they stay, the mark; and answers in the person's own words |
 | catalog.md | which features and utilities run, the catalog and a feature's page, Erase Data, window sizes, crashes and safe mode |
 | onboarding.md | the first-run onboarding, the single permission page, blocked mode and the guide panel |
 | settings.md | shell settings and their defaults |

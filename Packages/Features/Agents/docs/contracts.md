@@ -11,7 +11,7 @@
 - VortexPlatform: `LocalSocketClient` (hears Claude Code), `ClaudeCodeClient` (the only commands it is asked with, and where a process's program lies), `ClaudeFinder`, `FileClient` (the plugin's files), `AppsClient` and `ActiveAppClient` (a chat's app).
 
 ## Inside
-- Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, an answer as two numbers or a decision on a request's number the other.
+- Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, a `Decision` on a chat's question or on a request, each by its number, the other.
 - The bridge, Sources/Bridge, knows nothing of cards; the feature knows nothing of hooks, sockets or commands.
 
 ## Coming to Claude Code and leaving it
@@ -50,6 +50,8 @@
 
 ## What it can do
 - All that comes in is data and may be anyone's: over a megabyte, nested deeper than 64 levels, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
-- A click goes down the line that the chat's mod holds open, as `{"chat":"<its id>","question":1,"answer":0}`. The mod says the words Claude itself proposed, once, only while that question lives and never during a turn, as Claude Code would keep them until its end.
+- An answer goes down the line that the chat's mod holds open, as `{"answer":0,"chat":"<its id>","question":1}`, or in the person's own words with `"text":"…"` in place of `answer`; whatever is in them, it is one line. The mod says it once, only while that question lives and never during a turn, as Claude Code would keep it until its end.
+- `question` is the number of the chat's last answered turn, which the mod gives each (`number`); what was asked before goes by the newest. So Vortex answers only a chat whose last turn it has heard. A mod of before the numbers takes no words.
 - The question dies as the person writes, by an answer, a stop or the next question; a turn that a background task began leaves it.
 - An answer counts as sent once the mod says so within 2 s.
+- The risk that stays: a program of this user that sits down at the socket file in Vortex's place can say any words to a chat that waits, in the person's name, and auto mode takes them for his. It could do so without Vortex, with a hook or a mod of its own or with `claude` itself.

@@ -134,8 +134,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   /// scroll.
   public var rows: [Row]
   public var buttons: [Button]
-  /// Words of the person's own that didn't get through (`NotchCardAnswer.wrote`): they stand on this card for him to copy,
-  /// or, beside a button of the kind `.write`, to send anew.
+  /// Words of the person's own that didn't get through (`NotchCardAnswer.wrote`): they stand on this card as it comes, for
+  /// him to copy or, beside a button of the kind `.write`, to send anew.
   public var draft: String?
   public var meters: [Meter]
   /// Said beside the meters, as "as of 14:05".
