@@ -4,6 +4,8 @@ import VortexCore
 /// What a hook asks the person: all of it as the card shows it, and what goes back to Claude Code. Nothing is allowed
 /// that the card didn't show, so what it can't show whole and plain only the chat can answer.
 struct Ask: Equatable, Sendable {
+  private typealias Box = NotchCard.Box
+
   let prompt: Prompt
   /// Nil: only the chat can answer it. Its number is the book's to give.
   var request: Request?
@@ -32,7 +34,7 @@ struct Ask: Equatable, Sendable {
       var input = input
       if Self.reasonAbove(prompt) != nil { input["description"] = nil }
       let lines = Self.lines(of: tool, input)
-      guard Self.fit(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions) else { break }
+      guard Box.canShow(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions) else { break }
       request = Request(number: 0, prompt: prompt, lines: lines, options: [], isNew: tool == "Write" ? true : nil)
     }
   }
@@ -44,10 +46,10 @@ struct Ask: Equatable, Sendable {
     self.path = nil
     let parts = found.components(separatedBy: "\n"), place = parts.joined()
     // macOS itself keeps `/tmp` in `/private`.
-    if place != path, place != "/private" + path { request.lines.insert(contentsOf: Self.wordForWord(place, .place), at: 0) }
+    if place != path, place != "/private" + path { request.lines.insert(contentsOf: Box.wordForWord(place, .place), at: 0) }
     if request.isNew != nil { request.isNew = parts.last != "" }
     let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isWhole(place)
-    self.request = isKnown && Self.fit(request.lines) ? request : nil
+    self.request = isKnown && Box.canShow(request.lines) ? request : nil
   }
 
   /// What the hook prints, a line of JSON; nil: nothing that answers this request. It allows this one call as it is,
@@ -97,7 +99,7 @@ struct Ask: Equatable, Sendable {
     let read = options.compactMap { option -> (Request.Option, String)? in
       let meaning = (option["description"] as? String ?? "").withHiddenWrittenOut
       guard let label = option["label"] as? String, isPlain(label, upTo: NotchCard.longestAnswer), option["preview"] == nil,
-            meaning.unicodeScalars.count <= NotchCard.longestTitle, fit(wordForWord(meaning))
+            meaning.unicodeScalars.count <= NotchCard.longestTitle, Box.canShow(Box.wordForWord(meaning))
       else { return nil }
       let answered = input.merging(["answers": [text: label]]) { $1 }
       return (.init(title: label, text: meaning.isEmpty ? nil : meaning), output(["behavior": "allow", "updatedInput": answered]))
@@ -108,8 +110,8 @@ struct Ask: Equatable, Sendable {
   /// One line that hides nothing and is no longer than so many letters: what a click says or answers stands on the card as it
   /// is, or nothing can be clicked.
   static func isPlain(_ text: String, upTo length: Int) -> Bool {
-    let lines = wordForWord(text)
-    return lines.map(\.text) == [text] && fit(lines) && text.unicodeScalars.count <= length && !text.allSatisfy(\.isWhitespace)
+    let lines = Box.wordForWord(text)
+    return lines.map(\.text) == [text] && Box.canShow(lines) && text.unicodeScalars.count <= length && !text.allSatisfy(\.isWhitespace)
   }
 
   // MARK: - A permission, word for word
@@ -122,12 +124,12 @@ struct Ask: Equatable, Sendable {
   }
 
   /// What the tool works on first, then every other field of its input, known or not.
-  private static func lines(of tool: String, _ input: [String: Any]) -> [NotchCard.Box.Line] {
+  private static func lines(of tool: String, _ input: [String: Any]) -> [Box.Line] {
     var rest = input
-    func take(_ key: String, _ kind: NotchCard.Box.Line.Kind = .plain) -> [NotchCard.Box.Line] {
+    func take(_ key: String, _ kind: Box.Line.Kind = .plain) -> [Box.Line] {
       guard let text = rest[key] as? String else { return [] }
       rest[key] = nil
-      return wordForWord(text, kind)
+      return Box.wordForWord(text, kind)
     }
     var lines = switch tool {
     case "Bash": take("command")
@@ -135,11 +137,11 @@ struct Ask: Equatable, Sendable {
     case "Write": take("file_path") + take("content", .added)
     case "NotebookEdit": take("notebook_path") + take("new_source", .added)
     case "WebFetch": take("url")
-    default: wordForWord(tool)
+    default: Box.wordForWord(tool)
     }
-    if lines.isEmpty { lines = wordForWord(tool) }
+    if lines.isEmpty { lines = Box.wordForWord(tool) }
     for (key, value) in rest.sorted(by: { $0.key < $1.key }) {
-      let field = wordForWord("\(key): \(value as? String ?? json(value))")
+      let field = Box.wordForWord("\(key): \(value as? String ?? json(value))")
       // Set in, the next lines of a text can't pass for other fields.
       lines += field.prefix(1) + field.dropFirst().map { .init(text: "  " + $0.text) }
     }
@@ -161,46 +163,6 @@ struct Ask: Equatable, Sendable {
   private static func isWhole(_ path: String) -> Bool {
     path.utf8.count <= 1024 && path.wholeMatch(of: /(\/(?!\.\.?(\/|$))[^\/\n]+)+/.matchingSemantics(.unicodeScalar)) != nil
   }
-
-  private static func wordForWord(_ text: String, _ kind: NotchCard.Box.Line.Kind = .plain) -> [NotchCard.Box.Line] {
-    text.withHiddenWrittenOut.split(separator: "\n", omittingEmptySubsequences: false).map { .init(text: String($0), kind: kind) }
-  }
-
-  /// No more than a person reads through, nothing that turns the order in which the letters around it are drawn, no heap of
-  /// marks that covers the lines around it, and little that is put together of parts, as emoji, flags and the letters of
-  /// India are: that is drawn slowly, a long line of flags for minutes.
-  private static func fit(_ lines: [NotchCard.Box.Line]) -> Bool {
-    let text = lines.map(\.text).joined(separator: "\n"), letters = text.unicodeScalars
-    return lines.count <= 200 && letters.count <= 20_000 && text.utf16.count - text.count <= 500
-      && !letters.contains { scalar in rightToLeft.contains { $0.contains(scalar.value) } }
-      && !text.contains { $0.unicodeScalars.count { $0.properties.canonicalCombiningClass.rawValue >= 200 } > 3 }
-  }
-
-  /// Hebrew, Arabic and their kin.
-  private static let rightToLeft: [ClosedRange<UInt32>] = [
-    0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFC, 0x10800...0x10FFF, 0x1E800...0x1EFFF,
-  ]
-}
-
-extension String {
-  /// What draws nothing but a line's end or a gap would hide what is really asked: `⟨U+202E⟩`.
-  fileprivate var withHiddenWrittenOut: String {
-    unicodeScalars.reduce(into: "") { text, scalar in
-      if scalar.isHidden { text += String(format: "⟨U+%04X⟩", scalar.value) } else { text.unicodeScalars.append(scalar) }
-    }
-  }
-}
-
-extension Unicode.Scalar {
-  fileprivate var isHidden: Bool {
-    switch properties.generalCategory {
-    case .control: self != "\n" && self != "\t"
-    // Of those that mean nothing by themselves some draw nothing.
-    case .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned: true
-    // An empty Braille cell and the place of an object that isn't there.
-    default: properties.isDefaultIgnorableCodePoint || self == "\u{2800}" || self == "\u{FFFC}"
-    }
-  }
 }
 
 extension Prompt {
@@ -218,6 +180,8 @@ extension Prompt {
       (input["questions"] as? [[String: Any]]).flatMap { questions in
         questions.first?.text("question").map { .question($0, count: questions.count) }
       }
+    // As Bash does: Keys' `run`, and any other server's tool that runs what Claude wrote.
+    case let tool where tool.hasPrefix("mcp__"): input.text("command").map { .command($0, reason: input.text("description")) }
     default: nil
     }
     // mcp__<server>__<tool>

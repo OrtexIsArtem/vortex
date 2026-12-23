@@ -300,7 +300,7 @@ export const ja: Copy = {
     terminal: 'または、これらの手順なしでターミナルからインストール：',
     permissionsTitle: 'どの許可も任意',
     permissions: [
-      { name: '通知', use: 'タイマーの終了、Claudeからのキーのリクエスト、ウクライナの空襲警報と停電' },
+      { name: '通知', use: 'タイマーの終了、ウクライナの空襲警報と停電' },
       { name: 'アクセシビリティ', use: 'キーボードの掃除' },
       { name: '画面収録', use: '画面からのタスク作成とScreen Text' },
       { name: 'オートメーション（ブラウザごと）', use: 'タスクに記録するページのアドレス。初回にmacOSが確認します' },

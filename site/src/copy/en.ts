@@ -450,7 +450,7 @@ export const en = {
     install: 'curl -fsSL https://vortex-notch.web.app/install.sh | sh',
     permissionsTitle: 'Every permission is optional',
     permissions: [
-      { name: 'Notifications', use: "the timer's end, Claude's key requests, air alerts and power outages in Ukraine" },
+      { name: 'Notifications', use: "the timer's end, air alerts and power outages in Ukraine" },
       { name: 'Accessibility', use: 'keyboard cleaning' },
       { name: 'Screen Recording', use: 'tasks from the screen, and Screen Text' },
       { name: 'Automation, per browser', use: "a task's page address; macOS asks the first time" },

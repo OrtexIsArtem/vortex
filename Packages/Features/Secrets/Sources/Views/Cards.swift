@@ -12,21 +12,8 @@ struct ApprovalCard: View {
   /// The command is taller than the box: the box fades out at the bottom and says it scrolls.
   @State private var overflows = false
 
-  /// How much of a command a card lays out: laying out more holds up all of Vortex for seconds.
-  static let shownLines = 200
-  static let shownCharacters = 20_000
-
-  private var lines: [Substring] {
-    approval.command.split(separator: "\n", omittingEmptySubsequences: false)
-  }
-
-  private var isCut: Bool {
-    lines.count > Self.shownLines || approval.command.count > Self.shownCharacters
-  }
-
   private var command: some View {
-    let shown = isCut ? String(lines.prefix(Self.shownLines).joined(separator: "\n").prefix(Self.shownCharacters)) + "\n…" : approval.command
-    return Text(verbatim: shown)
+    Text(verbatim: approval.lines.map(\.text).joined(separator: "\n"))
       .font(.system(size: 11.5, design: .monospaced))
       .foregroundStyle(VortexColor.secondaryText)
       .textSelection(.enabled)
@@ -58,13 +45,8 @@ struct ApprovalCard: View {
       .padding(.vertical, 7)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(VortexColor.raised))
-      // A tail out of view is part of what is allowed: it is never left unsaid.
-      if isCut {
-        Text("Only its start is shown: the command is very long (lines: \(lines.count))", bundle: .module)
-          .font(.system(size: 11.5))
-          .foregroundStyle(VortexColor.primaryText)
-      } else if overflows {
-        Text("Lines: \(lines.count) — scroll to read it all", bundle: .module)
+      if overflows {
+        Text("Lines: \(approval.lines.count) — scroll to read it all", bundle: .module)
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.tertiaryText)
       }

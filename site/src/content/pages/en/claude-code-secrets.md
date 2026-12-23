@@ -168,9 +168,9 @@ It works with the tools your terminal already has: `psql`, `mysql`, `mongosh`, `
    Vortex fills in its own token, so copy the command from Vortex, not from here.
 6. **Start a new Claude Code session.** Claude Code now has two tools from Vortex: `keys`, which lists your keys’ names, kinds and notes, never their values, and `run`, which runs a command with `{{name}}` in it.
 7. **Ask Claude.** For example: “How many users are in the database? Use my postgres key in Vortex.” Claude writes a command like `psql "{{postgres}}" -c 'select count(*) from users'`. To point Claude at a key, hover over it in Vortex and press **Copy the name**: it copies `postgres (Vortex)`.
-8. **Allow the key.** The first time a session uses a key, the notch shows its name and flashes, and a notification shows the command with **Allow** and **Deny**; the Keys tab shows it too, with the folder. Allow it, and the key works for the rest of that Claude Code session without asking. Deny it, or let 90 seconds pass, and Claude gets an error that says so.
+8. **Allow the key.** The first time a session uses a key, a card comes out of the notch with the key’s name, the folder and the whole command, and with **Allow** and **Deny**; the Keys tab shows the request too. Allow it, and the key works for the rest of that Claude Code session without asking. Deny it, or let 90 seconds pass, and Claude gets an error that says so.
 
-Without notifications turned on, the request waits in the Keys tab. A command stops after 60 seconds, unless Claude asks for up to 180.
+A command stops after 60 seconds, unless Claude asks for up to 180.
 
 ## What Vortex Keys doesn’t protect against
 

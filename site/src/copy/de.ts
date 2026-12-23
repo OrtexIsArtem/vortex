@@ -296,7 +296,7 @@ export const de: Copy = {
     terminal: 'Oder installiere es im Terminal, ohne diese Schritte:',
     permissionsTitle: 'Jede Berechtigung ist optional',
     permissions: [
-      { name: 'Mitteilungen', use: 'das Ende des Timers, Claudes Schlüsselanfragen, Luftalarme und Stromabschaltungen in der Ukraine' },
+      { name: 'Mitteilungen', use: 'das Ende des Timers, Luftalarme und Stromabschaltungen in der Ukraine' },
       { name: 'Bedienungshilfen', use: 'die Tastaturreinigung' },
       { name: 'Bildschirmaufnahme', use: 'Aufgaben vom Bildschirm und Screen Text' },
       { name: 'Automation, pro Browser', use: 'die Seitenadresse einer Aufgabe; macOS fragt beim ersten Mal' },

@@ -20,11 +20,12 @@
 - A command not found (exit code 127) comes back with a hint for Claude.
 - While a command runs, other programs of the user can see a value: in the tool's arguments (`psql "{{db}}"`) and in the environment of tools not from Apple. The approval stops programs that use the MCP token, not ones watching processes.
 - A name Claude writes that no key has gets an error listing the keys there are.
-- The first use of a key in a Claude session waits for "Allow": the notch shows a key and the name and flashes, each request has a notification of its own whose "Allow" and "Deny" answer that request, and the tab shows the request with the folder and the command, scrolling past a few lines with a fade and the number of lines; past 200 lines (or 20,000 characters) only its start is shown, and the card says so.
+- The first use of a key in a Claude session waits for "Allow". A card at the notch asks "Use the key prod-db?", with who asks, the folder it runs in and the whole command in a frame; the shell decides when it comes out (Shell's cards.md). The tab shows the same request, scrolling past a few lines with a fade and the number of lines.
+- Only "Allow", pressed on that card or in the tab, lets the key be used, and on the card only once the end of the command was in sight. However else a request ends, nothing runs.
+- What a card can't show whole isn't asked: a command of over 200 lines or 20,000 characters, its folder counted, or with letters written from right to left. Claude hears why. What draws nothing is written out, as `⟨U+202E⟩`.
 - Allowed, the key works for the rest of that session without asking; "Deny", or no answer in 90 s, gives Claude an error that says so. Waiting and running stay under the 5 minutes Claude Code waits for an answer.
+- A card hidden for good says neither: the request waits in the tab until its 90 s are over.
 - Claude giving a request up (Esc, or closing its connection) takes it away from the notch and the tab; a command it gave up is stopped. Either way Claude gets «Cancelled.».
-- A request never asks macOS for permission to notify: without Notifications macOS drops the notification and the request waits in the tab.
-- A request answered, given up or over takes its notification out of Notification Center; so does the feature starting, for requests of a run before.
 - After Vortex restarts, Claude Code's session goes on as a new one: its keys are asked for again, and it needs no reconnecting. It is named Claude Code, as its own name went with the old one.
 - Vortex does not decide what Claude may do with a key: Claude is told to ask the user before changing data.
 - Turning the feature off, or a new port, ends every session and the requests waiting in them, and stops the commands still running (Claude gets «Cancelled.»); so does Vortex quitting.
@@ -48,4 +49,4 @@
 - "Connect again" shows the spinner and its result like "Connect".
 - The step is done (`onboardingStepsDone` gets `secrets`) on success, on `hasConnected`, or while a session is live; checked at start too.
 - In a QA run, 47823 (the user's own Vortex) counts as taken: Settings refuses it, and a port of 47823 found in secrets.json is never served on; the status says "Not running: Port 47823 is taken".
-- While Vortex is blocked (a required permission is off), the MCP server goes on, and a request can be answered only from its notification, as the window doesn't open.
+- While Vortex is blocked (a required permission is off), the MCP server goes on, and a request can be answered only on its card, as the window doesn't open.

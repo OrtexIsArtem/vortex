@@ -32,8 +32,6 @@ public struct NotificationClient: Sendable {
   /// Shows a notification now, without a sound. A notification with the same `id` is replaced. Cancelled before it is
   /// shown, it isn't.
   public var post: @Sendable (_ id: String, _ title: String, _ body: String, _ buttons: [Button]) async -> Void
-  /// Takes the notifications whose id starts with `prefix` out of Notification Center, shown or still on their way.
-  public var remove: @Sendable (_ prefix: String) async -> Void
   /// The buttons the user presses on Vortex notifications from now on, with the notification each belongs to.
   public var buttonPresses: @Sendable () async -> AsyncStream<Press> = { .finished }
 }
@@ -44,7 +42,6 @@ extension NotificationClient: DependencyKey {
     post: { id, title, body, buttons in
       await Notifications.shared.post(id: id, title: title, body: body, buttons: buttons)
     },
-    remove: { prefix in await Notifications.shared.remove(prefix: prefix) },
     buttonPresses: { await Notifications.shared.buttonPresses() }
   )
 
@@ -73,14 +70,6 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     let center = UNUserNotificationCenter.current()
     if center.delegate !== self { center.delegate = self }
     return center
-  }
-
-  func remove(prefix: String) async {
-    let center = center
-    let delivered = await center.deliveredNotifications().map(\.request.identifier).filter { $0.hasPrefix(prefix) }
-    let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
-    center.removeDeliveredNotifications(withIdentifiers: delivered)
-    center.removePendingNotificationRequests(withIdentifiers: pending)
   }
 
   func requestAuthorization() async -> Bool {

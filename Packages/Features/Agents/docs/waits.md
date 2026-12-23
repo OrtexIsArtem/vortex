@@ -7,6 +7,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - The card tells all that Claude Code's own dialog tells. So where a file, read or changed, lies elsewhere than its path says, as by a link, its real place stands first in the frame: `→ /Users/me/Library/LaunchAgents/a.plist`.
 - Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
 - The title of a Write says whether it makes a new file or replaces the one that is there.
+- Another server's tool with a text `command`, as Keys' `run`, asks "Run a command?" as Bash does; its name stands first in the frame.
 - Claude's own question with two to four options has them as rows, each with what it means; a click on one answers it, and "Other, in the chat" leads there. The question and its answers stand there whole.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
 - The card goes with the click. If the chat still waits for that very request 2 s later, "Couldn't send the answer" comes in its place, with the way to the chat.

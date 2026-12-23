@@ -20,12 +20,6 @@ public enum SecretsModule: FeatureModule {
     video: Bundle.module.url(forResource: "preview", withExtension: "mov"),
     still: Bundle.module.url(forResource: "still", withExtension: "jpg")
   )
-  public static let permissionNeeds = [
-    PermissionNeed(
-      .notifications,
-      reason: LocalizedStringResource("Shows Claude's key requests when the window is closed.", bundle: .atURL(Bundle.module.bundleURL))
-    ),
-  ]
 
   /// One store for the life of the app: Claude reaches the keys while the window is closed.
   static let store = Store(initialState: SecretsFeature.State()) {
@@ -69,10 +63,10 @@ public enum SecretsModule: FeatureModule {
     static var isStepShowing = false
 
     /// QA mode: `keys press=connect|connectAgain|copyCommand|getClaudeCode` presses the Claude Code step's buttons,
-    /// refused while the step doesn't show them; `press=turnOn|restart` the Notifications row in the settings;
-    /// `press=allow|deny` answers the first request waiting; `add=<name> value=<value> [note=<text>]` saves a key as the
-    /// form does; `claude=<command> [folder=<path>]` is Claude Code's `run` call as the MCP server hands it over, without
-    /// the network or the token. The `keys` state section shows the step, never the token or the command.
+    /// refused while the step doesn't show them; `press=allow|deny` answers the first request waiting;
+    /// `add=<name> value=<value> [note=<text>]` saves a key as the form does; `claude=<command> [folder=<path>]` is Claude
+    /// Code's `run` call as the MCP server hands it over, without the network or the token. The `keys` state section shows
+    /// the step, never the token or the command.
     private static func registerQACommands() {
       QA.registerState(section: "keys") { StepState(store.state) }
       QA.register(command: "keys") { arguments in
@@ -118,18 +112,7 @@ public enum SecretsModule: FeatureModule {
           guard state.connect == .notInstalled else { throw QAError("the link shows only when Claude Code isn't installed") }
           store.send(.getClaudeCodeTapped)
         default:
-          let pressed = try QAPermissions.pressRow(
-            arguments,
-            needs: permissionNeeds,
-            statuses: state.permissionStatuses,
-            turnOn: { store.send(.turnOnTapped($0)) },
-            restart: { store.send(.restartTapped) }
-          )
-          guard pressed else {
-            throw QAError(
-              "keys takes add=, or press=allow, deny, connect, connectAgain, copyCommand, getClaudeCode, turnOn or restart"
-            )
-          }
+          throw QAError("keys takes add=, claude=, or press=allow, deny, connect, connectAgain, copyCommand or getClaudeCode")
         }
       }
     }

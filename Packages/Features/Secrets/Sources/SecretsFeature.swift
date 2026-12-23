@@ -41,13 +41,18 @@ struct Approval: Identifiable, Equatable, Sendable {
   let names: [String]
   let command: String
   let folder: String?
+
+  /// The command as a click allows it: word for word, in the tab and on the card at the notch alike.
+  var lines: [NotchCard.Box.Line] { NotchCard.Box.wordForWord(command) }
+  /// Where it runs.
+  var place: String { folder ?? URL.homeDirectory.path }
 }
 
 /// Keys Claude uses by name without ever seeing them. Values live in the keychain; Claude reaches them through the
 /// local MCP server: `keys` lists them, `run` runs a command with {{name}} where a value goes and gets the output back
-/// with the values taken out. The first use of a key in a session waits for «Allow», asked in the notch and in a
-/// notification. A key can live an hour, until the end of the day or for good; deleting one can be taken back for a
-/// moment. A key shows when a command last ran with it.
+/// with the values taken out. The first use of a key in a session waits for «Allow», asked with a card at the notch. A
+/// key can live an hour, until the end of the day or for good; deleting one can be taken back for a moment. A key shows
+/// when a command last ran with it.
 @Reducer
 struct SecretsFeature: Sendable {
   static let id: FeatureID = "secrets"
@@ -64,10 +69,6 @@ struct SecretsFeature: Sendable {
   /// Seconds a command may run, unless Claude asks for other, within `timeouts`.
   static let defaultTimeout = 60
   static let timeouts = 1...180
-  /// Each request's notification is this, a dot and the request's id, so its buttons answer that request.
-  static let approvalNotificationPrefix = "secrets.approval"
-  static let allowButtonID = "secrets.allow"
-  static let denyButtonID = "secrets.deny"
 
   /// Where the onboarding's "Connect" stands.
   enum ConnectStatus: Equatable, Sendable {
@@ -133,12 +134,8 @@ struct SecretsFeature: Sendable {
     var running: [MCPCall.ID: [SecretKey.ID]] = [:]
     var server = ServerStatus.off
     var token: String?
-    /// Grows with every approval asked for, so each one flashes the notch anew.
-    var alarms = 0
     @Shared(.secretsSettings) var settings
-    @Shared(.notchIndicators) var indicators
-    /// What macOS says about Notifications, read by the shell: the settings row.
-    @SharedReader(.permissionStatuses) var permissionStatuses
+    @Shared(.notchCards) var cards
     /// The onboarding's Claude Code step.
     var connect = ConnectStatus.idle
     /// Ports this Vortex never serves on: in a QA run, the user's own Vortex's default port, as two
@@ -175,17 +172,6 @@ struct SecretsFeature: Sendable {
     func key(named name: String, at now: Date) -> SecretKey? {
       keys.first { $0.name.lowercased() == name.lowercased() && !$0.isExpired(at: now) }
     }
-
-    /// A key and the names asked for in the notch, flashing, while an approval waits.
-    var indicator: NotchIndicator? {
-      guard isEnabled, let approval = approvals.first else { return nil }
-      return NotchIndicator(
-        leading: [.symbol("key.fill")],
-        trailing: [.text(approval.names.joined(separator: ", "))],
-        priority: 20,
-        alarm: alarms
-      )
-    }
   }
 
   enum Action: Equatable, Sendable {
@@ -219,17 +205,11 @@ struct SecretsFeature: Sendable {
     case approveTapped(Approval.ID)
     case denyTapped(Approval.ID)
     case approvalUnanswered(Approval.ID)
-    case notificationButtonPressed(NotificationClient.Press)
+    case cardAnswered(NotchCardAnswer)
     /// The command for a call ended; `ran` when it was started, not stopped before by a missing value or an error.
     case commandEnded(MCPCall.ID, ran: Bool)
     case copyConnectCommandTapped
     case portChanged(Int)
-    /// The section in Settings › Features appeared: the statuses are read again.
-    case settingsShown
-    /// "Turn on" in the settings row of a permission that is off: the shell's page.
-    case turnOnTapped(Permission)
-    /// "Restart Vortex" in the row of a permission that works after a relaunch.
-    case restartTapped
     /// "Connect" or "Connect again" in the onboarding's Claude Code step.
     case connectTapped
     case connectFinished(ConnectStatus)
@@ -246,13 +226,10 @@ struct SecretsFeature: Sendable {
   @Dependency(\.databaseIsOnDisk) var databaseIsOnDisk
   @Dependency(\.date.now) var now
   @Dependency(\.keychainClient) var keychain
-  @Dependency(\.notificationClient) var notifications
+  @Dependency(\.notchCardClient) var notchCards
   @Dependency(\.fileClient) var files
   @Dependency(\.pasteboardClient) var pasteboard
-  @Dependency(\.permissionPage) var permissionPage
-  @Dependency(\.permissionsClient) var permissions
   @Dependency(\.mcpServer) var server
-  @Dependency(\.systemClient) var system
   @Dependency(\.uuid) var uuid
 
   private enum CancelID: Hashable {
@@ -261,14 +238,12 @@ struct SecretsFeature: Sendable {
     case connectLimit
     case token
     case server
-    case buttons
+    case answers
     case expiry
     case undo
     case reveal
     case revealRead
     case answer(Approval.ID)
-    /// Posting or taking back a request's notification: taking it back stops a post still on its way.
-    case notification(Approval.ID)
     case run(MCPCall.ID)
     case deletion(SecretKey.ID)
   }
@@ -284,9 +259,8 @@ struct SecretsFeature: Sendable {
         state.server = .starting
         // Done before this launch: Connect worked, or Claude Code connected.
         markClaudeStep(state.isClaudeStepDone)
-        // Requests from before, such as a run Vortex quit in, are over: so are their notifications.
-        guard state.isLoaded else { return .merge(load(), listenToNotificationButtons(), forgetNotifications()) }
-        return .merge(expire(&state), startServing(state), listenToNotificationButtons(), forgetNotifications())
+        guard state.isLoaded else { return .merge(load(), listenToAnswers()) }
+        return .merge(expire(&state), startServing(state), listenToAnswers())
 
       case .stop:
         state.isEnabled = false
@@ -296,7 +270,7 @@ struct SecretsFeature: Sendable {
           .cancel(id: CancelID.load),
           .cancel(id: CancelID.token),
           .cancel(id: CancelID.server),
-          .cancel(id: CancelID.buttons),
+          .cancel(id: CancelID.answers),
           .cancel(id: CancelID.expiry)
         )
 
@@ -442,8 +416,7 @@ struct SecretsFeature: Sendable {
 
       case let .approveTapped(id):
         guard let approval = state.approvals.remove(id: id) else { return .none }
-        syncIndicator(&state)
-        let answered = Effect<Action>.merge(.cancel(id: CancelID.answer(id)), forgetNotification(id))
+        let answered = Effect<Action>.cancel(id: CancelID.answer(id))
         guard state.sessions[approval.call.session] != nil else { return answered }
         state.sessions[approval.call.session]?.allowed.formUnion(approval.names.map { $0.lowercased() })
         return .merge(answered, run(approval.call, &state))
@@ -454,18 +427,10 @@ struct SecretsFeature: Sendable {
       case let .approvalUnanswered(id):
         return turnDown(id, because: .unanswered, &state)
 
-      case let .notificationButtonPressed(press):
-        // The request the notification shows, whatever came in since.
-        let prefix = Self.approvalNotificationPrefix + "."
-        guard press.notification.hasPrefix(prefix),
-              let id = UUID(uuidString: String(press.notification.dropFirst(prefix.count))),
-              state.approvals[id: id] != nil
-        else { return .none }
-        switch press.button {
-        case Self.allowButtonID: return .send(.approveTapped(id))
-        case Self.denyButtonID: return .send(.denyTapped(id))
-        default: return .none
-        }
+      case let .cardAnswered(answer):
+        // Hidden for good it only runs out: nobody said no.
+        guard case let .pressed(card, button) = answer, let id = UUID(uuidString: card) else { return .none }
+        return .send(button == Approval.allow ? .approveTapped(id) : .denyTapped(id))
 
       case let .commandEnded(call, ran):
         guard let used = state.running.removeValue(forKey: call), ran else { return .none }
@@ -486,15 +451,6 @@ struct SecretsFeature: Sendable {
         // Without a token nothing starts: a missing one stays the status.
         if state.token != nil { state.server = .starting }
         return .merge(reset, serve(state))
-
-      case .settingsShown:
-        return .run { _ in await permissions.refresh() }
-
-      case let .turnOnTapped(permission):
-        return .run { _ in await permissionPage.open(permission) }
-
-      case .restartTapped:
-        return .run { _ in await system.relaunch() }
 
       case .connectTapped:
         // Only while the server listens, so the command names a port Claude can reach.
@@ -533,6 +489,13 @@ struct SecretsFeature: Sendable {
 
       case .getClaudeCodeTapped:
         return .run { _ in await files.open(Self.claudeCodeURL) }
+      }
+    }
+    // Whatever waits for «Allow» asks at the notch as well; the shell decides when its card comes out.
+    .onChange(of: \.approvals) { _, approvals in
+      Reduce { state, _ in
+        state.$cards.withLock { $0[Self.id] = approvals.isEmpty ? nil : NotchCards(cards: approvals.map(\.card)) }
+        return .none
       }
     }
     .onChange(of: \.isClaudeStepDone) { _, isDone in
@@ -737,12 +700,7 @@ struct SecretsFeature: Sendable {
     let running = Array(state.running.keys)
     state.sessions = [:]
     state.approvals = []
-    syncIndicator(&state)
-    return .merge(
-      waiting.map { .cancel(id: CancelID.answer($0)) }
-        + running.map { stopCommand($0, &state) }
-        + [forgetNotifications()]
-    )
+    return .merge(waiting.map { .cancel(id: CancelID.answer($0)) } + running.map { stopCommand($0, &state) })
   }
 
   private func serverEvent(_ event: MCPEvent, _ state: inout State) -> Effect<Action> {
@@ -765,11 +723,8 @@ struct SecretsFeature: Sendable {
       for approval in waiting {
         state.approvals.remove(id: approval.id)
       }
-      syncIndicator(&state)
       return .merge(
-        waiting.flatMap {
-          [.cancel(id: CancelID.answer($0.id)), forgetNotification($0.id), reply($0.call, "The session ended.", isError: true)]
-        }
+        waiting.flatMap { [.cancel(id: CancelID.answer($0.id)), reply($0.call, "The session ended.", isError: true)] }
       )
     case let .cancelled(call):
       // Waiting for «Allow»: the request goes; running: the command stops. Either way Claude gets «Cancelled.», also
@@ -825,50 +780,21 @@ struct SecretsFeature: Sendable {
 
   private func ask(_ call: MCPCall, names: [String], command: String, _ state: inout State) -> Effect<Action> {
     let approval = Approval(id: uuid(), call: call, names: names, command: command, folder: call.arguments["cwd"]?.string)
+    // Nothing is allowed that wasn't shown whole.
+    guard let box = approval.card.box, NotchCard.Box.canShow(box.lines), approval.card.title.count <= NotchCard.longestTitle
+    else { return reply(call, Self.cannotShow, isError: true) }
     state.approvals.append(approval)
-    state.alarms += 1
-    syncIndicator(&state)
-    return .merge(
-      notify(approval),
-      .run { [id = approval.id] send in
-        try await clock.sleep(for: Self.answerTime)
-        await send(.approvalUnanswered(id))
-      }
-      .cancellable(id: CancelID.answer(approval.id), cancelInFlight: true)
-    )
+    return .run { [id = approval.id] send in
+      try await clock.sleep(for: Self.answerTime)
+      await send(.approvalUnanswered(id))
+    }
+    .cancellable(id: CancelID.answer(approval.id), cancelInFlight: true)
   }
 
-  /// A notification of its own for `approval`, whose buttons answer it.
-  private func notify(_ approval: Approval) -> Effect<Action> {
-    let title = "\(approval.call.client) → \(approval.names.joined(separator: ", "))"
-    // Its start; the tab shows all of it.
-    let body = approval.command.count > 240 ? approval.command.prefix(239) + "…" : approval.command
-    let buttons = [
-      NotificationClient.Button(id: Self.allowButtonID, title: String(localized: "Allow", bundle: .module)),
-      NotificationClient.Button(id: Self.denyButtonID, title: String(localized: "Deny", bundle: .module)),
-    ]
-    let id = Self.notificationID(approval.id)
-    // Never asks whether Vortex may notify: without Notifications macOS drops it, and the request waits in the tab.
-    return .run { _ in await notifications.post(id, title, body, buttons) }
-    .cancellable(id: CancelID.notification(approval.id), cancelInFlight: true)
-  }
-
-  static func notificationID(_ approval: Approval.ID) -> String {
-    "\(approvalNotificationPrefix).\(approval.uuidString)"
-  }
-
-  /// A request answered or gone: its notification goes, also one still on its way.
-  private func forgetNotification(_ approval: Approval.ID) -> Effect<Action> {
-    .merge(
-      .cancel(id: CancelID.notification(approval)),
-      .run { _ in await notifications.remove(Self.notificationID(approval)) }
-    )
-  }
-
-  /// Every request's notification, this run's or a run's before.
-  private func forgetNotifications() -> Effect<Action> {
-    .run { _ in await notifications.remove(Self.approvalNotificationPrefix) }
-  }
+  private static let cannotShow = """
+    The user can't be shown this command whole, so they can't allow it: over 200 lines or 20,000 characters, or letters \
+    written from right to left. Put the long part into a file and name that file.
+    """
 
   private enum Refusal {
     case denied
@@ -878,14 +804,13 @@ struct SecretsFeature: Sendable {
 
   private func turnDown(_ id: Approval.ID, because refusal: Refusal, _ state: inout State) -> Effect<Action> {
     guard let approval = state.approvals.remove(id: id) else { return .none }
-    syncIndicator(&state)
     let names = approval.names.map { "{{\($0)}}" }.joined(separator: ", ")
     let text = switch refusal {
     case .denied: "The user did not allow \(names). Ask them before trying again."
     case .unanswered: "Nobody allowed \(names) in time; the user may be away."
     case .cancelled: "Cancelled."
     }
-    return .merge(.cancel(id: CancelID.answer(id)), forgetNotification(id), reply(approval.call, text, isError: true))
+    return .merge(.cancel(id: CancelID.answer(id)), reply(approval.call, text, isError: true))
   }
 
   private func execute(_ call: MCPCall, _ prepared: KeyCommand, _ state: inout State) -> Effect<Action> {
@@ -952,19 +877,34 @@ struct SecretsFeature: Sendable {
     }
   }
 
-  private func syncIndicator(_ state: inout State) {
-    let indicator = state.indicator
-    guard state.indicators[Self.id] != indicator else { return }
-    state.$indicators.withLock { $0[Self.id] = indicator }
-  }
-
-  private func listenToNotificationButtons() -> Effect<Action> {
+  private func listenToAnswers() -> Effect<Action> {
     .run { send in
-      for await press in await notifications.buttonPresses() {
-        await send(.notificationButtonPressed(press))
-      }
+      for await answer in notchCards.answers(Self.id) { await send(.cardAnswered(answer)) }
     }
-    .cancellable(id: CancelID.buttons, cancelInFlight: true)
+    .cancellable(id: CancelID.answers, cancelInFlight: true)
+  }
+}
+
+extension Approval {
+  static let allow = "allow"
+
+  /// The request at the notch: who wants which key, for how long a yes holds, where the command runs, and all of it.
+  var card: NotchCard {
+    let names = names.joined(separator: ", ")
+    return NotchCard(
+      id: id.uuidString,
+      sender: call.client,
+      place: folder == nil ? nil : (place as NSString).lastPathComponent.withHiddenWrittenOut,
+      title: self.names.count == 1
+        ? String(localized: "Use the key \(names)?", bundle: .module) : String(localized: "Use the keys \(names)?", bundle: .module),
+      text: String(localized: "Until this session ends, it won't ask again.", bundle: .module),
+      box: NotchCard.Box(lines: NotchCard.Box.wordForWord(place, .place) + lines),
+      buttons: [
+        NotchCard.Button(id: "deny", title: String(localized: "Deny", bundle: .module), kind: .other),
+        NotchCard.Button(id: Self.allow, title: String(localized: "Allow", bundle: .module), kind: .main),
+      ],
+      life: .untilAnswered
+    )
   }
 }
 

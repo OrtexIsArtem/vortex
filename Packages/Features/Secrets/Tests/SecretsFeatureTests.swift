@@ -16,9 +16,8 @@ struct SecretsFeatureTests {
   let keychain = LockIsolated<[String: String]>([:])
   let ran = LockIsolated<[(command: String, environment: [String: String], folder: String?)]>([])
   let replies = LockIsolated<[MCPToolResult]>([])
-  let posted = LockIsolated<[String]>([])
-  let bodies = LockIsolated<[String]>([])
-  let removedNotifications = LockIsolated<[String]>([])
+  /// What is clicked on the cards at the notch.
+  let answers = AsyncStream.makeStream(of: NotchCardAnswer.self)
   let copied = LockIsolated<[(text: String, concealed: Bool)]>([])
   let events = AsyncStream.makeStream(of: MCPEvent.self)
   let session = MCPSession(id: "s1", client: "Claude Code")
@@ -50,16 +49,7 @@ struct SecretsFeatureTests {
       }
       $0.mcpServer.serve = { [events] _, _ in events.stream }
       $0.mcpServer.reply = { [replies] _, result in replies.withValue { $0.append(result) } }
-      $0.notificationClient.requestAuthorization = {
-        Issue.record("A request never asks whether Vortex may notify")
-        return false
-      }
-      $0.notificationClient.post = { [posted, bodies] id, title, body, _ in
-        posted.withValue { $0.append("\(id): \(title)") }
-        bodies.withValue { $0.append(body) }
-      }
-      $0.notificationClient.remove = { [removedNotifications] id in removedNotifications.withValue { $0.append(id) } }
-      $0.notificationClient.buttonPresses = { AsyncStream { _ in } }
+      $0.notchCardClient.answers = { [answers] _ in answers.stream }
       $0.pasteboardClient.write = { [copied] content, concealed, _ in
         if case let .text(text) = content { copied.withValue { $0.append((text, concealed)) } }
       }
@@ -190,9 +180,8 @@ struct SecretsFeatureTests {
     await store.receive(\.server.call)
     let approval = try #require(store.state.approvals.first)
     #expect(approval.names == ["prod-db"])
-    #expect(store.state.indicators[SecretsFeature.id]?.trailing == [.text("prod-db")])
+    #expect(cards(store) == [approval.card])
     #expect(ran.value.isEmpty)
-    try await eventually { [posted] in posted.value == ["\(SecretsFeature.notificationID(approval.id)): Claude Code → prod-db"] }
 
     await store.send(.approveTapped(approval.id))
     await store.receive(\.commandEnded)
@@ -201,7 +190,7 @@ struct SecretsFeatureTests {
     #expect(ran.value.first?.environment == ["VORTEX_KEY_1": value])
     #expect(ran.value.first?.folder == "/tmp")
     #expect(replies.value.first == MCPToolResult(text: "exit code 0\nconnected with {{prod-db}}\n", isError: false))
-    #expect(store.state.indicators[SecretsFeature.id] == nil)
+    #expect(cards(store).isEmpty)
     #expect(store.state.keys.first?.lastUsedAt == now.value)
     try await eventually { [database] in try await database.read { db in try SecretKey.fetchAllReadable(db) }.first?.lastUsedAt != nil }
 
@@ -234,58 +223,6 @@ struct SecretsFeatureTests {
     #expect(store.state.approvals.isEmpty)
     try await eventually { [replies] in replies.value.last?.text.contains("Nobody allowed {{prod-db}} in time") == true }
     #expect(ran.value.isEmpty)
-    await store.send(.stop)
-  }
-
-  @Test
-  func eachRequestHasANotificationOfItsOwnAndOneGivenUpGoes() async throws {
-    let store = makeStore()
-    await start(store)
-    await addKey(store)
-    await addKey(store, name: "github")
-    let first = call(.run, ["command": "psql \"{{prod-db}}\""], id: 1)
-    let second = call(.run, ["command": "gh api user -H \"Authorization: Bearer {{github}}\""], id: 2)
-    events.continuation.yield(.call(first))
-    await store.receive(\.server.call)
-    events.continuation.yield(.call(second))
-    await store.receive(\.server.call)
-    #expect(store.state.approvals.map(\.names) == [["prod-db"], ["github"]])
-    let (waiting, givenUp) = (store.state.approvals[0].id, store.state.approvals[1].id)
-    try await eventually { [posted] in
-      Set(posted.value) == [
-        "\(SecretsFeature.notificationID(waiting)): Claude Code → prod-db",
-        "\(SecretsFeature.notificationID(givenUp)): Claude Code → github",
-      ]
-    }
-    events.continuation.yield(.cancelled(second.id))
-    await store.receive(\.server.cancelled)
-    #expect(store.state.approvals.map(\.names) == [["prod-db"]])
-    try await eventually { [replies] in replies.value.contains(MCPToolResult(text: "Cancelled.", isError: true)) }
-    try await eventually { [removedNotifications] in removedNotifications.value.last == SecretsFeature.notificationID(givenUp) }
-    #expect(store.state.indicators[SecretsFeature.id]?.trailing == [.text("prod-db")])
-    await store.send(.stop)
-  }
-
-  @Test
-  func aPressAnswersTheRequestItsNotificationShowsWhateverCameSince() async throws {
-    let store = makeStore()
-    await start(store)
-    await addKey(store)
-    await addKey(store, name: "github")
-    events.continuation.yield(.call(call(.run, ["command": "psql \"{{prod-db}}\""], id: 1)))
-    await store.receive(\.server.call)
-    let shown = try #require(store.state.approvals.first?.id)
-    // Another request comes in while the first one's notification is on screen.
-    events.continuation.yield(.call(call(.run, ["command": "gh api -X DELETE repos/x/y -H \"Authorization: Bearer {{github}}\""], id: 2)))
-    await store.receive(\.server.call)
-    await store.send(.notificationButtonPressed(NotificationClient.Press(notification: SecretsFeature.notificationID(shown), button: SecretsFeature.allowButtonID)))
-    await store.receive(\.approveTapped)
-    try await eventually { [ran] in ran.value.count == 1 }
-    #expect(ran.value.first?.command == #"psql "${VORTEX_KEY_1}""#)
-    #expect(store.state.approvals.map(\.names) == [["github"]])
-    // A notification left from a run before answers nothing.
-    await store.send(.notificationButtonPressed(NotificationClient.Press(notification: "secrets.approval", button: SecretsFeature.allowButtonID)))
-    #expect(store.state.approvals.map(\.names) == [["github"]])
     await store.send(.stop)
   }
 
@@ -386,25 +323,6 @@ struct SecretsFeatureTests {
     await store.send(.start)
     await store.receive(\.loaded)
     #expect(try await database.read { db in try db.tableExists("secrets_use") } == false)
-    await store.send(.stop)
-  }
-
-  @Test
-  func theNotificationShowsTheStartOfTheCommandAndGoesOnceAnswered() async throws {
-    let store = makeStore()
-    await start(store)
-    // Notifications of a run before go as the feature starts.
-    try await eventually { [removedNotifications] in removedNotifications.value == [SecretsFeature.approvalNotificationPrefix] }
-    await addKey(store)
-    let command = "psql \"{{prod-db}}\" -c \"" + String(repeating: "select 1; ", count: 40) + "\""
-    events.continuation.yield(.call(call(.run, ["command": .string(command)], id: 1)))
-    await store.receive(\.server.call)
-    try await eventually { [bodies] in bodies.value.count == 1 }
-    #expect(bodies.value.first?.count == 240)
-    #expect(bodies.value.first?.hasSuffix("…") == true)
-    let id = try #require(store.state.approvals.first?.id)
-    await store.send(.denyTapped(id))
-    try await eventually { [removedNotifications] in removedNotifications.value.last == SecretsFeature.notificationID(id) }
     await store.send(.stop)
   }
 
@@ -540,30 +458,5 @@ struct SecretsFeatureTests {
     #expect(store.state.server == .starting)
     #expect(served.value == 1)
     await store.send(.stop)
-  }
-}
-
-/// The Notifications row in Keys' settings.
-@MainActor
-struct SecretsPermissionTests {
-  @Test
-  func theSettingsRowOpensThePageRestartsAndReadsAgain() async {
-    let pages = LockIsolated<[Permission]>([])
-    let refreshes = LockIsolated(0)
-    let relaunches = LockIsolated(0)
-    let store = TestStore(initialState: SecretsFeature.State()) {
-      SecretsFeature()
-    } withDependencies: {
-      $0.permissionPage.open = { [pages] permission in pages.withValue { $0.append(permission) } }
-      $0.permissionsClient.refresh = { [refreshes] in refreshes.withValue { $0 += 1 } }
-      $0.systemClient.relaunch = { [relaunches] in relaunches.withValue { $0 += 1 } }
-    }
-    store.exhaustivity = .off
-    await store.send(.settingsShown).finish()
-    #expect(refreshes.value == 1)
-    await store.send(.turnOnTapped(.notifications)).finish()
-    #expect(pages.value == [.notifications])
-    await store.send(.restartTapped).finish()
-    #expect(relaunches.value == 1)
   }
 }

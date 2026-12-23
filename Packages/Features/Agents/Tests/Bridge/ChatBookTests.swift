@@ -442,7 +442,10 @@ struct ChatBookTests {
     #expect(prompt("AskUserQuestion", ["questions": [["question": "A?"], ["question": "B?"]]]) == [.waits(.question("A?", count: 2))])
     #expect(prompt("ExitPlanMode", ["plan": "1. Look"]) == [.waits(.plan("1. Look"))])
     #expect(prompt("mcp__github__create_issue", ["title": "x"]) == [.waits(.tool("github"))])
-    #expect(prompt("Skill") == [.waits(.tool("Skill"))])
+    // Keys' own tool, and any other server's that runs what Claude wrote, asks as Bash does.
+    #expect(prompt("mcp__vortex__run", ["command": "psql {{db}}", "cwd": "/a"]) == [.waits(.command("psql {{db}}", reason: nil))])
+    #expect(prompt("mcp__ssh__exec", ["command": ["ls"]]) == [.waits(.tool("ssh"))])
+    #expect(prompt("Skill", ["command": "x"]) == [.waits(.tool("Skill"))])
     // Not the shape it should have: at least the tool. What isn't an input isn't shown as one.
     #expect(prompt("Bash", ["command": 7]) == [.waits(.tool("Bash"))])
     #expect(prompt("AskUserQuestion") == [.waits(.tool("AskUserQuestion"))])

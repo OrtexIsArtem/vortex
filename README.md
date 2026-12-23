@@ -10,7 +10,7 @@ A macOS utility that lives in your MacBook's notch, or in the menu bar on a Mac 
 - **Clipboard**: what you copied this month, or as long as you choose, plus pinned items: text, links, images and files. Search finds them by their words, even the text in a screenshot.
 - **Shelf**: put files aside and drag them out later, into any app. Unpinned files clear after a day.
 - **Tasks**: press «+» in the Tasks tab, or a shortcut you set, to freeze the screen. Frame an area and press Return. You get a task with the screenshot, its recognized text and the page address from your browser.
-- **Keys for Claude**: keep database URLs, API tokens and passwords in the macOS keychain. Claude Code runs commands with `{{key}}` placeholders through a local MCP server and never sees a value. Vortex asks you once per key per session.
+- **Keys for Claude**: keep database URLs, API tokens and passwords in the macOS keychain. Claude Code runs commands with `{{key}}` placeholders through a local MCP server and never sees a value. A card at the notch asks you once per key per session.
 - **Agents**, in beta: answer Claude Code from the notch. When a chat stops and waits for you, a card comes out: read what Claude wants to run and allow it, pick an answer, or open the chat. A line says when a long task is done. The button among Home's utilities lists your open chats.
 - **Keyboard cleaning**: lock every key while you wipe the keyboard.
 - **Screen Text**: copy text you can't select, right off the screen: a screenshot in a chat, a video frame, an error. Frame it on the frozen screen, and it's on the clipboard; the notch says how many lines. A QR code gives its link or text.
@@ -62,7 +62,7 @@ On first launch, Vortex walks you through the permissions it can use. Every one 
 
 | Permission | Used for |
 | --- | --- |
-| Notifications | the timer's end, Claude's key requests while the window is closed, and, if you turn them on, alerts over your area (Air Alerts) and outages ahead (Power Outages) |
+| Notifications | the timer's end, and, if you turn them on, alerts over your area (Air Alerts) and outages ahead (Power Outages) |
 | Accessibility, called Device Control and Data Access on macOS 27.0–27.2 | keyboard cleaning |
 | Screen Recording | tasks from the screen, and Screen Text |
 | Automation, per browser | a task's page address; macOS asks the first time |

@@ -5,10 +5,9 @@ import VortexCore
 
 @MainActor
 struct SecretsModuleTests {
-  /// Claude's key requests show as notifications while the window is closed.
+  /// Claude's key requests stand at the notch, which needs no permission.
   @Test
-  func keysNeedNotifications() {
-    #expect(SecretsModule.permissionNeeds.map(\.permission) == [.notifications])
-    #expect(SecretsModule.descriptor.permissionNeeds == SecretsModule.permissionNeeds)
+  func keysNeedNoPermission() {
+    #expect(SecretsModule.descriptor.permissionNeeds.isEmpty)
   }
 }

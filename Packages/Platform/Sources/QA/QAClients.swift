@@ -399,7 +399,6 @@
           "shown": "\(QAPermissions.simulated.state.settings[.notifications] == .granted)",
         ])
       }
-      client.remove = { prefix in QALog.record("notifications", "remove", ["prefix": prefix]) }
       client.buttonPresses = { QASystem.shared.buttonPresses() }
       return client
     }()
