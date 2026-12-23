@@ -81,11 +81,12 @@
   }
 
   extension AppsClient {
-    /// Running apps from fixtures, the installed ones from `installedApps`; the picker returns `chooseApp` without
-    /// showing; opening an app is only logged.
+    /// Running apps from fixtures, the installed ones from `installedApps`; no process is real, so none runs in an app; the
+    /// picker returns `chooseApp` without showing; opening an app is only logged.
     static let qa: AppsClient = {
       var client = AppsClient()
       client.running = { QAFixtures.runningApps }
+      client.hosting = { _ in nil }
       client.isInstalled = { bundleID in simulation.installedApps.contains(bundleID) }
       client.choose = {
         let picked = simulation.chooseApp.map { AppInfo(bundleID: $0, name: QAFixtures.name(of: $0)) }

@@ -25,6 +25,8 @@ struct LiveBridgeTests {
     withDependencies {
       $0.localSocketClient.calls = { [socket] _ in try sockets?() ?? socket.stream }
       $0.appsClient.running = { [] }
+      // Process 2 runs in a terminal.
+      $0.appsClient.hosting = { $0 == 2 ? ChatBookTests.iTerm : nil }
       $0.claudeCodeClient.copies = { [URL(fileURLWithPath: "/opt/homebrew/bin/claude")] }
       $0.claudeCodeClient.run = { [runs] _, command in
         runs.withValue { $0.append(command) }
@@ -255,7 +257,7 @@ struct LiveBridgeTests {
     let open = await bridge.openChats()
     #expect(open == [
       OpenChat(chat: chat(Self.a, hasMod: true), status: .waiting, isHeard: true),
-      OpenChat(chat: chat(id + "002"), status: .working, isHeard: false),
+      OpenChat(chat: chat(id + "002", home: .app(ChatBookTests.iTerm)), status: .working, isHeard: false),
       OpenChat(chat: chat(id + "003", "Fix the login", home: .claudeApp), status: .idle, isHeard: true),
       OpenChat(chat: chat(id + "004"), status: .idle, isHeard: false),
       OpenChat(chat: chat(id + "008", hasMod: true), status: .idle, isHeard: true),

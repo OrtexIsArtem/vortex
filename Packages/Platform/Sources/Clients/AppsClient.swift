@@ -1,5 +1,6 @@
 import AppKit
 import ComposableArchitecture
+import Darwin
 import SwiftUI
 import UniformTypeIdentifiers
 import VortexCore
@@ -9,6 +10,9 @@ import VortexCore
 public struct AppsClient: Sendable {
   /// Apps running now, with a Dock icon or in the menu bar, sorted by name; Vortex itself is left out.
   public var running: @Sendable () async -> [AppInfo] = { [] }
+  /// The app a process runs in, as a command does in its terminal: the nearest of its parents that is one, or itself. Nil
+  /// where they lead to none: tmux cuts what runs in it off from the terminal.
+  public var hosting: @Sendable (_ pid: Int32) -> AppInfo? = { _ in nil }
   /// Whether the app is on this Mac, running or not.
   public var isInstalled: @Sendable (_ bundleID: String) async -> Bool = { _ in false }
   /// Asks the user to pick an app in /Applications; nil when they cancel.
@@ -31,6 +35,14 @@ extension AppsClient: DependencyKey {
           }
           .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
       }
+    },
+    hosting: { pid in
+      for pid in sequence(first: pid, next: parent) {
+        if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy != .prohibited, let id = app.bundleIdentifier {
+          return AppInfo(bundleID: id, name: app.localizedName ?? id)
+        }
+      }
+      return nil
     },
     isInstalled: { bundleID in
       await MainActor.run { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil }
@@ -82,6 +94,15 @@ extension DependencyValues {
     get { self[AppsClient.self] }
     set { self[AppsClient.self] = newValue }
   }
+}
+
+/// The process that started this one, also of another user, as a terminal's `login` is; nil for the first of all and when
+/// there is no such process.
+func parent(of pid: Int32) -> Int32? {
+  var info = proc_bsdshortinfo()
+  let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
+  guard proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size, info.pbsi_ppid > 0 else { return nil }
+  return Int32(info.pbsi_ppid)
 }
 
 /// The icon of an app; a generic app icon when it is not installed.

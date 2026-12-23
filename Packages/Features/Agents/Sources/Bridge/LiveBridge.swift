@@ -141,7 +141,7 @@ actor LiveBridge {
       let spoke = book.chat(id)?.chat
       var chat = spoke ?? Chat(
         id: id, folder: Chat.folder(of: listed.cwd),
-        home: Speaker.isTheClaudeApps(claude.program(pid)) ? .claudeApp : .app(nil), hasMod: book.mods.contains(pid)
+        home: Speaker.isTheClaudeApps(claude.program(pid)) ? .claudeApp : .app(apps.hosting(pid)), hasMod: book.mods.contains(pid)
       )
       chat.name = chat.name ?? Chat.name(listed.name, in: listed.cwd)
       // One that came with the plugin and before this Vortex is only silent so far.

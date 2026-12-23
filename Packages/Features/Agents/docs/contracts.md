@@ -45,7 +45,7 @@
 - Chats of a terminal and of the Claude app; in the app only from a program of the app's own folder, as a script inside a chat passes for the chat by all else.
 - A chat in VS Code from its mod's first word on: it is the one thing that a script inside it doesn't have.
 - Never one where Claude Code says that nobody sits there: `claude -p`, the SDK, and a session in the background (`claude --bg`), also while a person writes in it.
-- `openChats()` leaves scripts and sessions in the background out, and calls a chat heard that has spoken, or that came after the plugin and before this Vortex.
+- `openChats()` leaves scripts and sessions in the background out, and calls a chat heard that has spoken, or that came after the plugin and before this Vortex. The app of a terminal's chat that hasn't spoken is the one its process runs in; under tmux it stays unknown.
 
 ## What it can do
 - All that comes in is data and may be anyone's: over a megabyte, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
