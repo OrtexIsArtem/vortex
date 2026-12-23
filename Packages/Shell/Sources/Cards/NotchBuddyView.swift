@@ -35,6 +35,9 @@ struct NotchBuddyView: View {
   /// Where it looks: −1…1 on both axes, y down.
   var gaze = CGVector.zero
   @State private var stirs = 0
+  #if DEBUG
+    @AppStorage("notchBuddy") private var chosen = "eyes"
+  #endif
   @Environment(\.reduceMotion) private var reduceMotion
   @Dependency(\.systemClient) private var system
 
@@ -42,17 +45,33 @@ struct NotchBuddyView: View {
     let isAwake = Self.isAwake(cue, reduceMotion: reduceMotion)
     var cue = cue
     cue.stirs = stirs
-    return NotchBuddyEyes(
-      cue: cue, height: isOnCard ? 22 : EarsMetrics.iconWidth, climbs: isOnCard, home: home, gaze: reduceMotion ? .zero : gaze
-    )
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
-    .task(id: isAwake) {
-      while isAwake, (try? await Task.sleep(for: .seconds(.random(in: 4...8)))) != nil {
-        await system.displaysOn()
-        stirs += 1
+    return figure(cue, gaze: reduceMotion ? .zero : gaze)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+      .task(id: isAwake) {
+        while isAwake, (try? await Task.sleep(for: .seconds(.random(in: 4...8)))) != nil {
+          await system.displaysOn()
+          stirs += 1
+        }
       }
-    }
+  }
+
+  /// The eyes. A debug build can show the other one there was, or the symbol there was before both, until one is chosen:
+  /// `defaults write io.github.ortexisartem.vortex notchBuddy whirl`, or `symbol`, or `eyes`.
+  @ViewBuilder private func figure(_ cue: Cue, gaze: CGVector) -> some View {
+    let eyes = NotchBuddyEyes(
+      cue: cue, height: isOnCard ? 22 : EarsMetrics.iconWidth, climbs: isOnCard, home: home, gaze: gaze
+    )
+    #if DEBUG
+      switch chosen {
+      case "whirl": NotchBuddyWhirl(cue: cue, height: isOnCard ? 21 : 14, climbs: isOnCard, home: home, gaze: gaze)
+      case "symbol":
+        if !isOnCard { Image(systemName: cue.mood.symbol).font(EarsMetrics.font).frame(maxHeight: .infinity) }
+      default: eyes
+      }
+    #else
+      eyes
+    #endif
   }
 
   /// Whether it stirs. Otherwise there is no timer.

@@ -379,7 +379,7 @@ private struct CardBuddy: View {
 }
 
 /// The white answer reaches its full white as a click on it begins to count: the card is deaf until then.
-private struct WakingAnswer: ViewModifier {
+struct WakingAnswer: ViewModifier {
   let isWhite: Bool
   @Environment(\.isCardRowIn) private var isIn
 
