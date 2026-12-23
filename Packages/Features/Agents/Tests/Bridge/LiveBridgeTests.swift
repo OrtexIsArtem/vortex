@@ -46,8 +46,9 @@ struct LiveBridgeTests {
     }
   }
 
-  /// A process says something of its chat; returns once Vortex has answered.
-  func say(_ path: String, _ more: [String: Any] = [:], chat: String = a, pid: Int32 = 1, isAttended: Bool = true) async {
+  /// A process says something of its chat; returns what Vortex answers.
+  @discardableResult
+  func say(_ path: String, _ more: [String: Any] = [:], chat: String = a, pid: Int32 = 1, isAttended: Bool = true) async -> String {
     let body = more.merging(["session_id": chat, "cwd": "/Users/me/proj"]) { $1 }
     let request = HTTPRequest(
       method: "POST", path: path, headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": isAttended ? "1" : "0"],
@@ -55,7 +56,9 @@ struct LiveBridgeTests {
     )
     let (answers, answer) = AsyncStream.makeStream(of: HTTPResponse.self)
     socket.continuation.yield(LocalCall(request: request, answer: { answer.yield($0) }, hold: { fatalError("Held") }))
-    #expect(await answers.first { _ in true }?.status == 200)
+    let response = await answers.first { _ in true }
+    #expect(response?.status == 200)
+    return String(decoding: response?.body ?? Data(), as: UTF8.self)
   }
 
   /// The line a process opens, and Vortex holds.
@@ -71,13 +74,21 @@ struct LiveBridgeTests {
     func closed() async { for await _ in close.stream {} }
   }
 
-  func openLine(pid: Int32 = 1) async -> Line {
+  func openLine(_ path: String = "/answers", pid: Int32 = 1) async -> Line {
     let line = Line()
-    let request = HTTPRequest(method: "POST", path: "/answers", headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": "1"], body: Data())
+    let request = HTTPRequest(method: "POST", path: path, headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": "1"], body: Data())
+    let close: @Sendable () -> Void = {
+      line.said.continuation.finish()
+      [line.end, line.close].forEach { $0.continuation.finish() }
+    }
     let held = LocalLine(
       send: { line.said.continuation.yield($0) },
+      end: {
+        line.said.continuation.yield($0)
+        close()
+      },
       closed: { for await _ in line.end.stream {} },
-      close: { [line.end, line.close].forEach { $0.continuation.finish() } }
+      close: close
     )
     let (waits, isHeld) = AsyncStream.makeStream(of: Never.self)
     socket.continuation.yield(LocalCall(request: request, answer: { _ in fatalError("Answered") }, hold: { isHeld.finish(); return held }))
@@ -156,6 +167,128 @@ struct LiveBridgeTests {
     #expect(await !isSent)
     _ = events
   }
+
+  // MARK: - A hook that waits
+
+  static let allow = #"{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}"#
+
+  /// A chat asks for a command: its hook's line, and the number the feature knows it by.
+  func ask(_ command: String, chat: String = a, pid: Int32 = 1, _ events: inout AsyncStream<ChatEvent>.Iterator) async throws -> (line: Line, number: Int) {
+    await say("/mod/turn", chat: chat, pid: pid)
+    let answer = await say("/hook", ["hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": ["command": command]], chat: chat, pid: pid)
+    let line = await openLine("/wait/\(answer)", pid: pid)
+    await say("/mod/state", ["status": "waiting", "at": 0], chat: chat, pid: pid)
+    while let event = await events.next() {
+      if case let .asks(request) = event.kind {
+        #expect(event.chat.id == chat && request.lines.map(\.text) == [command] && "\(request.number)" == answer)
+        return (line, request.number)
+      }
+    }
+    throw CancellationError()
+  }
+
+  /// Two chats ask, and each answer reaches the hook of the very request that was shown.
+  @Test
+  func aDecisionGoesDownTheLineOfItsOwnRequest() async throws {
+    let bridge = makeBridge()
+    var events = bridge.listen().makeAsyncIterator()
+    let first = try await ask("ls", &events), second = try await ask("rm -rf /", chat: Self.b, pid: 2, &events)
+    await bridge.decide(second.number, .deny)
+    #expect(await second.line.hear()?.contains(#""behavior":"deny""#) == true)
+    await second.line.closed()
+    // The other one still waits, and a second click on the first card is none of its business.
+    await bridge.decide(second.number, .allow)
+    await bridge.decide(first.number, .allow)
+    #expect(await first.line.hear() == Self.allow)
+    await first.line.closed()
+    #expect(await second.line.hear() == nil)
+    #expect(await first.line.hear() == nil)
+  }
+
+  /// Claude Code asks by itself then, as it did all the time.
+  @Test
+  func aSecondWaitGetsNothing() async throws {
+    let bridge = makeBridge()
+    var events = bridge.listen().makeAsyncIterator()
+    let (line, number) = try await ask("ls", &events)
+    #expect(await say("/wait/\(number)") == "")
+    for stranger in ["/wait/7", "/wait/", "/wait/x", "/wait/-1", "/wait/99999999999999999999"] { #expect(await say(stranger) == "") }
+    await bridge.decide(number, .allow)
+    #expect(await line.hear() == Self.allow)
+  }
+
+  /// A program that says what the mod says makes a card come or go, and that is all.
+  @Test
+  func wordsOfTheModAnswerNothing() async throws {
+    let bridge = makeBridge()
+    var events = bridge.listen().makeAsyncIterator()
+    let (line, number) = try await ask("ls", &events)
+    await say("/mod/answered", ["question": number, "isSent": true])
+    await say("/mod/state", ["status": "busy", "at": Self.vortexBegan.timeIntervalSince1970 * 1000 + 1000])
+    await line.closed()
+    #expect(await line.hear() == nil)
+    // The click that was on its way then goes nowhere.
+    await bridge.decide(number, .allow)
+    #expect(await line.hear() == nil)
+  }
+
+  /// Its own time was over, or the person stopped Claude: nothing is said to it any more.
+  @Test
+  func aLineTheOtherSideClosedIsForgotten() async throws {
+    let bridge = makeBridge()
+    var events = bridge.listen().makeAsyncIterator()
+    let (line, number) = try await ask("ls", &events)
+    line.end.continuation.finish()
+    await line.closed()
+    await bridge.decide(number, .allow)
+    line.said.continuation.finish()
+    #expect(await line.hear() == nil)
+  }
+
+  /// The feature is switched off, or Vortex quits.
+  @Test
+  func aClosedStreamLetsEveryHookGo() async throws {
+    let bridge = makeBridge()
+    let (asked, isAsked) = AsyncStream.makeStream(of: Line.self)
+    let reading = Task {
+      var events = bridge.listen().makeAsyncIterator()
+      try await isAsked.yield(ask("ls", &events).line)
+      while await events.next() != nil {}
+    }
+    let line = try #require(await asked.first { _ in true })
+    reading.cancel()
+    await line.closed()
+    #expect(await line.hear() == nil)
+  }
+
+  /// A process that goes takes the hooks of its chats along, and nothing is said to them.
+  @Test
+  func aProcessThatEndsLetsItsHooksGo() async throws {
+    let bridge = makeBridge()
+    var events = bridge.listen().makeAsyncIterator()
+    let (line, _) = try await ask("ls", pid: 7, &events)
+    seven.continuation.finish()
+    await line.closed()
+    #expect(await line.hear() == nil)
+  }
+
+  /// What can't be answered here, and what isn't even a request, holds no hook up.
+  @Test
+  func aHookWithoutANumberIsAnsweredAtOnce() async {
+    let bridge = makeBridge()
+    let events = bridge.listen()
+    let request: [String: Any] = ["hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": ["command": "ls"]]
+    // Before its mod has spoken.
+    #expect(await say("/hook", request) == "")
+    await say("/mod/turn")
+    #expect(await say("/hook", request, isAttended: false) == "")
+    #expect(await say("/hook", request.merging(["tool_name": "ExitPlanMode"]) { $1 }) == "")
+    #expect(await say("/hook", ["hook_event_name": "PermissionRequest"]) == "")
+    #expect(await Int(say("/hook", request)) != nil)
+    _ = events
+  }
+
+  // MARK: - Lines
 
   /// The mod opens a line anew when it finds the last one gone.
   @Test

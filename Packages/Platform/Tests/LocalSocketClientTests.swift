@@ -173,6 +173,23 @@ struct LocalSocketClientTests {
     listening.cancel()
   }
 
+  /// Said and closed in one: a line that is sent and then closed gets lost every time.
+  @Test(arguments: [100, 300_000])
+  func aLastLineArrivesWhole(length: Int) async throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let line = String(repeating: "x", count: length)
+    let listening = try await listen { $0.hold().end(line) }
+    let whole = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n\(line)\n"
+    for _ in 0..<20 {
+      let program = Program(file)
+      program.send("POST /wait/1 HTTP/1.1\r\n\r\n")
+      let heard = await program.hear(whole.utf8.count)
+      #expect(heard == whole, "\(heard.utf8.count) of \(whole.utf8.count)")
+      #expect(await program.hearAll() == "")
+    }
+    listening.cancel()
+  }
+
   /// An app starts with room for 256, and each call is one.
   @Test
   func aThousandFilesMayBeOpen() async throws {
@@ -288,7 +305,8 @@ struct LocalSocketClientTests {
       #expect(QALog.events.value.last { $0.client == "localSocket" }?.detail == [
         "path": "/answers", "pid": "7", "line": #"{"question":1,"answer":0}"#,
       ])
-      line.close()
+      line.end("the last one")
+      #expect(QALog.events.value.last { $0.client == "localSocket" }?.detail["line"] == "the last one")
       await line.closed()
     }
   }

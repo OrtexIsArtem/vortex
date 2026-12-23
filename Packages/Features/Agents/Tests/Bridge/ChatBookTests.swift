@@ -4,6 +4,13 @@ import VortexPlatform
 
 @testable import FeatureAgents
 
+extension ChatBook {
+  /// With iTerm running, and without the number that a hook gets.
+  mutating func hear(_ message: Message) -> [ChatEvent] {
+    hear(message, running: [ChatBookTests.iTerm]).events
+  }
+}
+
 /// Real runs of Claude Code, played from Fixtures/, next to Tests/ (in the test target, SwiftPM would want them declared
 /// as resources), then the rows that no run has.
 struct ChatBookTests {
@@ -11,22 +18,38 @@ struct ChatBookTests {
   static let claudeApp = ClaudeFinder.appFolder.appending(path: "claude-code-fixed/a/claude.app/Contents/MacOS/claude")
   static let command = URL(fileURLWithPath: "/opt/homebrew/bin/claude")
 
-  /// What comes of a recorded run in which the Claude app runs the processes `claudeApps`.
-  func play(_ name: String, claudeApps: Set<Int32> = []) throws -> [ChatEvent] {
+  /// What comes of a recorded run in which the Claude app runs the processes `claudeApps`. No hook may wait on at its end.
+  /// `aroundWaits`: without the states that the mod told until it kept them to itself.
+  func play(_ name: String, claudeApps: Set<Int32> = [], aroundWaits: Bool = false) throws -> [ChatEvent] {
     let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../Fixtures/\(name).jsonl")
     var book = ChatBook()
-    return try String(contentsOf: file, encoding: .utf8).split(separator: "\n").flatMap { line -> [ChatEvent] in
+    // `wait/3` is the hook of the third request that got a number.
+    var numbers: [Int] = []
+    var isWaiting = false
+    let events = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").flatMap { line -> [ChatEvent] in
       let record = try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
       let path = try #require(record["path"] as? String)
       let headers = try #require(record["headers"] as? [String: String])
       let body = try JSONSerialization.data(withJSONObject: record["body"] ?? [:])
       let program = Int32(headers["x-pid"] ?? "").map { claudeApps.contains($0) ? Self.claudeApp : Self.command }
-      let speaker = Speaker(headers, program: program, runningApps: [Self.iTerm])
-      let request = HTTPRequest(method: "POST", path: "/\(path)", headers: headers, body: body)
+      let speaker = Speaker(headers, program: program)
       if path == "answers" { _ = book.hears(speaker, isMod: true) }
+      if let wait = path.split(separator: "/").last.flatMap({ Int($0) }) { return book.hold(numbers[wait - 1]).events }
       let time = Date(timeIntervalSince1970: try #require(record["at"] as? Double))
-      return Message(request, from: speaker, at: time).map { book.hear($0) } ?? []
+      guard let message = Message(HTTPRequest(method: "POST", path: "/\(path)", headers: headers, body: body), from: speaker, at: time) else {
+        return []
+      }
+      if aroundWaits, path == "mod/state" {
+        let waits = (record["body"] as? [String: Any])?["status"] as? String == "waiting"
+        defer { isWaiting = waits }
+        guard waits || isWaiting else { return [] }
+      }
+      let (events, number) = book.hear(message, running: [Self.iTerm])
+      numbers += number.map { [$0] } ?? []
+      return events
     }
+    #expect(book.held == [])
+    return events
   }
 
   /// An answer that ends a turn, whatever its words.
@@ -40,6 +63,24 @@ struct ChatBookTests {
       guard case var .ended(turn) = event.kind else { return event.kind }
       (turn.text, turn.recap) = ("", nil)
       return .ended(turn)
+    }
+  }
+
+  /// The waits alone, in short: "waits ls" has only the way to the chat, "asks ls" can be answered.
+  func waits(_ events: [ChatEvent]) -> [String] {
+    func title(_ prompt: Prompt) -> String {
+      switch prompt {
+      case let .command(text, _), let .question(text, _): text
+      default: "\(prompt)"
+      }
+    }
+    return events.compactMap { event in
+      switch event.kind {
+      case let .waits(prompt): "waits \(title(prompt))"
+      case let .asks(request): "asks \(title(request.prompt))"
+      case .goesOn: "goes on"
+      default: nil
+      }
     }
   }
 
@@ -85,7 +126,7 @@ struct ChatBookTests {
     #expect(try kinds(play("bg-354", claudeApps: [1635])) == [
       .opened, .wrote, .began, Self.ended(agents: 1), .began, Self.ended(),
       .wrote, .began, Self.ended(), .began, Self.ended(),
-      .wrote, .began, asks, Self.ended(agents: 1), asks, .goesOn, .began, Self.ended(), .asleep,
+      .wrote, .began, asks, Self.ended(agents: 1), .goesOn, .began, Self.ended(), .asleep,
     ])
   }
 
@@ -134,6 +175,64 @@ struct ChatBookTests {
     #expect(measures.first?.week?.resetsAt == Date(timeIntervalSince1970: 1_798_288_622))
     let last = try #require(events.lastIndex { if case .measured = $0.kind { true } else { false } })
     #expect(events[last + 1].kind == .failed(.limit))
+  }
+
+  /// Allowed, refused, refused with a stop, an option, his own words, skipped, stopped, in the app; Vortex allows, refuses,
+  /// picks an option; both at once; twice he had decided before. Each can be answered here and goes as it is over.
+  @Test
+  func recordedEveryAnswerInTheApp() throws {
+    let events = try play("asks-355", claudeApps: [85592])
+    let asked = ["a", "b", "c", nil, nil, nil, "d", "e", "f", nil, "g", "h", "i"].map { $0.map { "touch \($0).txt" } ?? "Which color?" }
+    #expect(waits(events) == asked.flatMap { ["asks \($0)", "goes on"] })
+  }
+
+  /// Yes, No, Esc, an option; then Vortex.
+  @Test
+  func recordedEveryAnswerInATerminal() throws {
+    let asked = ["touch a.txt", "touch b.txt", "touch c.txt", "Which color?", "touch d.txt", "touch e.txt", "Which color?"]
+    #expect(try waits(play("asks-354")) == asked.flatMap { ["asks \($0)", "goes on"] })
+  }
+
+  /// Two commands in one answer come one after another. Of two agents in the background the first stands there until both
+  /// are answered, though the turn has ended long before.
+  @Test
+  func recordedTwoCommandsAndTwoAgents() throws {
+    let events = try play("agents-ask-355", claudeApps: [86376])
+    #expect(waits(events) == [
+      "asks touch a1.txt", "goes on", "waits other", "waits touch a2.txt", "asks touch a2.txt", "goes on", "asks touch b1.txt", "goes on",
+    ])
+    let agents = kinds(events).filter { if case .measured = $0 { false } else { true } }.suffix(7)
+    #expect(agents == [Self.ended(agents: 2), .began, Self.ended(agents: 1), .goesOn, .began, Self.ended(), .asleep])
+  }
+
+  /// Three times two in one answer among them, where the second one asks before the end of the first is told.
+  @Test
+  func recordedThirtyOneRequests() throws {
+    let events = try play("order-355", claudeApps: [77768])
+    let requests = events.compactMap { if case let .asks(request) = $0.kind { request } else { nil } }
+    #expect(requests.count == 31 && Set(requests.map(\.number)).count == 31)
+    #expect(Set(requests.map { $0.lines.map(\.text) }).count == 31)
+    #expect(waits(events).filter { $0 == "goes on" }.count == 31)
+  }
+
+  /// It decides while Vortex's hook waits.
+  @Test
+  func aHookOfThePersonsOwnEndsTheWait() throws {
+    #expect(try waits(play("other-app-allows", claudeApps: [80060])) == ["asks touch z.txt", "goes on"])
+  }
+
+  /// The mod keeps a state to itself that is no wait and ends none.
+  @Test
+  func theOtherStatesChangeNothing() throws {
+    let runs: [(String, Set<Int32>)] = [
+      ("app-355-team", [99858]), ("agents-355", [99936]), ("bg-354", [1635]), ("flow-355", [308]), ("own-355", [47588]),
+      ("errors-355", [186]), ("measure-355", [78399]), ("term-354", []), ("asks-355", [85592]), ("asks-354", []),
+      ("agents-ask-355", [86376]), ("order-355", [77768]), ("other-app-allows", [80060]),
+    ]
+    for (name, apps) in runs {
+      let (all, less) = try (play(name, claudeApps: apps), play(name, claudeApps: apps, aroundWaits: true))
+      #expect(kinds(all).count == kinds(less).count && waits(all) == waits(less), "\(name)")
+    }
   }
 
   static let command1 = Prompt.command("touch a.txt && sleep 1", reason: "Test command")
@@ -220,8 +319,7 @@ struct ChatBookTests {
     let request = HTTPRequest(
       method: "POST", path: path, headers: [:], body: (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
     )
-    let headers = headers.merging(["x-pid": "\(pid)"]) { $1 }
-    let speaker = Speaker(headers, program: program, runningApps: [iTerm])
+    let speaker = Speaker(headers.merging(["x-pid": "\(pid)"]) { $1 }, program: program)
     return Message(request, from: speaker, at: Date(timeIntervalSince1970: time))
   }
 
@@ -245,7 +343,7 @@ struct ChatBookTests {
     // A command that nobody had to be asked about says nothing, and nothing of it is left for the next wait.
     #expect(hear(turn, details, Self.state("waiting", at: 3)) == [.began, .waits(.other)])
     // Vortex came while it waited: a hook was the first to speak.
-    #expect(hear(details, wait, onward) == [command, command, .goesOn])
+    #expect(hear(details, wait, onward) == [command, .goesOn])
   }
 
   /// The mod's words may all come late. Each says when it happened: a change of state ends only what was asked before it.
@@ -262,14 +360,15 @@ struct ChatBookTests {
     #expect(hear(turn, first, second, waits, goesOn, waitsAgain, isOver) == told)
   }
 
-  /// The feature takes a wait for over as the turn ends, but an agent in the background waits on: so it is told again.
+  /// An agent in the background still waits as the turn ends or fails, or the person writes: only the chat's state ends a wait.
   @Test
   func anAgentsRequestOutlivesTheTurn() {
     let asked = [Self.mod("turn"), Self.asks("ls", at: 1.02), Self.state("waiting", at: 1)]
-    let command = ChatEvent.Kind.waits(.command("ls", reason: nil))
-    func end(agents: Int) -> Message? { Self.mod("end", ["reason": "answer", "text": "They work on.", "agents": agents]) }
-    #expect(hear(asked + [end(agents: 1), Self.state("busy", at: 2)]) == [.began, command, Self.ended(agents: 1), command, .goesOn])
-    #expect(hear(asked + [end(agents: 0), Self.state("idle", at: 2)]) == [.began, command, Self.ended()])
+    let end = Self.mod("end", ["reason": "answer", "text": "They work on.", "agents": 1])
+    let failure = [Self.hook("StopFailure", ["error": "rate_limit"]), Self.mod("end", ["reason": "error"])]
+    #expect(hear(asked + [end, Self.mod("wrote")] + failure + [Self.state("busy", at: 2)]) == [
+      .began, .waits(.command("ls", reason: nil)), Self.ended(agents: 1), .wrote, .failed(.limit), .goesOn,
+    ])
   }
 
   /// Rounded down, so nothing looks used up before it is. What isn't a number isn't there, and a limit whose reset can't
@@ -307,7 +406,7 @@ struct ChatBookTests {
     #expect(Self.hook("SessionStart", id: Self.id.uppercased() + "\0&x=1")?.chat == Self.id)
     #expect(Self.hook("PreToolUse") == nil)
     #expect(Self.mod("rm") == nil)
-    let speaker = Speaker(["x-pid": "7", "x-entry": "cli"], program: nil, runningApps: [])
+    let speaker = Speaker(["x-pid": "7", "x-entry": "cli"], program: nil)
     for body in ["", "{", "[]", "{}", #"{"session_id":7,"cwd":"/"}"#, #"{"session_id":"\#(Self.id)"}"#] {
       let request = HTTPRequest(method: "POST", path: "/hook", headers: [:], body: Data(body.utf8))
       #expect(Message(request, from: speaker, at: .distantPast) == nil)

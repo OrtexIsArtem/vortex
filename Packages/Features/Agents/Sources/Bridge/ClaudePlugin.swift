@@ -2,8 +2,8 @@ import Foundation
 import VortexPlatform
 
 /// Vortex's plugin for Claude Code: a folder that Vortex writes and `claude` installs from. Seven hooks and a mod tell
-/// Vortex what a chat does. No hook waits for Vortex or prints, so none can answer for the person, and without Vortex all
-/// of it is silent.
+/// Vortex what a chat does. Only a permission's hook waits and prints: what the person clicked, in Vortex's words. Without
+/// Vortex all of it is silent.
 struct ClaudePlugin {
   static let marketplace = "vortex-local"
   static let name = "vortex-notch"
@@ -47,19 +47,22 @@ struct ClaudePlugin {
     "SessionStart", "UserPromptSubmit", "PermissionRequest", "Elicitation", "Stop", "StopFailure", "SessionEnd",
   ]
 
-  /// Runs in the background, so Claude Code never waits for it; only a chat's end does, for a second at most, as on
-  /// 2.1.220 a hook in the background gets no words of it. Of a script only the start is told: `claude` lists it among the
-  /// chats, and nothing else tells them apart.
+  /// Runs in the background, so Claude Code never waits for it. Two aren't like that. A chat's end waits a second at most,
+  /// as on 2.1.220 a hook in the background gets no words of it. A permission's hook takes a number, or ends, and waits for
+  /// the click under it, while Claude Code asks in its own window as well.
   private func hook(on event: String) -> [String: Any] {
-    let isEnd = event == "SessionEnd"
+    let (command, more): (String, [String: Any]) = switch event {
+    case "PermissionRequest":
+      // A day is the longest that anyone waits.
+      (#"{ n=$(\#(curl("-m 2 --data-binary @-", "hook"))) && [ -n "$n" ] && \#(curl("-N -X POST", "wait/$n")); }"#, ["timeout": 86400])
+    case "SessionEnd":
+      (curl("-m 1 -o /dev/null --data-binary @-", "hook"), ["timeout": 2])
+    default:
+      (curl("-m 2 -o /dev/null --data-binary @-", "hook"), ["timeout": 3, "async": true])
+    }
+    // Of a script only the start is told: `claude` lists it among the chats, and nothing else tells them apart.
     let unlessScript = event == "SessionStart" ? "" : #"[ "$CLAUDE_CODE_SESSION_ATTENDED" = 0 ] || "#
-    var hook: [String: Any] = [
-      "type": "command",
-      "command": unlessScript + curl("-m \(isEnd ? 1 : 2) -o /dev/null --data-binary @-", "hook") + " || true",
-      "timeout": isEnd ? 2 : 3,
-    ]
-    if !isEnd { hook["async"] = true }
-    return hook
+    return more.merging(["type": "command", "command": unlessScript + command + " || true"]) { $1 }
   }
 
   /// A call to Vortex that says who speaks, in the words of Claude Code's own environment. `-q`: whatever the person
@@ -67,7 +70,7 @@ struct ClaudePlugin {
   private func curl(_ options: String, _ path: String) -> String {
     "/usr/bin/curl -q -s \(options) --unix-socket \(ClaudeFinder.shellQuoted(socket)) "
       + #"-H "content-type: application/json" -H "x-pid: $CLAUDE_PID" -H "x-entry: $CLAUDE_CODE_ENTRYPOINT" "#
-      + #"-H "x-app: $__CFBundleIdentifier" -H "x-attended: $CLAUDE_CODE_SESSION_ATTENDED" http://vortex/\#(path)"#
+      + #"-H "x-app: $__CFBundleIdentifier" -H "x-attended: $CLAUDE_CODE_SESSION_ATTENDED" "http://vortex/\#(path)""#
   }
 
   /// The same bytes each time, so a file is written anew only when it says something new.

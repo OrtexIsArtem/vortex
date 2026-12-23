@@ -1,8 +1,21 @@
 import Foundation
+import VortexPlatform
 
 /// The chats that have spoken: who of them is heard, and what their messages mean for the feature (contracts.md). It has
 /// no clock and does nothing by itself.
 struct ChatBook {
+  /// Something Claude Code has asked the person.
+  fileprivate struct Asked {
+    var ask: Ask
+    /// When it came.
+    var at: Date
+    /// Its hook waits for the click.
+    var isHeld = false
+
+    /// Nil: only the chat can answer it.
+    var number: Int? { ask.request?.number }
+  }
+
   fileprivate struct Entry {
     enum Life { case open, asleep, closed }
 
@@ -11,8 +24,12 @@ struct ChatBook {
     var life = Life.open
     var isWaiting = false
     // With the mod its word says when, and a hook's, a moment before or after it, what.
-    /// What Claude Code has asked the person and when, the oldest first, twenty at most.
-    var asked: [(ask: Ask, at: Date)] = []
+    /// The oldest first, twenty at most.
+    var asked: [Asked] = []
+    /// The request that the wait began with was answered here, so the wait's end ends no other.
+    var isAnswered = false
+    /// The wait as it was last told.
+    var told: ChatEvent.Kind?
     var failure: Failure?
     /// The mod has said that the turn failed, and no hook how.
     var hasFailed = false
@@ -25,24 +42,28 @@ struct ChatBook {
   private(set) var mods: Set<Int32> = []
   private(set) var scripts: Set<Int32> = []
 
-  /// What a message means; nothing when nobody sits there.
-  mutating func hear(_ message: Message) -> [ChatEvent] {
+  /// What a message means, nothing when nobody sits there; and the number of what it asks, if that can be answered here.
+  /// `apps` run now.
+  mutating func hear(_ message: Message, running apps: [AppInfo]) -> (events: [ChatEvent], number: Int?) {
     let speaker = message.speaker
     let isMod = if case .mod = message.event { true } else { false }
-    guard hears(speaker, isMod: isMod) else { return [] }
+    guard hears(speaker, isMod: isMod) else { return ([], nil) }
     let index = entries.firstIndex { $0.chat.id == message.chat }
     // What a process still says after its chat has ended there comes too late.
-    if let index, entries[index].life != .open, entries[index].pid == speaker.pid, message.event != .hook(.starts) { return [] }
+    if let index, entries[index].life != .open, entries[index].pid == speaker.pid, message.event != .hook(.starts) { return ([], nil) }
 
     var entry = index.map { entries.remove(at: $0) }
       ?? Entry(chat: Chat(id: message.chat, folder: message.folder, home: .app(nil), hasMod: false), pid: speaker.pid)
+    // The chat goes on in another process: what the last one asked is over for it.
+    var kinds = entry.pid == speaker.pid ? [] : entry.stopWaiting()
     entry.pid = speaker.pid
     entry.life = .open
     entry.chat.hasMod = mods.contains(speaker.pid)
     // A hook's folder may be one that Claude went into.
     if isMod { entry.chat.folder = message.folder }
-    entry.chat.home = speaker.isInTheClaudeApp ? .claudeApp : .app(speaker.app)
-    var kinds = entry.hear(message.event)
+    entry.chat.home = speaker.isInTheClaudeApp ? .claudeApp : .app(apps.first { $0.bundleID == speaker.app })
+    kinds += entry.hear(message.event)
+    let number: Int? = if case .hook(.asks) = message.event { entry.asked.last?.number } else { nil }
     if let name = message.name, name != entry.chat.name {
       entry.chat.name = name
       if kinds.isEmpty { kinds = [.named] }
@@ -54,8 +75,42 @@ struct ChatBook {
       let gone = entries.remove(at: entries.firstIndex { $0.life == .closed } ?? 0)
       events.insert(ChatEvent(chat: gone.chat, kind: .closed), at: 0)
     }
-    return events
+    return (events, number)
   }
+
+  // MARK: - What can be answered here
+
+  /// The requests whose hooks wait. One that isn't here any more is over, however it ended.
+  var held: Set<Int> {
+    Set(entries.flatMap(\.asked).filter(\.isHeld).compactMap(\.number))
+  }
+
+  /// A hook comes to wait for the click. The first one keeps the place, and what is over nobody waits for.
+  mutating func hold(_ number: Int) -> (isHeld: Bool, events: [ChatEvent]) {
+    for index in entries.indices {
+      guard let place = entries[index].asked.firstIndex(where: { $0.number == number && !$0.isHeld }) else { continue }
+      entries[index].asked[place].isHeld = true
+      return (true, news(of: index))
+    }
+    return (false, [])
+  }
+
+  /// What the hook has to print. Nil: its chat doesn't show this request, or no longer, or it has no such answer.
+  mutating func decide(_ number: Int, _ decision: Decision) -> (answer: String, events: [ChatEvent])? {
+    guard let index = entries.firstIndex(where: { $0.shown?.number == number }),
+          let answer = entries[index].asked[0].ask.answer(decision)
+    else { return nil }
+    entries[index].asked.removeFirst()
+    entries[index].isAnswered = true
+    // That the chat goes on it says itself, but nothing tells that it waits for the next one.
+    return (answer, entries[index].asked.isEmpty ? [] : news(of: index))
+  }
+
+  private mutating func news(of index: Int) -> [ChatEvent] {
+    entries[index].news().map { ChatEvent(chat: entries[index].chat, kind: $0) }
+  }
+
+  // MARK: - Who is heard
 
   /// Whether a person's chat speaks, and not a script. Every message teaches who has the mod and who is a script.
   mutating func hears(_ speaker: Speaker, isMod: Bool) -> Bool {
@@ -75,9 +130,9 @@ struct ChatBook {
     return speaker.entry != "claude-vscode" || mods.contains(speaker.pid)
   }
 
-  /// A chat that has spoken, as it is now, and the process it spoke from.
+  /// A chat that has spoken and is open, as it is now, and the process it spoke from.
   func chat(_ id: Chat.ID) -> (chat: Chat, pid: Int32)? {
-    entries.first { $0.chat.id == id }.map { ($0.chat, $0.pid) }
+    entries.first { $0.chat.id == id && $0.life == .open }.map { ($0.chat, $0.pid) }
   }
 
   /// A process is gone, maybe without a word.
@@ -98,17 +153,31 @@ struct ChatBook {
 }
 
 extension ChatBook.Entry {
-  private var wait: ChatEvent.Kind { .waits(asked.first?.ask.prompt ?? .other) }
+  /// The request that the chat waits for, once it can be answered here: the oldest, one at a time.
+  var shown: Request? {
+    guard isWaiting, let first = asked.first, first.isHeld else { return nil }
+    return first.ask.request
+  }
+
+  /// The wait, unless it was told as it is.
+  mutating func news() -> [ChatEvent.Kind] {
+    guard isWaiting else { return [] }
+    let wait = shown.map(ChatEvent.Kind.asks) ?? .waits(asked.first?.ask.prompt ?? .other)
+    defer { told = wait }
+    return wait == told ? [] : [wait]
+  }
+
+  /// All that was asked is over.
+  mutating func stopWaiting() -> [ChatEvent.Kind] {
+    defer { (isWaiting, asked, isAnswered, told) = (false, [], false, nil) }
+    return isWaiting ? [.goesOn] : []
+  }
 
   /// The mod says most things better than a hook, as it knows who wrote and when a wait is over. Its words come in their
   /// order; a hook's may overtake them.
   mutating func hear(_ event: Message.Event) -> [ChatEvent.Kind] {
     // Without the mod nobody says that a wait is over: the next word shows it.
-    var kinds: [ChatEvent.Kind] = []
-    if isWaiting, !chat.hasMod {
-      (isWaiting, asked) = (false, [])
-      kinds = [.goesOn]
-    }
+    var kinds = chat.hasMod ? [] : stopWaiting()
     switch event {
     case .hook(.starts):
       kinds += [.opened]
@@ -117,12 +186,19 @@ extension ChatBook.Entry {
       hasFailed = false
     case let .hook(.ends(isOther)):
       life = isOther && chat.home == .claudeApp ? .asleep : .closed
-      (isWaiting, asked) = (false, [])
+      _ = stopWaiting()
       kinds += [life == .asleep ? .asleep : .closed]
-    case let .hook(.asks(ask, time)):
-      asked = asked.suffix(19) + [(ask, time)]
-      if !chat.hasMod { isWaiting = true }
-      if isWaiting, asked.count == 1 { kinds += [wait] }
+    case .hook(.asks(var ask, let time)):
+      if chat.hasMod {
+        // Never the same again, also not after Vortex has started anew: a hook from before would get the next one's answer.
+        ask.request?.number = .random(in: 1...Int.max)
+      } else {
+        // Nobody would say that it is over.
+        ask.request = nil
+        isWaiting = true
+      }
+      asked = asked.suffix(19) + [ChatBook.Asked(ask: ask, at: time)]
+      kinds += news()
     case let .hook(.prompt(isPersons)):
       if !chat.hasMod { kinds += isPersons ? [.wrote, .began] : [.began] }
     case let .hook(.stops(turn)):
@@ -135,22 +211,29 @@ extension ChatBook.Entry {
     case .mod(.turn):
       kinds += [.began]
     case let .mod(.state(isWaiting, time)):
-      // The end of a wait ends the request that it showed. A change ends what was asked before it as well, by 0.05 s to be
-      // sure, and nothing else: its word may come after the next request.
-      if self.isWaiting, !isWaiting, !asked.isEmpty { asked.removeFirst() }
+      let isOver = self.isWaiting && !isWaiting
+      // The end of a wait ends the request that it began with. A change ends what was asked before it as well, by 0.05 s to
+      // be sure, and nothing else: its word may come after the next request.
+      if isOver, !isAnswered, !asked.isEmpty { asked.removeFirst() }
       asked.removeAll { $0.at < time - 0.05 }
-      if isWaiting { kinds += [wait] } else if self.isWaiting { kinds += [.goesOn] }
-      self.isWaiting = isWaiting
+      // What came since the answer here waits by now, and the word of that follows.
+      self.isWaiting = isWaiting || isOver && isAnswered && !asked.isEmpty
+      if isOver { isAnswered = false }
+      if self.isWaiting {
+        kinds += news()
+      } else if isOver {
+        told = nil
+        kinds += [.goesOn]
+      }
+    // Neither ends a wait: an agent in the background waits on.
     case var .mod(.ends(turn)):
       turn.runningAgents = max(turn.runningAgents, runningAgents)
       runningAgents = 0
       kinds += [.ended(turn)]
-      // The feature takes a wait for over with the turn, but an agent in the background waits on.
-      if isWaiting, turn.runningAgents > 0 { kinds += [wait] } else { isWaiting = false }
     case .mod(.fails):
       if let failure { kinds += [.failed(failure)] }
       hasFailed = failure == nil
-      (isWaiting, failure) = (false, nil)
+      failure = nil
     case let .mod(.measured(measure)):
       kinds += [.measured(measure)]
     case .mod(.answered):

@@ -210,7 +210,14 @@
         answer: { log("answer", ["status": "\($0.status)"]) },
         hold: {
           let (closed, end) = AsyncStream.makeStream(of: Never.self)
-          return LocalLine(send: { log("line", ["line": $0]) }, closed: { for await _ in closed {} }, close: { end.finish() })
+          return LocalLine(
+            send: { log("line", ["line": $0]) },
+            end: {
+              log("line", ["line": $0])
+              end.finish()
+            },
+            closed: { for await _ in closed {} }, close: { end.finish() }
+          )
         }
       )
       listeners.forEach { $0.yield(call) }

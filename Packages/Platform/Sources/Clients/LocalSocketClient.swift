@@ -42,16 +42,20 @@ public struct LocalLine: Identifiable, Sendable {
   public let id = UUID()
   /// Says one line.
   public var send: @Sendable (String) -> Void
+  /// Says the last one, and closes once it is out: `close` right after `send` would swallow it.
+  public var end: @Sendable (String) -> Void
   /// Returns once the other side has gone, or Vortex closed the line.
   public var closed: @Sendable () async -> Void
   public var close: @Sendable () -> Void
 
   public init(
     send: @escaping @Sendable (String) -> Void,
+    end: @escaping @Sendable (String) -> Void,
     closed: @escaping @Sendable () async -> Void,
     close: @escaping @Sendable () -> Void
   ) {
     self.send = send
+    self.end = end
     self.closed = closed
     self.close = close
   }
@@ -191,6 +195,7 @@ enum LocalSocket {
     connection.send(content: Data("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".utf8), completion: .contentProcessed { _ in })
     return LocalLine(
       send: { connection.send(content: Data("\($0)\n".utf8), completion: .contentProcessed { _ in }) },
+      end: { connection.send(content: Data("\($0)\n".utf8), completion: .contentProcessed { _ in connection.cancel() }) },
       closed: { for await _ in closed {} },
       close: { connection.cancel() }
     )

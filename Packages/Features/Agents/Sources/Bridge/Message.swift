@@ -11,15 +11,15 @@ struct Speaker: Equatable, Sendable {
   var entry: String?
   /// Its program is one of the Claude app's. A script inside a chat of the app keeps the chat's `entry`, not its program.
   var isInTheClaudeApp: Bool
-  /// The app it runs in, if that one runs now.
-  var app: AppInfo?
+  /// The bundle id of the app it runs in.
+  var app: String?
 
-  init(_ headers: [String: String], program: URL?, runningApps: [AppInfo]) {
+  init(_ headers: [String: String], program: URL?) {
     pid = headers["x-pid"].flatMap { Int32($0) } ?? 0
     isAttended = ["0": false, "1": true][headers["x-attended"] ?? ""]
     entry = headers["x-entry"]
     isInTheClaudeApp = Self.isTheClaudeApps(program)
-    app = runningApps.first { $0.bundleID == headers["x-app"] }
+    app = headers["x-app"]
   }
 
   /// The system tells where a program really lies, so links on the way to the app's folder are followed too.
@@ -51,7 +51,8 @@ struct Message: Equatable, Sendable {
   enum Mod: Equatable, Sendable {
     case wrote
     case turn
-    /// And when that changed, for the word of it may come late; the distant past where it doesn't say.
+    /// And when that changed, for the word of it may come late. Where it doesn't say, a wait is taken to have begun before
+    /// all that was asked, and to end after it.
     case state(isWaiting: Bool, at: Date)
     case ends(TurnEnd)
     case fails
@@ -73,7 +74,7 @@ struct Message: Equatable, Sendable {
           let chat = Chat.id(body["session_id"] as? String),
           let folder = body["cwd"] as? String,
           let event = request.path == "/hook"
-            ? Hook(body, at: time).map(Event.hook) : Mod(request.path, body).map(Event.mod)
+            ? Hook(body, from: speaker, at: time).map(Event.hook) : Mod(request.path, body).map(Event.mod)
     else { return nil }
     self.speaker = speaker
     self.chat = chat
@@ -105,7 +106,7 @@ extension Chat {
 }
 
 extension Message.Hook {
-  fileprivate init?(_ body: [String: Any], at time: Date) {
+  fileprivate init?(_ body: [String: Any], from speaker: Speaker, at time: Date) {
     switch body["hook_event_name"] as? String {
     case "SessionStart":
       self = .starts
@@ -113,7 +114,10 @@ extension Message.Hook {
       self = .prompt(isPersons: body.text("prompt")?.hasPrefix("<task-notification>") != true)
     case "PermissionRequest":
       guard let tool = body["tool_name"] as? String, let input = body["tool_input"] as? [String: Any] else { return nil }
-      self = .asks(Ask(tool: tool, input: input), at: time)
+      var ask = Ask(tool: tool, input: input)
+      // A terminal shows what an agent in the background asks only once no hook waits any more.
+      if speaker.entry == "cli", body["agent_id"] != nil { ask.request = nil }
+      self = .asks(ask, at: time)
     case "Elicitation":
       let server = body.text("mcp_server_name", 200) ?? ""
       self = .asks(Ask(.form(server: server, message: body.text("message"), isSignIn: body.text("mode") == "url")), at: time)
@@ -143,7 +147,7 @@ extension Message.Mod {
     case "/mod/state":
       let status = OpenChat.Status(body.text("status"), waitingFor: body.text("waitingFor"))
       let time = (body["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
-      self = .state(isWaiting: status == .waiting, at: time ?? .distantPast)
+      self = .state(isWaiting: status == .waiting, at: time ?? (status == .waiting ? .distantPast : .distantFuture))
     case "/mod/end":
       guard let reason = body.text("reason") else { return nil }
       var turn = TurnEnd(

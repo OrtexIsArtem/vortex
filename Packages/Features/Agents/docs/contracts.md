@@ -11,7 +11,7 @@
 - VortexPlatform: `LocalSocketClient` (hears Claude Code), `ClaudeCodeClient` (the only commands it is asked with, and where a process's program lies), `ClaudeFinder`, `FileClient` (the plugin's files), `AppsClient` and `ActiveAppClient` (a chat's app).
 
 ## Inside
-- Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, an answer as two numbers the other.
+- Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, an answer as two numbers or a decision on a request's number the other.
 - The bridge, Sources/Bridge, knows nothing of cards; the feature knows nothing of hooks, sockets or commands.
 
 ## Coming to Claude Code and leaving it
@@ -25,20 +25,18 @@
 - A chat that is open as the plugin goes keeps it until it ends, and shows an error at each hook if the plugin's folder is missing: so after Erase Data an empty folder stays.
 
 ## What Claude Code tells
-- It comes over a socket file, DataFolder/Agents/vortex.sock, which only this user's programs can open: HTTP, one `POST` a message, answered at once with nothing.
+- It comes over a socket file, DataFolder/Agents/vortex.sock, which only this user's programs can open: HTTP, one `POST` a message, answered at once and, but for a permission's, with nothing.
 - If the listener fails, or the file is taken away, alone or with the folder, Vortex writes the plugin's files anew and listens again after 5 s; the lines it holds live on. Only where it can't listen at all does the stream of events end.
-- Seven hooks tell of a chat's start and end, the person's words, a permission, a form, a turn's end and its error. They print nothing, so none can allow or deny; Claude Code waits only for the one at the end, a second at most.
+- Seven hooks tell of a chat's start and end, the person's words, a permission, a form, a turn's end and its error. Only a permission's prints anything, the click's answer; Claude Code waits for that one, and at the end a second at most.
 - The mod, register.js, tells who wrote, when a turn begins and ends, when a wait begins and is over (of the chat's state nothing else), and Claude's question. Claude Code has mods from 2.1.287 on, in the Claude app from 2.1.286 on.
 - It also tells how much of the 5-hour and the weekly limit is used and how full the chat is, as Claude Code measures it after a turn and as a limit moves by a point: whole percents, rounded down. Either limit may be missing; limits of other kinds are left out.
-- Both tell with the same `curl`, a small program for each message: for a request of the mod's own the chat's next turn would wait.
+- Both tell with the same `curl`, a small program for each message, so with Vortex gone or hung a turn takes as long as without the plugin: for a request of the mod's own the next one would wait.
 - The words go by that program's input, never in its arguments, which anyone on the Mac can read.
-- With Vortex gone or hung a turn takes as long as without the plugin. Closing a chat waits a second for a hung one.
 - Each message says who speaks: the process, how it was started, its app, and whether a person sits there.
 - With the mod its word says when something happened, and a hook's, which may come before it, only what: the command that waits, the kind of the error, the agents of a workflow.
 - Words may come late and out of order. A change of the chat's state says when it happened (`at`): it ends the request whose wait is over and those that came before it, so the second of two keeps its title.
-- A request of an agent in the background outlives the turn: its wait is told again as the turn ends.
 - The mod hooks one tool alone, the box's: a hook on every tool keeps Claude Code's web pages and searches from moving to the background.
-- Without the mod the end of a wait shows only in the chat's next word.
+- Only the chat's state ends a wait: an agent in the background still asks after a turn's end or the person's words. Without the mod its end shows only in the chat's next word.
 - A menu that the person opens in a terminal is no wait. An answer without a word is a stop: so a turn ends whose prompt he refuses with Esc.
 - A process that ends without a word: its chats sleep in the Claude app and are closed elsewhere.
 - A name comes with the hooks once the chat has one; a chat without one is looked up in `claude agents` as it stops. A folder's name with two hex digits is Claude Code's stand-in for no name.
@@ -48,6 +46,13 @@
 - A chat in VS Code from its mod's first word on: it is the one thing that a script inside it doesn't have.
 - Never one where Claude Code says that nobody sits there: `claude -p`, the SDK, and a session in the background (`claude --bg`), also while a person writes in it. Such a one tells only its start: `claude agents` lists a script like a chat, and nothing else tells them apart.
 - `openChats()` leaves scripts and sessions in the background out, and calls a chat heard that has spoken, or that came after the plugin and before this Vortex. The app of a terminal's chat that hasn't spoken is the one its process runs in; under tmux it stays unknown.
+
+## What a click can allow
+- A permission's hook gives its request and gets a number, or nothing, and ends; then it waits at `/wait/<number>`, a day at most, while Claude Code asks in its own window as well. The first step takes 2 s at most, so a hung Vortex holds nobody up.
+- No number: without the mod, as nobody would say that the wait is over; for an agent in the background of a terminal, whose own dialog waits for the hooks; for a plan, a form, several questions, and what the card can't show whole.
+- A number is random and never comes again. The first hook that waits for it keeps the place, any other gets nothing.
+- The answer goes to the hook of the very request that was shown, once: this one call as it is, never a rule for later or a changed command, or one option of a question. As a request ends, however it does, its hook is let go without a word, and Claude Code asks by itself.
+- The risk that stays: a program of this user could sit down at the socket file in Vortex's place and allow everything. It could as well give Claude Code a hook of its own.
 
 ## What it can do
 - All that comes in is data and may be anyone's: over a megabyte, nested deeper than 64 levels, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.

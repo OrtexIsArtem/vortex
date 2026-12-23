@@ -4,7 +4,7 @@ import os
 import VortexPlatform
 
 /// One time of listening at the socket file: what the chats say becomes events, and a click goes down the line that its
-/// chat holds open.
+/// chat holds open, or that the hook of its request waits at.
 actor LiveBridge {
   private let connection: LiveConnection
   @Dependency(\.appsClient) private var apps
@@ -20,6 +20,8 @@ actor LiveBridge {
   private var book = ChatBook()
   /// What takes clicks to a process.
   private var lines: [Int32: LocalLine] = [:]
+  /// The hooks that wait for a click, by the numbers of their requests.
+  private var hooks: [Int: LocalLine] = [:]
   /// The processes whose end is waited for.
   private var watched: Set<Int32> = []
   /// Clicks on their way, by question: the chat says what became of them.
@@ -59,38 +61,63 @@ actor LiveBridge {
     }
   }
 
-  /// One call after another, each answered at once: Claude Code never waits for what comes of it.
+  /// One call after another.
   private func take(_ call: LocalCall, in group: inout DiscardingTaskGroup) async {
     let time = now
-    let headers = call.request.headers
-    let opensLine = call.request.path == "/answers"
+    let (path, headers) = (call.request.path, call.request.headers)
     // Its program is asked for before the answer: the process of a chat that ends waits for nothing else.
-    let program = headers["x-pid"].flatMap { Int32($0) }.flatMap(claude.program)
-    if !opensLine { call.answer(HTTPResponse(status: 200)) }
-    let speaker = await Speaker(headers, program: program, runningApps: apps.running())
+    let speaker = Speaker(headers, program: headers["x-pid"].flatMap { Int32($0) }.flatMap(claude.program))
+    if path == "/answers", book.hears(speaker, isMod: true) {
+      let line = hold(call, in: &group) { await self.forget($0, of: speaker.pid) }
+      lines.updateValue(line, forKey: speaker.pid)?.close()
+    } else if path.hasPrefix("/wait/"), let number = Int(path.dropFirst(6)), case let (true, events) = book.hold(number) {
+      hooks[number] = hold(call, in: &group) { _ in await self.forgetHook(number) }
+      tell(events)
+    } else if let message = Message(call.request, from: speaker, at: time) {
+      await hear(message, call)
+    } else {
+      call.answer(HTTPResponse(status: 200))
+    }
     if speaker.pid > 0, watched.insert(speaker.pid).inserted {
       group.addTask {
         await self.claude.ended(speaker.pid)
         await self.processEnded(speaker.pid)
       }
     }
-    if opensLine {
-      guard book.hears(speaker, isMod: true) else { return call.answer(HTTPResponse(status: 200)) }
-      let line = call.hold()
-      lines.updateValue(line, forKey: speaker.pid)?.close()
-      group.addTask {
-        await line.closed()
-        // It may be the listening that ends: the chat opens a new line only once it finds this one gone.
-        line.close()
-        await self.forget(line, of: speaker.pid)
-      }
-    } else if let message = Message(call.request, from: speaker, at: time) {
-      if case let .mod(.answered(question, isSent)) = message.event { clicks[message.chat]?[question]?.yield(isSent) }
-      tell(book.hear(message))
-    }
   }
 
+  /// Claude Code waits for no word but a permission's, whose hook gets the number of its request, or nothing. The rest is
+  /// answered at once: which apps run only the main thread knows.
+  private func hear(_ message: Message, _ call: LocalCall) async {
+    let asks = if case .hook(.asks) = message.event { true } else { false }
+    if !asks { call.answer(HTTPResponse(status: 200)) }
+    if case let .mod(.answered(question, isSent)) = message.event { clicks[message.chat]?[question]?.yield(isSent) }
+    let running = await apps.running()
+    let (events, number) = book.hear(message, running: running)
+    if asks { call.answer(HTTPResponse(status: 200, body: Data((number.map { "\($0)" } ?? "").utf8))) }
+    tell(events)
+  }
+
+  private func hold(
+    _ call: LocalCall, in group: inout DiscardingTaskGroup, forget: @escaping @Sendable (LocalLine) async -> Void
+  ) -> LocalLine {
+    let line = call.hold()
+    group.addTask {
+      await line.closed()
+      // It may be the listening that ends: a chat opens a new line only once it finds this one gone, and a hook would wait on.
+      line.close()
+      await forget(line)
+    }
+    return line
+  }
+
+  /// After each change of the book: a hook whose request is over, however it ended, waits no longer.
   private func tell(_ events: [ChatEvent]) {
+    let held = book.held
+    for (number, line) in hooks where !held.contains(number) {
+      hooks[number] = nil
+      line.close()
+    }
     for event in events {
       feature.yield(event)
       switch event.kind {
@@ -110,6 +137,18 @@ actor LiveBridge {
 
   private func forget(_ line: LocalLine, of pid: Int32) {
     if lines[pid]?.id == line.id { lines[pid] = nil }
+  }
+
+  private func forgetHook(_ number: Int) {
+    hooks[number] = nil
+  }
+
+  /// The click's answer goes to the hook of the very request that was shown. That it gets through nobody says: the chat
+  /// goes on, or it doesn't.
+  func decide(_ number: Int, _ decision: Decision) {
+    guard let (answer, events) = book.decide(number, decision) else { return }
+    hooks.removeValue(forKey: number)?.end(answer)
+    tell(events)
   }
 
   /// Sends a click down its chat's line, and waits for the chat's word on it for 2 s.

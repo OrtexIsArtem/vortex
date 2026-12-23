@@ -20,7 +20,7 @@ extension AgentsBridge: DependencyKey {
         return bridge.listen()
       },
       answer: { await newest.value.answer($0, $1, $2) },
-      decide: { _, _ in },
+      decide: { await newest.value.decide($0, $1) },
       openChats: { await newest.value.openChats() }
     )
   }

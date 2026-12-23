@@ -33,6 +33,10 @@ struct BenchTests {
         case "isConnected": await say(connection.isConnected() as Any)
         case "openChats": await say(bridge.openChats() as Any)
         case "answer": await say(bridge.answer(words[1], Int(words[2]) ?? 0, Int(words[3]) ?? 0))
+        case "decide":
+          let decision = ["allow": Decision.allow, "deny": .deny][words[2]] ?? .option(Int(words[2]) ?? 0)
+          await bridge.decide(Int(words[1]) ?? 0, decision)
+          say("decided")
         default: Issue.record("\(line)?")
         }
       }
