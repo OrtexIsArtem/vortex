@@ -49,7 +49,7 @@ struct RequestTests {
     #expect(request.number == number && request.lines.map(\.text) == ["git push"])
   }
 
-  /// A plan, a form, a chat without the mod, which couldn't say that the wait is over.
+  /// A plan, a form, a command that leads elsewhere, a chat without the mod, which couldn't say that the wait is over.
   @Test
   func whatOnlyTheChatCanAnswerGetsNoNumber() {
     var book = Self.book()
@@ -57,6 +57,7 @@ struct RequestTests {
     #expect(plan.map { book.hear($0, running: []).number } == .some(nil))
     let form = ChatBookTests.hook("Elicitation", ["mcp_server_name": "github"])
     #expect(form.map { book.hear($0, running: []).number } == .some(nil))
+    #expect(Self.ask(&book, more: ["permission_suggestions": [["directories": ["/c"]]]]).number == nil)
     #expect(Self.ask(&book, pid: 9).number == nil)
     #expect(Self.ask(&book).number != nil)
   }

@@ -31,9 +31,9 @@ struct Ask: Equatable, Sendable {
       path = Self.files[tool].map { input[$0] as? String ?? "" }
       var input = input
       if Self.reasonAbove(prompt) != nil { input["description"] = nil }
-      let lines = Self.lines(of: tool, input), folders = path == nil ? Self.folders(suggestions, beside: lines) : []
-      guard folders.count <= 3, Self.fit(folders + lines), path.map(Self.isWhole) != false else { break }
-      request = Request(number: 0, prompt: prompt, lines: folders + lines, options: [], isNew: tool == "Write" ? true : nil)
+      let lines = Self.lines(of: tool, input)
+      guard Self.fit(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions) else { break }
+      request = Request(number: 0, prompt: prompt, lines: lines, options: [], isNew: tool == "Write" ? true : nil)
     }
   }
 
@@ -43,7 +43,8 @@ struct Ask: Equatable, Sendable {
     guard let path, var request else { return }
     self.path = nil
     let parts = found.components(separatedBy: "\n"), place = parts.joined()
-    if !Self.isAt(place, path) { request.lines.insert(contentsOf: Self.wordForWord(place, .place), at: 0) }
+    // macOS itself keeps `/tmp` in `/private`.
+    if place != path, place != "/private" + path { request.lines.insert(contentsOf: Self.wordForWord(place, .place), at: 0) }
     if request.isNew != nil { request.isNew = parts.last != "" }
     let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isWhole(place)
     self.request = isKnown && Self.fit(request.lines) ? request : nil
@@ -96,7 +97,7 @@ struct Ask: Equatable, Sendable {
     let read = options.compactMap { option -> (Request.Option, String)? in
       let meaning = (option["description"] as? String ?? "").withHiddenWrittenOut
       guard let label = option["label"] as? String, isPlain(label, upTo: NotchCard.longestAnswer), option["preview"] == nil,
-            fit(wordForWord(meaning))
+            meaning.unicodeScalars.count <= NotchCard.longestTitle, fit(wordForWord(meaning))
       else { return nil }
       let answered = input.merging(["answers": [text: label]]) { $1 }
       return (.init(title: label, text: meaning.isEmpty ? nil : meaning), output(["behavior": "allow", "updatedInput": answered]))
@@ -145,19 +146,11 @@ struct Ask: Equatable, Sendable {
     return lines
   }
 
-  /// The folders that Claude Code names for it and its own words don't: a link on the way may lead there.
-  private static func folders(_ suggestions: [[String: Any]], beside lines: [NotchCard.Box.Line]) -> [NotchCard.Box.Line] {
-    let folders = suggestions.flatMap { suggestion in
-      let rules = (suggestion["rules"] as? [[String: Any]] ?? []).compactMap { $0["ruleContent"] as? String }
-      // A rule for a folder: `//Users/me/notes/**`.
-      return suggestion["directories"] as? [String] ?? rules.filter { $0.hasPrefix("//") }.map {
-        $0.dropFirst().replacingOccurrences(of: "/**", with: "")
-      }
-    }
-    // Each word, and the folder it lies in.
-    let words = lines.flatMap { $0.text.split { " \t\"'`=<>;|&(){},:".contains($0) } }
-    let named = words.flatMap { [$0, $0[..<($0.lastIndex(of: "/") ?? $0.startIndex)]] }
-    return Set(folders).filter { folder in !named.contains { isAt(folder, $0) } }.sorted().flatMap { wordForWord($0, .place) }
+  /// Claude Code would allow a folder from now on, one to read as a rule for `Read`, but not the command itself: then its own
+  /// dialog says where that leads, as through a link, and a hook isn't told.
+  private static func leadsElsewhere(_ tool: String, _ suggestions: [[String: Any]]) -> Bool {
+    let rules = suggestions.flatMap { $0["rules"] as? [[String: Any]] ?? [] }.map { $0["toolName"] as? String }
+    return !rules.contains(tool) && (rules.contains("Read") || suggestions.contains { $0["directories"] != nil })
   }
 
   /// The tools that work on one file, and what they call it.
@@ -168,9 +161,6 @@ struct Ask: Equatable, Sendable {
   private static func isWhole(_ path: String) -> Bool {
     path.utf8.count <= 1024 && path.wholeMatch(of: /(\/(?!\.\.?(\/|$))[^\/\n]+)+/.matchingSemantics(.unicodeScalar)) != nil
   }
-
-  /// macOS itself keeps `/tmp` in `/private`.
-  private static func isAt(_ place: String, _ path: some StringProtocol) -> Bool { place == path || place == "/private" + path }
 
   private static func wordForWord(_ text: String, _ kind: NotchCard.Box.Line.Kind = .plain) -> [NotchCard.Box.Line] {
     text.withHiddenWrittenOut.split(separator: "\n", omittingEmptySubsequences: false).map { .init(text: String($0), kind: kind) }

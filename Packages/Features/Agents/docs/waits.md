@@ -4,7 +4,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 
 ## Answered at the notch
 - A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
-- The card tells all that Claude Code's own dialog tells. So where a link leads stands first in the frame, `→ /Users/me/Library/LaunchAgents`: the folder that a command reaches and doesn't name, and the file, read or changed, that lies elsewhere than its path says.
+- The card tells all that Claude Code's own dialog tells. So where a file, read or changed, lies elsewhere than its path says, as by a link, its real place stands first in the frame: `→ /Users/me/Library/LaunchAgents/a.plist`.
 - Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
 - The title of a Write says whether it makes a new file or replaces the one that is there.
 - Claude's own question with two to four options has them as rows, each with what it means; a click on one answers it, and "Other, in the chat" leads there. The question and its answers stand there whole.
@@ -14,9 +14,10 @@ When Claude stands still for a word of the person, a card says what for. One che
 
 ## Answered only in the chat
 - A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole.
-- That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, more than three folders that only Claude Code names, a path with `..` and a file that nobody found.
+- That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, a path with `..` and a file that nobody found.
 - It is also over 500 emoji or other letters put together of parts, which are drawn slowly, and over three marks on one letter, which cover the lines around it.
-- Of a question: one over 600 letters, an answer over 60, a line break or anything hidden in either. So it is too with the two answers that Claude proposes at the end of its own: then the card has neither.
+- A command, too, for which Claude Code suggests to allow a folder but not the command itself: where that leads, as through a link, its own dialog says and a hook isn't told.
+- Of a question: one over 600 letters, an answer over 60, a line break or anything hidden in either, and over 600 letters on what an answer means. So it is too with the two answers that Claude proposes at the end of its own: then the card has neither.
 - Such a card has only the way there. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 
 ## What a click can allow
@@ -26,7 +27,8 @@ When Claude stands still for a word of the person, a card says what for. One che
 - With the number of a request about one file (Read, Write, Edit, NotebookEdit) the hook gets its path, looks where that really lies, a new file as its nearest folder does, and tells it at `/place/<number>`. The answers come once it has. It looks beside the wait, so a disk that is gone keeps nobody.
 - A number is random and never comes again. The first hook that waits for it keeps the place, any other gets nothing.
 - The answer goes to the hook of the very request that was shown, once: this one call as it is, never a rule for later or a changed command, or one option of a question. As a request ends, however it does, its hook is let go without a word, and Claude Code asks by itself.
-- The risk that stays: a program of this user could sit down at the socket file in Vortex's place and allow everything. It could as well give Claude Code a hook of its own.
+- A risk that stays: with the person's own rule `ask: Bash` Claude Code tells a hook nothing of the folder, so the card doesn't say that a command leads elsewhere.
+- Another: a program of this user could sit down at the socket file in Vortex's place and allow everything. It could as well give Claude Code a hook of its own.
 
 ## When it goes
 - As the request is answered, wherever that was, also by a hook of the person's own. A turn's end or the person's next words end no wait: an agent in the background still asks.

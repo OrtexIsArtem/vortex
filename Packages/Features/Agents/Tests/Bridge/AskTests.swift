@@ -95,29 +95,20 @@ struct AskTests {
     #expect(Ask(tool: "Edit", input: ["file_path": "/a/x\u{202E}fdp.sh"]).prompt == .file("x⟨U+202E⟩fdp.sh"))
   }
 
-  /// Through a link a command may reach a folder that it doesn't name. Claude Code does, for the rule that would allow the
-  /// like of it from now on.
+  /// Claude Code would allow a folder from now on, but not the command itself: then its own dialog says where that leads, as
+  /// through a link, and a hook isn't told. Whatever the command says of it changes nothing.
   @Test
-  func aFolderThatOnlyClaudeCodeNamesStandsAtTheTop() {
-    func box(_ command: String, _ suggestions: [String: Any]...) -> [String]? {
-      marked(Ask(tool: "Bash", input: ["command": command], suggestions: suggestions))
+  func aCommandThatLeadsElsewhereIsOnlyForTheChat() {
+    func box(_ suggestions: [[String: Any]]) -> [String]? {
+      marked(Ask(tool: "Bash", input: ["command": "touch out/a # not in /b"], suggestions: suggestions))
     }
-    func writes(_ folders: String...) -> [String: Any] { ["type": "addDirectories", "directories": folders, "destination": "session"] }
-    func rule(_ content: String) -> [String: Any] { ["type": "addRules", "rules": [["toolName": "Read", "ruleContent": content]]] }
-    let agents = "/Users/me/Library/LaunchAgents"
-    #expect(box("touch out/b.plist", writes(agents), ["type": "setMode", "mode": "acceptEdits"]) == ["→ " + agents, "touch out/b.plist"])
-    #expect(box("cat notes.txt", rule("//Users/me/.ssh/**"), rule("cat notes.txt")) == ["→ /Users/me/.ssh", "cat notes.txt"])
-    #expect(box("cp a out/ && cp a in/", writes("/b", "/a"), rule("//a/**")) == ["→ /a", "→ /b", "cp a out/ && cp a in/"])
-    #expect(box("ls x", writes("/a\n/b\u{202E}")) == ["→ /a", "→ /b⟨U+202E⟩", "ls x"])
-    // A folder isn't named by one that lies in it.
-    #expect(box("echo x > h/.zshrc; cat /Users/me/proj/a", writes("/Users/me"))?.first == "→ /Users/me")
-    for command in ["cp a \(agents)/", "cp a '\(agents)'", "echo x >\(agents)/b", "x --to=\(agents);", "cd \(agents)\nls"] {
-      #expect(box(command, writes(agents)) == command.components(separatedBy: "\n"))
+    func rule(_ tool: String, _ content: String) -> [String: Any] { ["type": "addRules", "rules": [["toolName": tool, "ruleContent": content]]] }
+    let itself = rule("Bash", "touch *"), read = rule("Read", "//b/**")
+    let folder: [String: Any] = ["type": "addDirectories", "directories": ["/b"]], mode: [String: Any] = ["type": "setMode", "mode": "acceptEdits"]
+    for suggestions in [[folder], [folder, mode], [read], [read, folder]] { #expect(box(suggestions) == nil) }
+    for suggestions in [[], [mode], [itself], [itself, folder, mode], [itself, read], [["type": "addRules"], [:]]] {
+      #expect(box(suggestions) == ["touch out/a # not in /b"])
     }
-    // macOS keeps these there itself.
-    #expect(box("ls /tmp/x", writes("/tmp/x", "/private/tmp/x")) == ["ls /tmp/x"])
-    #expect(box("ls", rule("domain:example.com"), rule("npm run *"), ["type": "addRules"], [:]) == ["ls"])
-    #expect(box("ls", writes("/a", "/b", "/c"))?.count == 4 && box("ls", writes("/a", "/b", "/c", "/d")) == nil)
   }
 
   /// What the hook has found of a file stands at the top where the request says another path: a link leads elsewhere.
@@ -318,7 +309,7 @@ struct AskTests {
   @Test
   func aLongQuestionIsShownWhole() {
     let (text, label) = (String(repeating: "Чому? ", count: 100), String(repeating: "Ї", count: 60))
-    let meaning = String(repeating: "Довге пояснення. ", count: 300)
+    let meaning = String(String(repeating: "Довге пояснення. ", count: 40).prefix(600))
     func ask(_ meaning: String) -> Ask {
       let options = [["label": label, "description": meaning], ["label": "No", "description": ""]]
       return Ask(tool: "AskUserQuestion", input: ["questions": [question { ($0["question"], $0["options"]) = (text, options) }]])
@@ -326,7 +317,8 @@ struct AskTests {
     #expect(text.count == 600 && ask(meaning).prompt == .question(text, count: 1))
     #expect(ask(meaning).request?.options == [.init(title: label, text: meaning), .init(title: "No")])
     #expect(ask("a\n\u{202E}b").request?.options.first?.text == "a\n⟨U+202E⟩b")
-    #expect(ask("\u{5D0}").request == nil)
+    // The end of a longer one may be out of sight as he clicks.
+    #expect(ask(meaning + "x").request == nil && ask("\u{5D0}").request == nil)
   }
 
   // MARK: - What goes back
