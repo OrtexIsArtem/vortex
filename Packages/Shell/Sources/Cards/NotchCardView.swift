@@ -547,7 +547,7 @@ private struct CardBuddy: View {
 
 /// The white answer reaches its full white as a click on it begins to count: the card is deaf until then. Each wakes by
 /// itself, as one that comes with another request finds its row already there. One that isn't ready sleeps on.
-struct WakingAnswer: ViewModifier {
+private struct WakingAnswer: ViewModifier {
   let isWhite: Bool
   var isUnready = false
   @State private var isAwake = false
