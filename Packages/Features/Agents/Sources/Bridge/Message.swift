@@ -51,7 +51,7 @@ struct Message: Equatable, Sendable {
   enum Mod: Equatable, Sendable {
     case wrote
     case turn
-    /// And when that changed, for the word of it may come late.
+    /// And when that changed, for the word of it may come late; the distant past where it doesn't say.
     case state(isWaiting: Bool, at: Date)
     case ends(TurnEnd)
     case fails
@@ -73,7 +73,7 @@ struct Message: Equatable, Sendable {
           let chat = body["session_id"] as? String, UUID(uuidString: chat) != nil,
           let folder = body["cwd"] as? String,
           let event = request.path == "/hook"
-            ? Hook(body, at: time).map(Event.hook) : Mod(request.path, body, at: time).map(Event.mod)
+            ? Hook(body, at: time).map(Event.hook) : Mod(request.path, body).map(Event.mod)
     else { return nil }
     self.speaker = speaker
     self.chat = chat
@@ -128,7 +128,7 @@ extension Message.Hook {
 }
 
 extension Message.Mod {
-  fileprivate init?(_ path: String, _ body: [String: Any], at time: Date) {
+  fileprivate init?(_ path: String, _ body: [String: Any]) {
     switch path {
     case "/mod/wrote":
       self = .wrote
@@ -136,7 +136,8 @@ extension Message.Mod {
       self = .turn
     case "/mod/state":
       let status = OpenChat.Status(body.text("status"), waitingFor: body.text("waitingFor"))
-      self = .state(isWaiting: status == .waiting, at: (body["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) } ?? time)
+      let time = (body["at"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+      self = .state(isWaiting: status == .waiting, at: time ?? .distantPast)
     case "/mod/end":
       guard let reason = body.text("reason") else { return nil }
       var turn = TurnEnd(

@@ -97,6 +97,17 @@ struct ChatBookTests {
     ])
   }
 
+  /// He has a permission hook of his own, which allows the first of two commands at once: its request comes to Vortex only
+  /// after that wait is over, and must not give the second one its title.
+  @Test
+  func recordedACommandThatHisOwnHookAllows() throws {
+    let waits = ["one", "first", "second"].map { ChatEvent.Kind.waits(.command("touch \($0).txt", reason: "Test command")) }
+    #expect(try kinds(play("own-355", claudeApps: [47588])) == [
+      .opened, .wrote, .began, waits[0], .goesOn, Self.ended(),
+      .wrote, .began, waits[1], .goesOn, waits[2], .goesOn, Self.ended(), .asleep,
+    ])
+  }
+
   /// Two commands in one answer are asked for one after another. An error that comes at once is told by the hook before
   /// the mod has told of the turn's beginning.
   @Test

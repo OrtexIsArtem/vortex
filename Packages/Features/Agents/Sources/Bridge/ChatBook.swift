@@ -135,7 +135,9 @@ extension ChatBook.Entry {
     case .mod(.turn):
       kinds += [.began]
     case let .mod(.state(isWaiting, time)):
-      // A change ends only what was asked before it, by 0.05 s to be sure: its word may come after the next request.
+      // The end of a wait ends the request that it showed. A change ends what was asked before it as well, by 0.05 s to be
+      // sure, and nothing else: its word may come after the next request.
+      if self.isWaiting, !isWaiting, !asked.isEmpty { asked.removeFirst() }
       asked.removeAll { $0.at < time - 0.05 }
       if isWaiting { kinds += [wait] } else if self.isWaiting { kinds += [.goesOn] }
       self.isWaiting = isWaiting
