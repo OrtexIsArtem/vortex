@@ -88,7 +88,7 @@ struct LimitCardsTests {
   }
 
   /// It says so without any event, and of the older number.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func afterTenMinutesItSaysAsOf() async throws {
     await agents.hear(.asks())
     await agents.hear(measured(20, 30))
@@ -109,7 +109,7 @@ struct LimitCardsTests {
     #expect(agents.cards.first?.metersNote.map { $0.count > note.count } == true)
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func pastItsResetADashNotZero() async {
     await agents.hear(.asks())
     await agents.hear(measured(20, 30))
@@ -120,7 +120,7 @@ struct LimitCardsTests {
   }
 
   /// One under another, each with its reset; how full a chat is belongs to no card of all of them.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func theChatsCardHasBothWithTheirResets() async {
     await agents.hear(measured(20, 30, context: 48))
     await agents.store.send(.chatsTapped)
@@ -192,7 +192,7 @@ struct LimitCardsTests {
     #expect(agents.lines.first?.title.contains("88") == true && agents.markers == nil)
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func resetMeanwhileItIsTakenBack() async {
     await agents.hear(.began)
     await agents.hear(measured(72, 20))
@@ -291,7 +291,7 @@ struct LimitCardsTests {
   // MARK: How long the markers stay
 
   /// Five minutes after the last work, and no longer than the limit. Nothing else happens meanwhile.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func theyGoByThemselves() async {
     await agents.hear(.began, from: .test("a"))
     await agents.hear(.began, from: .test("b"))
@@ -314,7 +314,7 @@ struct LimitCardsTests {
     #expect(agents.markers == nil)
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func agentsInTheBackgroundAreWork() async {
     await agents.hear(.began)
     await agents.hear(measured(72, 20))
@@ -328,7 +328,7 @@ struct LimitCardsTests {
   }
 
   /// It stands still until the person answers, and that can be days.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func aChatThatWaitsForHimIsNotAtWork() async {
     await agents.hear(.began)
     await agents.hear(measured(72, 20))
@@ -343,7 +343,7 @@ struct LimitCardsTests {
   }
 
   /// Whatever ends the work: a stop, an error, the chat's own end or its sleep.
-  @Test(.timeLimit(.minutes(1)), arguments: [ChatEvent.Kind.stopped, .failed(.overloaded), .closed, .asleep])
+  @Test(.timeLimit(.minutes(10)), arguments: [ChatEvent.Kind.stopped, .failed(.overloaded), .closed, .asleep])
   func everyEndOfWorkCounts(event: ChatEvent.Kind) async {
     await agents.hear(.began)
     await agents.hear(measured(72, 20))
@@ -403,7 +403,7 @@ struct LimitCardsTests {
   }
 
   /// Each chat stops as it next asks for something, and one that an agent wakes tries again by itself: he has been told.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func whoStopsLaterBringsNoLineOfItsOwn() async {
     func stops(_ chat: String) async -> [String] {
       await agents.pass(.seconds(30))
@@ -467,7 +467,7 @@ struct LimitCardsTests {
   }
 
   /// A click leads to its chat, and to all of them if there are several.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func openedItLeadsToWhoeverStopped() async {
     await agents.hear(measured(100, 20))
     await agents.hear(.failed(.limit), from: .test("b"))
@@ -482,7 +482,7 @@ struct LimitCardsTests {
   }
 
   /// Words about a limit come out only as long as they are true, whatever brought it back.
-  @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+  @Test(.timeLimit(.minutes(10)), arguments: [true, false])
   func aLimitThatIsBackIsNoNews(byItself: Bool) async {
     await agents.hear(measured(100, 20))
     await agents.hear(.failed(.limit), from: .test("a"))
@@ -567,7 +567,7 @@ struct LimitCardsTests {
   }
 
   /// However many moments there are to come, one effect sleeps, until the first; none once nothing is left to change.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func oneEffectSleepsUntilTheNextMoment() async {
     func sleeps(until moments: [Duration]) async -> Bool {
       await agents.wait { agents.clock.deadlines == moments }
@@ -596,7 +596,7 @@ struct LimitCardsTests {
   }
 
   /// Neither a line nor a marker outlives the feature, and it comes back without its markers.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func removedItLeavesNothing() async {
     await agents.hear(.began)
     await agents.hear(measured(72, 20))

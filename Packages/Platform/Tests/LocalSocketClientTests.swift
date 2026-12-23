@@ -7,7 +7,7 @@ import Testing
 @testable import VortexPlatform
 
 /// Real socket files in a folder of the test's own. The time limit only stops a hang.
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+@Suite(.timeLimit(.minutes(10)))
 struct LocalSocketClientTests {
   /// Short, as a socket's path holds 103 bytes.
   let folder = FileManager.default.temporaryDirectory.appending(path: "vs-\(UUID().uuidString.prefix(8))")

@@ -6,7 +6,7 @@ import VortexPlatform
 @testable import FeatureAgents
 
 /// The live bridge with a stand-in for the socket file: the tests say what Claude Code's processes say.
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+@Suite(.timeLimit(.minutes(10)))
 struct LiveBridgeTests {
   static let a = "0a1b2c3d-0000-4000-8000-00000000000a"
   static let b = "0a1b2c3d-0000-4000-8000-00000000000b"

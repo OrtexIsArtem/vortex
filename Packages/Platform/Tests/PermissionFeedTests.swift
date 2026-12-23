@@ -6,9 +6,9 @@ import VortexCore
 @testable import VortexPlatform
 
 /// The live client's scheduling, with a read and a clock of the test's own: nothing here asks macOS. The time limit only
-/// stops a hang, so it is ten times longer on CI (`CI` set): on its three-core runners a run of every suite at once
-/// kept this suite waiting over a minute.
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+/// stops a hang, so it is long: on CI's three-core runners a run of every suite at once kept this suite waiting over a
+/// minute.
+@Suite(.timeLimit(.minutes(10)))
 struct PermissionFeedTests {
   typealias Statuses = [Permission: PermissionStatus]
 

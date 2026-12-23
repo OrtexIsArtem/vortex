@@ -446,7 +446,7 @@ struct NotchCardsShellTests {
   }
 
   /// From the launch on the shell hears what features ask, also before that, and knows the app in front.
-  @Test(.timeLimit(.minutes(1)))
+  @Test(.timeLimit(.minutes(10)))
   func theLaunchHearsWhatIsAsked() async {
     @Shared(.notchCards) var asked
     $asked.withLock { $0["claude"] = NotchCards(cards: [.question("push", app: "app")]) }

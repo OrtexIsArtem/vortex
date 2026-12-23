@@ -5,9 +5,9 @@ import VortexCore
 @testable import VortexShell
 
 /// Requests at the closed notch: the card they come out on, what the person can do with it, and the mark. The time limit
-/// only stops a hang, so it is ten times longer on CI (`CI` set), whose machines have three cores.
+/// only stops a hang, so it is long: on a busy Mac, or on CI's three cores, the longest take over a minute.
 @MainActor
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+@Suite(.timeLimit(.minutes(10)))
 struct NotchCardsTests {
   let cards = CardsHarness()
 

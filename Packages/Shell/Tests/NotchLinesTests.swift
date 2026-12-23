@@ -7,7 +7,7 @@ import VortexCore
 /// Lines of news at the closed notch: one at a time, never beside a card. The time limit only stops a hang, as in
 /// NotchCardsTests.
 @MainActor
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+@Suite(.timeLimit(.minutes(10)))
 struct NotchLinesTests {
   let cards = CardsHarness()
 

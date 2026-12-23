@@ -8,7 +8,7 @@ import VortexCore
 
 /// The panel of a card, off the displays, while the state of the cards changes under it. The pointer is the test's own.
 @MainActor
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+@Suite(.timeLimit(.minutes(10)))
 struct CardControllerTests {
   let cards = CardsHarness()
   let controller: CardController

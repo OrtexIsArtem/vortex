@@ -6,7 +6,7 @@ import VortexPlatform
 
 /// A permission's hook as Claude Code runs it: in the real shell, with the real `curl` and `stat`, a real socket file and
 /// files in a folder of the test's own. The time limit only stops a hang.
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+@Suite(.timeLimit(.minutes(10)))
 final class HookShellTests {
   /// Short, as a socket's path holds 103 bytes, and past macOS's own link to its temporary files.
   let folder: String
