@@ -79,17 +79,34 @@ struct LimitTests {
     #expect(limit.known(at: Self.reset + 1) == nil && !limit.isTold(at: Self.reset + 1))
   }
 
-  /// Two accounts on one Mac: the numbers are those of the one that spoke last, and that they take turns is no news.
+  /// Two accounts on one Mac take turns: the numbers are those of the one that spoke last, and what he was told of the
+  /// first holds until its reset. Only then the other one's word comes.
   @Test
-  mutating func theSilenceFollowsAResetThatMoves() {
+  mutating func anotherAccountChangesNothingOfWhatHeWasTold() {
     let others = Self.reset + 2 * 3600
     limit.read(.init(percent: 72, resetsAt: Self.reset), at: before(60))
     limit.tell(at: before(60))
-    for (minutes, percent, end) in [(50.0, 80, others), (40, 73, Self.reset), (30, 81, others)] {
+    for (minutes, percent, end) in [(50.0, 40, others), (40, 73, Self.reset), (30, 41, others), (20, 74, Self.reset), (10, 80, others)] {
       limit.read(.init(percent: percent, resetsAt: end), at: before(minutes))
-      #expect(limit.isPassed(at: before(minutes)) && limit.isTold(at: before(minutes)))
+      #expect(limit.known(at: before(minutes)) == percent && limit.isTold(at: before(minutes)))
     }
+    #expect(limit.isPassed(at: Self.reset) && !limit.isTold(at: Self.reset))
+    limit.tell(at: Self.reset)
+    // Also if the one he hasn't been told of ends first.
+    limit.read(.init(percent: 5, resetsAt: Self.reset + 3600), at: Self.reset)
     #expect(limit.isTold(at: others - 1) && !limit.isTold(at: others))
+  }
+
+  /// He resets the five hours himself: they begin anew, with a reset of their own. The silence lasts no longer for that.
+  @Test
+  mutating func fiveHoursResetByHandAreSilentUntilTheOldOnesEnd() {
+    let anew = before(120) + 5 * 3600
+    limit.read(.init(percent: 72, resetsAt: Self.reset), at: before(150))
+    limit.tell(at: before(150))
+    limit.read(.init(percent: 2, resetsAt: anew), at: before(120))
+    limit.read(.init(percent: 71, resetsAt: anew), at: before(10))
+    #expect(limit.isPassed(at: before(10)) && limit.isTold(at: before(10)))
+    #expect(limit.isPassed(at: Self.reset) && !limit.isTold(at: Self.reset))
   }
 
   /// He resets the week himself, and its reset time stays the same.
@@ -139,6 +156,22 @@ struct LimitTests {
     #expect(limit.isTold(at: Self.reset) && !limit.isTold(at: Self.nextReset))
     limit.read(.init(percent: 10, resetsAt: nil), at: Self.nextReset)
     #expect(limit.known(at: Self.nextReset) == 10 && !limit.isTold(at: Self.nextReset))
+  }
+
+  /// As long as nobody says that it is another one, it is the one he was told of.
+  @Test(arguments: [(nil, LimitTests.reset), (LimitTests.reset, nil)] as [(Date?, Date?)])
+  mutating func anAnswerMayLeaveTheResetOut(first: Date?, second: Date?) {
+    for (percent, isTold) in [(73, true), (10, false)] {
+      limit.read(.init(percent: 72, resetsAt: first), at: before(60))
+      limit.tell(at: before(60))
+      limit.read(.init(percent: percent, resetsAt: second), at: before(50))
+      #expect(limit.isTold(at: before(50)) == isTold)
+    }
+    // Once that one is over it is the next.
+    limit.read(.init(percent: 72, resetsAt: Self.reset), at: before(40))
+    limit.tell(at: before(40))
+    limit.read(.init(percent: 73, resetsAt: nil), at: Self.reset)
+    #expect(limit.isPassed(at: Self.reset) && !limit.isTold(at: Self.reset))
   }
 
   @Test

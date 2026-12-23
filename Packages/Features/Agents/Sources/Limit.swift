@@ -8,7 +8,7 @@ struct Limit: Codable, Equatable, Sendable {
   /// The notch tells of it.
   var isOn = true
   /// From how much on, in percent: one of `thresholds`.
-  var threshold: Int { didSet { armIfUnder() } }
+  var threshold: Int { didSet { if let percent, percent < threshold { toldUntil = nil } } }
   private(set) var percent: Int?
   /// When it starts over; nil: Claude Code didn't say.
   private(set) var resetsAt: Date?
@@ -25,10 +25,12 @@ struct Limit: Codable, Equatable, Sendable {
   mutating func read(_ reading: Measure.Limit, after last: Measure.Limit? = nil, at now: Date) {
     guard reading != last || (percent, resetsAt) == (reading.percent, reading.resetsAt) else { return }
     (percent, resetsAt, readAt) = (reading.percent, reading.resetsAt, now)
+    guard let told = toldUntil else { return }
     let end = reading.resetsAt ?? .distantFuture
-    // The same reset is told a second later or earlier each time; the next one is hours away.
-    if let toldUntil, now < toldUntil || end < toldUntil + 60 { self.toldUntil = end }
-    armIfUnder()
+    // One and the same reset may be told a second later or earlier, or not at all. Another one is another account's, or
+    // that of five hours he has reset himself: the silence still lasts until the one he was told of.
+    let isSame = max(end, told) == .distantFuture ? now < told : abs(end.timeIntervalSince(told)) < 60
+    if isSame { toldUntil = reading.percent < threshold ? nil : end }
   }
 
   /// The person knows now: silent until its reset, or until it is under the threshold.
@@ -47,10 +49,6 @@ struct Limit: Codable, Equatable, Sendable {
 
   func isTold(at now: Date) -> Bool {
     toldUntil.map { now < $0 } ?? false
-  }
-
-  private mutating func armIfUnder() {
-    if let percent, percent < threshold { toldUntil = nil }
   }
 }
 

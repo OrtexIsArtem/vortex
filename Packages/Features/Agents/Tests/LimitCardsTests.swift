@@ -270,6 +270,24 @@ struct LimitCardsTests {
     #expect(agents.lines.map(\.id) == ["limit-out"])
   }
 
+  /// Two accounts on one Mac, a chat of each at work: the numbers go back and forth, the word comes once.
+  @Test
+  func twoAccountsInTurnAreOneWord() async {
+    var words = 0
+    await agents.hear(.began, from: .test("a"))
+    for step in 0..<6 {
+      await agents.hear(measured(72 + step, nil), from: .test("a"))
+      if !agents.lines.isEmpty {
+        words += 1
+        await passes("limit")
+      }
+      #expect(agents.markers?.leading == [.text("5h \(72 + step)%")])
+      await agents.hear(measured(40 + step, nil, fiveHourReset: Self.fiveHourReset + 3600), from: .test("b"))
+      #expect(agents.lines.isEmpty && agents.markers == nil)
+    }
+    #expect(words == 1)
+  }
+
   // MARK: How long the markers stay
 
   /// Five minutes after the last work, and no longer than the limit. Nothing else happens meanwhile.

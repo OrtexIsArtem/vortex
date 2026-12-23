@@ -73,8 +73,8 @@
     /// - `ended [text=] [recap=] [agents=<still running>] [question= [answers=a|b] [number=] [blocking=true]]`;
     /// - `waits prompt=command|file|page|tool|plan|question|form|signIn|other [text=] [reason=] [count=]`;
     /// - `failed failure=overloaded|signIn|payment|limit|other`;
-    /// - `measured [fiveHour=] [week=] [context=] [resets=<minutes>]`: percentages; a limit starts over in two hours, the
-    ///   week in three days, or those it names in `resets` minutes.
+    /// - `measured [fiveHour=] [week=] [context=] [resets=<minutes>]`: percentages; those it names start over in `resets`
+    ///   minutes, else when they last said, at first the five hours in two hours, the week in three days.
     private static func event(_ arguments: [String: String], in state: AgentsFeature.State) throws -> ChatEvent {
       guard let id = arguments["chat"], !id.isEmpty else { throw QAError("agents heard=<event> takes chat=<id>") }
       var chat = chat(id, in: state)
@@ -82,7 +82,7 @@
       if let folder = arguments["folder"] { chat.folder = folder }
       if let home = arguments["home"] { chat.home = self.home(home) }
       if let old = arguments["old"] { chat.hasMod = old != "true" }
-      return ChatEvent(chat: chat, kind: try kind(arguments))
+      return ChatEvent(chat: chat, kind: try kind(arguments, in: state))
     }
 
     private static func home(_ argument: String) -> Chat.Home {
@@ -91,7 +91,7 @@
       return .app(argument == "none" ? nil : AppInfo(bundleID: parts[0], name: parts.last ?? argument))
     }
 
-    private static func kind(_ arguments: [String: String]) throws -> ChatEvent.Kind {
+    private static func kind(_ arguments: [String: String], in state: AgentsFeature.State) throws -> ChatEvent.Kind {
       switch arguments["heard"] {
       case "opened": return .opened
       case "named": return .named
@@ -116,7 +116,7 @@
       case "waits": return .waits(try prompt(arguments))
       case "goesOn": return .goesOn
       case "failed": return .failed(try one(of: failures, arguments["failure"] ?? "", "failure"))
-      case "measured": return .measured(measure(arguments))
+      case "measured": return .measured(measure(arguments, in: state))
       case "asleep": return .asleep
       case "closed": return .closed
       default:
@@ -124,13 +124,17 @@
       }
     }
 
-    private static func measure(_ arguments: [String: String]) -> Measure {
+    private static func measure(_ arguments: [String: String], in state: AgentsFeature.State) -> Measure {
       func number(_ key: String) -> Int? { arguments[key].flatMap { Int($0) } }
-      func limit(_ key: String, resets minutes: Int) -> Measure.Limit? {
-        number(key).map { .init(percent: $0, resetsAt: .now + 60 * TimeInterval(number("resets") ?? minutes)) }
+      func limit(_ window: LimitWindow, resets minutes: Int) -> Measure.Limit? {
+        // Another reset would be another account's.
+        let last = state.settings[window].resetsAt.flatMap { $0 > .now && number("resets") == nil ? $0 : nil }
+        return number(window.rawValue).map {
+          .init(percent: $0, resetsAt: last ?? .now + 60 * TimeInterval(number("resets") ?? minutes))
+        }
       }
       return Measure(
-        fiveHour: limit("fiveHour", resets: 2 * 60), week: limit("week", resets: 3 * 24 * 60), context: number("context")
+        fiveHour: limit(.fiveHour, resets: 2 * 60), week: limit(.week, resets: 3 * 24 * 60), context: number("context")
       )
     }
 
