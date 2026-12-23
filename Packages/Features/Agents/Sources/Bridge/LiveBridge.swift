@@ -95,7 +95,14 @@ actor LiveBridge {
   private func hear(_ message: Message, _ call: LocalCall) async {
     let ask: Ask? = if case let .hook(.asks(ask, _)) = message.event { ask } else { nil }
     if ask == nil { call.answer(HTTPResponse(status: 200)) }
-    if case let .mod(.answered(question, isSent)) = message.event { clicks[message.chat]?[question]?.yield(isSent) }
+    if case let .mod(.answered(question, isSent)) = message.event {
+      if let click = clicks[message.chat]?[question] {
+        click.yield(isSent)
+      } else if isSent, let chat = book.chat(message.chat)?.chat {
+        // Nobody waits for it any more, but the chat has the answer and works on it.
+        tell([.tookWords, .began].map { ChatEvent(chat: chat, kind: $0) })
+      }
+    }
     let running = await apps.running()
     let (events, number) = book.hear(message, running: running)
     if let ask {

@@ -13,7 +13,7 @@ final class VortexPanel: NSPanel {
   var onScroll: ((NSEvent) -> Void)?
   /// Whether it may take the keyboard: a card may only while the person writes on it.
   private(set) var acceptsKey: Bool
-  /// The keyboard has gone from it.
+  /// The keyboard has gone from it. Only a card hears of it: it borrows the keyboard from the app in front.
   var onKeyboardLost: (() -> Void)?
   /// Sheets begun on this panel and not ended yet: AppKit says a sheet begins before it lists it in `sheets`.
   private var sheetCount = 0
@@ -69,7 +69,6 @@ final class VortexPanel: NSPanel {
     panel.onEscape = onEscape
     panel.onAttachedWindowsChanged = onAttachedWindowsChanged
     panel.onScroll = onScroll
-    panel.onKeyboardLost = onKeyboardLost
     panel.ignoresMouseEvents = ignoresMouseEvents
     panel.hasShadow = hasShadow
     panel.setFrame(frame, display: false)
@@ -137,10 +136,10 @@ final class VortexPanel: NSPanel {
   }
 
   /// macOS takes the keyboard back only from a panel that goes: `orderIn` brings it back at once, so it isn't missed for a
-  /// single frame, and the app in front has the keyboard again.
+  /// single frame, and the app in front has the keyboard again. Without the keyboard it stays where it is.
   func giveKeyboardBack(orderIn: (VortexPanel) -> Void) {
-    guard acceptsKey else { return }
     acceptsKey = false
+    guard isKeyWindow else { return }
     orderOut(nil)
     orderIn(self)
   }
@@ -162,6 +161,11 @@ final class VortexPanel: NSPanel {
   /// The panel sends the standard editing shortcuts itself, and ⌘Q, which the main menu (`MainMenu`) doesn't have:
   /// AppKit asks the key window before the menu, so a press acts once.
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    // With a borrowed keyboard the menu bar is another app's: ⌘Q and ⌘W are meant for that, and only give it back.
+    if onKeyboardLost != nil, event.modifierFlags.contains(.command), ["q", "w"].contains(EditingShortcuts.latinKey(of: event)) {
+      onEscape?()
+      return true
+    }
     if let action = EditingShortcuts.action(for: event), NSApp.sendAction(action, to: nil, from: self) {
       return true
     }

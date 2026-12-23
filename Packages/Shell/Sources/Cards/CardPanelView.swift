@@ -72,6 +72,8 @@ enum CardContent: Equatable {
     return .card(page)
   }
 
+  var isWriting: Bool { if case let .card(page) = self { page.isWriting } else { false } }
+
   /// Its first words, for VoiceOver.
   var title: String {
     switch self {
@@ -198,7 +200,8 @@ struct CardPanelView: View {
             .frame(maxWidth: .infinity)
             .frame(height: CardMetrics.maxHeight, alignment: .top)
         }
-        .id(reduceMotion ? stage.size.height : 0)
+        // The line he writes in stays the same one as it grows, with the caret where he is.
+        .id(reduceMotion && !model.content.isWriting ? stage.size.height : 0)
         .transition(CardExchange())
     }
     // Its place doesn't hang on the panel's height, which follows the card's.

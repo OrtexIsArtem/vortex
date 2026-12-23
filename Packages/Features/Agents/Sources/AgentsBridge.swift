@@ -46,6 +46,8 @@ struct ChatEvent: Equatable, Sendable {
     case wrote
     /// A turn begins, whoever began it: the person, our answer, a timer, a background task.
     case began
+    /// The words that `answer` had given up on have reached it after all.
+    case tookWords
     case ended(TurnEnd)
     /// It stands still until the person answers in the chat; again: now more is known.
     case waits(Prompt)

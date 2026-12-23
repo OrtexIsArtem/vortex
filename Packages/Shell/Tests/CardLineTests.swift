@@ -1,5 +1,6 @@
 import AppKit
 import ComposableArchitecture
+import SwiftUI
 import Testing
 import VortexCore
 
@@ -60,6 +61,25 @@ struct CardLineTests {
     #expect(card.shown.said == [.writingEnded])
   }
 
+  /// They are meant for the app in front, whose menu bar it is. ⌘W first: ⌘Q would end the tests.
+  @Test func quitAndCloseOnlyCloseTheLine() throws {
+    let card = try Written(draft: "так")
+    for (key, code) in [("w", 13), ("q", 12)] as [(String, UInt16)] {
+      let event = try #require(NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: card.shown.panel.windowNumber,
+        context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code
+      ))
+      try #require(card.shown.panel.performKeyEquivalent(with: event))
+    }
+    #expect(card.shown.said == [.writingEnded, .writingEnded])
+  }
+
+  /// No word goes that he didn't write, and a command stays what it is.
+  @Test func macOSPutsNothingIn() throws {
+    let line = try Written().line
+    #expect(line.inlinePredictionType == .no && !line.isAutomaticDashSubstitutionEnabled && !line.isAutomaticQuoteSubstitutionEnabled)
+  }
+
   /// As Japanese or a dead key leaves them: Return is the input method's first.
   @Test func returnOnlySettlesLettersThatWait() throws {
     let card = try Written()
@@ -104,6 +124,35 @@ struct CardLineTests {
     func lines(_ count: Int) -> CGFloat { height(Self.content(draft: Array(repeating: "a", count: count).joined(separator: "\n"))) }
     #expect(height(Self.content(isWriting: false)) == height(Self.content()) && lines(1) == height(Self.content()))
     #expect(lines(2) - lines(1) == 16 && lines(4) - lines(1) == 48 && lines(9) == lines(4))
+  }
+
+  /// It grows as the same line, with the caret where he writes, also with Reduce Motion, where what is new fades in.
+  @Test(arguments: [false, true]) func theLineStaysTheSameAsItGrows(reduceMotion: Bool) throws {
+    let model = CardPanelModel(content: Self.content(draft: "a"), place: Self.place, isOut: true)
+    let panel = VortexPanel(
+      acceptsKey: false, root: NSView(), content: CardPanelView(model: model) { _ in }.environment(\.isReduceMotionForced, reduceMotion)
+    )
+    defer { panel.close() }
+    panel.setFrame(CGRect(x: -20_000, y: -20_000, width: 500, height: 560), display: true)
+    panel.orderFrontRegardless()
+    panel.contentView?.layoutSubtreeIfNeeded()
+    let line = try #require(panel.firstResponder as? CardTextView.Line)
+    let grown = Self.content(draft: "a\nb")
+    model.show(grown, size: grown.size(at: Self.place))
+    panel.contentView?.layoutSubtreeIfNeeded()
+    #expect(panel.firstResponder === line && line.window === panel)
+  }
+
+  /// Above options that scroll it takes its room from them alone: a card that got lower would lift it under his hands.
+  @Test(arguments: [[4, 4, 4, 4], [3, 4, 5, 3], [3, 3, 6, 6]]) func theLineNeverHops(details: [Int]) {
+    let layout = NotchCardLayoutTests()
+    var card = layout.question(layout.lines(2), details.map(layout.lines))
+    card.buttons.append(.init(id: "write", title: "Other…", kind: .write))
+    let heights = (1...4).map { count in
+      let page = CardPage(id: Self.id, card: card, isWriting: true, draft: layout.lines(count), takesWords: true)
+      return CardContent.card(page).size(at: layout.highNotch).height
+    }
+    #expect(heights == heights.sorted())
   }
 
   /// Under options that don't fit the line stays in sight with all of the question, however much he writes: they scroll above it

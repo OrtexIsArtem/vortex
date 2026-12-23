@@ -15,8 +15,6 @@ struct VortexPanelTests {
     let old = VortexPanel(acceptsKey: true, root: root, content: Color.clear)
     var escapes = 0
     old.onEscape = { escapes += 1 }
-    var losses = 0
-    old.onKeyboardLost = { losses += 1 }
     var attachedChanges = 0
     old.onAttachedWindowsChanged = { attachedChanges += 1 }
     // Not the default, so the test sees it copied (a visible QA run's window lets the pointer through).
@@ -42,10 +40,15 @@ struct VortexPanelTests {
     #expect(new.canBecomeKey)
     new.cancelOperation(nil)
     #expect(escapes == 1)
-    new.onKeyboardLost?()
-    #expect(losses == 1)
     NotificationCenter.default.post(name: NSWindow.willBeginSheetNotification, object: new)
     #expect(attachedChanges == 1)
+  }
+
+  /// The keyboard may have gone by itself, to a window that came in front of the panel: that stays in front.
+  @Test func aPanelWithoutTheKeyboardStaysWhereItIs() {
+    let panel = VortexPanel(acceptsKey: true, root: NSView(), content: Color.clear)
+    panel.giveKeyboardBack { _ in Issue.record("It came in anew") }
+    #expect(!panel.canBecomeKey)
   }
 
   /// The main window takes the first click wherever it lands, as a window opened by hover hasn't the keyboard: SwiftUI's

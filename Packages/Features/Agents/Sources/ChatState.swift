@@ -52,6 +52,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
       wroteAt = time.date
       // An old terminal doesn't tell that Esc has stopped the last turn.
       if !chat.hasMod { worksSince = nil }
+    case .tookWords:
+      question?.words = nil
     case .began:
       // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is. Of words he
       // wrote only the chat's own word counts: a turn that began by itself mustn't take them along.

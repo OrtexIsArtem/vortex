@@ -135,8 +135,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   /// scroll.
   public var rows: [Row]
   public var buttons: [Button]
-  /// Words of the person's own that didn't get through (`NotchCardAnswer.wrote`): they stand on this card as it comes, for
-  /// him to copy or, beside a button of the kind `.write`, to send anew.
+  /// Words of the person's own that didn't get through (`NotchCardAnswer.wrote`): they stand on this card for him to copy.
+  /// Nil again: they did after all.
   public var draft: String?
   public var meters: [Meter]
   /// Said beside the meters, as "as of 14:05".
@@ -241,8 +241,8 @@ public enum NotchCardAnswer: Equatable, Sendable {
   case pressed(card: String, button: String)
   /// The person's own words, never empty: they end the card as a press does. His alone: keep them out of files and logs.
   case wrote(card: String, text: String)
-  /// The card stopped waiting unanswered: the person hid it a second time, its life ended, or, after `.pressed`, he went
-  /// where one waits that was only to be seen.
+  /// The card stopped waiting unanswered: the person hid it a second time, or its life ended, for one that was only to be
+  /// seen also by `open`, right after its `.pressed`.
   case ended(card: String)
   /// A click on a line.
   case lineOpened(String)

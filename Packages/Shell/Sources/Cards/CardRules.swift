@@ -176,6 +176,7 @@ extension NotchCardsFeature.State {
     for (id, card) in asked {
       if let last = requests[id: id], !last.isTakenBack {
         requests[id: id]?.card = card
+        if card.draft != last.card.draft { requests[id: id]?.draft = card.draft ?? "" }
         if card.box != last.card.box { requests[id: id]?.isBoxRead = false }
         if open?.inSight == id, card.asked != last.card.asked { open?.asksAnew(at: time) }
       } else {

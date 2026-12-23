@@ -8,7 +8,7 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 - A click on an answer takes the card back at once and says that answer in that very chat. "Other…" brings a line to write in, and what the person sends goes the same way, letter for letter (Shell's own-words.md). Nothing is ever answered without his click or his Return.
 - If the chat refuses it, can't be reached or is silent for 2 s, the card comes back as "Couldn't send the answer" with the question and only the way to the chat; not if the chat has gone on meanwhile. While Claude works on what an agent or a timer brought, the chat refuses at once.
 - His own words come back on that card to be copied, also if the chat has gone on. Those that begin with "/" always do: Claude Code takes them for a command of its own.
-- Where a hook of the person's own holds each message up for over 2 s, the card says so too, though the answer still arrives.
+- Where a hook of the person's own holds each message up for over 2 s, the card says so too, and goes, his words with it, as the answer arrives after all.
 - Without the box, an answer whose last line ends with "?" is a question as well: that sentence is the title, and there are "Answer…" and the way to the chat. One further up, or in a web address, isn't.
 - It goes as the person writes in the chat, stops the turn or closes the chat, and as another question comes. An agent or a timer that wakes the chat leaves it; the same question again is the same card, with the words the box has now.
 - Once the Claude app has put an idle chat to sleep, its question stays without the answers: nobody there would hear them. A blocking one then waits no longer than any other.

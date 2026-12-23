@@ -132,6 +132,26 @@
       #expect(notch.draft == "Лише main")
     }
 
+    /// A hook of his own held them up, so he was told that they didn't get through, and then they did. Nothing is left of
+    /// them, in sight or in the mark, nor beside the next question.
+    @Test(arguments: [2, 30])
+    func wordsThatGetThroughLateLeaveNothing(seconds: Int) async {
+      notch.takesAnswers.setValue(false)
+      await notch.hear(.asks(number: 7), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      await notch.press("write")
+      await notch.pass(.seconds(1))
+      await notch.write("Лише main")
+      await notch.pass(.seconds(seconds))
+      #expect(seconds == 2 ? notch.draft == "Лише main" : notch.mark == 1)
+      await notch.hear(.tookWords, from: .claude("a"))
+      await notch.hear(.began, from: .claude("a"))
+      #expect(notch.inSight == nil && notch.mark == nil)
+      await notch.hear(.asks("Merge it?", number: 8), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight != nil && notch.count == 1)
+    }
+
     /// Without any it is over: he sees it there.
     @Test
     func theWayToTheChatEndsWhatWasOnlyToBeSeen() async {

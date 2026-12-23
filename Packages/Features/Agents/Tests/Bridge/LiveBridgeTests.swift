@@ -185,6 +185,25 @@ struct LiveBridgeTests {
     _ = events
   }
 
+  /// A hook of his own held his words up for longer than `answer` waits, and then the chat has them.
+  @Test
+  func aLateYesCounts() async {
+    let bridge = makeBridge(clock: ImmediateClock())
+    let events = bridge.listen()
+    await say("/mod/turn")
+    let line = await openLine()
+    #expect(await !bridge.answer(Self.a, 1, .words("Так")))
+    _ = await line.hear()
+    for isSent in [false, true] { await say("/mod/answered", ["question": 1, "isSent": isSent]) }
+    await say("/mod/wrote")
+    var kinds: [ChatEvent.Kind] = []
+    for await event in events {
+      kinds.append(event.kind)
+      if event.kind == .wrote { break }
+    }
+    #expect(kinds == [.began, .tookWords, .began, .wrote])
+  }
+
   // MARK: - A hook that waits
 
   static let allow = #"{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}"#

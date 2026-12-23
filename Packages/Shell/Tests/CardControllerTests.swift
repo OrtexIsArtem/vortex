@@ -13,18 +13,21 @@ struct CardControllerTests {
   let cards = CardsHarness()
   let controller: CardController
   private let place = LockIsolated(Self.notch(x: -20_000))
+  private let ears = Ears()
   private let pointer = LockIsolated(CGPoint.zero)
   /// The controller's; the rules have another.
   private let clock = ManualClock()
 
   init() {
     controller = CardController(
-      place: { [place] in (place.value, nil) },
+      place: { [place, ears] in (place.value, ears.window) },
       pointer: { [pointer] in pointer.value },
       clock: clock
     )
     controller.install(store: cards.store)
   }
+
+  private final class Ears { var window: NSWindow? }
 
   private nonisolated static func notch(x: CGFloat, y: CGFloat = -20_000) -> CardPlace {
     .notch(CGRect(x: x, y: y, width: 185, height: 32), earWidth: 0)
@@ -183,6 +186,27 @@ struct CardControllerTests {
     if itGoesByItself { panel.onKeyboardLost?() } else { panel.cancelOperation(nil) }
     await wait { !panel.canBecomeKey }
     #expect(!cards.state.isWriting && !panel.canBecomeKey && panel.isVisible)
+  }
+
+  /// As he ends his words the pointer may be on a display without a notch: the card stays below the ears it came out of.
+  @Test
+  func theCardStaysBelowItsEars() async throws {
+    let ears = VortexPanel(acceptsKey: false, root: NSView(), content: Color.clear)
+    ears.setFrame(CGRect(x: -20_000, y: -20_000, width: 185, height: 32), display: true)
+    ears.orderFrontRegardless()
+    self.ears.window = ears
+    await cards.ask(.words("push"))
+    await cards.pass(.seconds(1.5))
+    controller.present(isCalled: false)
+    let panel = try #require(controller.qaPanel as? VortexPanel)
+    defer { [ears, panel].forEach { $0.close() } }
+    cards.store.send(.buttonPressed(.init(feature: "claude", card: "push"), button: "write"))
+    await wait { panel.canBecomeKey }
+    self.ears.window = nil
+    panel.cancelOperation(nil)
+    await wait { !panel.canBecomeKey }
+    let order = NSWindow.windowNumbers()?.map(\.intValue).filter { [ears.windowNumber, panel.windowNumber].contains($0) }
+    #expect(order == [ears.windowNumber, panel.windowNumber])
   }
 
   /// Under the menu bar icon a card has a shadow. That goes only as the card gets lower, or it would stand around the last

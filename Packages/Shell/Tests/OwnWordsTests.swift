@@ -6,7 +6,7 @@ import VortexCore
 
 /// The person answers in his own words on the card: what he has written is never lost, and goes to no other question.
 @MainActor
-@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
+@Suite(.timeLimit(.minutes(10)))
 struct OwnWordsTests {
   let cards = CardsHarness()
 

@@ -19,6 +19,8 @@ final class CardController {
     let shown: NotchCardsFeature.Shown
     let panel: VortexPanel
     let model: CardPanelModel
+    /// Those of its notch, which it stays below.
+    let ears: NSWindow?
 
     var isCard: Bool { if case .card = shown { true } else { false } }
   }
@@ -80,7 +82,7 @@ final class CardController {
     else { return }
     isPointerInside = nil
     if let out, !isCalled || out.isCard, hangs(content, at: place, where: out.panel) {
-      self.out = Out(shown: shown, panel: out.panel, model: out.model)
+      self.out = Out(shown: shown, panel: out.panel, model: out.model, ears: ears)
       redraw()
     } else {
       bringOut(content, as: shown, at: place, below: ears)
@@ -103,7 +105,7 @@ final class CardController {
       model: model, send: { [weak self] in self?.send($0) }, onSwipe: { [weak self] in self?.send($0, isSwipe: true) },
       onPointer: { [weak self] in self?.pointerMoved() }
     )
-    let out = Out(shown: shown, panel: panel, model: model)
+    let out = Out(shown: shown, panel: panel, model: model, ears: ears)
     self.out = out
     panel.setFrame(frame(for: model.stage.size, at: place, isMoving: true), display: true)
     orderIn(panel, below: ears)
@@ -130,11 +132,11 @@ final class CardController {
   }
 
   /// The keyboard goes to the card as the person begins to write there, and back to the app in front once he doesn't.
-  private func turnKeyboard(to panel: VortexPanel, _ isWriting: Bool) {
+  private func turnKeyboard(to out: Out, _ isWriting: Bool) {
     if isWriting {
-      if !panel.acceptsKey { panel.takeKeyboard() }
+      if !out.panel.acceptsKey { out.panel.takeKeyboard() }
     } else {
-      panel.giveKeyboardBack { orderIn($0, below: findPlace()?.ears) }
+      out.panel.giveKeyboardBack { orderIn($0, below: out.ears) }
     }
   }
 
@@ -162,7 +164,7 @@ final class CardController {
 
   /// The outline goes back into the notch, then its panel goes. On its way it takes no clicks.
   private func close(_ out: Out) {
-    turnKeyboard(to: out.panel, false)
+    turnKeyboard(to: out, false)
     out.panel.hasShadow = false
     animate(CardMotion.back(isAnswered: out.model.isAnswered)) {
       out.model.goBack(earWidth: WindowController.shared.earWidth)
@@ -179,7 +181,7 @@ final class CardController {
     let (panel, model) = (out.panel, out.model)
     guard content != model.content else { return }
     if content == model.content.read { return model.read() }
-    turnKeyboard(to: panel, store.isWriting)
+    turnKeyboard(to: out, store.isWriting)
     if content.id != model.content.id { announce(content) }
     let last = model.stage.size
     let size = content.size(at: model.place)

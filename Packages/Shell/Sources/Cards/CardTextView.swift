@@ -29,6 +29,8 @@ struct CardTextView: NSViewRepresentable {
     // An answer may hold a command: "--force" stays what it is.
     line.isAutomaticQuoteSubstitutionEnabled = false
     line.isAutomaticDashSubstitutionEnabled = false
+    // macOS's guess of the next words counts as written, and could go with his.
+    line.inlinePredictionType = .no
     line.setAccessibilityLabel(String(localized: "Your answer", bundle: .module))
     let scroll = NSScrollView()
     scroll.documentView = line

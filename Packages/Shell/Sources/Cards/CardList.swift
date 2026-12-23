@@ -13,7 +13,7 @@ struct CardList: View {
   var body: some View {
     ViewThatFits(in: .vertical) {
       list
-      EndWithinARow {
+      EndWithinARow(isOff: page.isWriting) {
         CardScroll { list }
         // Only to be measured.
         ForEach(page.card.rows) { self.row($0).hidden() }
@@ -54,7 +54,11 @@ struct CardList: View {
 /// Leaves its first view, which scrolls, the room there is, but for what would end it between the words of two rows: they
 /// fade there. The rows are its other views.
 private struct EndWithinARow: Layout {
+  /// The line below grows by one of its own: a row less at once would let it hop.
+  let isOff: Bool
+
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard !isOff else { return subviews[0].sizeThatFits(proposal) }
     let room = proposal.height ?? .infinity
     var (top, end) = (CGFloat.zero, CGFloat.zero)
     for row in subviews.dropFirst() {
