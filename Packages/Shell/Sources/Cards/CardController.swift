@@ -26,6 +26,8 @@ final class CardController {
   private var store: StoreOf<NotchCardsFeature>?
   private var changes: ObserveToken?
   private var out: Out?
+  /// Ends the time in which clicks go through what is out.
+  private var untilClicks: Task<Void, Never>?
   /// Whether the pointer is on the panel, as the feature last heard; nil: it hasn't heard of this panel yet.
   private var isPointerInside: Bool?
   #if DEBUG
@@ -35,14 +37,17 @@ final class CardController {
   private var finishEvents: () -> Void = {}
   private let findPlace: @MainActor () -> (place: CardPlace, ears: NSWindow?)?
   private let pointer: @MainActor () -> CGPoint
+  private let clock: any Clock<Duration>
 
-  /// Where a card stands and where the pointer is; a test has its own.
+  /// Where a card stands and where the pointer is; a test has its own, and its own time.
   init(
     place: @escaping @MainActor () -> (place: CardPlace, ears: NSWindow?)? = { WindowController.shared.cardPlace() },
-    pointer: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation }
+    pointer: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation },
+    clock: any Clock<Duration> = ContinuousClock()
   ) {
     findPlace = place
     self.pointer = pointer
+    self.clock = clock
   }
 
   /// Call once at launch.
@@ -138,13 +143,13 @@ final class CardController {
 
   /// The outline goes back into the notch, then its panel goes. On its way it takes no clicks.
   private func close(_ out: Out) {
-    out.panel.ignoresMouseEvents = true
     out.panel.hasShadow = false
     animate(CardMotion.back(isAnswered: out.model.isAnswered)) {
       out.model.goBack(earWidth: WindowController.shared.earWidth)
     } completion: {
       out.panel.close()
     }
+    letClicksThrough(out)
   }
 
   /// What is out changed: the next request slides in, or a card comes in a line's place, and the outline follows, its top
@@ -167,7 +172,7 @@ final class CardController {
 
   /// What the person presses, or asks for with two fingers. The card shows an answer as taken before it goes on: the rules
   /// have had it by then, the panel hears of it later.
-  private func send(_ action: NotchCardsFeature.Action, isSwipe: Bool = false) {
+  func send(_ action: NotchCardsFeature.Action, isSwipe: Bool = false) {
     guard let store else { return }
     let last = store.open?.inSight
     store.send(action)
@@ -206,13 +211,25 @@ final class CardController {
   /// Until then clicks go through the panel: what comes by itself may come over the thing they are meant for. In a
   /// visible QA run the pointer always passes, as through its window.
   private func takeClicks(after time: Duration) {
-    guard let panel = out?.panel else { return }
-    panel.ignoresMouseEvents = true
-    Task {
-      try? await Task.sleep(for: time)
-      guard out?.panel === panel else { return }
-      panel.ignoresMouseEvents = WindowController.shared.isQAVisible
+    guard let out else { return }
+    letClicksThrough(out)
+    // One that takes another's place has a time of its own.
+    untilClicks?.cancel()
+    untilClicks = Task {
+      try? await clock.sleep(for: time)
+      guard !Task.isCancelled, self.out?.panel === out.panel else { return }
+      out.panel.ignoresMouseEvents = WindowController.shared.isQAVisible
       pointerMoved()
+    }
+  }
+
+  /// From now on; but an answer just given takes the second of two quick clicks as well, for as long as it stays.
+  private func letClicksThrough(_ out: Out) {
+    let wait = out.model.stage.wait
+    guard wait > 0 else { return out.panel.ignoresMouseEvents = true }
+    Task {
+      try? await clock.sleep(for: .seconds(wait))
+      out.panel.ignoresMouseEvents = true
     }
   }
 

@@ -11,15 +11,22 @@ import VortexCore
 struct CardControllerTests {
   let cards = CardsHarness()
   let controller: CardController
-  private let notch = LockIsolated(CGRect(x: -20_000, y: -20_000, width: 185, height: 32))
+  private let place = LockIsolated(Self.notch(x: -20_000))
   private let pointer = LockIsolated(CGPoint.zero)
+  /// The controller's; the rules have another.
+  private let clock = ManualClock()
 
   init() {
     controller = CardController(
-      place: { [notch] in (.notch(notch.value, earWidth: 0), nil) },
-      pointer: { [pointer] in pointer.value }
+      place: { [place] in (place.value, nil) },
+      pointer: { [pointer] in pointer.value },
+      clock: clock
     )
     controller.install(store: cards.store)
+  }
+
+  private nonisolated static func notch(x: CGFloat, y: CGFloat = -20_000) -> CardPlace {
+    .notch(CGRect(x: x, y: y, width: 185, height: 32), earWidth: 0)
   }
 
   /// He answers the taller of two requests and leaves the pointer where the button was: the shorter one's panel goes from
@@ -54,7 +61,7 @@ struct CardControllerTests {
     await cards.pass(.seconds(1.5))
     controller.present(isCalled: false)
     #expect(cards.inSight == "push" && controller.qaPanel === panel)
-    notch.withValue { $0.origin.x -= 5_000 }
+    place.setValue(Self.notch(x: -25_000))
     controller.present(isCalled: false)
     #expect(controller.qaPanel !== panel)
   }
@@ -79,7 +86,7 @@ struct CardControllerTests {
     await cards.ask(.chats("again"))
     controller.present(isCalled: true)
     #expect(cards.inSight == "again" && controller.qaPanel === push)
-    notch.withValue { $0.origin.x -= 5_000 }
+    place.setValue(Self.notch(x: -25_000))
     controller.present(isCalled: true)
     #expect(controller.qaPanel !== push)
   }
@@ -87,6 +94,12 @@ struct CardControllerTests {
   private func bringOut(_ card: String) async {
     await cards.ask(.question(card))
     await cards.pass(.seconds(1.5))
+  }
+
+  /// Effects and animations take their own time; a test past its limit is cancelled.
+  private func wait(until condition: () -> Bool) async {
+    while !condition(), !Task.isCancelled { await Task.yield() }
+    #expect(condition())
   }
 
   /// A panel that has ever let clicks through takes those beside its outline from then on, so a called one never does.
@@ -99,5 +112,59 @@ struct CardControllerTests {
     #expect(controller.qaPanel?.ignoresMouseEvents == false)
     controller.present(isCalled: false)
     #expect(controller.qaPanel?.ignoresMouseEvents == true)
+  }
+
+  /// A line has been out for a moment as a card takes its place: that lets clicks through for a half second of its own.
+  @Test
+  func aCardInALinesPlaceLetsClicksThroughAsLongAsAnyOther() async throws {
+    await cards.tell(.news("done"))
+    await cards.pass(.seconds(1))
+    controller.present(isCalled: false)
+    defer { controller.qaPanel?.close() }
+    let panel = try #require(controller.qaPanel)
+    await wait { clock.deadlines == [.milliseconds(500)] }
+    clock.move(to: .milliseconds(300))
+    await bringOut("push")
+    controller.present(isCalled: false)
+    #expect(controller.qaPanel === panel)
+    await wait { clock.deadlines == [.milliseconds(800)] }
+    #expect(panel.ignoresMouseEvents)
+    clock.move(to: .milliseconds(800))
+    await wait { !panel.ignoresMouseEvents }
+  }
+
+  /// The second of two quick clicks on the last answer is meant for that as well, not for what lies under the card: clicks
+  /// go through it only as its black goes back, or once a line comes there.
+  @Test(arguments: [false, true])
+  func aSecondClickOnTheLastAnswerStaysOnTheCard(aLineFollows: Bool) async throws {
+    await bringOut("push")
+    controller.present(isCalled: true)
+    let panel = try #require(controller.qaPanel)
+    defer { panel.close() }
+    if aLineFollows { await cards.tell(.news("done")) }
+    await cards.pass(.seconds(1))
+    controller.send(.buttonPressed(.init(feature: "claude", card: "push"), button: "yes"))
+    await cards.pass(.zero)
+    #expect(cards.inSight == nil && cards.line == (aLineFollows ? "done" : nil))
+    if aLineFollows { controller.present(isCalled: false) } else { controller.dismiss() }
+    let seen = Duration.seconds(aLineFollows ? CardMotion.hold : CardMotion.joy)
+    await wait { clock.deadlines.first == seen }
+    #expect(!panel.ignoresMouseEvents)
+    clock.move(to: seen)
+    await wait { panel.ignoresMouseEvents }
+  }
+
+  /// The order to go may come late, as something else is out by then: that stays.
+  @Test
+  func whatHasComeOutSinceStays() async throws {
+    await bringOut("push")
+    controller.present(isCalled: false)
+    let panel = try #require(controller.qaPanel)
+    defer { panel.close() }
+    controller.dismiss()
+    #expect(controller.qaPanel === panel)
+    await cards.takeBack("push")
+    controller.dismiss()
+    #expect(controller.qaPanel == nil && panel.ignoresMouseEvents)
   }
 }
