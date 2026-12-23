@@ -950,7 +950,7 @@ struct NotchCardsTests {
   /// What is drawn says so: grey until all of it was in sight.
   @Test
   func theCardIsDrawnAsItWasRead() async {
-    func isRead() -> Bool? { if case let .card(page)? = CardContent(cards.state) { page.isRead } else { nil } }
+    func isRead() -> Bool? { if case let .card(page)? = CardContent(cards.state) { page.isReady } else { nil } }
     await bringOut(.permission("push", "git push"))
     #expect(isRead() == false)
     await cards.read()

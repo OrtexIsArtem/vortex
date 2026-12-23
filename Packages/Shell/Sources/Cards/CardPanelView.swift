@@ -12,8 +12,10 @@ struct CardPage: Equatable {
   var count = 1
   /// It needs no answer any more: its buttons are off.
   var isOver = false
-  /// All that it asks was in sight: until then its main answer is off.
-  var isRead = true
+  /// Until then its main answer is off: all that it asks was in sight and, of several answers, one is ticked.
+  var isReady = true
+  /// The rows ticked on a card that takes several.
+  var ticks: Set<String> = []
   /// The person writes an answer in place of the buttons.
   var isWriting = false
   var draft = ""
@@ -36,8 +38,9 @@ enum CardContent: Equatable {
     if let id = state.open?.inSight, let request = state.requests[id: id], let position = state.position {
       self = .card(
         CardPage(
-          id: id, card: request.card, index: position.index, count: position.count, isOver: state.isOver, isRead: request.isRead,
-          isWriting: state.isWriting, draft: request.draft, isDraftCopied: request.isDraftCopied, takesWords: request.takesWords
+          id: id, card: request.card, index: position.index, count: position.count, isOver: state.isOver, isReady: request.isReady,
+          ticks: request.ticks, isWriting: state.isWriting, draft: request.draft, isDraftCopied: request.isDraftCopied,
+          takesWords: request.takesWords
         )
       )
     } else if let id = state.openLine?.id, let news = state.news[id: id] {
@@ -68,7 +71,7 @@ enum CardContent: Equatable {
   /// The same, once all that it asks was in sight.
   var read: CardContent {
     guard case var .card(page) = self else { return self }
-    page.isRead = true
+    page.isReady = true
     return .card(page)
   }
 

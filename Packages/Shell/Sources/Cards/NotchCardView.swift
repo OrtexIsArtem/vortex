@@ -9,6 +9,7 @@ struct NotchCardView: View {
   @Environment(\.cardStage) private var stage
   @Environment(\.reduceMotion) private var reduceMotion
   @State private var questionHeight = VortexMetrics.hitTarget
+  @State private var rowsHeight: CGFloat = 0
   @State private var mainWidth: CGFloat = 80
 
   private var card: NotchCard { page.card }
@@ -66,8 +67,9 @@ struct NotchCardView: View {
   }
 
   private var answersRow: some View {
+    let hasMain = CardButtons(card).main != nil
     // Nobody stands on a card without a white button, nor on words that can't be sent any more.
-    let isNeeded = CardButtons(card).main != nil && !page.isOver && (page.takesWords || !page.hasLine)
+    let isNeeded = hasMain && !page.isOver && (page.takesWords || !page.hasLine)
     return CardRow(turn: 2, hasAnswers: true) {
       VStack(spacing: 0) {
         // Together they have no gaps, so four options fit above the limits.
@@ -75,13 +77,15 @@ struct NotchCardView: View {
           CardList(page: page, send: send)
             .padding(.vertical, card.buttons.isEmpty ? 4 : 0)
             .disabled(page.isOver)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
         }
         if card.rows.isEmpty || !card.buttons.isEmpty {
           answers
             .cardWords([page.isWriting, page.hasLine], turn: 1, slides: false)
+            .alignmentGuide(.answers) { $0[.top] }
             .padding(.horizontal, CardMetrics.padding)
-            .padding(.top, card.rows.isEmpty ? Self.answersTop : 0)
-            .padding(.bottom, card.rows.isEmpty || page.hasLine ? Self.answersTop : 0)
+            .padding(.top, card.rows.isEmpty || hasMain ? Self.answersTop : 0)
+            .padding(.bottom, card.rows.isEmpty || hasMain || page.hasLine ? Self.answersTop : 0)
         }
       }
       // What he has written stays for him to copy.
@@ -91,10 +95,10 @@ struct NotchCardView: View {
       // Another question or other answers come anew, as they are deaf at first (`NotchCard.asked`).
       .cardWords([page.id.card] + card.asked, turn: 1)
     }
-    .overlay(alignment: .topTrailing) {
+    .overlay(alignment: Alignment(horizontal: .trailing, vertical: .answers)) {
       // On the line it stands left of the arrow.
       CardBuddy(page: page, isNeeded: isNeeded, mainWidth: page.isWriting ? 100 : mainWidth, edge: mainTop)
-        .offset(y: Self.answersTop + Self.capsuleInset)
+        .offset(y: Self.capsuleInset)
     }
   }
 
@@ -253,11 +257,10 @@ struct NotchCardView: View {
     }
   }
 
-  /// The one just pressed lights up. The main one is off until all that is asked was in sight, and beside a warning it
-  /// isn't white.
+  /// The one just pressed lights up. The main one is off until it is ready, and beside a warning it isn't white.
   private func button(_ button: NotchCard.Button, isMain: Bool, isWide: Bool = false) -> some View {
     let isTaken = stage.answer(to: page.id) == button.id
-    let isWhite = isMain && card.box?.warning == nil, isUnread = button.kind == .main && !page.isRead
+    let isWhite = isMain && card.box?.warning == nil, isUnready = button.kind == .main && !page.isReady
     let look: CardButtonStyle.Look = switch button.kind {
     case _ where isWhite: .white
     case .open: .text
@@ -280,8 +283,8 @@ struct NotchCardView: View {
       .frame(minWidth: isMain ? Self.mainWords : nil, maxWidth: isWide ? .infinity : nil)
     }
     .buttonStyle(CardButtonStyle(look: look, isTaken: isTaken))
-    .modifier(WakingAnswer(isWhite: isWhite, isUnread: isUnread))
-    .disabled(isUnread)
+    .modifier(WakingAnswer(isWhite: isWhite, isUnready: isUnready))
+    .disabled(isUnready)
     .modifier(AmongAnswers(request: page.id, id: button.id))
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [stage] width in
       guard isMain else { return }
@@ -291,7 +294,9 @@ struct NotchCardView: View {
   }
 
   /// The upper edge of the white capsule on the card, below the notch.
-  private var mainTop: CGFloat { Self.headerHeight + questionHeight + Self.answersTop + Self.capsuleInset }
+  private var mainTop: CGFloat {
+    Self.headerHeight + questionHeight + (card.rows.isEmpty ? 0 : rowsHeight) + Self.answersTop + Self.capsuleInset
+  }
 
   /// `5 hours ━━━━── 72%  Week ━━━━━━ 91%`, and the note beside them, or below where it doesn't fit. Those with a note of
   /// their own stand one under another.
@@ -413,6 +418,15 @@ extension NotchCard.Meter {
   }
 }
 
+extension VerticalAlignment {
+  private enum Answers: AlignmentID {
+    static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.top] }
+  }
+
+  /// The upper edge of the answers' targets, below the rows.
+  fileprivate static let answers = VerticalAlignment(Answers.self)
+}
+
 /// The order a card's buttons stand in. Without an answer on the card the white one is `write`; with none that is the main
 /// one it is `open`, but for a card with rows.
 struct CardButtons {
@@ -532,17 +546,17 @@ private struct CardBuddy: View {
 }
 
 /// The white answer reaches its full white as a click on it begins to count: the card is deaf until then. Each wakes by
-/// itself, as one that comes with another request finds its row already there. One that hasn't been read sleeps on.
+/// itself, as one that comes with another request finds its row already there. One that isn't ready sleeps on.
 struct WakingAnswer: ViewModifier {
   let isWhite: Bool
-  var isUnread = false
+  var isUnready = false
   @State private var isAwake = false
   @Environment(\.cardStage) private var stage
   @Environment(\.isCardRowIn) private var isIn
 
   func body(content: Content) -> some View {
     content
-      .animation(CardMotion.wake(after: stage.wait)) { $0.opacity(isUnread || isWhite && !isAwake ? 0.45 : 1) }
+      .animation(CardMotion.wake(after: stage.wait)) { $0.opacity(isUnready || isWhite && !isAwake ? 0.45 : 1) }
       .onChange(of: isIn, initial: true) { isAwake = isIn }
   }
 }

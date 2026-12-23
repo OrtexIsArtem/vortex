@@ -60,7 +60,7 @@ struct CardBoxTests {
     if lines > 3 { #expect(shown.scrollToTheEnd()) }
     #expect(shown.said == [read(first)])
     guard case let .card(page) = first else { return }
-    let second = CardContent.card(CardPage(id: .init(feature: "claude", card: "merge"), card: page.card, isRead: false))
+    let second = CardContent.card(CardPage(id: .init(feature: "claude", card: "merge"), card: page.card, isReady: false))
     shown.show(second)
     if lines > 3 {
       #expect(shown.said.count == 1)

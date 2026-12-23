@@ -37,8 +37,10 @@ struct NotchCardLayoutTests {
     )
   }
 
-  func content(_ card: NotchCard, index: Int = 1, count: Int = 1, isOver: Bool = false, isRead: Bool = true) -> CardContent {
-    .card(CardPage(id: Self.id, card: card, index: index, count: count, isOver: isOver, isRead: isRead))
+  func content(
+    _ card: NotchCard, index: Int = 1, count: Int = 1, isOver: Bool = false, isRead: Bool = true, ticks: Set<String> = []
+  ) -> CardContent {
+    .card(CardPage(id: Self.id, card: card, index: index, count: count, isOver: isOver, isReady: isRead, ticks: ticks))
   }
 
   /// A panel with the content as the controller makes it, ordered in off the displays, and what a click there sends.
@@ -521,6 +523,26 @@ struct NotchCardLayoutTests {
     #expect(column.map(\.points) == Array(repeating: 44, count: 5))
     // Here `open` is no answer: a bare word at the left.
     #expect(shown.click(400, shown.size.height - 50) == nil)
+  }
+
+  // MARK: Several answers
+
+  /// Every row is the button of its tick from edge to edge, and no higher for it. The white one below them has its place from
+  /// the first moment, and takes a click once there is a tick.
+  @Test
+  func theWholeRowIsTheTick() {
+    var card = question("Which?", ["a", "b", "c"])
+    card.buttons = [.open, .write, .yes]
+    let plain = content(card).size(at: place)
+    card.takesSeveral = true
+    let (none, one) = (Shown(content(card, isRead: false), at: place), Shown(content(card, ticks: ["1"]), at: place))
+    #expect(none.size == plain && one.size == plain)
+    let column = none.clicks(down: 30)
+    #expect(column.map(\.action) == ["0", "1", "2", "open"].map(press))
+    #expect(column.map(\.points) == [44, 44, 44, 44])
+    #expect(none.clicks(across: 32 + 40 + 44 + 8 + 21).map(\.points) == [440])
+    #expect(none.clicks(across: plain.height - 65).map(\.action) == ["open", "write"].map(press))
+    #expect(one.clicks(across: plain.height - 65).map(\.action) == ["open", "write", "yes"].map(press))
   }
 
   // MARK: A box

@@ -56,8 +56,14 @@ struct NotchCardsFeature {
     /// Its box was in sight as it is now, to the end.
     var isBoxRead = false
 
-    /// All that it asks was in sight: until then the main answer does nothing.
+    /// The rows ticked on a card that takes several, in the card's order.
+    var chosen: [String] { card.rows.map(\.id).filter(ticks.contains) }
+    var ticks: Set<String> = []
+
+    /// All that it asks was in sight.
     var isRead: Bool { card.box == nil || isBoxRead }
+    /// Until then the main answer does nothing: he has seen all of it and, where he may choose several, chosen one.
+    var isReady: Bool { isRead && (!card.takesSeveral || !chosen.isEmpty) }
 
     /// What the person has written for it and not sent: it stays with this request alone, in memory.
     var draft = ""

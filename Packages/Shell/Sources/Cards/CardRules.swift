@@ -178,6 +178,7 @@ extension NotchCardsFeature.State {
         requests[id: id]?.card = card
         if card.draft != last.card.draft { requests[id: id]?.draft = card.draft ?? "" }
         if card.box != last.card.box { requests[id: id]?.isBoxRead = false }
+        if card.rows != last.card.rows { requests[id: id]?.ticks = [] }
         if open?.inSight == id, card.asked != last.card.asked { open?.asksAnew(at: time) }
       } else {
         remove(id, at: time)
@@ -420,33 +421,44 @@ extension NotchCardsFeature.State {
   }
 
   /// The ids of the rows and buttons on the card that do something now. A row may lead nowhere, a request that is over
-  /// needs no answer, and the main one waits until all that is asked was in sight.
+  /// needs no answer, and the main one waits until it is ready.
   var pressable: [String] {
     guard let open, !isOver, let request = requests[id: open.inSight] else { return [] }
     return request.card.rows.filter(\.isButton).map(\.id)
-      + request.card.buttons.filter { $0.kind != .main || request.isRead }.map(\.id)
+      + request.card.buttons.filter { $0.kind != .main || request.isReady }.map(\.id)
   }
 
   private mutating func press(_ button: String, of id: Request.ID, at time: Duration) {
     guard open?.inSight == id, !isDeaf, let request = requests[id: id], pressable.contains(button) else { return }
-    let card = request.card
+    let card = request.card, kind = card.buttons.first { $0.id == button }?.kind
+    let words = request.draft.trimmingCharacters(in: .whitespacesAndNewlines)
     // The answer stays alone on the card first: what comes in its place is deaf from the moment it comes.
     let next = time + .seconds(CardMotion.hold)
-    if card.buttons.contains(where: { $0.id == button && $0.kind == .write }) {
+    if kind == .write {
       guard isWriting else { open?.write(true, at: time); return }
-      let words = request.draft.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !words.isEmpty else { return }
-      answers.append(.init(feature: id.feature, answer: .wrote(card: id.card, text: words)))
-      return leaveSight(for: .over, isAnswered: true, at: next)
     }
-    if let named = card.rows.first(where: { $0.id == button })?.opens {
-      let named = Request.ID(feature: id.feature, card: named)
-      guard let other = requests[id: named], other.phase != .over else { return }
-      end(id, at: time)
-      return call(for: named, at: next)
+    if let row = card.rows.first(where: { $0.id == button }) {
+      if let named = row.opens {
+        let named = Request.ID(feature: id.feature, card: named)
+        guard let other = requests[id: named], other.phase != .over else { return }
+        end(id, at: time)
+        return call(for: named, at: next)
+      }
+      if card.takesSeveral {
+        requests[id: id]?.ticks.formSymmetricDifference([button])
+        return
+      }
     }
-    answers.append(.init(feature: id.feature, answer: .pressed(card: id.card, button: button)))
-    if card.buttons.contains(where: { $0.id == button && $0.kind == .open }) {
+    let answer: NotchCardAnswer = switch kind {
+    // What he has written goes with the ticks, whichever of the two he presses.
+    case .main where card.takesSeveral, .write where card.takesSeveral:
+      .chose(card: id.card, rows: request.chosen, text: words.isEmpty ? nil : words)
+    case .write: .wrote(card: id.card, text: words)
+    default: .pressed(card: id.card, button: button)
+    }
+    answers.append(.init(feature: id.feature, answer: answer))
+    if kind == .open {
       if request.life == .untilSeen { end(id, at: time) } else { requests[id: id]?.phase = .hidden }
       putAway(to: .folded)
     } else {

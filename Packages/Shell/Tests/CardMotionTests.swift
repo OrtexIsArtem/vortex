@@ -174,7 +174,7 @@ struct CardMotionTests {
 
   func permission(warning: String? = nil, isRead: Bool = true) -> CardContent {
     let card = NotchCard.permission("b", "rm a.txt", warning: warning)
-    return .card(CardPage(id: .init(feature: "claude", card: "b"), card: card, index: 2, count: 2, isRead: isRead))
+    return .card(CardPage(id: .init(feature: "claude", card: "b"), card: card, index: 2, count: 2, isReady: isRead))
   }
 
   /// An answer is felt while the card goes, or while the next request comes; after that it is forgotten.

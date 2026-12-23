@@ -43,6 +43,15 @@ struct CardsQATests {
     #expect(isRefused("allow", in: state))
     state.take(try CardsQA.press("read", in: state), at: .zero)
     #expect(try CardsQA.press("allow", in: state) == .buttonPressed(ids[0], button: "allow"))
+
+    // Where he may choose several, the main button does once a row is ticked.
+    let sounds = NotchCardsFeature.Request.ID(feature: "claude", card: "sounds")
+    state.requests = [.init(id: sounds, card: .several("sounds"), cameAt: .zero, cameAtTheMac: .zero, phase: .out)]
+    state.open = .init(on: sounds, isCalled: false, at: .zero)
+    #expect(isRefused("answer", in: state))
+    state.take(try CardsQA.press("2", in: state), at: .zero)
+    #expect(try CardsQA.press("answer", in: state) == .buttonPressed(sounds, button: "answer"))
+    #expect(CardsQA.State(state).card == "sounds 1 of 1 chosen=2")
   }
 
   /// The dump tells how long the person's own words are, never the words.

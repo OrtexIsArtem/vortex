@@ -47,7 +47,28 @@ struct CardList: View {
   }
 
   private func row(_ row: NotchCard.Row) -> some View {
-    CardListRow(row: row, request: page.id, isWhole: !page.card.isCalledFor) { send(.buttonPressed(page.id, button: row.id)) }
+    CardListRow(
+      row: row, request: page.id, isWhole: !page.card.isCalledFor, isTicked: page.card.takesSeveral ? page.ticks.contains(row.id) : nil
+    ) { send(.buttonPressed(page.id, button: row.id)) }
+  }
+}
+
+/// An empty rounded square, white with a check once it is on.
+private struct Tick: View {
+  let isOn: Bool
+
+  var body: some View {
+    RoundedRectangle(cornerRadius: 5, style: .continuous)
+      .fill(isOn ? VortexColor.accent : .clear)
+      .strokeBorder(isOn ? .clear : VortexColor.tertiaryText, lineWidth: 1.5)
+      .frame(width: 16, height: 16)
+      .overlay {
+        if isOn {
+          Image(systemName: "checkmark")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(VortexColor.onAccent)
+        }
+      }
   }
 }
 
@@ -80,6 +101,8 @@ private struct CardListRow: View {
   let row: NotchCard.Row
   let request: NotchCardsFeature.Request.ID
   let isWhole: Bool
+  /// Nil: the card takes one answer, which needs no tick.
+  let isTicked: Bool?
   let press: () -> Void
   @Environment(CardPanelModel.self) private var panel: CardPanelModel?
   @Environment(\.cardStage) private var stage
@@ -89,6 +112,7 @@ private struct CardListRow: View {
       if row.isButton {
         Button(action: press) { label.background { fill } }
           .buttonStyle(.plain)
+          .accessibilityAddTraits(isTicked == true ? .isSelected : [])
       } else {
         label.accessibilityElement(children: .combine)
       }
@@ -97,23 +121,26 @@ private struct CardListRow: View {
   }
 
   private var label: some View {
-    VStack(alignment: .leading, spacing: 1) {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(verbatim: row.title)
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(VortexColor.primaryText)
-        if let text = row.text {
-          Text(verbatim: text)
-            .layoutPriority(1)
+    HStack(alignment: .top, spacing: 10) {
+      if let isTicked { Tick(isOn: isTicked) }
+      VStack(alignment: .leading, spacing: 1) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(verbatim: row.title)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(VortexColor.primaryText)
+          if let text = row.text {
+            Text(verbatim: text)
+              .layoutPriority(1)
+          }
+          Spacer(minLength: 0)
+          if let note = row.note {
+            Text(verbatim: note)
+              .monospacedDigit()
+              .layoutPriority(2)
+          }
         }
-        Spacer(minLength: 0)
-        if let note = row.note {
-          Text(verbatim: note)
-            .monospacedDigit()
-            .layoutPriority(2)
-        }
+        if let detail = row.detail { Text(verbatim: detail) }
       }
-      if let detail = row.detail { Text(verbatim: detail) }
     }
     .font(.system(size: 12))
     .foregroundStyle(VortexColor.secondaryText)

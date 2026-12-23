@@ -20,7 +20,11 @@
       Task {
         for await answer in answers {
           // The person's own words stay out of every log.
-          if case let .wrote(card, text) = answer { QA.log("cards", "wrote \(text.count) letters on \(card)") } else { QA.log("cards", "\(answer)") }
+          switch answer {
+          case let .wrote(card, text): QA.log("cards", "wrote \(text.count) letters on \(card)")
+          case let .chose(card, rows, text): QA.log("cards", "chose \(rows) and \(text?.count ?? 0) letters on \(card)")
+          default: QA.log("cards", "\(answer)")
+          }
         }
       }
     }
@@ -93,8 +97,8 @@
       /// counts it, while it waits.
       var requests: [String]
       /// "<id> 1 of 2", then " called" for a card the mark called back, " over" once its buttons are off, " unread" as long
-      /// as its main answer waits for the end of the box, " writing" while its line is open and " draft=<how many letters>";
-      /// null without a card.
+      /// as its main answer waits for the end of the box, " chosen=<the rows ticked>", " writing" while its line is open and
+      /// " draft=<how many letters>"; null without a card.
       var card: String?
       /// An answer and Hide do nothing yet.
       var isDeaf: Bool
@@ -115,7 +119,9 @@
         card = state.open.flatMap { open in
           state.position.map { "\(open.inSight.card) \($0.index) of \($0.count)" }
             .map { $0 + (open.isCalled ? " called" : "") + (state.isOver ? " over" : "") }
-            .map { $0 + (state.requests[id: open.inSight]?.isRead == false ? " unread" : "") + (open.isWriting ? " writing" : "") }
+            .map { $0 + (state.requests[id: open.inSight]?.isRead == false ? " unread" : "") }
+            .map { $0 + (state.requests[id: open.inSight].flatMap { $0.chosen.isEmpty ? nil : " chosen=" + $0.chosen.joined(separator: ",") } ?? "") }
+            .map { $0 + (open.isWriting ? " writing" : "") }
             .map { $0 + (state.requests[id: open.inSight].flatMap { $0.keepsWords ? " draft=\($0.draft.count)" : nil } ?? "") }
         }
         isDeaf = state.isDeaf

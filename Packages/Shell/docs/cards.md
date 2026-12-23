@@ -43,6 +43,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 ## Rows
 - They stand under the question, above the buttons, at least 44 pt each, with all of `detail` under their title; `text` then stands under them. What doesn't fit scrolls, ends within the words of a row and fades there, so it shows that there is more; the question, the buttons and the limits stay in sight.
 - The rows are the answers there: `open` and `write` are bare words at both ends, nobody stands on them, and there are no gaps between them.
+- With `takesSeveral` each has a tick at its left: a click anywhere on the row sets it or takes it away, and the card stays. The main button stands white below them, grey until there is a tick, and sends them all (`.chose`). The ticks live as long as the request: they are there again after Hide, a turn or a fold.
 - In a list that the person calls for a row is one line of 44 pt, its title cut first.
 - A click on a row is an answer. With `opens` it ends this card and brings out the one it names, alone, as from the mark; if that one is over or isn't asked, the click does nothing.
 - A row with `isButton` false takes no click and doesn't light up under the pointer.
