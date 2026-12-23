@@ -67,7 +67,8 @@ struct FeaturePreviewTests {
       if let area = try area(of: isColor, in: host) { return area }
       try await Task.sleep(for: .milliseconds(50))
     }
-    return nil
+    // While the other suites keep the main actor busy the turn may come back only now.
+    return try area(of: isColor, in: host)
   }
 
   /// The same as drawn now.
