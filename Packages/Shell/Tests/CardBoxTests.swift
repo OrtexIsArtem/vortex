@@ -106,7 +106,7 @@ struct CardBoxTests {
     #expect(one > 8 && marked(plain(" a")) == 0)
     #expect(marked(plain(" a", " b", " c")) == 3 * one && marked(plain(long, " b", "")) == 3 * one)
     // An arrow is only a mark, so a text can't say where it leads.
-    #expect(marked(plain("→ a", " b")) == 2 * one && marked([.init(text: "a", kind: .place)]) > 0)
+    #expect(marked(plain("→ a", " b")) == 2 * one && marked([.init(text: " a", kind: .place)]) > 0)
     let change: [NotchCard.Box.Line] = [.init(text: long, kind: .removed), .init(text: long, kind: .added)]
     #expect((1..<2 * one).contains(marked(change)) && marked(plain(" a") + change) == one + marked(change))
   }

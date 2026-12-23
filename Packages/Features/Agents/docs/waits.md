@@ -27,7 +27,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - With the number of a request about one file (Read, Write, Edit, NotebookEdit) the hook gets its path, looks where that really lies, a new file as its nearest folder does, and tells it at `/place/<number>`. The answers come once it has. It looks beside the wait, so a disk that is gone keeps nobody.
 - A number is random and never comes again. The first hook that waits for it keeps the place, any other gets nothing.
 - The answer goes to the hook of the very request that was shown, once: this one call as it is, never a rule for later or a changed command, or one option of a question. As a request ends, however it does, its hook is let go without a word, and Claude Code asks by itself.
-- A risk that stays: with the person's own rule `ask: Bash` Claude Code tells a hook nothing of the folder, so the card doesn't say that a command leads elsewhere.
+- A risk that stays: with the person's own rule `ask: Bash` Claude Code tells a hook nothing of the folder, so the card doesn't say that a command leads elsewhere. Nor does it where Claude Code's own dialog gives no reason: `cat key` with `key` a link.
 - Another: a program of this user could sit down at the socket file in Vortex's place and allow everything. It could as well give Claude Code a hook of its own.
 
 ## When it goes

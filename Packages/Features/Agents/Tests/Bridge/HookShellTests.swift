@@ -105,7 +105,9 @@ final class HookShellTests {
   @Test
   func aLookThatHangsKeepsNothing() async throws {
     let hangs = "\(folder)/hangs"
-    try Data("#!/bin/sh\nwhile [ -e \"$0\" ]; do sleep 0.1; done".utf8).write(to: URL(fileURLWithPath: hangs))
+    // Half a minute, or until this folder goes.
+    let script = "#!/bin/sh\nn=0; while [ -e \"$0\" ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done"
+    try Data(script.utf8).write(to: URL(fileURLWithPath: hangs))
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: hangs)
     #expect(try await run("7\n\(folder)/in/a", listens: false, stat: hangs) == (nil, "clicked\n"))
   }
