@@ -161,6 +161,28 @@
       await notch.pass(.seconds(10))
       #expect(notch.line == nil && notch.ears.isEmpty)
     }
+
+    /// From what a hook of Claude Code asks to the word it gets: none before all of the command was in sight, then one for
+    /// that very request. The same command once more is another request, to be read and answered anew.
+    @Test
+    func aCommandIsAllowedOnceItWasRead() async throws {
+      let ask = Ask(tool: "Bash", input: ["command": (1...60).map { "echo \($0)" }.joined(separator: "\n")])
+      var request = try #require(ask.request)
+      var decided: [String] = []
+      for number in [41, 42] {
+        request.number = number
+        await notch.hear(.asks(request), from: .claude("a"))
+        await notch.pass(.seconds(2))
+        let card = notch.inSight
+        await notch.press("allow")
+        #expect(notch.decided == decided && card != nil && notch.inSight == card)
+        await notch.read()
+        await notch.press("allow")
+        decided.append("\(number) allow")
+        #expect(notch.decided == decided && notch.inSight == nil)
+        await notch.hear(.goesOn, from: .claude("a"))
+      }
+    }
   }
 
   /// The feature's store and the shell's rules on one clock. The test stands for the chats and for a person who sits at
@@ -175,11 +197,12 @@
     private let time = LockIsolated(Duration.zero)
     private let frontApp = LockIsolated<String?>(nil)
     private let answers = LockIsolated<[String]>([])
+    private let decisions = LockIsolated<[String]>([])
 
     init() {
       agents = Store(initialState: AgentsFeature.State(isRunning: true)) {
         AgentsFeature()
-      } withDependencies: { [time, frontApp, answers] in
+      } withDependencies: { [time, frontApp, answers, decisions] in
         $0.defaultInMemoryStorage = InMemoryStorage()
         $0.defaultFileStorage = .inMemory
         $0.awakeTime = { time.value }
@@ -191,6 +214,7 @@
           answers.withValue { $0.append("\(chat) \(question) \(index)") }
           return true
         }
+        $0.agentsBridge.decide = { request, decision in decisions.withValue { $0.append("\(request) \(decision)") } }
       }
     }
 
@@ -208,6 +232,8 @@
     }
     /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
     var sent: [String] { answers.value }
+    /// What the hooks that wait got: "<request's number> <decision>".
+    var decided: [String] { decisions.value }
 
     // MARK: What happens
 
@@ -231,6 +257,12 @@
     func press(_ button: String) async {
       guard let card = shell.open?.inSight else { return }
       await take(.buttonPressed(card, button: button))
+    }
+
+    /// The end of the box in sight shows.
+    func read() async {
+      guard let card = shell.open?.inSight, let box = shell.inSight?.box else { return }
+      await take(.boxRead(card, box))
     }
 
     func hide() async {

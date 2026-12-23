@@ -8,6 +8,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - Claude's own question with two to four options has them as rows; a click on one answers it, and "Other, in the chat" leads there.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
 - The card goes with the click. If the chat still waits for that very request 2 s later, "Couldn't send the answer" comes in its place, with the way to the chat.
+- Tried in the Claude app's way of asking and in a terminal; not in VS Code, which asks as the app does.
 
 ## Answered only in the chat
 - A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, and what the card can't show whole: over 200 lines or 20,000 characters, or letters written from right to left.
