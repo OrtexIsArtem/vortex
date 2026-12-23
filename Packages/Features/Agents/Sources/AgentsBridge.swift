@@ -81,9 +81,18 @@ struct TurnEnd: Equatable, Sendable {
   var text: String
   /// They work on in the background and wake the chat.
   var runningAgents: Int
+  /// What Claude suggests to do in a chat of its own.
+  var tasks: [SuggestedTask] = []
   /// From now on `answer` names by it what the chat asks, in the box or in its own words, now or before. Nil: nothing can
   /// be answered, or its mod is an older one, which takes no words.
   var number: Int?
+}
+
+/// The Claude app shows it with "Start session" and "Do it here", and nobody waits for the answer.
+struct SuggestedTask: Equatable, Sendable {
+  var title: String
+  /// What the chat of its own would be told.
+  var prompt: String
 }
 
 struct Question: Equatable, Sendable {

@@ -70,8 +70,8 @@
     /// The chat changed by `name=`, `folder=`, `home=claude|none|<bundle id>:<name>` and `old=true`, a terminal without the
     /// mod; then what happens:
     /// - `opened`, `named`, `wrote`, `began`, `stopped`, `goesOn`, `asleep`, `closed`;
-    /// - `ended [text=] [recap=] [agents=<still running>] [number=] [question= [answers=a|b] [blocking=true]]`: without a
-    ///   number its mod takes no words of his own;
+    /// - `ended [text=] [recap=] [agents=<still running>] [number=] [question= [answers=a|b] [blocking=true]]
+    ///   [tasks=<title>:<prompt>|…]`: without a number its mod takes no words of his own;
     /// - `waits prompt=command|file|page|tool|plan|question|form|signIn|other [text=] [reason=] [count=]`;
     /// - `asks tool=<name> input=<its input as JSON> [lies=<place>] [request=<number>]`: what the bridge makes of it, with an
     ///   answer here or without; a file is there and lies where the input says, or as a hook would tell it (`Ask.lies`);
@@ -114,7 +114,12 @@
         return .ended(
           TurnEnd(
             isAnswer: true, question: question, recap: arguments["recap"], text: arguments["text"] ?? "",
-            runningAgents: Int(arguments["agents"] ?? "") ?? 0, number: Int(arguments["number"] ?? "")
+            runningAgents: Int(arguments["agents"] ?? "") ?? 0,
+            tasks: (arguments["tasks"] ?? "").split(separator: "|").map { task in
+              let parts = task.split(separator: ":", maxSplits: 1).map(String.init)
+              return SuggestedTask(title: parts[0], prompt: parts.count > 1 ? parts[1] : "")
+            },
+            number: Int(arguments["number"] ?? "")
           )
         )
       case "waits": return .waits(try prompt(arguments))

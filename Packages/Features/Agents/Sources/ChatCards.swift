@@ -24,13 +24,15 @@ extension AgentsFeature.State {
 
   /// What a chat asks.
   func cards(of chat: ChatState) -> [NotchCard] {
-    let cards: [NotchCard?] = [questionCard(of: chat), guessCard(of: chat)] + waitCards(of: chat) + [errorCard(of: chat)]
+    let cards: [NotchCard?] = [questionCard(of: chat)] + taskCards(of: chat) + [guessCard(of: chat)] + waitCards(of: chat)
+      + [errorCard(of: chat)]
     return cards.compactMap { $0 }
   }
 
   /// What matters most of it: that is where its row among the chats leads.
   func firstCard(of chat: ChatState) -> NotchCard? {
     errorCard(of: chat) ?? waitCards(of: chat).first ?? guessCard(of: chat) ?? questionCard(of: chat)
+      ?? taskCards(of: chat).first
   }
 
   private func calledCard(at now: Moment) -> NotchCard? {
@@ -62,6 +64,10 @@ extension AgentsFeature.State {
       card.draft = asked.words
     }
     return card
+  }
+
+  private func taskCards(of chat: ChatState) -> [NotchCard] {
+    chat.tasks.compactMap { $0.offer(on: card($0.card, of: chat, title: "")) }
   }
 
   /// One for each question that Claude asks together, as long as it isn't answered; one for anything else.

@@ -8,6 +8,8 @@ const PERSON = ['composer', 'bridge', 'sdk']
 
 let told = Promise.resolve()
 let box = null
+/** What Claude suggests in this turn to do in a chat of its own: the app shows it, and nobody waits for an answer. */
+let tasks = []
 let number = 0
 let question = null
 let isListening = false
@@ -59,6 +61,8 @@ async function watch($, e, next, patience, what) {
     if (isTold) tell($, 'slow')
   }
 }
+
+const isDone = result => result?.result !== undefined && !result.isError
 
 /** The end of a text; half a character at the cut would make the whole message unreadable. */
 const end = text => String(text).slice(-2000).replace(/^[\udc00-\udfff]/, '')
@@ -117,6 +121,7 @@ export function register(on) {
   on('turn.start', ($, e, next) => {
     if (e.agentId === undefined) {
       box = null
+      tasks = []
       isWorking = true
       tell($, 'turn')
     }
@@ -135,11 +140,15 @@ export function register(on) {
       .filter(action => action.name === 'navigate').map(action => site(action.input?.url)).filter(Boolean)
     const asked = opens.find(name => !sites.has(name))
     const result = await watch($, e, next, e.actions ? 40_000 : 10_000, asked && { site: asked })
-    if (result?.result !== undefined && !result.isError) opens.forEach(name => sites.add(name))
+    if (isDone(result)) opens.forEach(name => sites.add(name))
     return result
   })
   // Whether the person trusts the folder of a new chat, or wants one for a task at all. Unasked it takes no time.
-  on('tool.call', { tool: START }, ($, e, next) => watch($, e, next, 3_000, e.cwd ? { folder: e.cwd } : { task: e.title }))
+  on('tool.call', { tool: START }, async ($, e, next) => {
+    const result = await watch($, e, next, 3_000, e.cwd ? { folder: e.cwd } : { task: e.title })
+    if (e.initiation === 'own_initiative' && isDone(result)) tasks.push({ title: e.title, prompt: e.prompt })
+    return result
+  })
   // As a wait begins and as it ends; nobody asks for the rest.
   on('session.state', ($, e, next) => {
     const waits = e.status === 'waiting'
@@ -165,6 +174,7 @@ export function register(on) {
       tell($, 'end', {
         reason: e.reason, number: question?.number, agents, recap: box?.recap, text: end(result?.text ?? e.answer ?? ''),
         question: isAsked ? { number, title: box.ask, answers, isBlocking: box.blocked === true } : undefined,
+        tasks: e.reason === 'answer' && tasks.length ? tasks : undefined,
       })
       listen($)
     }

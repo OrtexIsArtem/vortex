@@ -16,6 +16,11 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 - "Open chat" opens that very chat in the Claude app; "Open iTerm2" only brings the terminal or the editor forward, while it runs. Where the app isn't known there is no such button.
 - While the chat's app is in front it shows the chat itself: its cards and lines don't come out, and its question has been seen as the app comes to the front. That is only taken of the chat the person wrote to last in that app; as long as he has written to none, as after Vortex starts, only of one that is alone there. The questions of the app's other chats stay.
 
+## A task that Claude suggests
+- What Claude suggests by itself to do in a chat of its own is a card as its turn ends, after the question's: the task's title, up to three lines of what that chat would be told, "Start session", "Do it here" and the way to the chat.
+- A click says it in the chat in words, "Start the session “…”", as the app tells nobody of its own two buttons. They are the person's words, so the turn's question is over too.
+- Nobody waits for it: it goes once the person has seen it, with his next words, the chat's next turn, or as the app puts the chat to sleep.
+
 ## Done, and errors
 - Work lasts from a chat's first turn, whoever began it, until one ends with none of its agents running. In an old terminal, which doesn't tell that Esc has stopped a turn, it begins anew with what the person writes. While the Mac sleeps nobody works or waits: that time doesn't count.
 - As it ends, "Done in 12 min · <name>" passes for 3 s with the first sentence of what came of it; which tasks, settings.md says. A question comes instead of it, and what the person stops is never done.

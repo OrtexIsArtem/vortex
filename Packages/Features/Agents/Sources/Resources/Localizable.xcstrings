@@ -448,6 +448,28 @@
         }
       }
     },
+    "Do it here" : {
+      "comment" : "A button under a task that Claude suggests: this chat does it, as the same button of the Claude app says",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зробити тут"
+          }
+        }
+      }
+    },
+    "Do it here: “%@”." : {
+      "comment" : "What the person says to Claude by a click on \"Do it here\"; the task's title",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зроби це тут: «%@»."
+          }
+        }
+      }
+    },
     "done at %@" : {
       "comment" : "A chat whose last turn is done, and the time of the day: done at 14:05",
       "localizations" : {
@@ -930,6 +952,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пропускає перевірки"
+          }
+        }
+      }
+    },
+    "Start session" : {
+      "comment" : "A button under a task that Claude suggests: a chat of its own does it, as the same button of the Claude app says",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Почати сесію"
+          }
+        }
+      }
+    },
+    "Start the session “%@”." : {
+      "comment" : "What the person says to Claude by a click on \"Start session\"; the task's title",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Почни сесію «%@»."
           }
         }
       }

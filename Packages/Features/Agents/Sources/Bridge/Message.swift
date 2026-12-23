@@ -170,6 +170,9 @@ extension Message.Mod {
       var turn = TurnEnd(
         isAnswer: reason != "aborted", question: (body["question"] as? [String: Any]).flatMap(Question.init),
         recap: body.text("recap"), text: body.end(of: "text"), runningAgents: body["agents"] as? Int ?? 0,
+        tasks: (body["tasks"] as? [[String: Any]] ?? []).prefix(10).compactMap { task in
+          task.text("title", 200).map { SuggestedTask(title: $0, prompt: task.text("prompt") ?? "") }
+        },
         number: body["number"] as? Int
       )
       // Esc at a prompt ends the turn too, as an answer without a word.

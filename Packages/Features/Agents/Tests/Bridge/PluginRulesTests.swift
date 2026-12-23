@@ -113,6 +113,30 @@ struct PluginRulesTests {
     #expect(mod.value("said[0].env") == #"{"CLAUDE_PID":"7","CLAUDE_CODE_SESSION_ATTENDED":"1"}"#)
   }
 
+  /// What Claude suggests by itself to do in a chat of its own, once the app has taken it.
+  @Test
+  func whatClaudeSuggestsIsToldWithTheEnd() {
+    mod.run("""
+      (async () => {
+        const start = async (input, result = { result: 'Proposed' }) => {
+          work = async () => result
+          await hooks['tool.call']({ tool: 'mcp__ccd_session__start_session', ...input })
+        }
+        await hooks['turn.start']({})
+        await start({ initiation: 'own_initiative', title: 'Tidy up', prompt: 'Remove what nobody uses.', background: 'x' })
+        await start({ initiation: 'user_asked', title: 'Asked for' })
+        await start({ initiation: 'offer', title: 'Offered' })
+        await start({ initiation: 'own_initiative', title: 'Refused' }, { result: 'No prompt', isError: true })
+        await start({ initiation: 'own_initiative', title: 'Second', prompt: 'b' })
+        work = undefined
+        await hooks['turn.complete']({ reason: 'answer', answer: 'Ready.' })
+      })()
+      """)
+    #expect(mod.value("last('end').tasks") == #"[{"title":"Tidy up","prompt":"Remove what nobody uses."},{"title":"Second","prompt":"b"}]"#)
+    mod.run("(async () => { await hooks['turn.start']({}); await hooks['turn.complete']({ reason: 'answer', answer: 'Ready.' }) })()")
+    #expect(mod.value("'tasks' in last('end')") == "false")
+  }
+
   /// Half an emoji at the cut would make the whole message unreadable, its question with it.
   @Test
   func theLast2000Characters() {

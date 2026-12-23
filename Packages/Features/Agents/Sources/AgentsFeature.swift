@@ -313,6 +313,14 @@ struct AgentsFeature: Sendable {
       let answers = wait.cards.indices.compactMap { state.chats[id: id]?.wait?.answers[$0] }
       return answers.count == wait.cards.count ? decide(.answers(answers), on: card, &state) : .none
     }
+    if let place = state.chats[id: id]?.tasks.firstIndex(where: { $0.card == card }), let task = state.chats[id: id]?.tasks[place],
+       let number = task.number, let option = answer.options.first, task.words.indices.contains(option) {
+      state.chats[id: id]?.tasks[place].stage = .answering
+      return .run { send in
+        await send(.answered(card: card, isTaken: bridge.answer(id, number, Answer(words: task.words[option]))))
+      }
+      .cancellable(id: CancelID.running)
+    }
     guard let asked = state.chats[id: id]?.question, asked.card == card else { return .none }
     state.chats[id: id]?.question?.stage = .answering
     state.chats[id: id]?.question?.words = answer.words
