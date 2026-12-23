@@ -10,4 +10,4 @@
 | The plugin's entries | Claude Code's own settings and lists, written only by `claude` | Until the feature is removed, or Erase Data |
 | The command to run by hand after a removal that failed (`leftovers`) | Memory | Until the feature starts again or Vortex quits |
 
-- The catalog's video and still (Sources/Resources/Catalog) are provisional: drawn from a snapshot of the question's card, until the release records them on a real screen.
+- The catalog's video and still (Sources/Resources/Catalog) are the question's own card, drawn frame by frame off the screen: a new look of the card makes them old.
