@@ -473,6 +473,20 @@ struct CatalogTests {
     await store.send(.eraseCancelled) { $0.eraseConfirmation = nil }
   }
 
+  /// A feature may leave its folder behind on purpose, with nothing in it, as Agents does for Claude's open chats.
+  @Test
+  func anEmptyFolderIsNothingToErase() async {
+    let bytes = LockIsolated<Int64>(0)
+    await withDependencies {
+      $0.fileClient.info = { $0.pathExtension == "json" ? nil : FileInfo(size: nil, isDirectory: true) }
+      $0.fileClient.folderSize = { _ in bytes.value }
+    } operation: {
+      #expect(await FeaturesClient.liveValue.dataSize("agents") == nil)
+      bytes.setValue(2_048)
+      #expect(await FeaturesClient.liveValue.dataSize("agents") == 2_048)
+    }
+  }
+
   /// At launch each pending erase leaves the list, saved at once, before it runs, so a crash in it can't repeat; then
   /// it runs, and only then do features start. A feature added again meanwhile isn't erased.
   @Test

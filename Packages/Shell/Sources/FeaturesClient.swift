@@ -12,7 +12,8 @@ struct FeaturesClient: Sendable {
   /// Hands files to a feature that takes them, see `FeatureModule.receiveFiles`.
   var receiveFiles: @Sendable (_ id: FeatureID, _ urls: [URL]) async -> Void
   /// What the feature keeps on disk, in bytes: its folder (`FeatureModule.dataFolder`) and its settings file
-  /// `<id>.json`; 0 when it keeps only rows in the database, nil when it keeps nothing at all.
+  /// `<id>.json`; 0 when it keeps only rows in the database, nil when it keeps nothing at all: a folder without a byte
+  /// in it is nothing.
   var dataSize: @Sendable (_ id: FeatureID) async -> Int64? = { _ in nil }
   /// Erase Data, at launch before anything starts: the feature's tables and migrations, its settings file and folder,
   /// its tab shortcut, then its own `eraseData()` for what only it knows, given at most 10 s.
@@ -46,14 +47,10 @@ extension FeaturesClient: DependencyKey {
       // Plain data: no feature's code runs to tell its folder.
       let folder = await MainActor.run { FeatureRegistry.module(for: id)?.dataFolder }
       var bytes: Int64 = 0
-      var keepsAnything = false
       if let folder {
-        let url = DataFolder.url.appending(path: folder, directoryHint: .isDirectory)
-        if await files.info(url) != nil {
-          keepsAnything = true
-          bytes += await files.folderSize(url)
-        }
+        bytes = await files.folderSize(DataFolder.url.appending(path: folder, directoryHint: .isDirectory))
       }
+      var keepsAnything = bytes > 0
       if let settings = await files.info(DataFolder.url.appending(path: "\(id).json")) {
         keepsAnything = true
         bytes += settings.size ?? 0
