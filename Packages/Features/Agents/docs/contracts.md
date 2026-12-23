@@ -34,6 +34,7 @@
 - The words go by that program's input, never in its arguments, which anyone on the Mac can read.
 - Each message says who speaks: the process, how it was started, its app, and whether a person sits there.
 - With the mod its word says when something happened, and a hook's, which may come before it, only what: the command that waits, the kind of the error, the agents of a workflow.
+- The mod's words wait a minute for a Vortex that stands still, so it hears that a wait is over; with Vortex gone they end at once.
 - Words may come late and out of order. A change of the chat's state says when it happened (`at`): it ends the request whose wait is over and those that came before it, so the second of two keeps its title.
 - The mod hooks four tools by their names, the box's and the Claude app's three that open a site: a hook on every tool keeps Claude Code's web pages and searches from moving to the background. The app tells nobody that it asks about a site, so the mod says when one of those takes long, and when that is over.
 - Only the chat's state ends a wait: an agent in the background still asks after a turn's end or the person's words. Without the mod its end shows only in the chat's next word.

@@ -28,8 +28,9 @@ async function* run($, line, event = '', input = '') {
 const chat = async $ => ({ session_id: await $.session.id(), cwd: await $.session.root() })
 
 /**
- * One after another, so that Vortex hears things in their order. Whose words they are is asked at once: as their turn
- * comes the person may have cleared the chat.
+ * One after another, so that Vortex hears things in their order. Nothing here waits for them, so they are patient: one that
+ * stands still for a while, on a Mac out of memory, still hears that a wait is over. Whose words they are is asked at once:
+ * as their turn comes the person may have cleared the chat.
  */
 function tell($, event, body = {}) {
   told = Promise.all([chat($), told]).then(async ([chat]) => {

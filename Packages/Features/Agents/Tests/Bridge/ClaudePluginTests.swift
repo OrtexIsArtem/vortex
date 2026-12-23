@@ -46,8 +46,9 @@ struct ClaudePluginTests {
       #expect(hook.timeout == (isEnd ? 2 : 3))
       #expect(hook.async == (isEnd ? nil : true))
     }
-    // The mod tells its messages with the same line.
-    let line = try #require(hooks["SessionStart"]?.command).replacingOccurrences(of: #"/hook" || true"#, with: #"/mod/$0""#)
+    // The mod tells its messages with the same line. Nobody waits for it, so it waits a minute for a Vortex that stands still.
+    let line = try #require(hooks["SessionStart"]?.command)
+      .replacingOccurrences(of: #"/hook" || true"#, with: #"/mod/$0""#).replacingOccurrences(of: "-m 2 ", with: "-m 60 ")
     #expect(try Mod().value("TELL") == "exec \(line)")
   }
 
