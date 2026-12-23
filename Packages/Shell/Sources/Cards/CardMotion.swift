@@ -115,12 +115,14 @@ struct CardOutline: Shape {
     }
   }
 
+  /// How far down it reaches now.
+  var height: CGFloat { bud.height + (size.height - bud.height) * max(progress, 0) }
+
   func path(in rect: CGRect) -> Path {
     let sides = 1 - pow(1 - min(max(progress, 0), 1), 3)
     let origin = rect.midX - size.width / 2
     let left = origin + bud.minX * (1 - sides)
     let right = origin + bud.maxX + (size.width - bud.maxX) * sides
-    let height = bud.height + (size.height - bud.height) * max(progress, 0)
     if hangs {
       let radius = hasEars ? EarsMetrics.cornerRadius : VortexMetrics.notchCornerRadius
       return HangingShape(
@@ -132,6 +134,34 @@ struct CardOutline: Shape {
     let frame = CGRect(x: left, y: 0, width: right - left, height: height).insetBy(dx: inset, dy: inset)
     let radius = min(VortexMetrics.menuBarWindowCornerRadius - inset, frame.height / 2, frame.width / 2)
     return RoundedRectangle(cornerRadius: max(radius, 0), style: .continuous).path(in: frame)
+  }
+}
+
+extension CardOutline {
+  /// With Reduce Motion it has its full size from the first frame on: it fades.
+  init(_ stage: CardStage, hangs: Bool, reduceMotion: Bool) {
+    self.init(
+      progress: stage.isOut || reduceMotion ? 1 : 0, size: stage.size, bud: stage.bud, hasEars: stage.hasEars, hangs: hangs
+    )
+  }
+}
+
+/// The answer just given goes into the notch in proportion to the black. It moves by the same numbers as the outline, also
+/// while that is still on its way out, so it never leaves the black.
+struct GoingHome: GeometryEffect {
+  var outline: CardOutline
+  let isOn: Bool
+
+  var animatableData: CardOutline.AnimatableData {
+    get { outline.animatableData }
+    set { outline.animatableData = newValue }
+  }
+
+  func effectValue(size: CGSize) -> ProjectionTransform {
+    guard isOn, outline.size.height > 0 else { return ProjectionTransform() }
+    let scale = outline.height / outline.size.height
+    let middle = (size.width - outline.size.width) / 2 + outline.bud.midX
+    return ProjectionTransform(CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: middle * (1 - scale), ty: 0))
   }
 }
 

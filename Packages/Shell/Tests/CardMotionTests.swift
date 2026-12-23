@@ -61,6 +61,18 @@ struct CardMotionTests {
     #expect(bud(of: model.stage) == closedNotch(earWidth: laterEarWidth))
   }
 
+  /// The answer goes home with the black, wherever that is on its way: it never leaves it.
+  @Test(arguments: [0, 0.2, 0.5, 0.9, 1, 1.05])
+  func theAnswerGoesHomeInsideTheBlack(progress: CGFloat) {
+    let size = CGSize(width: 440, height: 205), panel = CGRect(x: 0, y: 0, width: 460, height: 380)
+    let outline = CardOutline(progress: progress, size: size, bud: Self.place.bud(for: size), hasEars: false, hangs: true)
+    let way = GoingHome(outline: outline, isOn: true).effectValue(size: panel.size)
+    let corners = [CGPoint(x: 10, y: 205), CGPoint(x: 450, y: 205)].map { $0.applying(way) }
+    let black = outline.path(in: panel).boundingRect
+    #expect(corners.allSatisfy { abs($0.y - black.maxY) < 0.01 })
+    #expect(progress > 1 || corners[0].x >= black.minX && corners[1].x <= black.maxX)
+  }
+
   // MARK: What a panel shows
 
   func page(_ id: String, _ index: Int, of count: Int, title: String = "Push?") -> CardContent {

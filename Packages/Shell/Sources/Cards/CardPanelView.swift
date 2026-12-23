@@ -148,9 +148,9 @@ struct CardPanelView: View {
 
   var body: some View {
     let stage = model.stage
-    let goesHome = model.isAnswered && !stage.isOut && !reduceMotion
+    let outline = CardOutline(stage, hangs: model.place.notch != nil, reduceMotion: reduceMotion)
     ZStack(alignment: .top) {
-      CardBlack(stage: stage, hangs: model.place.notch != nil)
+      CardBlack(outline: outline)
         // Its place doesn't hang on the panel's height, which follows the card's.
         .overlay(alignment: .top) {
           CardContentView(content: model.content, place: model.place, send: send)
@@ -158,10 +158,7 @@ struct CardPanelView: View {
             .padding(.top, model.place.notchHeight)
             .frame(maxWidth: .infinity)
             .frame(height: CardMetrics.maxHeight, alignment: .top)
-            // The answer goes into the notch with the edge: in proportion to it, so it never leaves the black.
-            .scaleEffect(
-              goesHome ? stage.bud.height / stage.size.height : 1, anchor: UnitPoint(x: stage.bud.midX / stage.size.width, y: 0)
-            )
+            .modifier(GoingHome(outline: outline, isOn: model.isAnswered && !stage.isOut && !reduceMotion))
         }
         .id(reduceMotion ? stage.size.height : 0)
         .transition(CardExchange())
@@ -176,24 +173,17 @@ struct CardPanelView: View {
   }
 }
 
-/// It grows out of the notch, or fades in at its full size with Reduce Motion.
+/// All of the notch's black, or with a hairline around it where it doesn't hang from the notch.
 struct CardBlack: View {
-  let stage: CardStage
-  let hangs: Bool
-  @Environment(\.reduceMotion) private var reduceMotion
+  let outline: CardOutline
 
   var body: some View {
-    ZStack {
-      if !hangs { outline().fill(VortexColor.line) }
-      outline(inset: hangs ? 0 : 1).fill(VortexColor.notch)
+    var inside = outline
+    inside.inset = outline.hangs ? 0 : 1
+    return ZStack {
+      if !outline.hangs { outline.fill(VortexColor.line) }
+      inside.fill(VortexColor.notch)
     }
-  }
-
-  private func outline(inset: CGFloat = 0) -> CardOutline {
-    CardOutline(
-      progress: stage.isOut || reduceMotion ? 1 : 0, size: stage.size, bud: stage.bud, hasEars: stage.hasEars, hangs: hangs,
-      inset: inset
-    )
   }
 }
 
