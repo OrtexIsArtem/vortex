@@ -1,5 +1,6 @@
 import AppKit
 import ComposableArchitecture
+import SwiftUI
 import Testing
 import VortexCore
 
@@ -191,6 +192,28 @@ struct CardControllerTests {
     await cards.pass(.seconds(1))
     await cards.send(.nextPressed)
     await wait { hasLostIt.value }
+  }
+
+  /// He turns to a permission: its answer wakes once all of the box was in sight. A short one the view reads itself; the
+  /// end of a long one shows here in the midst of a redraw, as the panel gets its new size.
+  @Test(arguments: [3, 60])
+  func theAnswerWakesAsTheBoxWasRead(lines: Int) async throws {
+    let box = NotchCard.Box(lines: (1...lines).map { .init(text: "line \($0)") })
+    var push = NotchCard.permission("push")
+    push.box = box
+    await cards.ask(.question("merge"), push)
+    await cards.pass(.seconds(1.5))
+    controller.present(isCalled: false)
+    let panel = try #require(controller.qaPanel)
+    defer { panel.close() }
+    let resized = NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: panel).first().sink { _ in
+      if lines == 60 { controller.send(.boxRead(.init(feature: "claude", card: "push"), box)) }
+    }
+    defer { resized.cancel() }
+    await cards.send(.nextPressed)
+    let view = panel.contentView?.subviews.first as? NSHostingView<CardPanelView>
+    let model = try #require(view?.rootView.model)
+    await wait { cards.state.pressable.contains("allow") && model.content == CardContent(cards.state) }
   }
 
   /// The card that waits is measured once, and again as it says something else or the notch is elsewhere.

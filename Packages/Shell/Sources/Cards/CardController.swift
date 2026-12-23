@@ -55,7 +55,11 @@ final class CardController {
   /// Call once at launch.
   func install(store: StoreOf<NotchCardsFeature>) {
     self.store = store
-    changes = observe { [weak self] in self?.redraw() }
+    changes = observe { [weak self] in
+      _ = (store.shown, CardContent(store.state))
+      // Not in here, where no change is heard: a view that is laid out by it may say that its box was read.
+      Task { self?.redraw() }
+    }
   }
 
   /// Events for the feature. A new stream ends the previous one.
