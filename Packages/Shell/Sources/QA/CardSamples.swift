@@ -11,7 +11,8 @@
     private static let app = "com.apple.Notes"
 
     /// 1, a question with two answers; 2, a long one with none, from another chat; 3, answers too long for one row; 4, a
-    /// problem, which starts in the mark; 5, what the person calls for: three chats, the first of which waits with 1.
+    /// problem, which starts in the mark; 5, what the person calls for: three chats, the first of which waits with 1; 6 to
+    /// 8, permissions: for a command that doesn't fit, for a change and for something dangerous; 9, four options.
     static let cards = [
       NotchCard(
         id: "1",
@@ -25,11 +26,7 @@
           .init(id: "no", title: text("Not yet", "Ще ні"), kind: .other),
           .init(id: "yes", title: text("Yes, push", "Так, пуш"), kind: .main),
         ],
-        meters: [
-          .init(id: "5h", title: text("5 hours", "5 годин"), value: 0.72),
-          .init(id: "week", title: text("Week", "Тиждень"), value: 0.91),
-          .init(id: "context", title: text("Context", "Контекст"), value: 0.48),
-        ],
+        meters: limits,
         app: app,
         life: .untilAnswered
       ),
@@ -94,6 +91,68 @@
         ],
         isCalledFor: true
       ),
+      permission(
+        "6", title: text("Run a command?", "Виконати команду?"), reason: text("Check every package", "Перевірити кожен пакет"),
+        .init(lines: (1...24).flatMap { ["echo \"Package \($0)\"", "swift test --package-path Packages/Package\($0)"] }.map { .init(text: $0) })
+      ),
+      permission(
+        "7", title: text("Edit Login.swift?", "Змінити Login.swift?"),
+        .init(lines: [
+          .init(text: "/Users/anna/server/Sources/Login.swift"),
+          .init(text: "    guard let user = users[name] else { return nil }", kind: .removed),
+          .init(text: "    guard let user = await users.find(name), user.isActive else {", kind: .added),
+          .init(text: "      throw LoginError.unknownUser", kind: .added),
+          .init(text: "    }", kind: .added),
+        ])
+      ),
+      permission(
+        "8", title: text("Run a command?", "Виконати команду?"), reason: text("Start from a clean build", "Почати з чистої збірки"),
+        .init(lines: [.init(text: "sudo rm -rf build")],
+          warning: text("Deletes files · Runs as administrator", "Видаляє файли · Виконується від імені адміністратора"))
+      ),
+      NotchCard(
+        id: "9",
+        sender: "Claude",
+        topic: text("Agents", "Агенти"),
+        place: "vortex",
+        title: text("Where should the settings live?", "Де зберігати налаштування?"),
+        rows: [
+          .init(id: "0", title: text("A file", "Файл"), detail: text("Easy to read and to copy to another Mac", "Легко прочитати й перенести на інший Mac")),
+          .init(id: "1", title: text("The database", "База даних"), detail: text("One place for everything, with migrations", "Усе в одному місці, з міграціями")),
+          .init(id: "2", title: "UserDefaults", detail: text("The least code, but hard to look into", "Найменше коду, але важко зазирнути")),
+          .init(id: "3", title: text("The Keychain", "В’язка"), detail: text("Only for what is secret", "Лише для таємного")),
+        ],
+        buttons: [.init(id: "open", title: text("Other, in the chat", "Інше, в чаті"), kind: .open)],
+        meters: limits,
+        app: app,
+        life: .untilAnswered
+      ),
+    ]
+
+    private static func permission(_ id: String, title: String, reason: String? = nil, _ box: NotchCard.Box) -> NotchCard {
+      NotchCard(
+        id: id,
+        sender: "Claude",
+        topic: text("Agents", "Агенти"),
+        place: "vortex",
+        title: title,
+        text: reason,
+        box: box,
+        buttons: [
+          open,
+          .init(id: "deny", title: text("Deny", "Заборонити"), kind: .other),
+          .init(id: "allow", title: text("Allow", "Дозволити"), kind: .main),
+        ],
+        meters: limits,
+        app: app,
+        life: .untilAnswered
+      )
+    }
+
+    private static let limits: [NotchCard.Meter] = [
+      .init(id: "5h", title: text("5 hours", "5 годин"), value: 0.72),
+      .init(id: "week", title: text("Week", "Тиждень"), value: 0.91),
+      .init(id: "context", title: text("Context", "Контекст"), value: 0.48),
     ]
 
     /// a, one row; b, two rows, and less important.

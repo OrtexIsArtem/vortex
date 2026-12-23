@@ -10,23 +10,11 @@ struct CardList: View {
   let page: CardPage
   let send: (NotchCardsFeature.Action) -> Void
 
-  /// At the lower edge what there is more of fades.
-  private static let fade: CGFloat = 20
-
   var body: some View {
     ViewThatFits(in: .vertical) {
       list
       EndWithinARow {
-        ScrollView {
-          list.padding(.bottom, Self.fade)
-        }
-        .scrollIndicators(.never)
-        .mask {
-          VStack(spacing: 0) {
-            Rectangle()
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
-          }
-        }
+        CardScroll { list }
       }
     }
   }
@@ -70,7 +58,8 @@ private struct EndWithinARow: Layout {
   }
 }
 
-/// `Fix the login tests  server      waits 3 min`: the title is cut first, the rest never.
+/// `Fix the login tests  server      waits 3 min`: the title is cut first, the rest never. What an option means stands
+/// under it.
 private struct CardListRow: View {
   let row: NotchCard.Row
   let request: NotchCardsFeature.Request.ID
@@ -91,19 +80,25 @@ private struct CardListRow: View {
   }
 
   private var label: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Text(verbatim: row.title)
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(VortexColor.primaryText)
-      if let text = row.text {
-        Text(verbatim: text)
-          .layoutPriority(1)
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(verbatim: row.title)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(VortexColor.primaryText)
+        if let text = row.text {
+          Text(verbatim: text)
+            .layoutPriority(1)
+        }
+        Spacer(minLength: 0)
+        if let note = row.note {
+          Text(verbatim: note)
+            .monospacedDigit()
+            .layoutPriority(2)
+        }
       }
-      Spacer(minLength: 0)
-      if let note = row.note {
-        Text(verbatim: note)
-          .monospacedDigit()
-          .layoutPriority(2)
+      if let detail = row.detail {
+        Text(verbatim: detail)
+          .font(.system(size: 11.5))
       }
     }
     .font(.system(size: 12))

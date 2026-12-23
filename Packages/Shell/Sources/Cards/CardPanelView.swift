@@ -12,6 +12,8 @@ struct CardPage: Equatable {
   var count = 1
   /// It needs no answer any more: its buttons are off.
   var isOver = false
+  /// All that it asks was in sight: until then its main answer is off.
+  var isRead = true
 }
 
 /// What one panel at the notch draws.
@@ -21,8 +23,12 @@ enum CardContent: Equatable {
 
   /// What is out now.
   init?(_ state: NotchCardsFeature.State) {
-    if let id = state.open?.inSight, let card = state.inSight, let position = state.position {
-      self = .card(CardPage(id: id, card: card, index: position.index, count: position.count, isOver: state.isOver))
+    if let id = state.open?.inSight, let request = state.requests[id: id], let position = state.position {
+      self = .card(
+        CardPage(
+          id: id, card: request.card, index: position.index, count: position.count, isOver: state.isOver, isRead: request.isRead
+        )
+      )
     } else if let id = state.openLine?.id, let news = state.news[id: id] {
       self = .line(news)
     } else {
@@ -46,6 +52,13 @@ enum CardContent: Equatable {
     case let .card(page): page.id
     case let .line(news): news.id
     }
+  }
+
+  /// The same, once all that it asks was in sight.
+  var read: CardContent {
+    guard case var .card(page) = self else { return self }
+    page.isRead = true
+    return .card(page)
   }
 
   /// Its first words, for VoiceOver.
@@ -122,6 +135,11 @@ final class CardPanelModel {
     self.content = content
     stage.size = size
     stage.bud = place.bud(for: size)
+  }
+
+  /// All that it asks was in sight: the main answer wakes, and what is on its way goes on.
+  func read() {
+    content = content.read
   }
 
   /// The person has pressed a button of the request in sight, and the rules took it.

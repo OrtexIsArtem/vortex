@@ -23,10 +23,12 @@ enum CardMotion {
   static let home = Animation.spring(homeward).delay(joy - 0.03)
   private static let homeward = Spring(response: 0.26, dampingRatio: 1)
 
-  /// Another request, or other words: the edge and the rows that stay move as one, up only once the old words have gone.
+  /// Another request, or other words: the edge and the rows that stay move as one, up only once the old words have gone,
+  /// and down a little quicker, to be there before the lowest words of the highest card.
   /// One soon after another adds to it: two springs of the same delay SwiftUI would merge, and drop the second one's.
   static func turn(isLower: Bool, isAnswered: Bool) -> Animation {
-    .interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.9)).delay((isLower ? 0.05 : 0) + (isAnswered ? hold : 0))
+    .interpolatingSpring(Spring(response: isLower ? 0.3 : 0.27, dampingRatio: 0.9))
+      .delay((isLower ? 0.05 : 0) + (isAnswered ? hold : 0))
   }
 
   /// The black where it doesn't come out of a notch.

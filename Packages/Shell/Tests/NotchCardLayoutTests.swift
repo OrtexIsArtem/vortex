@@ -17,6 +17,8 @@ struct NotchCardLayoutTests {
   static let id = NotchCardsFeature.Request.ID(feature: "claude", card: "push")
 
   let place = CardPlace.notch(notch, earWidth: 0)
+  /// The highest there is, where a card has the least room.
+  let highNotch = CardPlace.notch(CGRect(x: 0, y: 0, width: 220, height: 38), earWidth: 0)
 
   func card(_ buttons: [NotchCard.Button] = [.yes, .no, .open]) -> NotchCard {
     NotchCard(
@@ -35,8 +37,8 @@ struct NotchCardLayoutTests {
     )
   }
 
-  func content(_ card: NotchCard, index: Int = 1, count: Int = 1, isOver: Bool = false) -> CardContent {
-    .card(CardPage(id: Self.id, card: card, index: index, count: count, isOver: isOver))
+  func content(_ card: NotchCard, index: Int = 1, count: Int = 1, isOver: Bool = false, isRead: Bool = true) -> CardContent {
+    .card(CardPage(id: Self.id, card: card, index: index, count: count, isOver: isOver, isRead: isRead))
   }
 
   /// A panel with the content as the controller makes it, ordered in off the displays, and what a click there sends.
@@ -44,11 +46,13 @@ struct NotchCardLayoutTests {
   final class Shown {
     let panel: VortexPanel
     let size: CGSize
+    private let model: CardPanelModel
     private let sent: LockIsolated<[Action]>
 
     init(_ content: CardContent, at place: CardPlace) {
       size = content.size(at: place)
       let model = CardPanelModel(content: content, place: place, isOut: true)
+      self.model = model
       let sent = LockIsolated<[Action]>([])
       self.sent = sent
       panel = CardController.makePanel(model: model, send: { action in sent.withValue { $0.append(action) } }, onPointer: {})
@@ -72,25 +76,39 @@ struct NotchCardLayoutTests {
       return sent.value.first
     }
 
-    /// What two fingers going `x` points sideways over the card do.
-    func swipe(by x: Int32) -> Action? {
+    /// What two fingers do that go `x` points sideways and `y` up or down, from a point `height` below the card's top.
+    func swipe(by x: Int32, _ y: Int32 = 0, at height: CGFloat = 60) -> Action? {
       sent.setValue([])
-      let view = panel.contentView?.hitTest(CGPoint(x: size.width / 2, y: 60))
-      for (phase, x) in [(CGScrollPhase.began, x / 5), (.changed, x), (.ended, 0)] {
-        let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: x, wheel3: 0)
+      for (phase, part) in [(CGScrollPhase.began, 5), (.changed, 1), (.ended, .max)] as [(CGScrollPhase, Int32)] {
+        let event = CGEvent(
+          scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y / part, wheel2: x / part, wheel3: 0
+        )
         event?.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
-        if let event = event.flatMap(NSEvent.init(cgEvent:)) { view?.scrollWheel(with: event) }
+        // An event of no window has its place on the screen, which the panel takes for one of its own.
+        event?.location = CGPoint(x: panel.frame.width / 2, y: (NSScreen.screens.first?.frame.height ?? 0) - panel.frame.height + height)
+        if let event = event.flatMap(NSEvent.init(cgEvent:)) { panel.sendEvent(event) }
       }
       return sent.value.first
     }
 
-    /// Scrolls to the end of what doesn't fit; false: all of it does. By an even way: `clicks` stand at odd points, and a
-    /// click right on the edge between two rows is neither's.
-    func scrollToTheEnd() -> Bool {
+    /// What the card has said since the last click or swipe.
+    var said: [Action] { sent.value }
+
+    /// Something else comes in the same panel, at once.
+    func show(_ content: CardContent) {
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction) { model.show(content, size: content.size(at: model.place)) }
+      panel.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    /// Scrolls to the end of what doesn't fit, or so much of the way there; false: all of it does. By an even way: `clicks`
+    /// stand at odd points, and a click right on the edge between two rows is neither's.
+    func scrollToTheEnd(_ part: CGFloat = 1) -> Bool {
       func find(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(find).first }
       guard let scroll = panel.contentView.flatMap(find), let all = scroll.documentView else { return false }
-      let end = all.frame.height - scroll.contentView.bounds.height
-      scroll.contentView.scroll(to: CGPoint(x: 0, y: (end / 2).rounded(.down) * 2))
+      let end = (all.frame.height - scroll.contentView.bounds.height) * part
+      scroll.contentView.scroll(to: CGPoint(x: 0, y: (end / 2).rounded(.up) * 2))
       scroll.reflectScrolledClipView(scroll.contentView)
       panel.contentView?.layoutSubtreeIfNeeded()
       return true
@@ -258,7 +276,7 @@ struct NotchCardLayoutTests {
   /// Six stand whole under the highest notch there is, each 44 pt to click from edge to edge.
   @Test
   func sixRowsFit() {
-    let shown = Shown(content(chats(6)), at: .notch(CGRect(x: 0, y: 0, width: 220, height: 38), earWidth: 0))
+    let shown = Shown(content(chats(6)), at: highNotch)
     let rows = shown.clicks(down: 30)
     #expect(shown.size.height <= 380 && !shown.scrollToTheEnd())
     #expect(rows.map(\.action) == (1...6).map { press("\($0)") })
@@ -364,21 +382,89 @@ struct NotchCardLayoutTests {
     #expect(shown.clicks(down: 30).last?.action == press("6") && shown.clicks(down: 30).last?.points == 44)
   }
 
+  /// The options of a question, with the way to the chat and the limits below, all of them in sight.
+  @Test
+  func fourOptionsFit() {
+    var card = card([.open])
+    card.rows = (0...3).map { .init(id: "\($0)", title: "A file", detail: "Easy to read and to copy to another Mac") }
+    card.text = nil
+    let shown = Shown(content(card), at: highNotch)
+    #expect(shown.size.height <= 380 && !shown.scrollToTheEnd())
+    let column = shown.clicks(down: 30)
+    #expect(column.map(\.action) == ["0", "1", "2", "3", "open"].map(press))
+    #expect(column.map(\.points) == Array(repeating: 44, count: 5))
+    // Here `open` is no answer: a bare word at the left.
+    #expect(shown.click(400, shown.size.height - 50) == nil)
+  }
+
+  // MARK: A box
+
+  func permission(_ lines: [String]) -> NotchCard {
+    var card = card()
+    card.box = .init(lines: lines.map { .init(text: $0) })
+    return card
+  }
+
+  /// However much is asked, the answers and the limits stay in sight, and what has no room scrolls.
+  @Test(arguments: [(1, false), (9, false), (10, true), (200, true)])
+  func aLongRequestStaysWithin380(lines: Int, scrolls: Bool) {
+    let shown = Shown(content(permission((1...lines).map { "line \($0)" })), at: highNotch)
+    #expect(shown.size.height <= 380 && shown.scrollToTheEnd() == scrolls)
+    #expect(shown.clicks(across: shown.size.height - 65).map(\.action) == ["open", "no", "yes"].map(press))
+    #expect(shown.clicks(across: shown.size.height - 30).isEmpty)
+  }
+
+  /// A long line goes on in the next ones, never cut, and an empty one keeps its place.
+  @Test
+  func everyLineStandsWhole() {
+    func height(_ lines: String...) -> CGFloat { content(permission(lines)).size(at: place).height }
+    let line = height("a", "b") - height("a")
+    #expect(line > 10)
+    #expect(height("a", "", "b") == height("a") + 2 * line)
+    #expect(height(String(repeating: "x", count: 150)) == height("a") + 2 * line)
+  }
+
+  /// Above a box the text is a part of what is asked, so it isn't cut either. Anywhere else it ends after three lines.
+  @Test
+  func aboveABoxTheTextIsNeverCut() {
+    func height(_ lines: Int, hasBox: Bool) -> CGFloat {
+      var card = hasBox ? permission(["git push"]) : card()
+      card.text = Array(repeating: "Why", count: lines).joined(separator: "\n")
+      return content(card).size(at: place).height
+    }
+    #expect(height(8, hasBox: true) - height(7, hasBox: true) == height(3, hasBox: false) - height(2, hasBox: false))
+    #expect(height(7, hasBox: true) < height(8, hasBox: true) && height(8, hasBox: false) == height(3, hasBox: false))
+  }
+
+  /// Until all of it was in sight the main answer takes no click; the others do, and nothing moves as it wakes.
+  @Test
+  func theUnreadAnswerTakesNoClick() {
+    let unread = Shown(content(permission(["git push"]), isRead: false), at: place)
+    let read = Shown(content(permission(["git push"])), at: place)
+    #expect(unread.size == read.size)
+    #expect(unread.clicks(across: unread.size.height - 65).map(\.action) == ["open", "no"].map(press))
+    #expect(read.clicks(across: read.size.height - 65).map(\.action) == ["open", "no", "yes"].map(press))
+  }
+
   // MARK: Without an answer
 
   @Test
   func openIsTheWhiteOneWithoutAnAnswer() {
-    let alone = CardButtons([.open])
+    let alone = CardButtons(card([.open]))
     #expect(alone.main?.id == "open" && alone.open == nil && alone.others.isEmpty)
-    let all = CardButtons([.open, .yes, .no])
+    let all = CardButtons(card([.open, .yes, .no]))
     #expect(all.main?.id == "yes" && all.open?.id == "open" && all.fromTheMain.map(\.id) == ["yes", "no", "open"])
-    // An answer that isn't the main one keeps `open` at the left.
-    #expect(CardButtons([.no, .open]).main == nil && CardButtons([.no, .open]).open?.id == "open")
+    // An answer that isn't the main one keeps `open` at the left, and so does a row.
+    #expect(CardButtons(card([.no, .open])).main == nil && CardButtons(card([.no, .open])).open?.id == "open")
+    var options = card([.open])
+    options.rows = [.init(id: "0", title: "A file")]
+    #expect(CardButtons(options).main == nil && CardButtons(options).open?.id == "open")
   }
 
   // MARK: Two fingers
 
   /// One gesture turns the card once, however far it goes; the momentum after it, up and down, and a mouse's wheel don't.
+  /// Nor does one that reads down and back up, though it ends beside where it began.
   @Test
   func twoFingersTurnTheCardOnceForAGesture() {
     func turns(_ events: [(NSEvent.Phase, CGFloat, CGFloat)]) -> [Int] {
@@ -391,15 +477,17 @@ struct NotchCardLayoutTests {
     #expect(turns(left + left) == [1, 1])
     #expect(turns([(.began, 10, 0), (.changed, 40, 0), (.ended, 0, 0)]) == [-1])
     #expect(turns([(.began, 0, 30), (.changed, -40, 90), (.ended, 0, 0)]).isEmpty)
+    #expect(turns([(.began, -4, -60), (.changed, -14, -60), (.changed, -14, 60), (.changed, -14, 60)]).isEmpty)
     #expect(turns([([], -120, 0), ([], -120, 0)]).isEmpty)
   }
 
-  /// The gesture reaches the panel from the views over it.
-  @Test
-  func theGestureTurnsTheCard() {
-    let shown = Shown(content(card(), index: 2, count: 3), at: place)
-    #expect(shown.swipe(by: -50) == .nextPressed)
-    #expect(shown.swipe(by: 50) == .previousPressed)
+  /// The panel hears the gesture before the views over it: a box that scrolls would keep it to itself.
+  @Test(arguments: [60, 200])
+  func theGestureTurnsTheCard(height: CGFloat) {
+    let shown = Shown(content(permission((1...200).map { "line \($0)" }), index: 2, count: 3), at: place)
+    #expect(shown.swipe(by: -50, at: height) == .nextPressed)
+    #expect(shown.swipe(by: 50, at: height) == .previousPressed)
+    #expect(shown.swipe(by: 50, 200, at: height) == nil)
   }
 }
 

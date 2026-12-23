@@ -9,6 +9,8 @@ final class VortexPanel: NSPanel {
   var onEscape: (() -> Void)?
   /// Called whenever a window attaches to this one or goes (`attachedWindows`).
   var onAttachedWindowsChanged: (() -> Void)?
+  /// Hears two fingers before the views do: one that scrolls keeps them to itself.
+  var onScroll: ((NSEvent) -> Void)?
   private let acceptsKey: Bool
   /// Sheets begun on this panel and not ended yet: AppKit says a sheet begins before it lists it in `sheets`.
   private var sheetCount = 0
@@ -63,6 +65,7 @@ final class VortexPanel: NSPanel {
     let panel = VortexPanel(acceptsKey: acceptsKey, root: root)
     panel.onEscape = onEscape
     panel.onAttachedWindowsChanged = onAttachedWindowsChanged
+    panel.onScroll = onScroll
     panel.ignoresMouseEvents = ignoresMouseEvents
     panel.hasShadow = hasShadow
     panel.setFrame(frame, display: false)
@@ -108,6 +111,11 @@ final class VortexPanel: NSPanel {
     return acceptsKey
   }
   override var canBecomeMain: Bool { false }
+
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .scrollWheel { onScroll?(event) }
+    super.sendEvent(event)
+  }
 
   override func cancelOperation(_ sender: Any?) {
     onEscape?()

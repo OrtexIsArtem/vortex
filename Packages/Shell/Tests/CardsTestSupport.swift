@@ -145,6 +145,12 @@ final class CardsHarness {
     await send(.buttonPressed(.init(feature: feature, card: card), button: button))
   }
 
+  /// The end of the box in sight shows, or of another, as a view that is a moment behind would say.
+  func read(_ card: NotchCard? = nil, from feature: FeatureID = "claude") async {
+    guard let card = card ?? state.inSight, let box = card.box else { return }
+    await send(.boxRead(.init(feature: feature, card: card.id), box))
+  }
+
   func hide(from feature: FeatureID = "claude") async {
     guard let inSight else { return }
     await send(.hidePressed(.init(feature: feature, card: inSight)))
@@ -283,6 +289,22 @@ extension NotchCard {
       ],
       app: app,
       life: life
+    )
+  }
+
+  /// A permission: all that is asked stands in its box.
+  static func permission(_ id: String, _ lines: String..., warning: String? = nil) -> NotchCard {
+    NotchCard(
+      id: id,
+      sender: "Claude",
+      title: "Run a command?",
+      box: Box(lines: lines.map { .init(text: $0) }, warning: warning),
+      buttons: [
+        Button(id: "open", title: "Open chat", kind: .open),
+        Button(id: "deny", title: "Deny", kind: .other),
+        Button(id: "allow", title: "Allow", kind: .main),
+      ],
+      life: .untilAnswered
     )
   }
 

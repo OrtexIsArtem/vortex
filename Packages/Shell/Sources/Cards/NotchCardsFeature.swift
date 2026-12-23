@@ -53,6 +53,11 @@ struct NotchCardsFeature {
     var cameOnceMore = false
     /// The person has called it back from the mark: Hide ends it now, and going by itself counts as put away by hand.
     var isCalled = false
+    /// Its box was in sight as it is now, to the end.
+    var isBoxRead = false
+
+    /// All that it asks was in sight: until then the main answer does nothing.
+    var isRead: Bool { card.box == nil || isBoxRead }
 
     mutating func comeOut() {
       phase = .out
@@ -271,6 +276,8 @@ struct NotchCardsFeature {
     /// A press on a button, or on Hide: each names the request it was drawn for.
     case buttonPressed(Request.ID, button: String)
     case hidePressed(Request.ID)
+    /// All of a request's box, or its end, is in sight: this very one.
+    case boxRead(Request.ID, NotchCard.Box)
     case previousPressed
     case nextPressed
     /// All that waits in the mark comes back.

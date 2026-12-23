@@ -23,18 +23,24 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - It hangs from the notch of the display with the pointer, or drops under the menu bar icon on a display without one; 440 pt wide, more on a wide notch or beside wide ears, and at most 380 high. New displays place it anew. It never takes the keyboard.
 - The folded requests come out with a new one, beside it in the order they came; the hidden stay in the mark. A request that comes while a card is out joins its end, and only the count changes.
 - After 20 s all of it folds. The pointer on it stops the time; once it has left, the rest goes on, at least 3 s, or exactly 3 s on a card called back. The 20 s start over as a request joins or another comes into sight.
-- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title, other rows (not only another `note`) or other buttons, and for 0.3 s after the pointer comes in. A turn does nothing for the first 0.25 s of the 0.5, while the last one still slides.
+- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title, another box, other rows (not only another `note`) or other buttons, and for 0.3 s after the pointer comes in. A turn does nothing for the first 0.25 s of the 0.5, while the last one still slides.
 - For its first 0.5 s what came by itself lets clicks through to what is under it, and a card that goes does so until it has gone. An answer just given takes the second of two quick clicks too, as long as it stays (below).
 - An answer ends the request, and the next one's 0.5 s begin as that comes. `open` puts the whole card away: a request that waits `untilAnswered` is hidden, one `untilSeen` is over, the others fold.
 - Hide puts the request in sight into the mark; one called back from there ends. A request that joins a card called back wasn't called back itself. After an answer or Hide the oldest one left comes into sight.
-- The arrows and two fingers sideways turn the card, one request at a time, and stop at the ends; two fingers tick the trackpad as it turns.
+- The arrows and two fingers sideways turn the card, one request at a time, and stop at the ends; two fingers tick the trackpad as it turns. They do so over a text that scrolls too; scrolling up and down never turns it.
 - A request its feature takes back goes at once; one in sight under the pointer stays with its buttons off, "No answer needed any more", until the pointer leaves, the card turns or Hide.
 - Vortex opening or an alarm puts the card away, and its requests wait again; those called back are hidden.
 - Its app coming to the front ends a request `untilSeen`, wherever it is, and folds one `untilAnswered` that is out.
 - While a card is out, its feature shows nothing in the ears. While a card or a line is out, hovering the notch opens nothing.
 
+## A box
+- It shows word for word what is asked, `−` before what goes and `+` before what comes. Nothing in it is ever cut, nor is `text` above it, which elsewhere ends after three lines. What has no room in the box scrolls, and under it stands how many lines there are.
+- The main answer does nothing and is grey until all of the box was in sight, of a long one its end. The other buttons work at once. It stays read as the card turns or comes back from the mark; another text or another warning has to be read anew.
+- Beside a `warning` the main answer is never white, a yellow triangle stands before its words, and the one who waits is worried.
+
 ## Rows
-- They stand under the question, above the buttons, 44 pt each; `text` then stands under them. What doesn't fit scrolls, ends within a row and fades there, so it shows that there is more; the buttons and the limits stay in sight.
+- They stand under the question, above the buttons, 44 pt each, with `detail` as their second line; `text` then stands under them. What doesn't fit scrolls, ends within a row and fades there, so it shows that there is more; the buttons and the limits stay in sight.
+- The rows are the answers there: `open` is a bare word at the left, nobody stands on it, and without gaps four rows fit above it and the limits.
 - A click on a row is an answer. With `opens` it ends this card and brings out the one it names, alone, as from the mark; if that one is over or isn't asked, the click does nothing.
 - A row with `isButton` false takes no click and doesn't light up under the pointer.
 

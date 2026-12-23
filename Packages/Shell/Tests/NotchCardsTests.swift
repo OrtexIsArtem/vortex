@@ -868,7 +868,87 @@ struct NotchCardsTests {
     #expect(await cards.answers(0).isEmpty)
   }
 
+  // MARK: A box
+
+  /// Allowed is only what was shown to its end: this request's text and no other's.
+  @Test
+  func allowIsDeafUntilTheEndWasInSight() async {
+    await bringOut(.permission("push", "git push"), .permission("merge", "git merge"))
+    await cards.pass(.seconds(5))
+    await cards.press("allow")
+    await cards.read(.permission("merge", "git merge"))
+    await cards.press("allow")
+    #expect(cards.position == "1 of 2")
+    await cards.read()
+    await cards.press("allow")
+    #expect(await cards.answers(1) == ["claude": [.pressed(card: "push", button: "allow")]])
+    await cards.pass(.seconds(1))
+    await cards.press("allow")
+    #expect(cards.inSight == "merge")
+  }
+
+  @Test(arguments: ["deny", "open"])
+  func denyAndOpenChatDontWaitForIt(button: String) async {
+    await bringOut(.permission("push", "git push"))
+    await cards.press(button)
+    #expect(await cards.answers(1) == ["claude": [.pressed(card: "push", button: button)]])
+  }
+
+  /// Another text, or another warning, has to be read anew. A click may still be meant for the last one, and that one's
+  /// view may be a moment behind.
+  @Test
+  func aChangedBoxIsUnreadAndDeaf() async {
+    let last = NotchCard.permission("push", "rm a.txt")
+    await bringOut(last)
+    await cards.read()
+    await cards.ask(.permission("push", "rm a.txt", warning: "Deletes files"))
+    await cards.pass(.seconds(1))
+    await cards.press("allow")
+    await cards.ask(.permission("push", "rm b.txt", warning: "Deletes files"))
+    await cards.pass(.seconds(1))
+    await cards.read(last)
+    await cards.press("allow")
+    #expect(cards.inSight == "push")
+    await cards.ask(.permission("push", "rm c.txt"))
+    await cards.read()
+    await cards.pass(.milliseconds(499))
+    for button in ["allow", "deny", "open"] { await cards.press(button) }
+    #expect(cards.inSight == "push")
+    await cards.pass(.milliseconds(1))
+    await cards.press("allow")
+    #expect(await cards.answers(1) == ["claude": [.pressed(card: "push", button: "allow")]])
+  }
+
+  @Test
+  func turnedAwayAndBackItStaysRead() async {
+    await bringOut(.permission("push", "git push"), .permission("merge", "git merge"))
+    await cards.read()
+    await cards.send(.nextPressed)
+    await cards.pass(.seconds(1))
+    await cards.press("allow")
+    #expect(cards.inSight == "merge")
+    await cards.send(.previousPressed)
+    await cards.pass(.seconds(1))
+    await cards.press("allow")
+    #expect(await cards.answers(1) == ["claude": [.pressed(card: "push", button: "allow")]])
+  }
+
   // MARK: Rows
+
+  /// The options of a question are rows too. Once it is over they take no click.
+  @Test(arguments: [false, true])
+  func anOptionSendsItsIdUntilTheRequestIsOver(isOver: Bool) async {
+    var question = NotchCard.chats("ask")
+    question.isCalledFor = false
+    await bringOut(question)
+    await cards.pointer(isInside: true)
+    await cards.pass(.seconds(1))
+    if isOver { await cards.takeBack("ask") }
+    #expect(cards.inSight == "ask" && cards.state.isOver == isOver)
+    await cards.press("b")
+    #expect(cards.inSight == (isOver ? "ask" : nil))
+    #expect(await cards.answers(isOver ? 0 : 1) == (isOver ? [:] : ["claude": [.pressed(card: "ask", button: "b")]]))
+  }
 
   /// A row answers as a button does, and as late; one that leads nowhere takes no click.
   @Test

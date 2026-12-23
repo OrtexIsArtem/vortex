@@ -22,9 +22,10 @@
       }
     }
 
-    /// `card sample=<1–5>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–5>|a|b`: its feature
+    /// `card sample=<1–9>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–9>|a|b`: its feature
     /// takes it back; `card press=<button or row id>|hide|previous|next|line`: a click on what shows, a line being one
-    /// button; `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both.
+    /// button; `card press=read`: a box that scrolls was read to its end; `card pointer=in|out`: the pointer is on what is
+    /// out, or where the next would stand, or away from both.
     static func perform(_ arguments: [String: String], store: StoreOf<NotchCardsFeature>) throws {
       let cards = CardSamples.cards.map(\.id)
       let lines = CardSamples.lines.map(\.id)
@@ -40,7 +41,7 @@
         CardController.shared.qaMovePointer(isInPlace: place == "in")
       } else {
         throw QAError(
-          "card takes sample=<1–5>, line=a|b, remove=<1–5>|a|b, press=<button or row id>|hide|previous|next|line or pointer=in|out"
+          "card takes sample=<1–9>, line=a|b, remove=<1–9>|a|b, press=<button or row id>|hide|previous|next|line|read or pointer=in|out"
         )
       }
     }
@@ -59,8 +60,11 @@
         let isOn = control == "previous" ? position.index > 1 : position.index < position.count
         guard isOn else { throw QAError("no arrow to press: the card shows \(position.index) of \(position.count)") }
         return control == "previous" ? .previousPressed : .nextPressed
+      case "read":
+        guard let box = state.inSight?.box else { throw QAError("nothing to read: the card has no box") }
+        return .boxRead(id, box)
       default:
-        let buttons = state.isOver ? [] : state.inSight?.pressable ?? []
+        let buttons = state.pressable
         guard buttons.contains(control) else {
           throw QAError("no button \(control); the card has \(buttons.isEmpty ? "none" : buttons.joined(separator: ", "))")
         }
@@ -73,8 +77,8 @@
       /// Every request in the order it came: "<id> <phase>", then " held=<what holds it back>" and " marked", as the mark
       /// counts it, while it waits.
       var requests: [String]
-      /// "<id> 1 of 2", then " called" for a card the mark called back and " over" once its buttons are off; null
-      /// without a card.
+      /// "<id> 1 of 2", then " called" for a card the mark called back, " over" once its buttons are off and " unread" as
+      /// long as its main answer waits for the end of the box; null without a card.
       var card: String?
       /// An answer and Hide do nothing yet.
       var isDeaf: Bool
@@ -95,6 +99,7 @@
         card = state.open.flatMap { open in
           state.position.map { "\(open.inSight.card) \($0.index) of \($0.count)" }
             .map { $0 + (open.isCalled ? " called" : "") + (open.isOver ? " over" : "") }
+            .map { $0 + (state.requests[id: open.inSight]?.isRead == false ? " unread" : "") }
         }
         isDeaf = state.isDeaf
         mark = state.mark.map { "\($0.count)" + ($0.isProblem ? "!" : "") }

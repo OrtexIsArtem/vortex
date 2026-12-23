@@ -11,7 +11,7 @@ struct CardMotionTests {
 
   /// No word is ever outside the black, neither as a card comes and goes nor as one way breaks into another: he may turn the
   /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 2 as
-  /// high without them, 4 low.
+  /// high without them, 4 low, 6 a box that scrolls and 9 options, both the highest there is.
   @Test
   func noWordLeavesTheBlack() async {
     let deaf = CardRules.deafTime / .seconds(1)
@@ -43,6 +43,19 @@ struct CardMotionTests {
       $0.answer("yes")
       $0.goBack()
     }
+    await expectInside("a low one, then a box", from: sample(4, of: 2)) { $0.show(sample(6, 2, of: 2)) }
+    await expectInside("a low one, then options, then a box", from: sample(4, of: 3)) {
+      $0.show(sample(9, 2, of: 3))
+      $0.watch(deaf)
+      $0.show(sample(6, 3, of: 3))
+    }
+    await expectInside("a box, then options, then answered", from: sample(6, of: 2)) {
+      $0.show(sample(9, 2, of: 2))
+      $0.watch(deaf)
+      $0.answer("1")
+      $0.goBack()
+    }
+    await expectInside("a box in a line's place", from: line) { $0.show(sample(6)) }
     await expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }
   }
 
@@ -114,6 +127,22 @@ struct CardMotionTests {
     #expect(model.stage.side == -1)
   }
 
+  /// The box says so as the card comes or turns: the answer wakes, and all that moves goes on.
+  @Test
+  func readingABoxMovesNothing() {
+    let model = CardPanelModel(content: page("a", 1, of: 2), place: Self.place)
+    show(permission(isRead: false), in: model)
+    let stage = model.stage
+    #expect(stage.side == 1)
+    model.read()
+    #expect(model.content == permission() && model.stage == stage)
+  }
+
+  func permission(warning: String? = nil, isRead: Bool = true) -> CardContent {
+    let card = NotchCard.permission("b", "rm a.txt", warning: warning)
+    return .card(CardPage(id: .init(feature: "claude", card: "b"), card: card, index: 2, count: 2, isRead: isRead))
+  }
+
   /// An answer is felt while the card goes, or while the next request comes; after that it is forgotten.
   @Test
   func anAnswerIsFeltOnce() {
@@ -157,6 +186,22 @@ struct CardMotionTests {
     news.run(1)
     news.show(page("a", 1, of: 1))
     expectWaking(news, "in a line's place")
+  }
+
+  /// Until its box was read it sleeps on, and beside a warning it is never white.
+  @Test
+  func theUnreadAnswerSleepsOn() {
+    func light(warning: String? = nil, isRead: Bool) -> Double {
+      let film = CardFilm(permission(warning: warning, isRead: false), at: Self.place)
+      film.comeOut()
+      film.run(1.5)
+      if isRead { film.model.read() }
+      film.run(0.6)
+      return film.light(in: CGRect(x: 416, y: film.model.stage.size.height - 34, width: 1, height: 1))
+    }
+    #expect(light(isRead: false) < 0.6 && light(isRead: true) > 0.9)
+    let (unread, read) = (light(warning: "Deletes files", isRead: false), light(warning: "Deletes files", isRead: true))
+    #expect(unread < read && read < 0.3)
   }
 
   /// The one who waits stands on the white answer, and is gone once the request needs none.

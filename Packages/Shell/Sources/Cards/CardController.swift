@@ -160,6 +160,7 @@ final class CardController {
     guard let store, let content = CardContent(store.state), let out, out.shown == store.shown else { return }
     let (panel, model) = (out.panel, out.model)
     guard content != model.content else { return }
+    if content == model.content.read { return model.read() }
     if content.id != model.content.id { announce(content) }
     let last = model.stage.size
     let size = content.size(at: model.place)
@@ -275,20 +276,22 @@ final class CardController {
     let root = CardRootView()
     root.onHoverChanged = { _ in onPointer() }
     root.onPointerMoved = { [weak root] point in model.movePointer(to: point, in: root?.bounds.width ?? 0) }
-    root.onSwipe = { step in (onSwipe ?? send)(step < 0 ? .previousPressed : .nextPressed) }
-    return VortexPanel(
+    let panel = VortexPanel(
       acceptsKey: false, takesFirstClick: true, root: root, content: CardPanelView(model: model, send: send)
     )
+    var swipe = Swipe()
+    panel.onScroll = { event in
+      let step = swipe.step(event.phase, by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
+      if let step { (onSwipe ?? send)(step < 0 ? .previousPressed : .nextPressed) }
+    }
+    return panel
   }
 }
 
-/// Under a card's views: hears the pointer, and two fingers sideways.
+/// Under a card's views: hears the pointer.
 private final class CardRootView: HoverTrackingView {
   /// Where the pointer is, from the top left corner; nil once it has gone.
   var onPointerMoved: ((CGPoint?) -> Void)?
-  /// 1 to the next request, −1 to the one before.
-  var onSwipe: ((Int) -> Void)?
-  private var swipe = Swipe()
 
   override var trackingOptions: NSTrackingArea.Options {
     super.trackingOptions.union(.mouseMoved)
@@ -303,15 +306,10 @@ private final class CardRootView: HoverTrackingView {
     super.mouseExited(with: event)
     onPointerMoved?(nil)
   }
-
-  override func scrollWheel(with event: NSEvent) {
-    let step = swipe.step(event.phase, by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
-    if let step { onSwipe?(step) }
-  }
 }
 
-/// Two fingers sideways turn the card: once for a gesture, however far it goes, and never from the momentum after it, whose
-/// events have no phase.
+/// Two fingers sideways turn the card: once for a gesture, however far it goes, never from the momentum after it, whose
+/// events have no phase, and never while they scroll up and down.
 struct Swipe {
   /// How far the fingers go before the card turns.
   private static let distance: CGFloat = 30
@@ -323,8 +321,8 @@ struct Swipe {
     if phase == .began { self = Swipe() }
     guard phase == .began || phase == .changed, !hasTurned else { return nil }
     travelled.width += delta.width
-    travelled.height += delta.height
-    guard abs(travelled.width) >= Self.distance, abs(travelled.width) > abs(travelled.height) else { return nil }
+    travelled.height += abs(delta.height)
+    guard abs(travelled.width) >= Self.distance, abs(travelled.width) > travelled.height else { return nil }
     hasTurned = true
     // The content follows the fingers: to the left, and the next one comes from the right.
     return travelled.width < 0 ? 1 : -1

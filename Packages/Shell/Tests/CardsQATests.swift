@@ -34,6 +34,14 @@ struct CardsQATests {
     state.requests = [.init(id: chats, card: .chats(), cameAt: .zero, cameAtTheMac: .zero, phase: .out)]
     state.open = .init(on: chats, isCalled: true, at: .zero)
     #expect(try CardsQA.press("a", in: state) == .buttonPressed(chats, button: "a"))
-    #expect(isRefused("c", in: state))
+    #expect(isRefused("c", in: state) && isRefused("read", in: state))
+
+    // Allow shows once the box was read.
+    let push = NotchCard.permission("push", "git push")
+    state.requests = [.init(id: ids[0], card: push, cameAt: .zero, cameAtTheMac: .zero, phase: .out)]
+    state.open = .init(on: ids[0], isCalled: false, at: .zero)
+    #expect(isRefused("allow", in: state))
+    state.take(try CardsQA.press("read", in: state), at: .zero)
+    #expect(try CardsQA.press("allow", in: state) == .buttonPressed(ids[0], button: "allow"))
   }
 }

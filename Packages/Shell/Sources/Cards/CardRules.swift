@@ -75,12 +75,14 @@ extension NotchCard {
   /// What a click on it answers. Another question in its place, or other answers, are deaf at first and come in anew: the
   /// click may be meant for the last ones. How long a row has waited (`note`) is nothing to a click.
   var asked: [String?] {
-    [title] + rows.flatMap { [$0.id, $0.title, $0.text, $0.detail, $0.opens, "\($0.isButton)"] }
+    [title] + (box?.words ?? []) + rows.flatMap { [$0.id, $0.title, $0.text, $0.detail, $0.opens, "\($0.isButton)"] }
       + buttons.flatMap { [$0.id, $0.title, $0.kind.rawValue] }
   }
+}
 
-  /// The ids of its rows and buttons, but for the rows that lead nowhere.
-  var pressable: [String] { rows.filter(\.isButton).map(\.id) + buttons.map(\.id) }
+extension NotchCard.Box {
+  /// All that it says.
+  var words: [String?] { lines.flatMap { [$0.text, "\($0.kind)"] } + [warning] }
 }
 
 // MARK: - The rules
@@ -103,6 +105,7 @@ extension NotchCardsFeature.State {
     case let .panel(.pointerChanged(isInside)): pointerChanged(isInside: isInside, at: time)
     case let .buttonPressed(id, button): press(button, of: id, at: time)
     case let .hidePressed(id): hide(id, at: time)
+    case let .boxRead(id, box): read(box, of: id)
     case .previousPressed: turn(by: -1, at: time)
     case .nextPressed: turn(by: 1, at: time)
     case .markPressed: callBack(at: time)
@@ -162,6 +165,7 @@ extension NotchCardsFeature.State {
       if isOver, open?.inSight == id { leaveSight(for: nil, at: time) }
       if let last = requests[id: id]?.card {
         requests[id: id]?.card = card
+        if card.box != last.box { requests[id: id]?.isBoxRead = false }
         if open?.inSight == id, card.asked != last.asked { open?.asksAnew(at: time) }
       } else {
         requests.append(Request(id: id, card: card, cameAt: time, cameAtTheMac: atTheMac.read(at: time)))
@@ -386,8 +390,20 @@ extension NotchCardsFeature.State {
 
   // MARK: Answers
 
+  private mutating func read(_ box: NotchCard.Box, of id: Request.ID) {
+    if open?.inSight == id, inSight?.box == box { requests[id: id]?.isBoxRead = true }
+  }
+
+  /// The ids of the rows and buttons on the card that do something now. A row may lead nowhere, a request that is over
+  /// needs no answer, and the main one waits until all that is asked was in sight.
+  var pressable: [String] {
+    guard let open, !open.isOver, let request = requests[id: open.inSight] else { return [] }
+    return request.card.rows.filter(\.isButton).map(\.id)
+      + request.card.buttons.filter { $0.kind != .main || request.isRead }.map(\.id)
+  }
+
   private mutating func press(_ button: String, of id: Request.ID, at time: Duration) {
-    guard open?.inSight == id, !isDeaf, !isOver, let card = inSight, card.pressable.contains(button) else { return }
+    guard open?.inSight == id, !isDeaf, let card = inSight, pressable.contains(button) else { return }
     // The answer stays alone on the card first: what comes in its place is deaf from the moment it comes.
     let next = time + .seconds(CardMotion.hold)
     if let named = card.rows.first(where: { $0.id == button })?.opens {

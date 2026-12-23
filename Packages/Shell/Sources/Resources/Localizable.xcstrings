@@ -226,6 +226,17 @@
         }
       }
     },
+    "Careful: %@" : {
+      "comment" : "VoiceOver, beside a yellow triangle, as \"Careful: Deletes files\"",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обережно: %@"
+          }
+        }
+      }
+    },
     "Check for Updates" : {
       "comment" : "Settings › General: button that opens the latest release on GitHub in the browser",
       "localizations" : {
@@ -687,6 +698,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Світла"
+          }
+        }
+      }
+    },
+    "Lines: %lld — scroll to read it all" : {
+      "comment" : "Under a command or a change on a card at the notch, when it doesn't fit",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рядків: %lld — прокрутіть, щоб прочитати все"
           }
         }
       }
