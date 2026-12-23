@@ -31,9 +31,12 @@ struct ChatState: Equatable, Sendable, Identifiable {
 
   /// `tells` says which finished work is news.
   mutating func hear(_ kind: ChatEvent.Kind, at time: Moment, tells: AgentsSettings.FinishedTasks) {
-    if kind != .named, kind != .asleep { lastEvent = time.date }
     switch kind {
-    case .opened, .named, .closed: break
+    case .named, .asleep, .opens, .measured: break
+    default: lastEvent = time.date
+    }
+    switch kind {
+    case .opened, .named, .closed, .opens, .measured: break
     case .wrote:
       question = nil
       wait = nil
@@ -65,6 +68,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
       }
     case let .waits(prompt):
       wait(for: prompt, since: time.awake)
+    case let .asks(request):
+      wait(for: request.prompt, since: time.awake)
     case .goesOn:
       wait = nil
     case let .failed(failure):

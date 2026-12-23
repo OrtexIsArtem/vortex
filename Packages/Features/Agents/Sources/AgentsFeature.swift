@@ -212,6 +212,9 @@ struct AgentsFeature: Sendable {
         await send(.errorPassed(card: line, isSeen: isSeen))
       }
       .cancellable(id: CancelID.running)
+
+    case .earPressed:
+      return .none
     }
   }
 

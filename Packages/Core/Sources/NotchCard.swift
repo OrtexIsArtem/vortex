@@ -35,11 +35,39 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     public var title: String
     /// 0…1; nil while it isn't known: a dash and no bar.
     public var value: Double?
+    /// Grey, after the percentage, as "Resets at 16:27". Meters with notes stand one under another.
+    public var note: String?
 
-    public init(id: String, title: String, value: Double? = nil) {
+    public init(id: String, title: String, value: Double? = nil, note: String? = nil) {
       self.id = id
       self.title = title
       self.value = value
+      self.note = note
+    }
+  }
+
+  /// What is asked, word for word, in a frame under the text; a long one scrolls. The main button answers only once the
+  /// end of it has been in sight.
+  public struct Box: Equatable, Sendable {
+    public struct Line: Equatable, Sendable {
+      public enum Kind: Equatable, Sendable { case plain, removed, added }
+
+      public var text: String
+      public var kind: Kind
+
+      public init(text: String, kind: Kind = .plain) {
+        self.text = text
+        self.kind = kind
+      }
+    }
+
+    public var lines: [Line]
+    /// Beside a yellow triangle under the frame, as "Deletes files": the main button isn't white then.
+    public var warning: String?
+
+    public init(lines: [Line], warning: String? = nil) {
+      self.lines = lines
+      self.warning = warning
     }
   }
 
@@ -50,6 +78,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     public var title: String
     /// Grey, after the title.
     public var text: String?
+    /// Grey, on a line of its own under the title: what an option means.
+    public var detail: String?
     /// Grey, at the right, as "waits 3 min".
     public var note: String?
     /// The id of another card of this feature: the click brings that one out instead.
@@ -58,11 +88,13 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     public var isButton: Bool
 
     public init(
-      id: String, title: String, text: String? = nil, note: String? = nil, opens: String? = nil, isButton: Bool = true
+      id: String, title: String, text: String? = nil, detail: String? = nil, note: String? = nil, opens: String? = nil,
+      isButton: Bool = true
     ) {
       self.id = id
       self.title = title
       self.text = text
+      self.detail = detail
       self.note = note
       self.opens = opens
       self.isButton = isButton
@@ -88,6 +120,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   /// The question itself.
   public var title: String
   public var text: String?
+  public var box: Box?
   /// Under the text, above the buttons; six fit.
   public var rows: [Row]
   public var buttons: [Button]
@@ -114,6 +147,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     place: String? = nil,
     title: String,
     text: String? = nil,
+    box: Box? = nil,
     rows: [Row] = [],
     buttons: [Button] = [],
     meters: [Meter] = [],
@@ -130,6 +164,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     self.place = place
     self.title = title
     self.text = text
+    self.box = box
     self.rows = rows
     self.buttons = buttons
     self.meters = meters
@@ -194,6 +229,9 @@ public enum NotchCardAnswer: Equatable, Sendable {
   case lineOpened(String)
   /// The line went: it was shown, or got too old to show.
   case lineEnded(String)
+  /// The person pointed at the feature's ear or clicked it. Only a feature without a tab hears of it: any other ear opens
+  /// its tab.
+  case earPressed
 }
 
 /// Brings the person's answers from the shell, which draws the cards, to the feature that asked: feature stores are not

@@ -14,6 +14,8 @@ public struct NotchIndicator: Equatable, Sendable {
 
   public var leading: [Item]
   public var trailing: [Item]
+  /// What it shows while another entry has the other ear; nil: `leading` and `trailing` together.
+  public var inOneEar: [Item]?
   /// Higher priority wins the left ear when several features show something.
   public var priority: Int
   /// Add one to make the notch flash once, e.g. when a new file lands on the shelf. Only growth counts:
@@ -38,6 +40,7 @@ public struct NotchIndicator: Equatable, Sendable {
   public init(
     leading: [Item],
     trailing: [Item],
+    inOneEar: [Item]? = nil,
     priority: Int = 0,
     flash: Int = 0,
     flashColor: ColorValue = .white,
@@ -48,6 +51,7 @@ public struct NotchIndicator: Equatable, Sendable {
   ) {
     self.leading = leading
     self.trailing = trailing
+    self.inOneEar = inOneEar
     self.priority = priority
     self.flash = flash
     self.flashColor = flashColor

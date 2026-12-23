@@ -1,4 +1,6 @@
 import ComposableArchitecture
+import Foundation
+import VortexCore
 import VortexPlatform
 
 // What the feature's two halves say to each other. The bridge (Bridge/) turns Claude Code's messages into events of its
@@ -32,8 +34,8 @@ struct Chat: Equatable, Sendable, Identifiable {
 ///   before `answer` returns.
 /// - A question is alive until `wrote`, an `ended` that isn't an answer, or an `ended` with another question. `asleep`
 ///   leaves it, but it can't be answered any more.
-/// - A wait ends with `goesOn`, `wrote`, `failed`, `asleep`, `closed`, or an `ended` that leaves no agents running: one of
-///   theirs waits on. Without the mod it may end with nothing at all.
+/// - A wait ends with `goesOn`, `asleep` or `closed` and with nothing else; another `asks` or `waits` takes its place.
+///   Without the mod it may end with nothing at all.
 struct ChatEvent: Equatable, Sendable {
   enum Kind: Equatable, Sendable {
     /// It starts, or is back after it slept.
@@ -47,10 +49,16 @@ struct ChatEvent: Equatable, Sendable {
     case ended(TurnEnd)
     /// It stands still until the person answers in the chat; again: now more is known.
     case waits(Prompt)
+    /// It stands still for this, and `decide` can answer it from here.
+    case asks(Request)
     /// That wait is over.
     case goesOn
     /// The turn ended with an error.
     case failed(Failure)
+    /// The Claude app takes long to open this site and may be asking about it; nil: that is over.
+    case opens(site: String?)
+    /// What Claude Code measured after an answer. It isn't something the chat did: `lastEvent` stays.
+    case measured(Measure)
     /// The Claude app stopped its idle process; the chat is still there.
     case asleep
     case closed
@@ -96,8 +104,42 @@ enum Prompt: Equatable, Sendable {
   case other
 }
 
+/// Something a chat stands still for that can be answered from here.
+struct Request: Equatable, Sendable {
+  struct Option: Equatable, Sendable {
+    var title: String
+    var text: String?
+  }
+
+  /// No other request of any chat ever has it.
+  var number: Int
+  var prompt: Prompt
+  /// All that is asked, word for word; none for a question.
+  var lines: [NotchCard.Box.Line]
+  /// Two to four for a question, none for a permission.
+  var options: [Option]
+}
+
+enum Decision: Equatable, Sendable {
+  case allow, deny, option(Int)
+}
+
 enum Failure: Equatable, Sendable {
   case overloaded, signIn, payment, limit, other
+}
+
+struct Measure: Equatable, Sendable {
+  struct Limit: Equatable, Sendable {
+    /// 0…100, rounded down.
+    var percent: Int
+    var resetsAt: Date?
+  }
+
+  /// The account's, the same in every chat; nil: this answer didn't tell.
+  var fiveHour: Limit?
+  var week: Limit?
+  /// How full this chat is, 0…100.
+  var context: Int?
 }
 
 /// A chat that is open now.
@@ -118,6 +160,8 @@ struct AgentsBridge: Sendable {
   var events: @Sendable () -> AsyncStream<ChatEvent> = { .finished }
   /// True once the chat has taken the answer; false: refused, out of reach, or silent for 2 s.
   var answer: @Sendable (_ chat: Chat.ID, _ question: Int, _ index: Int) async -> Bool = { _, _, _ in false }
+  /// Answers a request that still waits; what comes of it the chat's events tell.
+  var decide: @Sendable (_ request: Int, _ decision: Decision) async -> Void
   /// Asks `claude agents --json`; nil: no answer.
   var openChats: @Sendable () async -> [OpenChat]? = { nil }
 }
