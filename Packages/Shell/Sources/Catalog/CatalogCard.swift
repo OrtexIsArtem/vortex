@@ -136,8 +136,8 @@ enum CatalogBadge: Equatable {
   case recommended
   case new
   case beta
-  /// The country the feature is made for: its label (`FeatureDescriptor.country`).
-  case country(LocalizedStringResource)
+  /// Whom the feature is made for: the label of its country or its companion.
+  case madeFor(LocalizedStringResource)
   /// The feature goes online (`FeatureDescriptor.internetAccess`).
   case internet
   case stopped
@@ -148,7 +148,7 @@ enum CatalogBadge: Equatable {
     case .recommended: Text("Recommended", bundle: .module)
     case .new: Text("New", bundle: .module)
     case .beta: Text("Beta", bundle: .module)
-    case let .country(label): Text(label)
+    case let .madeFor(label): Text(label)
     case .internet: Text("Internet", bundle: .module)
     case .stopped: Text("Stopped", bundle: .module)
     case .paused: Text("Paused", bundle: .module)
@@ -172,10 +172,10 @@ private struct CatalogBadgeView: View {
       )
   }
 
-  /// Beta, and the country, drawn like it.
+  /// Beta, and whom it is made for, drawn like it.
   private var isQuiet: Bool {
     switch badge {
-    case .beta, .country: true
+    case .beta, .madeFor: true
     case .recommended, .new, .internet, .stopped, .paused: false
     }
   }

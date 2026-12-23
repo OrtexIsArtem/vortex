@@ -52,10 +52,11 @@ struct FeaturePageView: View {
           .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(VortexColor.raised))
         VStack(alignment: .leading, spacing: 4) {
           Text(feature.title).font(.system(size: 13, weight: .semibold))
-          if feature.isBeta || feature.country != nil {
+          if feature.isBeta || feature.country != nil || feature.companion != nil {
             HStack(spacing: 8) {
               if feature.isBeta { Text("Beta", bundle: .module) }
               if let country = feature.country { Text(country.label) }
+              if let companion = feature.companion { Text(companion.label) }
             }
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(VortexColor.tertiaryText)

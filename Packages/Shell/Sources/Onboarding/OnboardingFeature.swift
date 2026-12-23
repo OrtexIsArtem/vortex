@@ -43,12 +43,18 @@ struct OnboardingFeature {
     var connectProblems: [FeatureID: String] = [:]
 
     /// The Features page's first group, on a Mac in a country some of its features are made for: those features, under
-    /// the country's label. Empty elsewhere, where the page has no header but "Utilities".
+    /// the country's label.
     var countryFeatures: [FeatureDescriptor] { choosable.filter { $0.isMade(for: macCountry) } }
-    /// Then the other features, under "For everyone" after the country's group.
-    var choosableFeatures: [FeatureDescriptor] { choosable.filter { $0.kind != .utility && !$0.isMade(for: macCountry) } }
+    /// Those for a program they work with, as Claude, under its label: before the others where this Mac has it, else after.
+    var companionFeatures: [FeatureDescriptor] { choosable.filter { $0.companion != nil && !$0.isMade(for: macCountry) } }
+    /// The other features, under "For everyone".
+    var choosableFeatures: [FeatureDescriptor] {
+      choosable.filter { $0.kind != .utility && $0.companion == nil && !$0.isMade(for: macCountry) }
+    }
     /// Last, "Utilities".
-    var choosableUtilities: [FeatureDescriptor] { choosable.filter { $0.kind == .utility && !$0.isMade(for: macCountry) } }
+    var choosableUtilities: [FeatureDescriptor] {
+      choosable.filter { $0.kind == .utility && $0.companion == nil && !$0.isMade(for: macCountry) }
+    }
     /// The ones that get checked as the page first comes: made for this Mac's country, or for a program it has.
     var checkedOnArrival: [FeatureDescriptor] {
       choosable.filter { $0.isMade(for: macCountry) || companions[$0.id] == .program }

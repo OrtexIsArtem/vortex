@@ -2,9 +2,9 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The onboarding's Features page, right after Welcome: on a Mac in a country some features are made for, those first
-/// under its label and the others under "For everyone"; elsewhere the features without a header; then the utilities as
-/// a group of their own. The list scrolls; the footer stays, with how many are chosen and what Vortex asks for next.
+/// The onboarding's Features page, right after Welcome, in groups: the features made for this Mac's country, those for a
+/// program it has, the ones for everyone, then those for a program it doesn't have, and the utilities. The list scrolls;
+/// the footer stays, with how many are chosen and what Vortex asks for next.
 struct FeaturesPage: View {
   let store: StoreOf<OnboardingFeature>
 
@@ -21,22 +21,12 @@ struct FeaturesPage: View {
             .foregroundStyle(VortexColor.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
-          let countryFeatures = store.countryFeatures
-          if let country = store.macCountry, !countryFeatures.isEmpty {
-            group(Text(country.label), countryFeatures, top: 18)
-            if !store.choosableFeatures.isEmpty {
-              group(Text("For everyone", bundle: .module), store.choosableFeatures)
-            }
-          } else {
-            VStack(spacing: 0) {
-              rows(store.choosableFeatures)
-            }
-            .padding(.top, 18)
-          }
-          let utilities = store.choosableUtilities
-          if !utilities.isEmpty {
-            group(Text("Utilities", bundle: .module), utilities)
-          }
+          let hasCompanion = !store.companions.isEmpty
+          if let country = store.macCountry { group(Text(country.label), store.countryFeatures) }
+          if hasCompanion { companionGroup }
+          group(Text("For everyone", bundle: .module), store.choosableFeatures)
+          if !hasCompanion { companionGroup }
+          group(Text("Utilities", bundle: .module), store.choosableUtilities)
         }
       }
       Hairline()
@@ -46,29 +36,28 @@ struct FeaturesPage: View {
     .padding(.horizontal, 40)
   }
 
-  /// A group's header, `top` under what comes before, and its rows.
   @ViewBuilder
-  private func group(_ title: Text, _ features: [FeatureDescriptor], top: CGFloat = 22) -> some View {
-    title
-      .font(.system(size: 12))
-      .foregroundStyle(VortexColor.secondaryText)
-      .accessibilityAddTraits(.isHeader)
-      .padding(.top, top)
-    VStack(spacing: 0) {
-      rows(features)
-    }
-    .padding(.top, 2)
+  private var companionGroup: some View {
+    if let companion = store.companionFeatures.first?.companion { group(Text(companion.label), store.companionFeatures) }
   }
 
-  private func rows(_ features: [FeatureDescriptor]) -> some View {
-    ForEach(features) { feature in
-      FeatureChoiceRow(
-        feature: feature,
-        companion: store.companions[feature.id] == nil ? nil : feature.companion,
-        isChosen: store.chosen.contains(feature.id)
-      ) {
-        store.send(.featureToggled(feature.id))
+  /// A group's header and its rows; nothing without any.
+  @ViewBuilder
+  private func group(_ title: Text, _ features: [FeatureDescriptor]) -> some View {
+    if !features.isEmpty {
+      title
+        .font(.system(size: 12))
+        .foregroundStyle(VortexColor.secondaryText)
+        .accessibilityAddTraits(.isHeader)
+        .padding(.top, 20)
+      VStack(spacing: 0) {
+        ForEach(features) { feature in
+          FeatureChoiceRow(feature: feature, isChosen: store.chosen.contains(feature.id)) {
+            store.send(.featureToggled(feature.id))
+          }
+        }
       }
+      .padding(.top, 2)
     }
   }
 
@@ -105,8 +94,6 @@ struct FeaturesPage: View {
 /// A feature to check or uncheck: its box, symbol, name and line, and what it needs (`choiceNeeds`).
 private struct FeatureChoiceRow: View {
   let feature: FeatureDescriptor
-  /// The program it works with, if this Mac has it.
-  let companion: Companion?
   let isChosen: Bool
   let toggle: () -> Void
 
@@ -134,8 +121,8 @@ private struct FeatureChoiceRow: View {
             Text(feature.title)
               .font(.system(size: 13, weight: .semibold))
               .foregroundStyle(VortexColor.primaryText)
-            if let tag {
-              tag
+            if feature.isRecommended {
+              Text("Recommended", bundle: .module)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(VortexColor.secondaryText)
                 .padding(.horizontal, 6)
@@ -166,12 +153,6 @@ private struct FeatureChoiceRow: View {
     .buttonStyle(.plain)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(isChosen ? [.isSelected] : [])
-  }
-
-  /// Why it is offered here, in a word beside its name.
-  private var tag: Text? {
-    if let companion { return Text(companion.label) }
-    return feature.isRecommended ? Text("Recommended", bundle: .module) : nil
   }
 
   private var needs: [String] {

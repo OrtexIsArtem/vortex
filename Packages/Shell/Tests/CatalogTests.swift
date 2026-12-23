@@ -390,12 +390,13 @@ struct CatalogTests {
     #expect(state.permissionMark(screen, onPageOf: "tasks") == .warning)
   }
 
-  /// A feature made for one country shows it on its card, after Beta and before Internet, the badge of a feature that
-  /// goes online; a feature made for everyone that never goes online shows neither.
+  /// A feature made for one country or one program shows it on its card, after Beta and before Internet, the badge of a
+  /// feature that goes online; a feature made for everyone that never goes online shows neither.
   @Test
   func theCountryShowsAsABadge() {
     let state = ShellFeature.State(features: [.timer, .alerts], onboarding: .finished)
-    #expect(state.catalogBadges(for: .alerts) == [.beta, .country("For Ukraine"), .internet])
+    #expect(state.catalogBadges(for: .alerts) == [.beta, .madeFor("For Ukraine"), .internet])
+    #expect(state.catalogBadges(for: OnboardingCompanionTests.agents).contains(.madeFor("For Claude")))
     #expect(state.catalogBadges(for: .timer) == [])
   }
 

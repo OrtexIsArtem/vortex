@@ -421,14 +421,15 @@ struct ShellFeature {
     }
 
     /// A feature's badges on its card or row in the catalog, in this order: Recommended (not added), New, Beta, the
-    /// country it is made for, Internet (it goes online), then Paused, or Stopped (added).
+    /// country and the program it is made for, Internet (it goes online), then Paused, or Stopped (added).
     func catalogBadges(for feature: FeatureDescriptor) -> [CatalogBadge] {
       let isAdded = isAdded(feature)
       var badges: [CatalogBadge] = []
       if !isAdded, feature.isRecommended { badges.append(.recommended) }
       if visitNew.contains(feature.id) { badges.append(.new) }
       if feature.isBeta { badges.append(.beta) }
-      if let country = feature.country { badges.append(.country(country.label)) }
+      if let country = feature.country { badges.append(.madeFor(country.label)) }
+      if let companion = feature.companion { badges.append(.madeFor(companion.label)) }
       if feature.internetAccess != nil { badges.append(.internet) }
       if feature.suspension != nil {
         badges.append(.paused)

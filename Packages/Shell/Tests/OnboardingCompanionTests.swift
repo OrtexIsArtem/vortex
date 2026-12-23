@@ -6,8 +6,8 @@ import VortexPlatform
 
 @testable import VortexShell
 
-/// A feature that works with someone else's program (`FeatureDescriptor.companion`) says on the onboarding's Features
-/// page that this Mac has it, and comes checked where its command is; with the app alone only the tag is there.
+/// The features that work with someone else's program (`FeatureDescriptor.companion`) are a group of the onboarding's
+/// Features page, and come checked where its command is, if they name it.
 @MainActor
 struct OnboardingCompanionTests {
   let onboarding = ShellOnboardingTests()
@@ -65,7 +65,7 @@ struct OnboardingCompanionTests {
     await store.receive(\.companionsFound)
     await store.send(.onboarding(.getStartedTapped))
     #expect(store.state.onboarding.companions.isEmpty && store.state.onboarding.chosen == ["timer"])
-    #expect(store.state.onboarding.choosableFeatures.map(\.id) == ["timer", "agents"])
+    #expect(store.state.onboarding.companionFeatures.map(\.id) == ["agents"])
   }
 
   /// The person's word holds: whatever is found later, no row he has before him checks itself.
@@ -105,5 +105,20 @@ struct OnboardingCompanionTests {
     }
     await onboarding.launch(store, OnboardingNeeds.allOff)
     #expect(looks.value == 0)
+  }
+
+  /// Under "For Claude" stand both, wherever that group is; whoever has the command needn't have keys for it.
+  @Test
+  func theyAreAGroupOfTheirOwn() {
+    var keys = FeatureDescriptor(id: "secrets", title: "Keys", symbol: "key")
+    keys.companion = Companion(app: "com.anthropic.claudefordesktop", name: "Claude Code", label: "For Claude")
+    var state = OnboardingFeature.State()
+    state.choosable = [.timer, Self.agents, keys, .alerts]
+    #expect(state.companionFeatures.map(\.id) == ["agents", "secrets"])
+    #expect(state.choosableFeatures.map(\.id) == ["timer", FeatureDescriptor.alerts.id])
+    // The country has the first say.
+    state.macCountry = FeatureDescriptor.alerts.country
+    state.choosable[1].country = FeatureDescriptor.alerts.country
+    #expect(state.countryFeatures.map(\.id) == ["agents", FeatureDescriptor.alerts.id] && state.companionFeatures.map(\.id) == ["secrets"])
   }
 }
