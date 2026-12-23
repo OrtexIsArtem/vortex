@@ -30,6 +30,8 @@ final class CardController {
   private var untilClicks: Task<Void, Never>?
   /// Whether the pointer is on the panel, as the feature last heard; nil: it hasn't heard of this panel yet.
   private var isPointerInside: Bool?
+  /// The last size of what waits to come out: it stands as long as that says the same at the same place.
+  private var nextSize: (content: CardContent, place: CardPlace, size: CGSize)?
   #if DEBUG
     private var qaIsPointerInPlace = false
   #endif
@@ -153,7 +155,7 @@ final class CardController {
   }
 
   /// What is out changed: the next request slides in, or a card comes in a line's place, and the outline follows, its top
-  /// edge in place. The panel has room for both while they move, and no shadow of the last one.
+  /// edge in place. The panel has room for both while they move, and no shadow around one that gets lower.
   private func redraw() {
     guard let store, let content = CardContent(store.state), let out, out.shown == store.shown else { return }
     let (panel, model) = (out.panel, out.model)
@@ -161,7 +163,7 @@ final class CardController {
     if content.id != model.content.id { announce(content) }
     let last = model.stage.size
     let size = content.size(at: model.place)
-    if size != last { panel.hasShadow = false }
+    if size.height < last.height { panel.hasShadow = false }
     panel.setFrame(panel.frame.union(frame(for: size, at: model.place, isMoving: true)), display: true)
     animate(CardMotion.turn(isLower: size.height < last.height, isAnswered: model.isAnswered)) {
       model.show(content, size: size)
@@ -244,12 +246,15 @@ final class CardController {
   }
 
   /// Whether the pointer is where the next card or line would stand. Asked four times a second while one waits, so it is
-  /// laid out only with the pointer near.
+  /// laid out only with the pointer near, and once.
   func isPlaceTaken() -> Bool {
-    guard let store, let next = CardContent(nextIn: store.state), let (place, _) = findPlace(),
+    guard let store, let content = CardContent(nextIn: store.state), let (place, _) = findPlace(),
       isPointer(in: place.frame(for: CGSize(width: place.cardWidth, height: CardMetrics.maxHeight)))
     else { return false }
-    return isPointer(in: place.frame(for: next.size(at: place)))
+    if nextSize?.content != content || nextSize?.place != place {
+      nextSize = (content, place, content.size(at: place))
+    }
+    return nextSize.map { isPointer(in: place.frame(for: $0.size)) } ?? false
   }
 
   private func isPointer(in frame: CGRect) -> Bool {

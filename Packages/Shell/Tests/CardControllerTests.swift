@@ -167,4 +167,41 @@ struct CardControllerTests {
     controller.dismiss()
     #expect(controller.qaPanel == nil && panel.ignoresMouseEvents)
   }
+
+  /// Under the menu bar icon a card has a shadow. That goes only as the card gets lower, or it would stand around the last
+  /// one; at every other turn it stays.
+  @Test
+  func theShadowGoesOnlyForALowerCard() async throws {
+    let icon = CGRect(x: -19_000, y: -20_000, width: 24, height: 24)
+    place.setValue(.menuBar(icon: icon, visibleFrame: CGRect(x: -20_000, y: -20_900, width: 1_512, height: 900)))
+    let text = String(repeating: "Independent tests take longer. ", count: 4)
+    await cards.ask(.question("push"), .question("merge", title: text, text: text), .question("tests"))
+    await cards.pass(.seconds(1.5))
+    controller.present(isCalled: false)
+    let panel = try #require(controller.qaPanel)
+    defer { panel.close() }
+    await wait { panel.hasShadow }
+    let height = panel.frame.height
+    await cards.send(.nextPressed)
+    await wait { panel.frame.height > height }
+    #expect(cards.inSight == "merge" && panel.hasShadow)
+    await cards.pass(.seconds(1))
+    await cards.send(.nextPressed)
+    await wait { !panel.hasShadow }
+  }
+
+  /// The card that waits is measured once, and again as it says something else or the notch is elsewhere.
+  @Test
+  func thePlaceOfTheNextFollowsItsWords() async {
+    let text = String(repeating: "Independent tests take longer. ", count: 4)
+    cards.startTyping()
+    await cards.ask(.question("push", title: text, text: text))
+    await cards.pass(.seconds(1.5))
+    pointer.setValue(CGPoint(x: -19_900, y: -20_190))
+    #expect(controller.isPlaceTaken() && controller.isPlaceTaken())
+    await cards.ask(.question("push"))
+    #expect(!controller.isPlaceTaken())
+    place.setValue(Self.notch(x: -20_000, y: -20_100))
+    #expect(controller.isPlaceTaken())
+  }
 }
