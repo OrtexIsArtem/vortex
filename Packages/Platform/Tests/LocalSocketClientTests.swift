@@ -7,7 +7,7 @@ import Testing
 @testable import VortexPlatform
 
 /// Real socket files in a folder of the test's own. The time limit only stops a hang.
-@Suite(.timeLimit(.minutes(10)))
+@Suite(.timeLimit(.minutes(ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 10)))
 struct LocalSocketClientTests {
   /// Short, as a socket's path holds 103 bytes.
   let folder = FileManager.default.temporaryDirectory.appending(path: "vs-\(UUID().uuidString.prefix(8))")
@@ -22,7 +22,10 @@ struct LocalSocketClientTests {
     let listening = Task {
       for await call in calls { handle(call) }
     }
-    while permissions(file) != 0o600 { await Task.yield() }
+    while permissions(file) != 0o600 {
+      try Task.checkCancellation()
+      await Task.yield()
+    }
     return listening
   }
 
@@ -107,7 +110,8 @@ struct LocalSocketClientTests {
     try FileManager.default.removeItem(at: note)
     #expect(await Program.call(file).hasPrefix("HTTP/1.1 200"))
     try FileManager.default.removeItem(at: goesWithItsFolder ? folder : file)
-    await listening.value
+    await withTaskCancellationHandler { await listening.value } onCancel: { listening.cancel() }
+    #expect(!Task.isCancelled)
   }
 
   @Test
@@ -169,6 +173,23 @@ struct LocalSocketClientTests {
     listening.cancel()
   }
 
+  /// An app starts with room for 256, and each call is one.
+  @Test
+  func aThousandFilesMayBeOpen() async throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var limit = rlimit()
+    getrlimit(RLIMIT_NOFILE, &limit)
+    let before = limit
+    defer { withUnsafePointer(to: before) { _ = setrlimit(RLIMIT_NOFILE, $0) } }
+    for (files, then) in [(1000, 1024), (1500, 1500)] as [(rlim_t, rlim_t)] {
+      limit.rlim_cur = files
+      setrlimit(RLIMIT_NOFILE, &limit)
+      try await listen().cancel()
+      getrlimit(RLIMIT_NOFILE, &limit)
+      #expect(limit.rlim_cur == then)
+    }
+  }
+
   @Test
   func aPathOver103BytesThrows() throws {
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -214,12 +235,16 @@ struct LocalSocketClientTests {
       connection.send(content: Data(text.utf8), completion: .contentProcessed { _ in })
     }
 
-    /// The next `count` bytes; fewer if the other side closes before.
+    /// The next `count` bytes; fewer if the other side closes before, or the test's time is up.
     func hear(_ count: Int) async -> String {
-      await withCheckedContinuation { continuation in
-        connection.receive(minimumIncompleteLength: count, maximumLength: count) { data, _, _, _ in
-          continuation.resume(returning: String(decoding: data ?? Data(), as: UTF8.self))
+      await withTaskCancellationHandler {
+        await withCheckedContinuation { continuation in
+          connection.receive(minimumIncompleteLength: count, maximumLength: count) { data, _, _, _ in
+            continuation.resume(returning: String(decoding: data ?? Data(), as: UTF8.self))
+          }
         }
+      } onCancel: {
+        connection.cancel()
       }
     }
 

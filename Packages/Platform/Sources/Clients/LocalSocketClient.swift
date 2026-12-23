@@ -87,6 +87,7 @@ enum LocalSocket {
       try files.removeItem(atPath: path)
     }
 
+    makeRoom()
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .unix(path: path)
     let listener = try NWListener(using: parameters)
@@ -146,6 +147,15 @@ enum LocalSocket {
     watch.activate()
     listener.start(queue: queue)
     return calls
+  }
+
+  /// macOS lets an app open 256 files, and each call is one: many at once, or held for long, would leave none for the rest
+  /// of Vortex.
+  private static func makeRoom() {
+    var limit = rlimit()
+    guard getrlimit(RLIMIT_NOFILE, &limit) == 0, limit.rlim_cur < 1024 else { return }
+    limit.rlim_cur = min(1024, limit.rlim_max)
+    setrlimit(RLIMIT_NOFILE, &limit)
   }
 
   /// What comes on the connection, until it is a whole request or can't become one; incomplete when it ends before.
