@@ -53,7 +53,6 @@ actor LiveBridge {
       for await call in calls { await take(call, in: &group) }
       group.cancelAll()
     }
-    for line in lines.values { line.close() }
   }
 
   /// One call after another, each answered at once: Claude Code never waits for what comes of it.
@@ -76,6 +75,8 @@ actor LiveBridge {
       lines.updateValue(line, forKey: speaker.pid)?.close()
       group.addTask {
         await line.closed()
+        // It may be the listening that ends: the chat opens a new line only once it finds this one gone.
+        line.close()
         await self.forget(line, of: speaker.pid)
       }
     } else if let message = Message(call.request, from: speaker) {

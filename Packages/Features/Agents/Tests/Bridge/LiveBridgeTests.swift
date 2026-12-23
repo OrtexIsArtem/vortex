@@ -13,7 +13,7 @@ struct LiveBridgeTests {
   static let vortexBegan = Date(timeIntervalSince1970: 1000)
 
   let socket = AsyncStream.makeStream(of: LocalCall.self)
-  /// Process 7 lives until this ends.
+  /// Process 7 lives until this ends, and who waits for that wakes for nothing else.
   let seven = AsyncStream.makeStream(of: Never.self)
   let runs = LockIsolated<[ClaudeCommand]>([])
 
@@ -30,7 +30,9 @@ struct LiveBridgeTests {
       }
       // Process 9 is one of the Claude app's.
       $0.claudeCodeClient.program = { $0 == 9 ? ChatBookTests.claudeApp : ChatBookTests.command }
-      $0.claudeCodeClient.ended = { [seven] pid in for await _ in pid == 7 ? seven.stream : .never {} }
+      $0.claudeCodeClient.ended = { [seven] pid in
+        if pid == 7 { await Task { for await _ in seven.stream {} }.value } else { for await _ in AsyncStream<Never>.never {} }
+      }
       $0.continuousClock = AnyClock(clock)
       $0.date = .constant(Self.vortexBegan)
     } operation: {
@@ -55,18 +57,24 @@ struct LiveBridgeTests {
   struct Line {
     let said = AsyncStream.makeStream(of: String.self)
     let end = AsyncStream.makeStream(of: Never.self)
+    /// Vortex's own doing: `end` is over for it too once it no longer waits.
+    let close = AsyncStream.makeStream(of: Never.self)
 
     /// The next thing Vortex says on it.
     func hear() async -> String? { await said.stream.first { _ in true } }
     /// Returns once Vortex has closed it.
-    func closed() async { for await _ in end.stream {} }
+    func closed() async { for await _ in close.stream {} }
   }
 
   func openLine(pid: Int32 = 1) async -> Line {
     let line = Line()
     let request = HTTPRequest(method: "POST", path: "/answers", headers: ["x-pid": "\(pid)", "x-entry": "cli", "x-attended": "1"], body: Data())
     await withCheckedContinuation { continuation in
-      let held = LocalLine(send: { line.said.continuation.yield($0) }, closed: line.closed, close: { line.end.continuation.finish() })
+      let held = LocalLine(
+        send: { line.said.continuation.yield($0) },
+        closed: { for await _ in line.end.stream {} },
+        close: { [line.end, line.close].forEach { $0.continuation.finish() } }
+      )
       socket.continuation.yield(LocalCall(request: request, answer: { _ in fatalError("Answered") }, hold: { continuation.resume(); return held }))
     }
     return line
@@ -137,16 +145,18 @@ struct LiveBridgeTests {
     _ = events
   }
 
+  /// And closes every line: a chat opens a new one only when it finds the last one gone.
   @Test
   func aClosedStreamStopsListening() async {
     let bridge = makeBridge()
     let (stopped, stop) = AsyncStream.makeStream(of: Never.self)
     socket.continuation.onTermination = { _ in stop.finish() }
     let reading = Task { for await _ in bridge.listen() {} }
-    let line = await openLine()
+    let line = await openLine(pid: 7)
     reading.cancel()
     for await _ in stopped {}
     await line.closed()
+    seven.continuation.finish()
   }
 
   /// `kill -9`: the process itself tells, and nothing goes down its line any more.
