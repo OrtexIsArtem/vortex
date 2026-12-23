@@ -39,6 +39,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
       failure = nil
       finished = nil
       wroteAt = time
+      // An old terminal doesn't tell that Esc has stopped the last turn.
+      if !chat.hasMod { worksSince = nil }
     case .began:
       // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is.
       if question?.stage == .answering || question?.stage == .notSent { question = nil }
@@ -46,6 +48,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
       worksSince = worksSince ?? time
     case let .ended(turn):
       wait = nil
+      failure = nil
       lastTurn = EndedTurn(at: time, isAnswer: turn.isAnswer)
       if !turn.isAnswer {
         question = nil

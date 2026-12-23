@@ -48,6 +48,23 @@ struct DoneTests {
     #expect(agents.store.state.chats[id: "a"]?.finished?.duration == .seconds(90))
   }
 
+  /// It doesn't tell that Esc has stopped a turn: what the person writes there next has nothing to do with it.
+  @Test
+  func anOldTerminalsNextMessageIsNewWork() async {
+    let old = Chat.test(home: .app(.iTerm), hasMod: false)
+    await agents.hear(.began, from: old)
+    await agents.clock.advance(by: .seconds(4 * 3600))
+    await agents.hear(.wrote, from: old)
+    await agents.works(.seconds(59), chat: old)
+    #expect(agents.lines.isEmpty)
+    // What he adds while a chat with the mod works belongs to that work.
+    await agents.hear(.began, from: .test("new"))
+    await agents.clock.advance(by: .seconds(59))
+    await agents.hear(.wrote, from: .test("new"))
+    await agents.works(.seconds(1), chat: .test("new"))
+    #expect(agents.store.state.chats[id: "new"]?.finished?.duration == .seconds(60))
+  }
+
   /// A question comes instead, whatever runs on. Nor is it done as the person stops it, as it breaks or goes to sleep.
   @Test
   func aQuestionInsteadOfDone() async {
@@ -154,7 +171,8 @@ struct DoneTests {
     #expect(agents.opened.value.map { $0.suffix(1) } == ["a", "b"])
   }
 
-  @Test(arguments: [ChatEvent.Kind.wrote, .began, .closed])
+  /// Whichever of its messages comes first: one may get lost.
+  @Test(arguments: [ChatEvent.Kind.wrote, .began, .says(), .closed])
   func anErrorGoesAsTheChatGoesOn(event: ChatEvent.Kind) async {
     await agents.hear(.failed(.overloaded), from: .test("a"))
     await agents.hear(.failed(.overloaded), from: .test("b"))
