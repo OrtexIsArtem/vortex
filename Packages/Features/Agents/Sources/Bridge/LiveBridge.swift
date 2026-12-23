@@ -40,18 +40,21 @@ actor LiveBridge {
 
   private func takeCalls() async {
     defer { feature.finish() }
-    let calls: AsyncStream<LocalCall>
-    do {
-      calls = try socket.calls(connection.socket)
-    } catch {
-      logger.error("Listening to Claude Code failed: \(error, privacy: .public)")
-      return
-    }
     await withDiscardingTaskGroup { group in
       group.addTask {
         for await _ in self.looks { await self.findNames() }
       }
-      for await call in calls { await take(call, in: &group) }
+      do {
+        while true {
+          for await call in try socket.calls(connection.socket) { await take(call, in: &group) }
+          // The listener failed, or its file was taken away, maybe with the plugin's.
+          try await clock.sleep(for: .seconds(5))
+          await connection.refresh()
+        }
+      } catch is CancellationError {
+      } catch {
+        logger.error("Listening to Claude Code failed: \(error, privacy: .public)")
+      }
       group.cancelAll()
     }
   }

@@ -24,6 +24,7 @@
 
 ## What Claude Code tells
 - It comes over a socket file, DataFolder/Agents/vortex.sock, which only this user's programs can open: HTTP, one `POST` a message, answered at once with nothing.
+- If the listener fails, or the file is taken away, alone or with the folder, Vortex writes the plugin's files anew and listens again after 5 s; the lines it holds live on. Only where it can't listen at all does the stream of events end.
 - Seven hooks tell of a chat's start and end, the person's words, a permission, a form, a turn's end and its error. They print nothing, so none can allow or deny; Claude Code waits only for the one at the end, a second at most.
 - The mod, register.js, tells who wrote, when a turn begins and ends, when a wait begins and is over, and Claude's question. Claude Code has mods from 2.1.287 on, in the Claude app from 2.1.286 on.
 - Both tell with the same `curl`, a small program for each message: for a request of the mod's own the chat's next turn would wait.

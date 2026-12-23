@@ -17,10 +17,13 @@ struct LiveBridgeTests {
   let seven = AsyncStream.makeStream(of: Never.self)
   let runs = LockIsolated<[ClaudeCommand]>([])
 
-  /// `lists` is what `claude` says of the chats, `plugins` of the plugins.
-  func makeBridge(lists chats: String? = nil, plugins: String? = nil, clock: any Clock<Duration> = TestClock()) -> LiveBridge {
+  /// `lists` is what `claude` says of the chats, `plugins` of the plugins; `sockets` are listened at one after another.
+  func makeBridge(
+    lists chats: String? = nil, plugins: String? = nil, clock: any Clock<Duration> = TestClock(),
+    sockets: (@Sendable () throws -> AsyncStream<LocalCall>)? = nil
+  ) -> LiveBridge {
     withDependencies {
-      $0.localSocketClient.calls = { [socket] _ in socket.stream }
+      $0.localSocketClient.calls = { [socket] _ in try sockets?() ?? socket.stream }
       $0.appsClient.running = { [] }
       $0.claudeCodeClient.copies = { [URL(fileURLWithPath: "/opt/homebrew/bin/claude")] }
       $0.claudeCodeClient.run = { [runs] _, command in
@@ -157,6 +160,37 @@ struct LiveBridgeTests {
     for await _ in stopped {}
     await line.closed()
     seven.continuation.finish()
+  }
+
+  /// It failed, or its file was taken away, maybe with the plugin's files.
+  @Test
+  func aListenerThatEndsIsFollowedByAnother() async {
+    let first = AsyncStream.makeStream(of: LocalCall.self)
+    let sockets = LockIsolated([first.stream, socket.stream])
+    let written = LockIsolated<Set<String>>([])
+    let clock = ImmediateClock()
+    let start = clock.now
+    let bridge = withDependencies {
+      $0.fileClient.read = { _ in throw CocoaError(.fileNoSuchFile) }
+      $0.fileClient.write = { _, file in written.withValue { _ = $0.insert(file.lastPathComponent) } }
+    } operation: {
+      makeBridge(clock: clock, sockets: {
+        try sockets.withValue {
+          guard !$0.isEmpty else { throw POSIXError(.EEXIST) }
+          return $0.removeFirst()
+        }
+      })
+    }
+    var events = bridge.listen().makeAsyncIterator()
+    #expect(written.value == [])
+    first.continuation.finish()
+    await say("/mod/turn")
+    #expect(await events.next()?.kind == .began)
+    #expect(start.duration(to: clock.now) == .seconds(5))
+    #expect(written.value == ["marketplace.json", "plugin.json", "hooks.json", "register.js"])
+    // Something else lies where its file was: it can't listen any more, and says so by its end.
+    socket.continuation.finish()
+    while await events.next() != nil {}
   }
 
   /// `kill -9`: the process itself tells, and nothing goes down its line any more.

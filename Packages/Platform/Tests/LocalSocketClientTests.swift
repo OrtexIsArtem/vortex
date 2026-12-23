@@ -96,6 +96,20 @@ struct LocalSocketClientTests {
     #expect(permissions(file) == nil)
   }
 
+  /// Nothing reaches it any more: whoever reads must listen anew.
+  @Test(arguments: [true, false])
+  func theStreamEndsWithoutItsFile(goesWithItsFolder: Bool) async throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let listening = try await listen()
+    // Another file beside it may come and go.
+    let note = folder.appending(path: "note")
+    try Data().write(to: note)
+    try FileManager.default.removeItem(at: note)
+    #expect(await Program.call(file).hasPrefix("HTTP/1.1 200"))
+    try FileManager.default.removeItem(at: goesWithItsFolder ? folder : file)
+    await listening.value
+  }
+
   @Test
   func moreThanAMegabyteIsRefusedAndTheNextCallWorks() async throws {
     defer { try? FileManager.default.removeItem(at: folder) }

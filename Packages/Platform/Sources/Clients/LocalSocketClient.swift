@@ -8,7 +8,8 @@ import os
 @DependencyClient
 public struct LocalSocketClient: Sendable {
   /// Listens at `file` for as long as the stream is read; then the file goes. Each call comes out once all of it has
-  /// come: one over a megabyte is refused, one that takes longer than 5 s to come is dropped.
+  /// come: one over a megabyte is refused, one that takes longer than 5 s to come is dropped. The stream ends by itself
+  /// when nothing can reach the listener any more: it failed, or its file was taken away.
   ///
   /// Throws for a path longer than `longestPath` and when something else than a socket is there.
   public var calls: @Sendable (_ file: URL) throws -> AsyncStream<LocalCall>
@@ -89,6 +90,11 @@ enum LocalSocket {
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .unix(path: path)
     let listener = try NWListener(using: parameters)
+    // The listener doesn't notice that its file is gone, alone or with the folder; the folder tells.
+    let descriptor = open(folder, O_EVTONLY)
+    guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .delete, .rename], queue: queue)
+    watch.setCancelHandler { close(descriptor) }
     let (calls, continuation) = AsyncStream.makeStream(of: LocalCall.self)
     // The file this listener made, by its number: a newer listener may have put its own at the path by the end.
     let number = LockIsolated<Int?>(nil)
@@ -107,6 +113,9 @@ enum LocalSocket {
       default:
         break
       }
+    }
+    watch.setEventHandler {
+      if number.value != nil, numberThere() == nil { continuation.finish() }
     }
     listener.newConnectionHandler = { connection in
       connection.start(queue: queue)
@@ -131,8 +140,10 @@ enum LocalSocket {
     }
     continuation.onTermination = { _ in
       listener.cancel()
+      watch.cancel()
       if let made = number.value, made == numberThere() { try? FileManager.default.removeItem(atPath: path) }
     }
+    watch.activate()
     listener.start(queue: queue)
     return calls
   }
