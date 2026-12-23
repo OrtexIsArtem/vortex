@@ -257,8 +257,9 @@ export const ptBr: Copy = {
       { label: 'Seus dados', text: en.privacy.facts[0].text },
       { label: 'Seus segredos', text: 'suas chaves de início de sessão' },
       { label: 'Reconhecimento de texto', text: 'no seu Mac' },
-      { label: 'A única porta aberta', text: 'um servidor MCP para o Claude Code, só neste Mac, com token' },
-      { label: 'A regra', text: 'uma verificação na compilação falha se surgir código de rede fora dessa porta e de um único cliente' },
+      { label: 'Duas portas abertas', text: 'ambas só neste Mac: um servidor MCP para o Claude Code, com token, e um arquivo de socket para o Agents, que só a sua conta pode abrir' },
+      { label: 'A regra', text: 'uma verificação na compilação falha se surgir código de rede fora dessas duas portas e de um único cliente' },
+      { label: 'Claude Code', text: 'o Vortex executa o `claude` só para se conectar, conferir ou desfazer isso e listar seus chats abertos' },
       { label: 'Este site', text: 'sem cookies, sem analytics, sem requisições a terceiros' },
     ],
     figure: {

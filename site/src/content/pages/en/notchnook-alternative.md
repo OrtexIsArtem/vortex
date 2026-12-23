@@ -106,7 +106,7 @@ Of the three, only Vortex lists these:
 - **Tasks from your screen.** A shortcut freezes the screen. Frame an area and press Return: the task keeps the picture, with the app, the window title and the page address. Text on it is recognized on your Mac, so search finds the task by any word in the picture.
 - **A shelf that catches builds.** Point Vortex at your build folder, and every new .ipa, .apk or .aab lands on the shelf once it’s fully written. Unpinned files leave after a day.
 - **Keyboard cleaning.** Its button among Home’s utilities, or a shortcut you set, locks every key, media keys included, while the mouse and trackpad keep working.
-- **No analytics, no update checks, no account.** Its one listener is the MCP server for Claude Code, on this Mac only, with a token.
+- **No analytics, no update checks, no account.** It listens in two places, both on this Mac only: an MCP server for Claude Code, with a token, and a socket file for Agents, which only your account can open.
 
 ## Try Vortex in your browser
 

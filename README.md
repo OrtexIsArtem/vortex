@@ -11,6 +11,7 @@ A macOS utility that lives in your MacBook's notch, or in the menu bar on a Mac 
 - **Shelf**: put files aside and drag them out later, into any app. Unpinned files clear after a day.
 - **Tasks**: press «+» in the Tasks tab, or a shortcut you set, to freeze the screen. Frame an area and press Return. You get a task with the screenshot, its recognized text and the page address from your browser.
 - **Keys for Claude**: keep database URLs, API tokens and passwords in the macOS keychain. Claude Code runs commands with `{{key}}` placeholders through a local MCP server and never sees a value. Vortex asks you once per key per session.
+- **Agents**, in beta: answer Claude Code from the notch. When a chat stops and waits for you, a card comes out: read what Claude wants to run and allow it, pick an answer, or open the chat. A line says when a long task is done. The button among Home's utilities lists your open chats.
 - **Keyboard cleaning**: lock every key while you wipe the keyboard.
 - **Screen Text**: copy text you can't select, right off the screen: a screenshot in a chat, a video frame, an error. Frame it on the frozen screen, and it's on the clipboard; the notch says how many lines. A QR code gives its link or text.
 - **Stay Awake**: keep your Mac awake while the lid is open, or even with it closed, for agents and long jobs. The lid-closed mode asks for an administrator password once. On low battery, or in lid-closed mode when it runs hot, the Mac sleeps after a 10-second countdown you can cancel.
@@ -54,7 +55,7 @@ Home is a 4×2 grid of widgets that you lay out yourself, with room for one more
 To build a feature or a widget of your own, see [CONTRIBUTING.md](CONTRIBUTING.md) and its [step-by-step guide to widgets](CONTRIBUTING.md#make-a-widget-for-home).
 
 ## Privacy
-The core features work without the internet. No analytics, no update checks, no accounts. A feature that needs the internet, such as Air Alerts, says so before you add it, and its page lists where it connects. Your data stays in `~/Library/Application Support/Vortex` and your secrets in your login keychain. Text recognition runs on your Mac. Vortex's only listener is the MCP server for Claude Code: it listens on this Mac's loopback interface and needs a token.
+The core features work without the internet. No analytics, no update checks, no accounts. A feature that needs the internet, such as Air Alerts, says so before you add it, and its page lists where it connects. Your data stays in `~/Library/Application Support/Vortex` and your secrets in your login keychain. Text recognition runs on your Mac. Vortex listens in two places, both only on this Mac: Keys' MCP server for Claude Code, on the loopback interface and with a token, and a socket file for Agents, which only your account can open. It runs `claude` only to connect itself, to check or undo that, and to list your open chats.
 
 ## Permissions
 On first launch, Vortex walks you through the permissions it can use. Every one of them is optional.
@@ -114,7 +115,12 @@ To keep the permissions across rebuilds, sign the build with your Apple team. A 
 For daily use, prefer `make install` over a Run in Xcode: a debug session ends when the Mac sleeps for a while, and the app with it.
 
 ## Claude Code
-Add **Keys** first: check it during setup, or add it later in **Features**. During setup, press **Connect** on the Claude Code page. Later, open **Keys**, press **Copy**, and run the command once in Terminal. Claude Code then lists your keys by name and can use them in commands.
+For keys in Claude's commands, add **Keys** first: check it during setup, or add it later in **Features**. During setup, press **Connect** on the Claude Code page. Later, open **Keys**, press **Copy**, and run the command once in Terminal. Claude Code then lists your keys by name and can use them in commands.
+
+To answer Claude from the notch, add **Agents** the same way and press **Connect Claude Code**: Vortex adds a small plugin of its own to Claude Code. A chat that was open before may join only after a restart. Remove Agents in **Features**, and the plugin goes with it. If you have deleted Vortex already, run this in Terminal:
+```sh
+claude plugin marketplace remove vortex-local
+```
 
 ## License
 Copyright © 2026 Artem Pronenko.

@@ -394,8 +394,9 @@ export const en = {
       { label: 'Your data', text: '`~/Library/Application Support/Vortex`' },
       { label: 'Your secrets', text: 'your login keychain' },
       { label: 'Text recognition', text: 'on your Mac' },
-      { label: 'The one listener', text: 'an MCP server for Claude Code, on this Mac only, with a token' },
-      { label: 'The rule', text: 'a build check fails if network code appears outside the listener and one client' },
+      { label: 'Two listeners', text: 'both on this Mac only: an MCP server for Claude Code, with a token, and a socket file for Agents, which only your account can open' },
+      { label: 'The rule', text: 'a build check fails if network code appears outside these two and one client' },
+      { label: 'Claude Code', text: 'Vortex runs `claude` only to connect itself, to check or undo that, and to list your open chats' },
       { label: 'This website', text: 'no cookies, no analytics, no third-party requests' },
     ],
     figure: {

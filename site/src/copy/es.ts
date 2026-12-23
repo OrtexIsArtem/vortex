@@ -253,8 +253,9 @@ export const es: Copy = {
       { label: 'Tus datos', text: en.privacy.facts[0].text },
       { label: 'Tus secretos', text: 'tu llavero de inicio de sesión' },
       { label: 'Reconocimiento de texto', text: 'en tu Mac' },
-      { label: 'Lo único que escucha', text: 'un servidor MCP para Claude Code, solo en tu Mac y con token' },
-      { label: 'La regla', text: 'la compilación falla si aparece código de red fuera de ese servidor y de un único cliente' },
+      { label: 'Lo que escucha', text: 'dos cosas, solo en tu Mac: un servidor MCP para Claude Code, con token, y un archivo de socket para Agents, que solo tu cuenta puede abrir' },
+      { label: 'La regla', text: 'la compilación falla si aparece código de red fuera de esas dos y de un único cliente' },
+      { label: 'Claude Code', text: 'Vortex ejecuta `claude` solo para conectarse, comprobarlo o deshacerlo y para ver qué chats tienes abiertos' },
       { label: 'Este sitio web', text: 'sin cookies, sin analíticas, sin peticiones a terceros' },
     ],
     figure: {

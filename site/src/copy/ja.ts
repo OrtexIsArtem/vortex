@@ -259,8 +259,9 @@ export const ja: Copy = {
       { label: 'データの保存先', text: en.privacy.facts[0].text },
       { label: '機密情報の保存先', text: 'ログインキーチェーン' },
       { label: '文字認識', text: 'お使いのMac上で実行' },
-      { label: '唯一の待ち受け', text: 'Claude Code用のMCPサーバ。このMac内からの接続だけを受け付け、トークンが必要' },
-      { label: 'ルール', text: '上記のサーバと1つのクライアント以外にネットワーク処理のコードがあると、ビルドチェックが失敗する' },
+      { label: '2つの待ち受け', text: 'どちらもこのMac内だけ。Claude Code用のMCPサーバにはトークンが必要で、Agents用のソケットファイルはお使いのアカウントだけが開ける' },
+      { label: 'ルール', text: '上記の2つと1つのクライアント以外にネットワーク処理のコードがあると、ビルドチェックが失敗する' },
+      { label: 'Claude Code', text: 'Vortexが`claude`を実行するのは、接続、その確認と解除、開いているチャットの一覧のためだけ' },
       { label: 'このサイト', text: 'Cookieなし、解析なし、サードパーティへのリクエストなし' },
     ],
     figure: {
