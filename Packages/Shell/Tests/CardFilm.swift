@@ -63,12 +63,14 @@ final class CardFilm {
   // MARK: What shows
 
   /// The lightest point of an area of the content, from 0 to 1.
-  func light(in area: CGRect) -> Double {
+  func light(in area: CGRect) -> Double { lights(in: area).max() ?? 0 }
+
+  /// Of each of its rows, from the top.
+  func lights(in area: CGRect) -> [Double] {
     let picture = Self.picture(of: panel, .none), width = Int(panel.bounds.width)
     let points = area.offsetBy(dx: VortexMetrics.shoulder, dy: 0)
-    let (columns, rows) = (Int(points.minX)..<Int(points.maxX), Int(points.minY)..<Int(points.maxY))
-    let lightest = rows.flatMap { row in columns.map { picture[row * width + $0] } }.max() ?? 0
-    return Double(lightest) / 255
+    let columns = Int(points.minX)..<Int(points.maxX)
+    return (Int(points.minY)..<Int(points.maxY)).map { row in Double(columns.map { picture[row * width + $0] }.max() ?? 0) / 255 }
   }
 
   /// How many points of what it says stood outside its black at the worst moment.

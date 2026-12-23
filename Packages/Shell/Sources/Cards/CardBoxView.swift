@@ -46,7 +46,14 @@ struct CardBoxView: View {
       ForEach(box.lines.indices, id: \.self) { index in
         let line = box.lines[index]
         HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
-          if let mark = line.kind.mark { Text(verbatim: mark) }
+          if let mark = line.kind.mark {
+            Text(verbatim: mark)
+          } else if box.lines.count > 1 {
+            // The rest of a long line has none: it can't pass for the next one, nor the next one for its rest.
+            Text(verbatim: "│")
+              .foregroundStyle(VortexColor.tertiaryText)
+              .accessibilityHidden(true)
+          }
           // An empty line keeps its height.
           Text(verbatim: line.text.isEmpty ? " " : line.text)
         }

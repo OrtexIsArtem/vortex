@@ -53,6 +53,28 @@ struct CardBoxTests {
     #expect(shown.scrollToTheEnd() && shown.said.last == read(texts[2]))
   }
 
+  /// The rest of a long line can't pass for the next one, nor the next one for its rest: a real line has a mark in the column
+  /// of − and +, and its rest has none. One alone needs no mark.
+  @Test
+  func everyRealLineHasItsMark() {
+    /// How many points of that column are marked, on a card with nothing else there.
+    func marked(_ lines: [NotchCard.Box.Line]) -> Int {
+      var card = layout.card()
+      (card.text, card.meters, card.box) = (nil, [], .init(lines: lines))
+      card.buttons.removeAll { $0.kind == .open }
+      let film = CardFilm(layout.content(card), at: layout.place)
+      film.comeOut()
+      film.run(1)
+      return film.lights(in: CGRect(x: 26, y: 100, width: 7, height: 260)).count { $0 > 0.25 }
+    }
+    func plain(_ texts: String...) -> [NotchCard.Box.Line] { texts.map { .init(text: $0) } }
+    let long = " " + String(repeating: "word ", count: 40), one = marked(plain(" a", " b")) / 2
+    #expect(one > 8 && marked(plain(" a")) == 0)
+    #expect(marked(plain(" a", " b", " c")) == 3 * one && marked(plain(long, " b", "")) == 3 * one)
+    let change: [NotchCard.Box.Line] = [.init(text: long, kind: .removed), .init(text: long, kind: .added)]
+    #expect((1..<2 * one).contains(marked(change)) && marked(plain(" a") + change) == one + marked(change))
+  }
+
   /// A card is laid out once more to be measured, and before it comes out: that copy was never in sight.
   @Test
   func measuringReadsNothing() {
