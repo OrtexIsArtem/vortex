@@ -208,8 +208,8 @@
       case earClick(FeatureID)
       case notchClick
       case menuBarClick
-      /// The text beside the menu bar icon, while the mark of waiting requests is a word there.
-      case menuBarWordClick
+      /// What a feature shows beside the menu bar icon, or the mark of waiting requests, a word there.
+      case menuBarTextClick(FeatureID)
       /// An item of the menu bar icon's menu, by its identifier: open, settings, quit.
       case menu(String)
       /// A shortcut, by its `Hotkey` name: openVortex, open-<feature id>, or a feature's own.
@@ -247,7 +247,7 @@
         case "ear": self = .earClick(try value("id"))
         case "notch": self = .notchClick
         case "menubar": self = .menuBarClick
-        case "word": self = .menuBarWordClick
+        case "word": self = .menuBarTextClick(arguments["id"] ?? NotchCardsFeature.Mark.ear)
         case "menu": self = .menu(try value("item"))
         case "hotkey": self = .hotkey(try value("id"))
         case "pointer":
@@ -313,12 +313,12 @@
         try requireMenuBarIcon()
         window.qaMovePointer(intoWindow: false)
         window.qaEmit(.menuBarIconClicked)
-      case .menuBarWordClick:
+      case let .menuBarTextClick(feature):
         try requireMenuBarIcon()
-        try requireEar(NotchCardsFeature.Mark.ear)
-        guard QA.screens.contains(.plain) else { throw QAError("every display has a notch: the mark is in the ears") }
+        try requireEar(feature)
+        guard QA.screens.contains(.plain) else { throw QAError("every display has a notch: the signs are in the ears") }
         window.qaMovePointer(intoWindow: false)
-        window.qaEmit(.menuBarWordClicked)
+        window.qaEmit(.menuBarTextClicked(feature))
       case let .menu(identifier):
         try requireMenuBarIcon()
         guard let menu = window.qaMenu else { throw QAError("there is no menu") }

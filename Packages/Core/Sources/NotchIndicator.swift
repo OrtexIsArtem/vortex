@@ -65,7 +65,8 @@ public struct NotchIndicator: Equatable, Sendable {
 /// How indicators are laid out around the notch.
 ///
 /// One indicator: its leading items go left of the cutout, trailing items right.
-/// Two or more: the highest priority fills the left ear, the next one the right ear; the rest wait.
+/// Two or more: the highest priority fills the left ear, the next one the right ear, each with what it has for one ear;
+/// the rest wait.
 public struct NotchEars: Equatable, Sendable {
   public var left: [NotchIndicator.Item]
   public var right: [NotchIndicator.Item]
@@ -123,8 +124,8 @@ public struct NotchEars: Equatable, Sendable {
     default:
       let (first, second) = (ranked[0], ranked[1])
       self.init(
-        left: first.value.leading + first.value.trailing,
-        right: second.value.leading + second.value.trailing,
+        left: first.value.inOneEar ?? first.value.leading + first.value.trailing,
+        right: second.value.inOneEar ?? second.value.leading + second.value.trailing,
         leftFeature: first.key,
         rightFeature: second.key,
         leftTint: first.value.tint,
@@ -175,10 +176,24 @@ public struct NotchEars: Equatable, Sendable {
 
   /// Text for the menu bar icon on displays without a notch, e.g. "8:42  2": each entry's word, then its texts.
   public var menuBarText: String {
-    [(leftWord, left), (rightWord, right)].flatMap { word, items in
-      [word].compactMap { $0 } + items.compactMap { if case let .text(text) = $0 { text } else { nil } }
+    menuBarTexts.map(\.text).joined(separator: Self.menuBarGap)
+  }
+
+  /// The feature whose text is `x` after the first letter of `menuBarText`, which `width` measures; nil before that. The
+  /// gap after a text goes with it, and all that follows the last one too.
+  public func feature(inMenuBarAt x: CGFloat, width: (String) -> CGFloat) -> FeatureID? {
+    guard x >= 0 else { return nil }
+    let texts = menuBarTexts
+    let index = texts.indices.first { x < width(texts[...$0].map { $0.text + Self.menuBarGap }.joined()) }
+    return (index.map { texts[$0] } ?? texts.last)?.feature
+  }
+
+  private static let menuBarGap = "  "
+
+  private var menuBarTexts: [(feature: FeatureID?, text: String)] {
+    [(leftFeature, leftWord, left), (rightFeature, rightWord, right)].flatMap { feature, word, items in
+      ([word] + items.map { if case let .text(text) = $0 { text } else { nil } }).compactMap { $0 }.map { (feature, $0) }
     }
-    .joined(separator: "  ")
   }
 }
 

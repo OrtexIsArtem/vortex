@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import VortexCore
 
@@ -44,6 +45,62 @@ struct NotchEarsTests {
     let mark = NotchIndicator(leading: [.symbol("ellipsis.bubble"), .text("2")], trailing: [], priority: 18, word: "Waiting")
     #expect(NotchEars(indicators: ["claude": mark, "timer": timer]).menuBarText == "Waiting  2  8:42")
     #expect(NotchEars(indicators: ["claude": mark]).menuBarText == "Waiting  2")
+  }
+
+  // MARK: An entry for both ears that fits one
+
+  /// Each on a side of its own, and what is left of them in one ear: the larger.
+  let limits = NotchIndicator(
+    leading: [.text("5h 72%")], trailing: [.text("w 91%")], inOneEar: [.text("w 91%")], priority: -1
+  )
+
+  @Test
+  func aloneBothSidesKeepTheirs() {
+    let ears = NotchEars(indicators: ["agents": limits])
+    #expect(ears.left == [.text("5h 72%")] && ears.right == [.text("w 91%")])
+    #expect(ears.leftFeature == "agents" && ears.rightFeature == "agents")
+  }
+
+  @Test
+  func besideAnotherSignOnlyWhatFitsOneEar() {
+    let ears = NotchEars(indicators: ["agents": limits, "timer": timer])
+    #expect(ears.left == [.progress(0.7), .text("8:42")] && ears.right == [.text("w 91%")])
+    #expect(ears.leftFeature == "timer" && ears.rightFeature == "agents")
+    // Also at the left, over an entry that matters less.
+    var first = limits
+    first.priority = 20
+    #expect(NotchEars(indicators: ["agents": first, "timer": timer]).left == [.text("w 91%")])
+  }
+
+  @Test
+  func besideTwoSignsItWaits() {
+    let ears = NotchEars(indicators: ["agents": limits, "timer": timer, "shelf": shelf])
+    #expect(ears.left == [.progress(0.7), .text("8:42")] && ears.right == [.symbol("tray"), .text("2")])
+  }
+
+  /// A request of the same feature waits, or its card is out: that says more.
+  @Test(arguments: [[NotchIndicator.Item.symbol("ellipsis.bubble")], []])
+  func theMarkTakesItsPlace(items: [NotchIndicator.Item]) {
+    let mark = NotchIndicator(leading: items, trailing: [], priority: 18, insteadOf: "agents")
+    #expect(NotchEars(indicators: ["agents": limits, "mark": mark]) == NotchEars(indicators: ["mark": mark]))
+    let ears = NotchEars(indicators: ["agents": limits, "mark": mark, "timer": timer])
+    #expect(ears == NotchEars(indicators: ["mark": mark, "timer": timer]))
+  }
+
+  /// Without a notch the same signs are words beside the icon, and a click there is meant for one of them.
+  @Test
+  func whoseTextIsInTheMenuBar() {
+    let ears = NotchEars(indicators: ["agents": limits, "timer": timer])
+    #expect(ears.menuBarText == "8:42  w 91%")
+    func feature(at x: CGFloat) -> FeatureID? { ears.feature(inMenuBarAt: x) { CGFloat($0.count) } }
+    #expect(feature(at: 0) == "timer" && feature(at: 3.9) == "timer" && feature(at: 6) == "agents")
+    // The gap goes with what it follows, and so does the rest of the button.
+    #expect(feature(at: 5.9) == "timer" && feature(at: 40) == "agents")
+    #expect(feature(at: -0.1) == nil && NotchEars().feature(inMenuBarAt: 3) { _ in 1 } == nil)
+    let mark = NotchIndicator(leading: [.symbol("ellipsis.bubble"), .text("2")], trailing: [], priority: 18, word: "Waiting")
+    let both = NotchEars(indicators: ["mark": mark, "timer": timer])
+    #expect(both.feature(inMenuBarAt: 8) { CGFloat($0.count) } == "mark")
+    #expect(both.feature(inMenuBarAt: 12) { CGFloat($0.count) } == "timer")
   }
 
   /// The mark of a waiting request takes its feature's ears, and so does its card, which shows none itself. The feature's

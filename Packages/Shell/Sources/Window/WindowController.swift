@@ -32,8 +32,8 @@ enum WindowEvent: Equatable, Sendable {
   /// An alarm began to flash at the notch, or was seen or taken back.
   case alarmChanged(isUnseen: Bool)
   case menuBarIconClicked
-  /// A click on the text beside the menu bar icon while the mark of waiting requests is a word there.
-  case menuBarWordClicked
+  /// A click on the text beside the menu bar icon, where a display has no notch: on what this feature shows, or the mark.
+  case menuBarTextClicked(FeatureID)
   case filesDroppedOnMenuBarIcon([URL])
   case pointerInsideWindowChanged(isInside: Bool)
   /// A popover or sheet came to the window, or the last one went (`VortexPanel.attachedWindows`). It may reach past the
@@ -886,28 +886,31 @@ final class WindowController: NSObject {
       item.menu = menu
       item.button?.performClick(nil)
       item.menu = nil
-    } else if let event, isOnMarksWord(event) {
-      emit(.menuBarWordClicked)
+    } else if let event, let feature = featureWithText(under: event) {
+      emit(.menuBarTextClicked(feature))
     } else {
       emit(.menuBarIconClicked)
     }
   }
 
-  /// Whether the click is on the text beside the icon while the mark is a word there.
-  private func isOnMarksWord(_ click: NSEvent) -> Bool {
-    let mark = NotchCardsFeature.Mark.ear
-    guard currentEars.leftFeature == mark || currentEars.rightFeature == mark,
-      let button = menuBarItem?.button, let cell = button.cell as? NSButtonCell, !button.title.isEmpty
-    else { return false }
-    return button.convert(click.locationInWindow, from: nil).x >= cell.titleRect(forBounds: button.bounds).minX
+  /// Whose text beside the icon the click is on; nil on the icon itself.
+  private func featureWithText(under click: NSEvent) -> FeatureID? {
+    guard let button = menuBarItem?.button, let cell = button.cell as? NSButtonCell, let font = button.font,
+      !button.title.isEmpty
+    else { return nil }
+    func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
+    let start = cell.titleRect(forBounds: button.bounds).minX + width(Self.menuBarTextIndent)
+    return currentEars.feature(inMenuBarAt: button.convert(click.locationInWindow, from: nil).x - start, width: width)
   }
 
   /// Where some display has no notch, the indicators live next to the menu bar icon.
   private func updateMenuBarTitle() {
     guard let button = menuBarItem?.button else { return }
     let text = everyScreenHasNotch ? "" : currentEars.menuBarText
-    button.title = text.isEmpty ? "" : " \(text)"
+    button.title = text.isEmpty ? "" : Self.menuBarTextIndent + text
   }
+
+  private static let menuBarTextIndent = " "
 }
 
 #if DEBUG

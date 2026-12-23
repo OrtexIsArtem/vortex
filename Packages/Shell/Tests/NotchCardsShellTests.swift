@@ -20,7 +20,7 @@ struct NotchCardsShellTests {
 
   init() {
     let state = ShellFeature.State(
-      features: [.home, .timer, .shelf, Self.claude, OnboardingNeeds.keyboard], onboarding: .finished
+      features: [.home, .timer, .shelf, Self.claude, .agents, .screenText, OnboardingNeeds.keyboard], onboarding: .finished
     )
     store = Store(initialState: state) {
       ShellFeature()
@@ -179,7 +179,7 @@ struct NotchCardsShellTests {
       store.send(.window(.menuBarIconClicked))
       #expect(store.isOpen)
     }
-    store.send(.window(.menuBarWordClicked))
+    store.send(.window(.menuBarTextClicked(NotchCardsFeature.Mark.ear)))
     #expect(inSight == "push" && !store.isOpen)
     // The window opens over the card as ever.
     store.send(.window(.menuBarIconClicked))
@@ -188,14 +188,111 @@ struct NotchCardsShellTests {
 
   /// A cover keeps the window open, and nothing comes out over it.
   @Test
-  func underACoverTheMarkCallsNothing() {
+  func underACoverNoEarCallsACard() async {
     fold()
     @Shared(.windowCover) var cover
     $cover.withLock { $0 = WindowCover(feature: "keyboard") }
     store.send(.windowCoverChanged(cover))
     #expect(store.isOpen)
-    store.send(.window(.menuBarWordClicked))
-    #expect(inSight == nil && store.isOpen)
+    for ear in [NotchCardsFeature.Mark.ear, "agents"] {
+      click(on: ear)
+      store.send(.window(.menuBarTextClicked(ear)))
+      #expect(inSight == nil && store.isOpen)
+    }
+    $cover.withLock { $0 = nil }
+    store.send(.windowCoverChanged(cover))
+    click(on: NotchCardsFeature.Mark.ear)
+    #expect(await nobodyHasHeardAnything())
+  }
+
+  // MARK: The ear of a feature without a tab
+
+  /// The next answer anyone hears is a press that comes now.
+  func nobodyHasHeardAnything() async -> Bool {
+    if inSight == nil { bringOut() }
+    look(after: .milliseconds(500))
+    store.send(.cards(.buttonPressed(.init(feature: "claude", card: "push"), button: "yes")))
+    return await answers.next(timeout: .seconds(60)) == #"claude: pressed(card: "push", button: "yes")"#
+  }
+
+  enum Way: CaseIterable { case click, hover, clickInTheMenuBar }
+
+  func point(at ear: FeatureID, by way: Way) {
+    switch way {
+    case .click: click(on: ear)
+    case .hover: hover(on: ear)
+    case .clickInTheMenuBar: store.send(.window(.menuBarTextClicked(ear)))
+    }
+  }
+
+  /// It has nothing of its own to open: the feature shows what it has, and Vortex's window stays closed, whatever a click
+  /// on the notch does.
+  @Test(arguments: Way.allCases)
+  func aTablessEarTellsItsFeature(way: Way) async {
+    store.send(.binding(.set(\.settings.openOnClick, false)))
+    point(at: "agents", by: way)
+    #expect(!store.isOpen)
+    #expect(await answers.next(timeout: .seconds(60)) == "agents: earPressed")
+  }
+
+  /// What it shows comes out in place of the open window, as the mark's requests do.
+  @Test(arguments: [Way.click, .clickInTheMenuBar])
+  func aTablessEarClosesTheWindowFirst(way: Way) async {
+    click(on: nil)
+    #expect(store.isOpen)
+    point(at: "agents", by: way)
+    #expect(!store.isOpen)
+    #expect(await answers.next(timeout: .seconds(60)) == "agents: earPressed")
+  }
+
+  /// Pointing at it does nothing then, and neither while a card or a line is out.
+  @Test
+  func withoutOpenOnHoverOnlyAClickDoes() async {
+    store.send(.binding(.set(\.settings.openOnHover, false)))
+    store.send(.window(.notchPointerOver(feature: "agents")))
+    store.send(.window(.notchHoverChanged(isInside: true)))
+    #expect(!store.isOpen)
+    store.send(.window(.notchHoverChanged(isInside: false)))
+    ask(lines: [.news("done", staysFor: .seconds(10))])
+    look(after: .zero)
+    #expect(store.cards.line?.id == "done")
+    hover(on: "agents")
+    ask()
+    click(on: "agents")
+    #expect(!store.isOpen)
+    #expect(await answers.next(timeout: .seconds(60)) == "agents: earPressed")
+    #expect(await nobodyHasHeardAnything())
+  }
+
+  /// A feature's own tab opens as ever; for a utility, which has none, the last one.
+  @Test
+  func aTimersEarStillOpensTheTimer() async {
+    for way in [Way.click, .hover] {
+      point(at: "timer", by: way)
+      #expect(store.isOpen && store.selectedTab == .feature("timer"))
+      store.send(.window(.escapePressed))
+      point(at: "screentext", by: way)
+      #expect(store.isOpen && store.selectedTab == .feature("home"))
+      store.send(.window(.escapePressed))
+    }
+    // Its text beside the icon means the icon.
+    point(at: "timer", by: .clickInTheMenuBar)
+    #expect(store.isOpen && store.selectedTab == .feature("home"))
+    point(at: "timer", by: .clickInTheMenuBar)
+    #expect(!store.isOpen)
+    #expect(await nobodyHasHeardAnything())
+  }
+
+  /// Its ear goes as it stops; a click that was on its way opens the last tab.
+  @Test
+  func aFeatureThatIsOffHearsNothing() async {
+    store.send(.featureRemoved("agents"))
+    for way in Way.allCases {
+      point(at: "agents", by: way)
+      #expect(store.isOpen && store.selectedTab == .feature("home"))
+      store.send(.window(.escapePressed))
+    }
+    #expect(await nobodyHasHeardAnything())
   }
 
   /// The mark comes and goes over its feature's own entry: that one neither flashes again nor loses its alarm.

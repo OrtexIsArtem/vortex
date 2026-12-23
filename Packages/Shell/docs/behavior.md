@@ -4,7 +4,7 @@
 - Hovering the notch opens the window after the hover delay (0.3 s by default); leaving the notch earlier cancels it. Not while a card or a line is out there; over the mark of waiting requests it calls them back, as a click does (cards.md).
 - Clicking the notch opens the window at once; clicking it again closes it.
 - Hovering or clicking an ear of the closed notch opens the window on that indicator's feature (the timer's ear on the Timer tab), without changing the remembered tab.
-- Hovering or clicking the cutout itself, or the ear of a feature that doesn't run or has no tab, opens the last tab.
+- Hovering or clicking the cutout itself, or the ear of a utility or of a feature that doesn't run, opens the last tab. The ear of a feature without a tab opens nothing: the feature hears of it (`earPressed`, contracts.md) and shows what it has, as Agents its chats; an open window closes first, and under a cover nothing happens.
 - A hover counts where the pointer is when the delay ends: moving from an ear onto the cutout, or onto the other ear, before then changes the tab it opens.
 - Clicking the notch of a window that opened by hover keeps it open, as if the click had opened it.
 - The menu bar icon and the "Open Vortex" shortcut open and close the window; the end of the onboarding opens it once, as the shortcut does.
@@ -53,7 +53,7 @@
 - A row opens the feature's page: "‹ Features", its name, the shortcut that opens Vortex on its tab, if it has one, and those of its utility actions, each captioned with what it does, then its own settings with their permission rows, and last, for a feature that goes online, Internet: its hosts and its last request's time, read as the page shows (`InternetGate.lastRequest`); "‹ Features" and Esc go back to the list.
 - Settings remembers the open page while the app runs, as it remembers the segment; once that feature stops running, the list shows.
 - Choosing another language asks for a relaunch; Restart relaunches Vortex. If Vortex hasn't quit within about 10 s, it isn't opened again.
-- The menu bar icon cannot be hidden while a display without a notch is connected or while neither hover nor click opens Vortex; on displays without a notch the indicators appear next to it as text, where a click calls waiting requests back while their mark is a word there (cards.md).
+- The menu bar icon cannot be hidden while a display without a notch is connected or while neither hover nor click opens Vortex; on displays without a notch the indicators appear next to it as text. A click on that of a feature without a tab, or on the mark's word (cards.md), does what one on its ear does; any other means the icon.
 - When an indicator asks for it, the closed notch flashes in the color it gives: a glow spreading past the notch, behind the ears, blinking twice; over the window while it is open. The ears draw an indicator's symbols in its `tint`, if it gives one; text keeps the notch's color.
 - An indicator's alarm flashes the notch, one flash after another, until the pointer comes or moves over the notch or the window opens; with the window open already it flashes three times and counts as seen; with no notch on any display it waits for one.
 - "Open at login" shows what the system decided; when the system wants approval, the caption names General › Login Items & Extensions and "Open System Settings" opens it. Nothing registers it at launch: the onboarding's Basics applies the switch (onboarding.md).

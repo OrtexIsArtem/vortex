@@ -68,5 +68,5 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - Only transforms, opacities, blurs and the outline move, never the layout. Nothing runs while a card or the mark stands still, but for a blink or a look aside every 4–8 s, and none asleep, worried or with the display off.
 
 ## For all of them
-- The feature hears every end but the ones it made itself (`NotchCardAnswer`). One that stops loses its cards and lines without a word.
+- The feature hears every end but the ones it made itself (`NotchCardAnswer`), and one without a tab also that its ear was pointed at or clicked. One that stops loses its cards and lines without a word.
 - Nothing they say is logged or saved.

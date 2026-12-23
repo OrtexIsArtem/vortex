@@ -747,6 +747,7 @@ struct ShellFeature {
   @Dependency(\.keyboardLockClient) var keyboardLock
   @Dependency(\.launchGuard) var launchGuard
   @Dependency(\.launchAtLoginClient) var launchAtLogin
+  @Dependency(\.notchCardClient) var notchCards
   @Dependency(\.notchRequests) var notchRequests
   @Dependency(\.pasteboardClient) var pasteboard
   @Dependency(\.permissionPage) var permissionPage
@@ -957,11 +958,10 @@ struct ShellFeature {
         case .hoverDelayElapsed:
           // Over a card that is out the pointer may only be on its way to it.
           guard !state.isOpen, state.cards.open == nil else { return .none }
+          // A line of news stays for as long as the pointer does. The mark beside it still calls its cards.
+          guard state.cards.openLine == nil || state.hoveredEar == NotchCardsFeature.Mark.ear else { return .none }
           // What counts is where the pointer is now, when the delay ends.
-          if state.hoveredEar == NotchCardsFeature.Mark.ear { return callCardBack(&state) }
-          // A line of news stays for as long as the pointer does.
-          guard state.cards.openLine == nil else { return .none }
-          return open(.hover, onEarOf: state.hoveredEar, &state)
+          return callCard(fromEarOf: state.hoveredEar, &state) ?? open(.hover, onEarOf: state.hoveredEar, &state)
 
         case .pointerLeaveDelayElapsed:
           guard state.isOpen, !state.pointerCountsInside, !state.isHeldOpen else { return .none }
@@ -1626,9 +1626,9 @@ struct ShellFeature {
       return .none
 
     case let .notchClicked(feature):
-      if feature == NotchCardsFeature.Mark.ear { return callCardBack(&state) }
       // Hovering the mark has only just called the card: the click was meant for the mark, whatever is there now.
       if state.cards.open?.isCalled == true, state.cards.isDeaf { return .none }
+      if let calling = callCard(fromEarOf: feature, &state) { return calling }
       switch state.openReason {
       case nil:
         guard state.settings.openOnClick else { return .none }
@@ -1656,8 +1656,8 @@ struct ShellFeature {
     case .menuBarIconClicked:
       return state.isOpen ? close(&state) : open(.menuBarIcon, &state)
 
-    case .menuBarWordClicked:
-      return callCardBack(&state)
+    case let .menuBarTextClicked(feature):
+      return callCard(fromEarOf: feature, &state) ?? handle(.menuBarIconClicked, state: &state)
 
     case let .filesDroppedOnMenuBarIcon(urls):
       return deliver(urls, &state)
@@ -1761,7 +1761,7 @@ struct ShellFeature {
   }
 
   /// Opens on the tab of the feature whose ear the pointer is on, without changing the remembered tab. Over the cutout,
-  /// or when the feature is off or has no tab, it opens the last tab.
+  /// or when the feature is off or a utility, it opens the last tab.
   private func open(_ reason: OpenReason, onEarOf feature: FeatureID?, _ state: inout State) -> Effect<Action> {
     let effect = open(reason, &state)
     if let feature, state.isAvailable(.feature(feature)) {
@@ -1791,12 +1791,20 @@ struct ShellFeature {
     )
   }
 
-  /// The mark was pressed: what waits in it comes out, in place of the window if that is open. A cover keeps the window
-  /// open, and nothing comes out over it.
-  private func callCardBack(_ state: inout State) -> Effect<Action> {
+  /// Two ears have no tab to open and call a card instead: the mark's brings out what waits in it, and a feature without
+  /// a tab hears that it was asked and shows what it has. It comes out in place of the window if that is open. A cover
+  /// keeps the window open, and nothing comes out over it. Nil for any other ear.
+  private func callCard(fromEarOf feature: FeatureID?, _ state: inout State) -> Effect<Action>? {
+    let calling: Effect<Action>
+    if feature == NotchCardsFeature.Mark.ear {
+      calling = .send(.cards(.markPressed))
+    } else if let feature = state.runningFeatures.first(where: { $0.id == feature && $0.kind == .tabless }) {
+      calling = .run { _ in await notchCards.send(.earPressed, feature.id) }
+    } else {
+      return nil
+    }
     let closing = state.isOpen ? close(&state) : .none
-    guard !state.isOpen else { return .none }
-    return .merge(closing, .send(.cards(.markPressed)))
+    return state.isOpen ? Effect.none : .merge(closing, calling)
   }
 
   /// Files dragged to the notch open the feature that takes files, without changing the remembered tab.
