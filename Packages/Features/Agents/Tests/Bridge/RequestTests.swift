@@ -102,7 +102,7 @@ struct RequestTests {
       try #require(Self.ask(&book, more: ["tool_name": "Write", "tool_input": ["file_path": "/a/b", "content": "x"]]).number)
     }
     let number = try ask()
-    #expect(Self.state("waiting", at: 1).map { book.hear($0) }?.map(\.kind) == [.waits(.file("b"))])
+    #expect(Self.state("waiting", at: 1).map { book.hear($0) }?.map(\.kind) == [.waits(.write("b"))])
     let steps = [{ book.hold(number).events }, { book.lies(number, at: "/c\n/b") }]
     #expect((isLookFirst ? steps[1] : steps[0])() == [])
     guard case let .asks(request)? = (isLookFirst ? steps[0] : steps[1])().first?.kind else {

@@ -3,12 +3,13 @@
 When Claude stands still for a word of the person, a card says what for. One checkable rule per line.
 
 ## Answered at the notch
-- A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
+- A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`; only what says nothing is left out, a change's `replace_all: false` and the empty line after a new file's last line break. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
 - The card tells all that Claude Code's own dialog tells. So where a file, read or changed, lies elsewhere than its path says, as by a link, its real place stands first in the frame: `→ /Users/me/Library/LaunchAgents/a.plist`.
 - Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
-- The title of a Write says whether it makes a new file or replaces the one that is there.
+- The title of a Write says whether it makes a new file or replaces the one that is there, or only that it writes it, where nobody has looked.
+- Another server's tool has the server's name in the title, or its own where the server's is a UUID, as with the connectors of the Claude app; `_` is drawn there as a space. The frame has the raw name.
 - Another server's tool with a text `command`, as Keys' `run`, asks "Run a command?" as Bash does; its name stands first in the frame.
-- Claude's own question with two to four options has them as rows, each with what it means; a click on one answers it, and "Other, in the chat" leads there. The question and its answers stand there whole.
+- Claude's own question with two to four options has them as rows, each with what it means; a click on one answers it, and "Other, in the chat" leads there. The question and its answers stand there whole, without the marks that behavior.md names.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
 - The card goes with the click. If the chat still waits for that very request 2 s later, "Couldn't send the answer" comes in its place, with the way to the chat.
 - Tried in the Claude app's way of asking and in a terminal; not in VS Code, which asks as the app does.
@@ -19,7 +20,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - It is also over 500 emoji or other letters put together of parts, which are drawn slowly, and over three marks on one letter, which cover the lines around it.
 - A command, too, for which Claude Code suggests to allow a folder but not the command itself: where that leads, as through a link, its own dialog says and a hook isn't told.
 - Of a question: one over 600 letters, an answer over 60, a line break or anything hidden in either, and over 600 letters on what an answer means. So it is too with the two answers that Claude proposes at the end of its own: then the card has neither.
-- Such a card has only the way there. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
+- Such a card has only the way there. Under the title stand the reason or else the command, the address, what is searched for, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 
 ## What a click can allow
 - A permission's hook gives its request and gets a number, or nothing, and ends; then it waits at `/wait/<number>`, a day at most, while Claude Code asks in its own window as well. The first step takes 2 s at most, so a hung Vortex holds nobody up.

@@ -4,6 +4,7 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 
 ## A question
 - An answer that ends with the next-step box of the Claude app brings out a card: the chat's name and folder, the question, the box's words under it, and its answers, the first one white. The box's own actions (commit, merge…) aren't offered.
+- Pairs of backticks and of `**` round words aren't drawn, neither in a question nor in its answers and what they mean; what goes back to Claude has them. A mark alone or in a path stays, as does a link, and a permission is shown word for word.
 - A click on an answer takes the card back at once and says that answer in that very chat. Nothing is ever answered without a click.
 - If the chat refuses it, can't be reached or is silent for 2 s, the card comes back as "Couldn't send the answer" with the question and only the way to the chat; not if the chat has gone on meanwhile. While Claude works on what an agent or a timer brought, the chat refuses at once.
 - Where a hook of the person's own holds each message up for over 2 s, the card says so too, though the answer still arrives.

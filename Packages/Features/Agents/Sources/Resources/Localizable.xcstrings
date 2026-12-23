@@ -726,6 +726,17 @@
         }
       }
     },
+    "Read %@?" : {
+      "comment" : "A card's title: Claude waits for a permission to read this file",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прочитати %@?"
+          }
+        }
+      }
+    },
     "Replace %@?" : {
       "comment" : "A card's title: Claude waits for a permission to write this file anew, which is there already",
       "localizations" : {
@@ -784,6 +795,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запускає завантажене"
+          }
+        }
+      }
+    },
+    "Search the web?" : {
+      "comment" : "A card's title: Claude waits for a permission",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шукати в інтернеті?"
           }
         }
       }
@@ -988,6 +1010,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "працює %@"
+          }
+        }
+      }
+    },
+    "Write %@?" : {
+      "comment" : "A card's title: Claude waits for a permission to write this file whole, new or not",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записати %@?"
           }
         }
       }

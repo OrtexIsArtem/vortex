@@ -37,21 +37,22 @@ extension AgentsFeature.State {
 
   private func questionCard(of chat: ChatState) -> NotchCard? {
     guard let asked = chat.question else { return nil }
-    var card = card(asked.card, of: chat, title: asked.question.title)
+    let title = asked.question.title.withoutPairsOfMarks
+    var card = card(asked.card, of: chat, title: title)
     if asked.question.isBlocking, asked.isAnswerable { card.life = .untilAnswered }
     switch asked.stage {
     case .answering, .over: return nil
     case .asked:
       card.text = asked.recap?.withoutMarkdown
       if asked.isAnswerable {
-        let answers = asked.question.answers.enumerated().map { index, title in
-          NotchCard.Button(id: "\(index)", title: title, kind: index == 0 ? .main : .other)
+        let answers = asked.question.answers.enumerated().map { index, answer in
+          NotchCard.Button(id: "\(index)", title: answer.withoutPairsOfMarks, kind: index == 0 ? .main : .other)
         }
         card.buttons.insert(contentsOf: answers, at: 0)
       }
     case .notSent:
       card.title = String(localized: "Couldn't send the answer", bundle: .module)
-      card.text = asked.question.title
+      card.text = title
     }
     return card
   }
@@ -81,7 +82,7 @@ extension AgentsFeature.State {
   private func offer(_ request: Request, on card: inout NotchCard) {
     guard request.options.isEmpty else {
       card.rows = request.options.enumerated().map { index, option in
-        NotchCard.Row(id: "\(index)", title: option.title, detail: option.text)
+        NotchCard.Row(id: "\(index)", title: option.title.withoutPairsOfMarks, detail: option.text?.withoutPairsOfMarks)
       }
       card.buttons = card.buttons.map { NotchCard.Button(id: $0.id, title: String(localized: "Other, in the chat", bundle: .module), kind: $0.kind) }
       return
@@ -186,7 +187,7 @@ extension AgentsFeature.State {
 extension Request {
   /// To write a file whole is to make a new one, or to put it in another's place.
   fileprivate var title: String {
-    guard case let .file(name) = prompt, let isNew else { return prompt.title }
+    guard case let .write(name) = prompt, let isNew else { return prompt.title }
     return isNew ? String(localized: "Create \(name)?", bundle: .module) : String(localized: "Replace \(name)?", bundle: .module)
   }
 }
@@ -197,10 +198,13 @@ extension Prompt {
     switch self {
     case .command: String(localized: "Run a command?", bundle: .module)
     case let .file(name): String(localized: "Edit \(name)?", bundle: .module)
+    case let .read(name): String(localized: "Read \(name)?", bundle: .module)
+    case let .write(name): String(localized: "Write \(name)?", bundle: .module)
     case .page: String(localized: "Open a web page?", bundle: .module)
+    case .search: String(localized: "Search the web?", bundle: .module)
     case let .tool(name): String(localized: "Use \(name)?", bundle: .module)
     case .plan: String(localized: "The plan is ready", bundle: .module)
-    case let .question(question, _): question
+    case let .question(question, _): question.withoutPairsOfMarks
     case let .form(server, _, isSignIn: false): String(localized: "\(server) asks you to fill in a form", bundle: .module)
     case let .form(server, _, isSignIn: true): String(localized: "\(server) asks you to sign in", bundle: .module)
     case .other: String(localized: "Claude is waiting in the chat", bundle: .module)
@@ -211,11 +215,11 @@ extension Prompt {
   fileprivate var text: String? {
     switch self {
     case let .command(command, reason): reason ?? command
-    case let .page(address): address
+    case let .page(text), let .search(text): text
     case let .plan(plan): plan.firstLines
     case let .question(_, count): count > 1 ? String(localized: "\(count) questions", bundle: .module) : nil
     case let .form(_, message, _): message
-    case .file, .tool, .other: nil
+    case .file, .read, .write, .tool, .other: nil
     }
   }
 }

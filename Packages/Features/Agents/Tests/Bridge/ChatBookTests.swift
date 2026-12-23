@@ -435,13 +435,22 @@ struct ChatBookTests {
       hear(Self.hook("PermissionRequest", ["tool_name": tool, "tool_input": input]))
     }
     #expect(prompt("Bash", ["command": "git push", "description": "Send it"]) == [.waits(.command("git push", reason: "Send it"))])
-    for (tool, key) in [("Edit", "file_path"), ("Write", "file_path"), ("NotebookEdit", "notebook_path")] {
-      #expect(prompt(tool, [key: "/Users/me/proj/Login.swift"]) == [.waits(.file("Login.swift"))])
-    }
+    let login = "/Users/me/proj/Login.swift"
+    #expect(prompt("Edit", ["file_path": login]) == [.waits(.file("Login.swift"))])
+    #expect(prompt("NotebookEdit", ["notebook_path": login]) == [.waits(.file("Login.swift"))])
+    #expect(prompt("Read", ["file_path": login]) == [.waits(.read("Login.swift"))])
+    #expect(prompt("Write", ["file_path": login]) == [.waits(.write("Login.swift"))])
     #expect(prompt("WebFetch", ["url": "https://example.com/a"]) == [.waits(.page("https://example.com/a"))])
+    #expect(prompt("WebSearch", ["query": "swift"]) == [.waits(.search("swift"))])
+    #expect(prompt("Skill", ["skill": "worklog\u{200B}", "args": "May"]) == [.waits(.tool("worklog⟨U+200B⟩"))])
     #expect(prompt("AskUserQuestion", ["questions": [["question": "A?"], ["question": "B?"]]]) == [.waits(.question("A?", count: 2))])
     #expect(prompt("ExitPlanMode", ["plan": "1. Look"]) == [.waits(.plan("1. Look"))])
     #expect(prompt("mcp__github__create_issue", ["title": "x"]) == [.waits(.tool("github"))])
+    #expect(prompt("mcp__Claude_Browser__computer") == [.waits(.tool("Claude Browser"))])
+    // The Claude app names its connectors so: then the tool's own name says more.
+    let connector = "mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c__"
+    #expect(prompt(connector + "search_threads") == [.waits(.tool("search threads"))])
+    #expect(prompt(connector + "search__all") == [.waits(.tool("search all"))])
     // Keys' own tool, and any other server's that runs what Claude wrote, asks as Bash does.
     #expect(prompt("mcp__vortex__run", ["command": "psql {{db}}", "cwd": "/a"]) == [.waits(.command("psql {{db}}", reason: nil))])
     #expect(prompt("mcp__ssh__exec", ["command": ["ls"]]) == [.waits(.tool("ssh"))])

@@ -16,7 +16,7 @@ struct WaitTests {
       .command("swift test", reason: nil), .file("Login.swift"), .page("https://x.y"), .tool("github"),
       .plan("# Fix it\n\n1. Read"), .question("Which color?", count: 1), .question("Which size?", count: 3),
       .form(server: "github", message: "Which account?", isSignIn: false),
-      .form(server: "github", message: nil, isSignIn: true), .other,
+      .form(server: "github", message: nil, isSignIn: true), .other, .read("Login.swift"), .write("Login.swift"), .search("swift"),
     ]
     for (index, prompt) in prompts.enumerated() {
       await agents.hear(.waits(prompt), from: .test("\(index)"))
@@ -25,12 +25,13 @@ struct WaitTests {
     #expect(cards.count == prompts.count && Set(cards.map(\.title)).count == prompts.count)
     #expect(cards.allSatisfy { $0.buttons.map(\.id) == ["open"] && $0.buttons.first?.kind == .open })
     // Claude's own question is the title, and so are the names of what it wants to use.
-    #expect(cards[1].title.contains("Login.swift") && !cards[1].title.contains("/"))
+    #expect([1, 10, 11].allSatisfy { cards[$0].title.contains("Login.swift") })
     #expect(cards[3].title.contains("github"))
     #expect(cards[5].title == "Which color?" && cards[6].title == "Which size?")
     // Under it what one should know before going there: several questions say so.
-    #expect(cards.map(\.text).enumerated().filter { $0.element == nil }.map(\.offset) == [1, 3, 5, 8, 9])
+    #expect(cards.map(\.text).enumerated().filter { $0.element == nil }.map(\.offset) == [1, 3, 5, 8, 9, 10, 11])
     #expect(cards[0].text == "swift test" && cards[2].text == "https://x.y" && cards[7].text == "Which account?")
+    #expect(cards[12].text == "swift")
     #expect(cards[4].text == "Read")
   }
 
@@ -118,7 +119,7 @@ struct WaitTests {
   func theTitleSaysWhatBecomesOfTheFile() async {
     var titles: [String] = []
     for isNew in [nil, true, false] {
-      var request = Request.test(1, .file("users.txt"))
+      var request = Request.test(1, .write("users.txt"))
       request.isNew = isNew
       await agents.hear(.asks(request))
       titles.append(agents.cards[0].title)
@@ -143,6 +144,22 @@ struct WaitTests {
       .init(id: "0", title: "Blue", detail: "Calm"), .init(id: "1", title: "Red"), .init(id: "2", title: "Green"),
     ])
     #expect(cards.map { $0.buttons.map(\.kind) } == [[.open], [.open]] && cards[0].buttons[0].title != cards[1].buttons[0].title)
+  }
+
+  /// The marks round a word are for the eye. In a frame every letter counts.
+  @Test
+  func onlyAQuestionLosesItsMarks() async {
+    let question = Prompt.question("Where is `agents.json`?", count: 1)
+    let options = [Request.Option(title: "In `DataFolder`", text: "With the **others**\nAs `src/**/x/**`"), .init(title: "Nowhere")]
+    await agents.hear(.asks(.test(1, question, lines: [], options: options)), from: .test("a"))
+    await agents.hear(.waits(question), from: .test("b"))
+    await agents.hear(.asks(.test(2, .command("echo `a`", reason: nil), lines: ["echo `a`"])), from: .test("c"))
+    let cards = agents.cards
+    #expect(cards.prefix(2).map(\.title) == ["Where is agents.json?", "Where is agents.json?"])
+    #expect(cards[0].rows == [
+      .init(id: "0", title: "In DataFolder", detail: "With the others\nAs src/**/x/**"), .init(id: "1", title: "Nowhere"),
+    ])
+    #expect(cards[2].box?.lines.map(\.text) == ["echo `a`"])
   }
 
   /// Nothing is allowed that the card didn't show.

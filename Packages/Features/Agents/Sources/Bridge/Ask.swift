@@ -140,6 +140,9 @@ struct Ask: Equatable, Sendable {
     default: Box.wordForWord(tool)
     }
     if lines.isEmpty { lines = Box.wordForWord(tool) }
+    // What says nothing: the line after a file's last line break, and that a change is made once.
+    if tool == "Write", lines.count > 2, lines.last?.text.isEmpty == true { lines.removeLast() }
+    if tool == "Edit", rest["replace_all"] as? Bool == false { rest["replace_all"] = nil }
     for (key, value) in rest.sorted(by: { $0.key < $1.key }) {
       let field = Box.wordForWord("\(key): \(value as? String ?? json(value))")
       // Set in, the next lines of a text can't pass for other fields.
@@ -169,12 +172,16 @@ extension Prompt {
   /// What a tool asks to do; its bare name when its input has another shape than Claude Code's tools have. A file's name can
   /// hide its end as well: `x⟨U+202E⟩fdp.sh` is drawn as "xhs.pdf".
   fileprivate init(tool: String, input: [String: Any]) {
-    func file(_ key: String) -> Prompt? { input.text(key).map { .file($0.lastPathComponent.withHiddenWrittenOut) } }
+    func file(_ key: String) -> String? { input.text(key)?.lastPathComponent.withHiddenWrittenOut }
     let known: Prompt? = switch tool {
     case "Bash": input.text("command").map { .command($0, reason: input.text("description")) }
-    case "Edit", "Write": file("file_path")
-    case "NotebookEdit": file("notebook_path")
+    case "Edit": file("file_path").map { .file($0) }
+    case "NotebookEdit": file("notebook_path").map { .file($0) }
+    case "Read": file("file_path").map { .read($0) }
+    case "Write": file("file_path").map { .write($0) }
     case "WebFetch": input.text("url").map { .page($0) }
+    case "WebSearch": input.text("query").map { .search($0) }
+    case "Skill": input.text("skill", 200).map { .tool($0.withHiddenWrittenOut) }
     case "ExitPlanMode": input.text("plan").map { .plan($0) }
     case "AskUserQuestion":
       (input["questions"] as? [[String: Any]]).flatMap { questions in
@@ -184,8 +191,12 @@ extension Prompt {
     case let tool where tool.hasPrefix("mcp__"): input.text("command").map { .command($0, reason: input.text("description")) }
     default: nil
     }
-    // mcp__<server>__<tool>
+    // mcp__<server>__<tool>. The Claude app calls a connector by a UUID: there the tool's own name says more.
     let parts = tool.components(separatedBy: "__")
-    self = known ?? .tool((parts.count > 2 && parts[0] == "mcp" ? parts[1] : tool).start(200))
+    var name = tool
+    if parts.count > 2, parts[0] == "mcp" {
+      name = UUID(uuidString: parts[1]) == nil ? parts[1] : parts[2...].joined(separator: " ")
+    }
+    self = known ?? .tool(name.replacing("_", with: " ").start(200))
   }
 }

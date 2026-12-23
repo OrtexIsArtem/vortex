@@ -59,6 +59,37 @@ struct QuestionTests {
     #expect(text.askedSentence == sentence)
   }
 
+  @Test(arguments: [
+    ("Push `main` and open the **PR**?", "Push main and open the PR?"),
+    ("**Push `main` now?**", "Push main now?"),
+    ("Запушити **дві гілки** в `main`, **так**?", "Запушити дві гілки в main, так?"),
+    // What is in backticks is meant letter for letter.
+    ("Skip `src/**/x/**` and `a **b** c`?", "Skip src/**/x/** and a **b** c?"),
+    ("See [the `docs`](https://x.y)?", "See [the docs](https://x.y)?"),
+  ])
+  func pairsOfMarksAreNotDrawn(text: String, drawn: String) {
+    #expect(text.withoutPairsOfMarks == drawn)
+  }
+
+  /// Alone, in a path, in a sum or round nothing they aren't Markdown.
+  @Test(arguments: [
+    "Skip src/**/x/**?", "Skip **/build** and **build/**?", "Skip src/**a** and **b**/c?", "Skip **.a and **.b?",
+    "Is it 2**3**4?", "Is it int** a, char** b?", "One ` or ** alone", "Put ` ` for _?", "М`яч і п`ять", "*a*, _b_ and ~~c~~",
+  ])
+  func otherMarksStay(text: String) {
+    #expect(text.withoutPairsOfMarks == text)
+  }
+
+  @Test
+  func aQuestionIsDrawnWithoutItsMarks() async {
+    await agents.hear(.asks("Push `main`?", ["Yes, **now**", "Not `main`"]))
+    #expect(agents.cards.map(\.title) == ["Push main?"])
+    #expect(agents.cards.first?.buttons.prefix(2).map(\.title) == ["Yes, now", "Not main"])
+    await agents.press("1", on: "a/question-1")
+    await agents.reply(false)
+    #expect(agents.answers.value == ["a 1 1"] && agents.cards.map(\.text) == ["Push main?"])
+  }
+
   // MARK: The answer
 
   @Test

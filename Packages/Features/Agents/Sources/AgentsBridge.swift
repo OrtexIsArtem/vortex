@@ -94,8 +94,12 @@ struct Question: Equatable, Sendable {
 /// What a chat that stands still waits for.
 enum Prompt: Equatable, Sendable {
   case command(String, reason: String?)
+  /// To change the file of this name.
   case file(String)
+  case read(String)
+  case write(String)
   case page(String)
+  case search(String)
   case tool(String)
   case plan(String)
   case question(String, count: Int)

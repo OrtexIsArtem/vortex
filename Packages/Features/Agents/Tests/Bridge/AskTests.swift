@@ -34,9 +34,18 @@ struct AskTests {
     let bash = Ask(tool: "Bash", input: ["command": "cd app\nmake test", "description": "Run the tests", "timeout": 5000])
     #expect(bash.prompt == .command("cd app\nmake test", reason: "Run the tests") && bash.request?.prompt == bash.prompt)
     #expect(bash.request?.lines.map(\.text) == ["cd app", "make test", "timeout: 5000"])
-    let edit = ["file_path": "/Users/me/proj/Login.swift", "old_string": "let a = 1\nlet b = 2", "new_string": "let a = 2"]
-    #expect(box("Edit", edit) == ["/Users/me/proj/Login.swift", "−let a = 1", "−let b = 2", "+let a = 2"])
-    #expect(box("Write", ["file_path": "/a.txt", "content": "one\n\ntwo\n"]) == ["/a.txt", "+one", "+", "+two", "+"])
+    let edit: [String: Any] = ["file_path": "/Users/me/proj/Login.swift", "old_string": "let a = 1\nlet b = 2", "new_string": "let a = 2"]
+    let shown = ["/Users/me/proj/Login.swift", "−let a = 1", "−let b = 2", "+let a = 2"]
+    #expect(box("Edit", edit) == shown)
+    // As it does anyway: that says nothing.
+    #expect(box("Edit", edit.merging(["replace_all": false]) { $1 }) == shown)
+    #expect(box("Edit", edit.merging(["replace_all": true]) { $1 }) == shown + ["replace_all: true"])
+    #expect(box("Write", ["file_path": "/a.txt", "content": "one\n\ntwo"]) == ["/a.txt", "+one", "+", "+two"])
+    // No line comes after the last line break; in a change it may be all that changes.
+    for (content, lines) in ["one\n\n": ["+one", "+"], "one\n": ["+one"], "\n": ["+"], "": ["+"]] {
+      #expect(box("Write", ["file_path": "/a.txt", "content": content]) == ["/a.txt"] + lines)
+    }
+    #expect(box("Edit", ["file_path": "/a", "old_string": "b", "new_string": "b\n"]) == ["/a", "−b", "+b", "+"])
     #expect(box("NotebookEdit", ["notebook_path": "/a.ipynb", "new_source": "x", "cell_id": "7"]) == ["/a.ipynb", "+x", "cell_id: 7"])
     #expect(box("WebFetch", ["url": "https://example.com/a", "prompt": "Sum up"]) == ["https://example.com/a", "prompt: Sum up"])
     #expect(box("mcp__github__create_issue", ["title": "Bug", "labels": ["a", "b"]])

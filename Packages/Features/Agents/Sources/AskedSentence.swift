@@ -38,4 +38,13 @@ extension String {
     }
     .joined(separator: "\n")
   }
+
+  /// Only for the eye: `so` and **so** without their marks. One alone, in a path or in a sum stays, and so does a link.
+  var withoutPairsOfMarks: String {
+    // What is in backticks is meant letter for letter, also `**`.
+    let bold = #"(`[^`]+`)|(?<!/)\*\*(?![\s/])([^*]+)(?<![\s/])\*\*(?![\w/])"#
+    let code = #"(?<!\w)`(?!\s)([^`]+)`"#
+    return replacingOccurrences(of: bold, with: "$1$2", options: .regularExpression)
+      .replacingOccurrences(of: code, with: "$1", options: .regularExpression)
+  }
 }
