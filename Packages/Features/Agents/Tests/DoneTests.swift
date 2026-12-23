@@ -15,16 +15,16 @@ struct DoneTests {
 
   /// Its name says which one, or its folder as long as it has none; under it what came of it, in a sentence.
   @Test
-  func doneFromAMinuteOn() async throws {
-    await agents.works(.seconds(59))
+  func doneFromFiveMinutesOn() async throws {
+    await agents.works(.seconds(299))
     #expect(agents.lines.isEmpty)
-    await agents.works(.seconds(60), ends: .says(recap: "The tests are **green**. Nothing else changed."))
+    await agents.works(.seconds(300), ends: .says(recap: "The tests are **green**. Nothing else changed."))
     let line = try #require(agents.lines.first)
     #expect(agents.lines.count == 1 && line.id == "done" && line.staysFor == .seconds(3) && line.priority == 1)
     #expect(line.title.contains("Fix the login tests") && line.text == "The tests are green.")
-    #expect(agents.store.state.chats[id: "a"]?.finished?.duration == .seconds(60))
+    #expect(agents.store.state.chats[id: "a"]?.finished?.duration == .seconds(300))
     await agents.hear(.wrote)
-    await agents.works(.seconds(60), chat: .test(name: nil))
+    await agents.works(.seconds(300), chat: .test(name: nil))
     #expect(agents.lines.first?.title.contains("vortex") == true && agents.lines.first?.text == nil)
   }
 
@@ -55,8 +55,8 @@ struct DoneTests {
     await agents.clock.advance(by: .seconds(600))
     await agents.works(.seconds(30))
     #expect(agents.lines.isEmpty)
-    await agents.works(.seconds(90))
-    #expect(agents.store.state.chats[id: "a"]?.finished?.duration == .seconds(90))
+    await agents.works(.seconds(390))
+    #expect(agents.store.state.chats[id: "a"]?.finished?.duration == .seconds(390))
   }
 
   /// It doesn't tell that Esc has stopped a turn: what the person writes there next has nothing to do with it.
@@ -66,14 +66,14 @@ struct DoneTests {
     await agents.hear(.began, from: old)
     await agents.clock.advance(by: .seconds(4 * 3600))
     await agents.hear(.wrote, from: old)
-    await agents.works(.seconds(59), chat: old)
+    await agents.works(.seconds(299), chat: old)
     #expect(agents.lines.isEmpty)
     // What he adds while a chat with the mod works belongs to that work.
     await agents.hear(.began, from: .test("new"))
-    await agents.clock.advance(by: .seconds(59))
+    await agents.clock.advance(by: .seconds(299))
     await agents.hear(.wrote, from: .test("new"))
     await agents.works(.seconds(1), chat: .test("new"))
-    #expect(agents.store.state.chats[id: "new"]?.finished?.duration == .seconds(60))
+    #expect(agents.store.state.chats[id: "new"]?.finished?.duration == .seconds(300))
   }
 
   /// A question comes instead, whatever runs on. Nor is it done as the person stops it, as it breaks or goes to sleep.
@@ -93,20 +93,20 @@ struct DoneTests {
   @Test
   func severalAreOneLine() async {
     for chat in ["a", "b", "c", "a"] {
-      await agents.works(.seconds(60), chat: .test(chat))
+      await agents.works(.seconds(300), chat: .test(chat))
     }
     #expect(agents.lines.count == 1 && agents.lines.first?.title.contains("3") == true)
     #expect(agents.lines.first?.app == nil && agents.lines.first?.text == nil)
     await agents.store.send(.notch(.lineEnded("done")))
     #expect(agents.lines.isEmpty)
-    await agents.works(.seconds(60), chat: .test("b", name: "Second"))
+    await agents.works(.seconds(300), chat: .test("b", name: "Second"))
     #expect(agents.lines.first?.title.contains("Second") == true)
   }
 
   @Test
   func writtenToMeanwhileItDoesntCount() async {
     for chat in ["a", "b", "c"] {
-      await agents.works(.seconds(60), chat: .test(chat, name: chat.uppercased()))
+      await agents.works(.seconds(300), chat: .test(chat, name: chat.uppercased()))
     }
     await agents.hear(.wrote, from: .test("a"))
     await agents.hear(.closed, from: .test("b"))
@@ -115,12 +115,24 @@ struct DoneTests {
     #expect(agents.lines.isEmpty)
   }
 
+  @Test
+  func oneMinuteOrTen() async {
+    for (tasks, time) in [(AgentsSettings.FinishedTasks.over1Minute, 60), (.over10Minutes, 600)] {
+      agents.set { $0.finishedTasks = tasks }
+      await agents.hear(.wrote)
+      await agents.works(.seconds(time - 1))
+      #expect(agents.lines.isEmpty)
+      await agents.works(.seconds(time))
+      #expect(agents.lines.map(\.id) == ["done"])
+    }
+  }
+
   /// What was finished while the notch told nothing doesn't come out later.
   @Test
-  func allAndNone() async {
-    agents.set { $0.finishedTasks = .none }
+  func anyAndNever() async {
+    agents.set { $0.finishedTasks = .never }
     await agents.works(.seconds(3600))
-    agents.set { $0.finishedTasks = .all }
+    agents.set { $0.finishedTasks = .any }
     await agents.hear(.named)
     #expect(agents.lines.isEmpty)
     await agents.works(.seconds(2))
@@ -129,7 +141,7 @@ struct DoneTests {
 
   @Test
   func openedItLeadsToItsChat() async {
-    await agents.works(.seconds(60), chat: .test("b"))
+    await agents.works(.seconds(300), chat: .test("b"))
     await agents.store.send(.notch(.lineOpened("done")))
     await agents.store.send(.notch(.lineEnded("done")))
     await agents.store.finish()

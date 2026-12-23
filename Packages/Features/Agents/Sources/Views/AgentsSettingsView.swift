@@ -11,13 +11,16 @@ struct AgentsSettingsView: View {
       ConnectView(store: store)
         .padding(.vertical, 14)
       Hairline()
-      SettingsRow(title: Text("Finished tasks", bundle: .module)) {
+      SettingsRow(
+        title: Text("Say when Claude is done", bundle: .module),
+        caption: Text("“Done” comes out of the notch for 3 seconds.", bundle: .module)
+      ) {
         Picker(selection: Binding(get: { store.settings.finishedTasks }, set: { store.send(.finishedTasksChosen($0)) })) {
           ForEach(AgentsSettings.FinishedTasks.allCases, id: \.self) { tasks in
             tasks.title.tag(tasks)
           }
         } label: {
-          Text("Finished tasks", bundle: .module)
+          Text("Say when Claude is done", bundle: .module)
         }
         .labelsHidden()
         .pickerStyle(.menu)
@@ -36,10 +39,10 @@ struct AgentsSettingsView: View {
     .toggleStyle(.vortex)
   }
 
-  /// `5-hour limit in the notch     from 70%  (on)`
+  /// `Warn about the 5-hour limit     from 70%  (on)`, with a line under it on what happens then.
   private func row(of window: LimitWindow) -> some View {
     let limit = store.settings[window]
-    return SettingsRow(title: window.title) {
+    return SettingsRow(title: window.title, caption: window.caption) {
       HStack(spacing: 10) {
         Picker(selection: Binding(get: { limit.threshold }, set: { store.send(.thresholdChosen(window, $0)) })) {
           ForEach(Limit.thresholds, id: \.self) { Text("from \($0)%", bundle: .module) }
@@ -59,8 +62,15 @@ struct AgentsSettingsView: View {
 extension LimitWindow {
   fileprivate var title: Text {
     switch self {
-    case .fiveHour: Text("5-hour limit in the notch", bundle: .module)
-    case .week: Text("Weekly limit in the notch", bundle: .module)
+    case .fiveHour: Text("Warn about the 5-hour limit", bundle: .module)
+    case .week: Text("Warn about the weekly limit", bundle: .module)
+    }
+  }
+
+  fileprivate var caption: Text {
+    switch self {
+    case .fiveHour: Text("Once that much is used, a mark stands beside the notch.", bundle: .module)
+    case .week: Text("The same for the week.", bundle: .module)
     }
   }
 }
@@ -68,9 +78,11 @@ extension LimitWindow {
 extension AgentsSettings.FinishedTasks {
   fileprivate var title: Text {
     switch self {
-    case .overAMinute: Text("Over a minute", bundle: .module)
-    case .all: Text("All", bundle: .module)
-    case .none: Text("None", bundle: .module)
+    case .any: Text("Any task", bundle: .module)
+    case .over1Minute: Text("Over 1 minute", bundle: .module)
+    case .over5Minutes: Text("Over 5 minutes", bundle: .module)
+    case .over10Minutes: Text("Over 10 minutes", bundle: .module)
+    case .never: Text("Never", bundle: .module)
     }
   }
 }

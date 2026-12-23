@@ -106,16 +106,6 @@
         }
       }
     },
-    "5-hour limit in the notch" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ліміт на 5 годин у вирізі"
-          }
-        }
-      }
-    },
     "5-hour limit reached" : {
       "localizations" : {
         "uk" : {
@@ -133,17 +123,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Агенти"
-          }
-        }
-      }
-    },
-    "All" : {
-      "comment" : "Finished tasks: all of them",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Усі"
           }
         }
       }
@@ -186,6 +165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відповісти…"
+          }
+        }
+      }
+    },
+    "Any task" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Будь-яке завдання"
           }
         }
       }
@@ -512,17 +501,6 @@
         }
       }
     },
-    "Finished tasks" : {
-      "comment" : "A setting: which finished tasks the notch tells of",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Готові завдання"
-          }
-        }
-      }
-    },
     "For Claude" : {
       "comment" : "The features that work with Claude Code: their group in the onboarding and their badge in the catalog.",
       "localizations" : {
@@ -617,6 +595,16 @@
         }
       }
     },
+    "Never" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ніколи"
+          }
+        }
+      }
+    },
     "No open chats" : {
       "comment" : "The title of the card with Claude's chats when there are none",
       "localizations" : {
@@ -628,17 +616,6 @@
         }
       }
     },
-    "None" : {
-      "comment" : "Finished tasks: none",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не показувати"
-          }
-        }
-      }
-    },
     "Not yet" : {
       "comment" : "The sample card's other answer",
       "localizations" : {
@@ -646,6 +623,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ще ні"
+          }
+        }
+      }
+    },
+    "Once that much is used, a mark stands beside the notch." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коли витрачено стільки, біля вирізу зʼявляється позначка."
           }
         }
       }
@@ -714,13 +701,32 @@
         }
       }
     },
-    "Over a minute" : {
-      "comment" : "Finished tasks: those that took over a minute",
+    "Over 1 minute" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Довші за хвилину"
+            "value" : "Довше за 1 хвилину"
+          }
+        }
+      }
+    },
+    "Over 10 minutes" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Довше за 10 хвилин"
+          }
+        }
+      }
+    },
+    "Over 5 minutes" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Довше за 5 хвилин"
           }
         }
       }
@@ -809,6 +815,16 @@
         }
       }
     },
+    "Say when Claude is done" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сказати, коли Claude закінчив"
+          }
+        }
+      }
+    },
     "Search the web?" : {
       "comment" : "A card's title: Claude waits for a permission",
       "localizations" : {
@@ -870,6 +886,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "План готовий"
+          }
+        }
+      }
+    },
+    "The same for the week." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Те саме для тижня."
           }
         }
       }
@@ -961,22 +987,32 @@
         }
       }
     },
+    "Warn about the 5-hour limit" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попередити про ліміт на 5 годин"
+          }
+        }
+      }
+    },
+    "Warn about the weekly limit" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попередити про тижневий ліміт"
+          }
+        }
+      }
+    },
     "Week" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тиждень"
-          }
-        }
-      }
-    },
-    "Weekly limit in the notch" : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тижневий ліміт у вирізі"
           }
         }
       }
@@ -1075,6 +1111,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваші параметри; нічого з ваших чатів."
+          }
+        }
+      }
+    },
+    "“Done” comes out of the notch for 3 seconds." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "З вирізу на 3 секунди виходить рядок «Готово»."
           }
         }
       }

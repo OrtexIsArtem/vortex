@@ -179,8 +179,8 @@ struct ChatsCardTests {
     #expect(row("goes on")?.note != nil && row("stopped")?.note == nil)
     // Its next turn is work of its own.
     await agents.clock.advance(by: .seconds(600))
-    await agents.works(.seconds(60), chat: stopped)
-    #expect(agents.store.state.chats[id: "stopped"]?.finished?.duration == .seconds(60))
+    await agents.works(.seconds(300), chat: stopped)
+    #expect(agents.store.state.chats[id: "stopped"]?.finished?.duration == .seconds(300))
   }
 
   /// Its last event, that is: neither its name nor its sleep is one. Who waits or works stays.
@@ -250,7 +250,7 @@ struct ChatsCardTests {
 
   @Test
   func theLineOfSeveralLeadsToThem() async {
-    for chat in ["a", "b"] { await agents.works(.seconds(60), chat: .test(chat)) }
+    for chat in ["a", "b"] { await agents.works(.seconds(300), chat: .test(chat)) }
     await agents.store.send(.notch(.lineOpened("done")))
     await agents.store.receive(\.openChatsFound)
     await agents.store.send(.notch(.lineEnded("done")))
