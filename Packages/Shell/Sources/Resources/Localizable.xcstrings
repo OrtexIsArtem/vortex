@@ -121,6 +121,16 @@
         }
       }
     },
+    "Adding it adds Vortex to %@'s settings." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додавши її, ви дозволите Vortex додати себе в налаштування %@."
+          }
+        }
+      }
+    },
     "Adding it lets Vortex connect to the internet: %@" : {
       "comment" : "A feature's page in the catalog, right above Add: the hosts the feature reaches, such as siren.pp.ua",
       "localizations" : {

@@ -28,7 +28,7 @@ struct AgentsSettingsView: View {
       }
       ForEach(LimitWindow.allCases, id: \.self) { row(of: $0) }
       Group {
-        Text("Visible while Claude works, and 5 more minutes.", bundle: .module)
+        Text("The mark shows while Claude works, and 5 more minutes.", bundle: .module)
         Text("The Claude app shows notifications of its own for the same questions. You can turn them off in its settings.", bundle: .module)
       }
       .font(.system(size: 11.5))

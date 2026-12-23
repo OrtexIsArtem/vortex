@@ -115,7 +115,7 @@ To keep the permissions across rebuilds, sign the build with your Apple team. A 
 For daily use, prefer `make install` over a Run in Xcode: a debug session ends when the Mac sleeps for a while, and the app with it.
 
 ## Claude Code
-Add **Keys** for your keys in Claude's commands, **Agents** to answer Claude from the notch, or both. Check them during setup, then press **Connect Claude Code** once. Or add them later in **Features**: each has its own button on its page there. A chat that was open before may join only after Claude restarts.
+Add **Keys** for your keys in Claude's commands, **Agents** to answer Claude from the notch, or both. Check them during setup, or add them later in **Features**: Vortex connects them to Claude Code by itself. A chat that was open before may join only after Claude restarts.
 
 For Keys, Vortex adds its local server to Claude Code, which then lists your keys by name and can use them in commands. You can also add it by hand: open **Keys**, press **Copy**, and run the command once in Terminal.
 

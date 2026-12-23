@@ -72,6 +72,8 @@ struct ShellFeature {
     var launchAtLogin: LaunchAtLoginStatus = .disabled
     /// The launch has switched every feature on or off; a QA run says it is ready only after this.
     var isStarted = false
+    /// The onboarding ended with this launch, before that.
+    var endedAtLaunch = false
     /// The launch erases what was left to erase before any feature starts (`.task`), then starts what runs by then
     /// (`.erased`): meanwhile a change to what runs starts and stops nothing.
     var isErasing = false
@@ -1108,6 +1110,7 @@ struct ShellFeature {
 
         case .started:
           state.isStarted = true
+          if state.endedAtLaunch { tellWhatIsConnected(state) }
           return .none
 
         case .startAllTapped:
@@ -1322,9 +1325,10 @@ struct ShellFeature {
         guard isCompleted else { return .none }
         // And so is its end, at launch too, where no window closes.
         state.settings.featuresChosen = true
+        // Only features that have started say what is connected: after a relaunch that ends the onboarding, not yet.
+        if state.isStarted { tellWhatIsConnected(state) } else { state.endedAtLaunch = true }
         // The end shows where Vortex lives: the notch window opens on the display the user is on, as the "Open Vortex"
         // shortcut opens it. Not over a page that waited for the same relaunch, nor in place of a window already open.
-        tellWhatIsConnected(state)
         guard !state.isOpen, !state.onboarding.isVisible else { return .none }
         return open(.hotkey, &state)
       }

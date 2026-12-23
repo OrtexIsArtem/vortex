@@ -96,13 +96,20 @@ struct FeaturePageView: View {
       .font(.system(size: 12))
       .foregroundStyle(VortexColor.tertiaryText)
 
-      // Add is the consent: right above it, where Vortex will go.
-      if let access = feature.internetAccess, state.offersAdd {
-        let hosts = access.hosts.map(\.name).formatted(.list(type: .and, width: .narrow))
-        Text("Adding it lets Vortex connect to the internet: \(hosts)", bundle: .module)
-          .font(.system(size: 12))
-          .foregroundStyle(VortexColor.secondaryText)
-          .fixedSize(horizontal: false, vertical: true)
+      // Add is the consent: right above it, where Vortex will go and what it will be added to.
+      if state.offersAdd {
+        Group {
+          if let access = feature.internetAccess {
+            let hosts = access.hosts.map(\.name).formatted(.list(type: .and, width: .narrow))
+            Text("Adding it lets Vortex connect to the internet: \(hosts)", bundle: .module)
+          }
+          if let program = feature.companion?.name {
+            Text("Adding it adds Vortex to \(program)'s settings.", bundle: .module)
+          }
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(VortexColor.secondaryText)
+        .fixedSize(horizontal: false, vertical: true)
       }
 
       buttons(state)
@@ -113,7 +120,7 @@ struct FeaturePageView: View {
           .id(NoRoomOnHome.id)
       }
 
-      // The feature's own setup comes under the buttons, which stay where Add was, once it isn't about to be done by itself.
+      // The feature's own setup comes under the buttons, once it isn't about to be done by itself.
       if let program = feature.companion?.name, store.onboarding.connecting.contains(feature.id) {
         HStack(spacing: 8) {
           ProgressView().controlSize(.small)

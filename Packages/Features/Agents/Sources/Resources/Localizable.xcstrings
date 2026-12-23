@@ -879,6 +879,16 @@
         }
       }
     },
+    "The mark shows while Claude works, and 5 more minutes." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Позначку видно, поки Claude працює, і ще 5 хвилин."
+          }
+        }
+      }
+    },
     "The plan is ready" : {
       "comment" : "A card's title: Claude waits for a word on its plan",
       "localizations" : {
@@ -940,16 +950,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скористатися %@?"
-          }
-        }
-      }
-    },
-    "Visible while Claude works, and 5 more minutes." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видно, поки Claude працює, і ще 5 хвилин."
           }
         }
       }

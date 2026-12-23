@@ -135,6 +135,7 @@ struct OnboardingCompanionTests {
       return problems[id]
     }
     await onboarding.launch(store, OnboardingNeeds.allOff)
+    await store.send(.started)
     return store
   }
 
@@ -200,6 +201,21 @@ struct OnboardingCompanionTests {
   func itsEndTellsWhatIsConnected() async {
     let lines = await linesAtTheEnd(chosen: ["agents"])
     #expect(lines.count == 1 && lines.first?.title.contains("Claude Code") == true && lines.first?.text != nil)
+  }
+
+  /// "Restart and start" ends it with the next launch, before the features have started and say so.
+  @Test
+  func anEndByARelaunchTellsItOnceTheyRun() async {
+    let store = onboarding.makeStore(progress: .at(.done), statuses: nil, features: [.home, .timer, Self.agents], stepFeatures: ["agents"])
+    store.dependencies.fileClient.info = { _ in nil }
+    store.dependencies.appsClient.isInstalled = { _ in false }
+    @Shared(.onboardingStepsDone) var stepsDone
+    @SharedReader(.notchCards) var cards
+    await onboarding.launch(store, OnboardingNeeds.allOn)
+    #expect(store.state.onboarding.progress.completed && cards.isEmpty)
+    $stepsDone.withLock { $0 = ["agents"] }
+    await store.send(.started)
+    #expect(cards.values.flatMap(\.lines).map(\.id) == ["connected"])
   }
 
   @Test
