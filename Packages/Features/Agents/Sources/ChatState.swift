@@ -14,6 +14,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
   var lastTurn: EndedTurn?
   /// Work the notch has yet to tell of.
   var finished: FinishedWork?
+  /// How full it is, in percent, as last measured.
+  var context: Int?
   /// When the person last wrote in the chat itself.
   var wroteAt: Date?
   /// When something last happened in it: neither its name nor its falling asleep counts.
@@ -36,7 +38,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
     default: lastEvent = time.date
     }
     switch kind {
-    case .opened, .named, .closed, .opens, .measured: break
+    case .opened, .named, .closed, .opens: break
+    case let .measured(measure): context = measure.context ?? context
     case .wrote:
       question = nil
       wait = nil
@@ -123,11 +126,10 @@ struct ChatState: Equatable, Sendable, Identifiable {
     question = asked
   }
 
-  /// The line of an error has passed unopened: the mark stays, unless the person has seen the error in its own app. Of
-  /// a used-up limit there's nothing to do but to wait.
+  /// The line of an error has passed unopened: the mark stays, unless the person has seen the error in its own app.
   mutating func errorPassed(_ card: String, isSeen: Bool) {
     guard let failure, failure.card == card, failure.stage == .line else { return }
-    self.failure?.stage = isSeen || failure.failure == .limit ? .over : .mark
+    self.failure?.stage = isSeen ? .over : .mark
   }
 
   /// The person is done with this card, or its time is up. What it said may still hold in the chat.

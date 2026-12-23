@@ -9,8 +9,14 @@ extension AgentsFeature.State {
   /// All that the feature asks and tells at the notch, made anew from what the chats have said after every action: the
   /// one place where cards and lines are written.
   func entry(at now: Moment) -> NotchCards? {
-    let cards = chats.flatMap { cards(of: $0) } + [calledCard(at: now)].compactMap { $0 }
-    let lines = chats.compactMap { errorLine(of: $0) } + [doneLine].compactMap { $0 }
+    guard isRunning else { return nil }
+    let asked = chats.flatMap { chat in
+      cards(of: chat).map { withLimits($0, context: chat.context, at: now.date) }
+    }
+    let cards = asked + [calledCard(at: now)].compactMap { $0 }
+    // The word at a threshold waits for the one that says more.
+    let ofLimits = usedUpLine(at: now.date) ?? limitLine(at: now.date)
+    let lines = chats.compactMap { errorLine(of: $0) } + [doneLine, ofLimits].compactMap { $0 }
     return cards.isEmpty && lines.isEmpty ? nil : NotchCards(cards: cards, lines: lines)
   }
 
@@ -23,8 +29,8 @@ extension AgentsFeature.State {
 
   private func calledCard(at now: Moment) -> NotchCard? {
     switch called {
-    case .example: exampleCard
-    case .chats: chatsCard(at: now)
+    case .example: withLimits(exampleCard, at: now.date)
+    case .chats: withLimits(chatsCard(at: now), showsResets: true, at: now.date)
     case nil: nil
     }
   }
@@ -102,8 +108,9 @@ extension AgentsFeature.State {
 
   // MARK: Lines
 
+  /// A used-up limit has a line of its own, one for all chats (LimitCards.swift).
   private func errorLine(of chat: ChatState) -> NotchLine? {
-    guard let failed = chat.failure, failed.stage == .line else { return nil }
+    guard let failed = chat.failure, failed.stage == .line, failed.failure != .limit else { return nil }
     return NotchLine(
       id: failed.card, title: failed.failure.title, text: chat.chat.title, staysFor: .seconds(10), priority: 3,
       app: app(showing: chat)
@@ -128,7 +135,7 @@ extension AgentsFeature.State {
   /// The app that shows this chat itself while it is in front. From outside one can't see which chat it shows: most
   /// likely the one the person wrote to last. As long as he has written to none it may be any that is open there, so only
   /// one that is alone is the one.
-  private func app(showing chat: ChatState) -> String? {
+  func app(showing chat: ChatState) -> String? {
     guard let app = chat.chat.app else { return nil }
     let there = chats.filter { $0.chat.app == app }
     if let last = there.compactMap(\.wroteAt).max() { return chat.wroteAt == last ? app : nil }
@@ -169,7 +176,7 @@ extension Prompt {
 
 extension Failure {
   /// What stopped Claude, said as what to do about it where something can be done.
-  fileprivate var title: String {
+  var title: String {
     switch self {
     case .overloaded: String(localized: "Claude stopped: its servers are overloaded", bundle: .module)
     case .signIn: String(localized: "Claude stopped: sign in again", bundle: .module)

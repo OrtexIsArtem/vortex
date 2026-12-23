@@ -10,7 +10,7 @@ import VortexPlatform
 final class AgentsHarness {
   let store: TestStoreOf<AgentsFeature>
   /// It has a date of its own, which moves with it.
-  let clock = TestClock()
+  let clock = ManualClock()
   /// How long the Mac has slept: only the date moved on.
   private let slept = LockIsolated(Duration.zero)
   /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
@@ -37,8 +37,8 @@ final class AgentsHarness {
       $0.defaultInMemoryStorage = InMemoryStorage()
       $0.defaultFileStorage = .inMemory
       $0.continuousClock = clock
-      $0.awakeTime = { Self.elapsed(clock) }
-      $0.date = DateGenerator { Self.start.addingTimeInterval((Self.elapsed(clock) + slept.value) / .seconds(1)) }
+      $0.awakeTime = { clock.now.offset }
+      $0.date = DateGenerator { Self.start.addingTimeInterval((clock.now.offset + slept.value) / .seconds(1)) }
       $0.agentsBridge.answer = { chat, question, index in
         answers.withValue { $0.append("\(chat) \(question) \(index)") }
         return await replies.stream.first { _ in true } ?? false
@@ -73,14 +73,13 @@ final class AgentsHarness {
     store.timeout = .seconds(60)
   }
 
-  nonisolated static let start = Date(timeIntervalSince1970: 1_766_400_000)
-
-  private nonisolated static func elapsed(_ clock: TestClock<Duration>) -> Duration {
-    TestClock<Duration>.Instant().duration(to: clock.now)
-  }
+  /// Nine in the morning wherever the test runs: some hours later it is still the same day.
+  nonisolated static let start = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 1_766_400_000)) + 9 * 3600
 
   var cards: [NotchCard] { store.state.cards[AgentsFeature.id]?.cards ?? [] }
   var lines: [NotchLine] { store.state.cards[AgentsFeature.id]?.lines ?? [] }
+  /// What it shows in the closed notch's ears.
+  var markers: NotchIndicator? { store.state.indicators[AgentsFeature.id] }
 
   func set(_ change: (inout AgentsSettings) -> Void) {
     store.state.$settings.withLock { change(&$0) }
@@ -95,6 +94,24 @@ final class AgentsHarness {
     await hear(.began, from: chat)
     await clock.advance(by: time)
     await hear(ends, from: chat)
+  }
+
+  /// Time passes, with a stop at every moment the feature sleeps until.
+  func pass(_ duration: Duration) async {
+    let end = clock.now.offset + duration
+    while let moment = store.state.sleepsUntil, !Task.isCancelled {
+      let wakes = Duration.seconds(moment.timeIntervalSince(Self.start)) - slept.value
+      guard wakes <= end else { break }
+      await wait { clock.deadlines.contains(wakes) }
+      clock.move(to: wakes)
+      await store.receive(\.timePassed)
+    }
+    clock.move(to: end)
+  }
+
+  /// For what an effect brings in its own time. A test past its time limit is cancelled, and nothing else ends the wait.
+  func wait(until condition: () -> Bool) async {
+    while !condition(), !Task.isCancelled { await Task.yield() }
   }
 
   /// The lid is closed for so long.

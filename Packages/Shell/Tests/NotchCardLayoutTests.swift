@@ -308,6 +308,47 @@ struct NotchCardLayoutTests {
     #expect(shown.clicks(down: 30).map(\.action) == [press("1"), press("3")])
   }
 
+  // MARK: Limits
+
+  /// As on the chats' card, each with its reset. One without a note stands in its row like the rest, and however long
+  /// their words are, they stay on the card.
+  @Test
+  func metersWithNotesStandInRows() {
+    func height(_ notes: String?..., value: Double? = 0.7, asOf: String? = nil) -> CGFloat {
+      var card = card()
+      card.meters = notes.enumerated().map { .init(id: "\($0)", title: "Week", value: value, note: $1) }
+      card.metersNote = asOf
+      let size = content(card).size(at: place)
+      #expect(size.width == 440)
+      return size.height
+    }
+    #expect(height(nil, nil, nil) == height(nil))
+    let two = height("Resets at 16:27", "Resets at 10:00")
+    #expect((15...22).contains(two - height("Resets at 16:27")))
+    #expect(height("Resets at 16:27", nil) == two && height("Resets at 16:27", nil, value: nil) == two)
+    let three = height("a", "b", "c")
+    #expect(height("a", "b", asOf: "as of 14:05") == three && height(Self.huge, Self.huge, asOf: Self.huge) == three)
+  }
+
+  /// Under the highest notch there is, and with all that can stand on the chats' card.
+  @Test
+  func theLimitsStayInSightUnderSixRows() {
+    var card = chats(6, text: "and 3 more")
+    card.meters = [
+      .init(id: "fiveHour", title: "5 hours", value: 0.72, note: "Resets at 16:27"),
+      .init(id: "week", title: "Week", value: 0.91, note: "Resets 24 December at 10:00"),
+    ]
+    let shown = Shown(content(card), at: .notch(CGRect(x: 0, y: 0, width: 220, height: 38), earWidth: 0))
+    #expect(shown.size.height == 380)
+    // Both of them stand below what scrolls, whole.
+    let rows = shown.clicks(down: 30)
+    #expect(rows.map(\.action) == (1...5).map { press("\($0)") } && rows.prefix(4).allSatisfy { $0.points == 44 })
+    let list = 38 + 40 + 4 + rows.map(\.points).reduce(0, +)
+    #expect(shown.size.height - CGFloat(list) >= 50)
+    #expect(shown.scrollToTheEnd())
+    #expect(shown.clicks(down: 30).last?.action == press("6") && shown.clicks(down: 30).last?.points == 44)
+  }
+
   // MARK: Without an answer
 
   @Test

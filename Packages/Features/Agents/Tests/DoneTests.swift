@@ -140,13 +140,13 @@ struct DoneTests {
 
   @Test
   func anErrorSaysWhatToDo() async {
-    for (index, failure) in [Failure.overloaded, .signIn, .payment, .limit, .other].enumerated() {
+    for (index, failure) in [Failure.overloaded, .signIn, .payment, .other].enumerated() {
       await agents.hear(.failed(failure), from: .test("\(index)"))
       // Told twice it is one error.
       await agents.hear(.failed(failure), from: .test("\(index)"))
     }
-    #expect(agents.lines.map(\.id) == (0..<5).map { "\($0)/failed-1" })
-    #expect(Set(agents.lines.map(\.title)).count == 5 && agents.cards.isEmpty)
+    #expect(agents.lines.map(\.id) == (0..<4).map { "\($0)/failed-1" })
+    #expect(Set(agents.lines.map(\.title)).count == 4 && agents.cards.isEmpty)
     #expect(agents.lines.allSatisfy { $0.staysFor == .seconds(10) && $0.priority == 3 })
     #expect(agents.lines.allSatisfy { $0.text == "Fix the login tests" })
   }
@@ -195,13 +195,5 @@ struct DoneTests {
     // The next one is news again.
     await agents.hear(.failed(.overloaded), from: .test("b"))
     #expect(agents.lines.count == 1)
-  }
-
-  /// There is nothing to do about it but to wait.
-  @Test
-  func theLimitLeavesNoMark() async {
-    await agents.hear(.failed(.limit))
-    await agents.store.send(.notch(.lineEnded("a/failed-1")))
-    #expect(agents.lines.isEmpty && agents.cards.isEmpty)
   }
 }

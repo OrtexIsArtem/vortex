@@ -76,6 +76,46 @@
         }
       }
     },
+    "%lld%% of the 5-hour limit used" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Використано %lld%% ліміту на 5 годин"
+          }
+        }
+      }
+    },
+    "%lld%% of the weekly limit used" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Використано %lld%% тижневого ліміту"
+          }
+        }
+      }
+    },
+    "5 hours" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 годин"
+          }
+        }
+      }
+    },
+    "5-hour limit reached" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ліміт на 5 годин вичерпано"
+          }
+        }
+      }
+    },
     "Agents" : {
       "comment" : "The feature's name",
       "localizations" : {
@@ -116,6 +156,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відповідайте Claude Code просто з вирізу"
+          }
+        }
+      }
+    },
+    "as of %@" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "станом на %@"
           }
         }
       }
@@ -248,6 +298,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Підʼєднано ✓"
+          }
+        }
+      }
+    },
+    "Context" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Контекст"
           }
         }
       }
@@ -565,6 +625,26 @@
         }
       }
     },
+    "Resets %@" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновиться %@"
+          }
+        }
+      }
+    },
+    "Resets at %@" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оновиться о %@"
+          }
+        }
+      }
+    },
     "Run a command?" : {
       "comment" : "A card's title: Claude waits in the chat for a permission",
       "localizations" : {
@@ -693,6 +773,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "чекає %@"
+          }
+        }
+      }
+    },
+    "Week" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тиждень"
+          }
+        }
+      }
+    },
+    "Weekly limit reached" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тижневий ліміт вичерпано"
           }
         }
       }

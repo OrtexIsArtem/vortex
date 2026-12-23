@@ -51,7 +51,7 @@ struct Limit: Codable, Equatable, Sendable {
 }
 
 /// Which of the two it is.
-enum LimitWindow: CaseIterable, Sendable {
+enum LimitWindow: String, CaseIterable, Sendable {
   case fiveHour, week
 }
 

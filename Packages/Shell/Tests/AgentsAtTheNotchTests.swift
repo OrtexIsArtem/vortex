@@ -95,6 +95,52 @@
       await notch.hear(.goesOn, from: .claude("a"))
       #expect(notch.mark == nil)
     }
+
+    /// The word at the threshold passes once, and only then its marker is there; once the limit is used up, one word more.
+    /// The marker goes five minutes after the work, by itself.
+    @Test
+    func aLimitPassesByAndLeavesItsMarker() async {
+      await notch.hear(.began, from: .claude("a"))
+      await notch.hear(.measured(fiveHour: 72), from: .claude("a"))
+      await notch.pass(.seconds(1))
+      #expect(notch.line?.id == "limit" && notch.ears.isEmpty)
+      await notch.pass(.seconds(6))
+      #expect(notch.line == nil && notch.ears == [.text("5h 72%")])
+      await notch.hear(.measured(fiveHour: 100), from: .claude("a"))
+      #expect(notch.line == nil && notch.ears == [.text("5h 100%")])
+      await notch.hear(.failed(.limit), from: .claude("a"))
+      await notch.pass(.seconds(1))
+      #expect(notch.line?.id == "limit-out")
+      await notch.pass(.seconds(10))
+      #expect(notch.line == nil && notch.mark == nil && notch.ears == [.text("5h 100%")])
+      await notch.pass(.seconds(288))
+      #expect(!notch.ears.isEmpty)
+      await notch.pass(.seconds(1))
+      #expect(notch.ears.isEmpty)
+    }
+
+    /// He comes back to what is true then: the newest number, or nothing once the limit has started over.
+    @Test
+    func theWordAboutALimitWaitsForHim() async {
+      await notch.hear(.began, from: .claude("a"))
+      await notch.goAway()
+      await notch.hear(.measured(fiveHour: 72), from: .claude("a"))
+      await notch.pass(.seconds(3600))
+      await notch.hear(.measured(fiveHour: 88), from: .claude("a"))
+      await notch.pass(.seconds(600))
+      #expect(notch.line == nil && notch.ears.isEmpty)
+      await notch.comeBack()
+      await notch.pass(.seconds(2))
+      #expect(notch.line?.title.contains("88") == true)
+      await notch.pass(.seconds(5))
+      #expect(notch.ears == [.text("5h 88%")])
+      await notch.goAway()
+      await notch.hear(.measured(week: 95), from: .claude("a"))
+      await notch.pass(.seconds(8 * 3600))
+      await notch.comeBack()
+      await notch.pass(.seconds(10))
+      #expect(notch.line == nil && notch.ears.isEmpty)
+    }
   }
 
   /// The feature's store and the shell's rules on one clock. The test stands for the chats and for a person who sits at
@@ -105,6 +151,7 @@
 
     private let agents: StoreOf<AgentsFeature>
     private var shell = NotchCardsFeature.State()
+    private var person = Person()
     private let time = LockIsolated(Duration.zero)
     private let frontApp = LockIsolated<String?>(nil)
     private let answers = LockIsolated<[String]>([])
@@ -116,7 +163,8 @@
         $0.defaultInMemoryStorage = InMemoryStorage()
         $0.defaultFileStorage = .inMemory
         $0.awakeTime = { time.value }
-        $0.date = DateGenerator { Date(timeIntervalSince1970: 1_766_400_000 + time.value / .seconds(1)) }
+        $0.continuousClock = NobodySleeps()
+        $0.date = DateGenerator { Self.start + time.value / .seconds(1) }
         $0.activeAppClient.frontmost = { frontApp.value }
         $0.appsClient.open = { _, _ in }
         $0.agentsBridge.answer = { chat, question, index in
@@ -133,6 +181,11 @@
     var count: Int? { shell.position?.count }
     /// How many wait in the mark.
     var mark: Int? { shell.mark?.count }
+    var line: NotchLine? { shell.openLine.flatMap { shell.news[id: $0.id]?.line } }
+    /// The markers in both ears.
+    var ears: [NotchIndicator.Item] {
+      agents.state.indicators[AgentsFeature.id].map { $0.leading + $0.trailing } ?? []
+    }
     /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
     var sent: [String] { answers.value }
 
@@ -160,28 +213,59 @@
       await take(.buttonPressed(card, button: button))
     }
 
-    /// Time passes, and the shell looks at its rules whenever one of them waits for it.
+    /// Nobody touches the Mac, for long enough.
+    func goAway() async {
+      person.presence = .longAway
+      await take(.personRead(person))
+    }
+
+    func comeBack() async {
+      person.presence = .here
+      await take(.personRead(person))
+    }
+
+    /// Time passes, and both look at their rules whenever one of them waits for it.
     func pass(_ duration: Duration) async {
       let end = time.value + duration
-      while let look = shell.nextLook, look <= end {
-        time.setValue(max(look, time.value))
-        await take(.timePassed)
+      while let next = [shell.nextLook, wakes].compactMap({ $0 }).min(), next <= end {
+        time.setValue(max(next, time.value))
+        if next == wakes {
+          await agents.send(.timePassed).finish()
+          await take(.cardsChanged(agents.state.cards, stopped: []))
+        } else {
+          await take(.timePassed)
+        }
       }
       time.setValue(end)
     }
+
+    /// Until when the feature sleeps.
+    private var wakes: Duration? {
+      agents.state.sleepsUntil.map { .seconds($0.timeIntervalSince(Self.start)) }
+    }
+
+    fileprivate nonisolated static let start = Date(timeIntervalSince1970: 1_766_400_000)
 
     /// As the shell's reducer does, whose effects only carry this out.
     private func take(_ action: NotchCardsFeature.Action) async {
       shell.take(action, at: time.value)
       shell.settle(at: time.value)
       if shell.pace != nil, !shell.isPersonRead {
-        shell.take(.personRead(Person()), at: time.value)
+        shell.take(.personRead(person), at: time.value)
         shell.settle(at: time.value)
       }
       let answers = shell.answers
       shell.answers = []
       for answer in answers { await tell(answer.answer) }
     }
+  }
+
+  /// `pass` comes to every moment itself: an effect that would sleep until then just ends.
+  private struct NobodySleeps: Clock {
+    var now: ContinuousClock.Instant { .now }
+    var minimumResolution: Duration { .zero }
+
+    func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws { throw CancellationError() }
   }
 
   extension Chat {
@@ -195,6 +279,14 @@
     fileprivate static func asks(_ title: String = "Push two commits?", number: Int = 1, isBlocking: Bool = false) -> Self {
       let question = Question(number: number, title: title, answers: ["Push", "Not yet"], isBlocking: isBlocking)
       return .ended(TurnEnd(isAnswer: true, question: question, text: "", runningAgents: 0))
+    }
+
+    /// Both start over five hours after the clock did, long before the week usually does.
+    fileprivate static func measured(fiveHour: Int? = nil, week: Int? = nil) -> Self {
+      func limit(_ percent: Int?) -> Measure.Limit? {
+        percent.map { .init(percent: $0, resetsAt: JoinedNotch.start + 5 * 3600) }
+      }
+      return .measured(Measure(fiveHour: limit(fiveHour), week: limit(week)))
     }
   }
 #endif

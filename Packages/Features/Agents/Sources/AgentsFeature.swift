@@ -24,6 +24,14 @@ struct AgentsFeature: Sendable {
     @Shared(.agentsSettings) var settings
     /// What stands at the notch: the feature's own entry is written after every action, and nowhere else.
     @Shared(.notchCards) var cards
+    /// The markers of the limits in the notch's ears, written the same way.
+    @Shared(.notchIndicators) var indicators
+    /// Since when no chat works, as far as Vortex knows; nil while one does.
+    var restsSince: Date? = .distantPast
+    /// The limit that is used up, of two the one that is back later.
+    var usedUp: LimitWindow?
+    /// Until when the one sleeping effect sleeps: then the notch changes though nothing happens.
+    var sleepsUntil: Date?
     /// Holds the feature exactly while Claude Code is connected: otherwise the catalog's page and the onboarding show how.
     @Shared(.onboardingStepsDone) var stepsDone
     @Shared(.leftovers) var leftovers
@@ -55,18 +63,24 @@ struct AgentsFeature: Sendable {
     case answered(card: String, isTaken: Bool)
     /// The line of an error has passed unopened, and whether the chat's app was in front and showed it itself.
     case errorPassed(card: String, isSeen: Bool)
+    /// The moment has come that the feature slept until.
+    case timePassed
     case connection(ConnectionAction)
     case finishedTasksChosen(AgentsSettings.FinishedTasks)
   }
 
-  /// All that ends with the feature. A command to `claude` doesn't.
-  enum CancelID { case running }
+  enum CancelID: Hashable {
+    /// All that ends with the feature. A command to `claude` doesn't.
+    case running
+    case sleep(until: Date)
+  }
 
   @Dependency(\.activeAppClient) var activeApp
   @Dependency(\.agentsBridge) var bridge
   @Dependency(\.appsClient) var apps
   @Dependency(\.awakeTime) var awakeTime
   @Dependency(\.claudeConnection) var claude
+  @Dependency(\.continuousClock) var clock
   @Dependency(\.date.now) var now
   @Dependency(\.fileClient) var files
   @Dependency(\.notchCardClient) var notchCards
@@ -91,6 +105,7 @@ struct AgentsFeature: Sendable {
         state.chats = []
         state.open = nil
         state.called = nil
+        state.restsSince = .distantPast
         // Whatever was seen of the plugin last: one that is switched off goes too, and without any the bridge does nothing.
         return .merge(.cancel(id: CancelID.running), run(.disconnect, &state))
 
@@ -128,6 +143,11 @@ struct AgentsFeature: Sendable {
         state.chats[id: Chat.id(ofCard: card)]?.errorPassed(card, isSeen: isSeen)
         return .none
 
+      case .timePassed:
+        // What stands at the notch is made anew after every action. One that woke early goes back to sleep.
+        state.sleepsUntil = nil
+        return .none
+
       case let .connection(action):
         return reduce(action, &state)
 
@@ -137,18 +157,42 @@ struct AgentsFeature: Sendable {
       }
     }
     Reduce { state, _ in
+      let moment = moment
+      state.followLimits(at: moment.date)
       let entry = state.entry(at: moment)
       if state.cards[Self.id] != entry {
         state.$cards.withLock { $0[Self.id] = entry }
       }
+      let markers = state.markers(at: moment.date)
+      if state.indicators[Self.id] != markers {
+        state.$indicators.withLock { $0[Self.id] = markers }
+      }
       if state.stepsDone.contains(Self.id) != state.isConnected {
         state.$stepsDone.withLock { $0.formSymmetricDifference([Self.id]) }
       }
-      return .none
+      return sleep(until: state.nextChange(after: moment.date), &state)
     }
   }
 
   private var moment: Moment { Moment(date: now, awake: awakeTime()) }
+
+  /// Each moment is an id of its own: an effect takes its id only as its task begins, so of two under one id the older
+  /// could begin last and cancel the newer. One that is missed here wakes for nothing, and that is all.
+  private func sleep(until moment: Date?, _ state: inout State) -> Effect<Action> {
+    let last = state.sleepsUntil
+    guard moment != last else { return .none }
+    state.sleepsUntil = moment
+    let cancelling = last.map { Effect<Action>.cancel(id: CancelID.sleep(until: $0)) } ?? .none
+    guard let moment else { return cancelling }
+    return .merge(
+      cancelling,
+      .run { send in
+        try await clock.sleep(for: .seconds(moment.timeIntervalSince(now)))
+        await send(.timePassed)
+      }
+      .cancellable(id: CancelID.sleep(until: moment), cancelInFlight: true)
+    )
+  }
 
   // MARK: The chats
 
@@ -162,6 +206,7 @@ struct AgentsFeature: Sendable {
     chat.chat = event.chat
     chat.hear(event.kind, at: moment, tells: state.settings.finishedTasks)
     state.chats.updateOrAppend(chat)
+    if case let .measured(measure) = event.kind { state.read(measure, at: now) }
     // Nobody will tell when he answers there. In front the app shows the prompt itself: then he has seen it.
     guard !chat.chat.hasMod, let app = chat.chat.app, let wait = chat.wait, !wait.isOver else { return .none }
     return .run { send in
@@ -191,13 +236,26 @@ struct AgentsFeature: Sendable {
       return .none
 
     case .lineOpened(State.doneLine):
-      let done = state.chats.filter { $0.finished != nil }
-      guard done.count == 1, let chat = done.first else { return callChats(&state) }
-      return open(chat.chat)
+      return open(state.chats.filter { $0.finished != nil }, &state)
 
     case .lineEnded(State.doneLine):
       for id in state.chats.ids { state.chats[id: id]?.finished = nil }
       return .none
+
+    case .lineOpened(State.usedUpLine):
+      return open(state.stopped, &state)
+
+    case .lineEnded(State.usedUpLine):
+      state.forgetStopped()
+      state.tellLimits(at: now)
+      return .none
+
+    case .lineEnded(State.limitLine):
+      state.tellLimits(at: now)
+      return .none
+
+    case .lineOpened(State.limitLine), .earPressed:
+      return state.called == .chats ? .none : callChats(&state)
 
     case let .lineOpened(line):
       let id = Chat.id(ofCard: line)
@@ -212,9 +270,6 @@ struct AgentsFeature: Sendable {
         await send(.errorPassed(card: line, isSeen: isSeen))
       }
       .cancellable(id: CancelID.running)
-
-    case .earPressed:
-      return .none
     }
   }
 
@@ -244,6 +299,12 @@ struct AgentsFeature: Sendable {
   func askOpenChats() -> Effect<Action> {
     .run { send in await send(.openChatsFound(bridge.openChats())) }
       .cancellable(id: CancelID.running)
+  }
+
+  /// The one chat a line tells of; of several all, on their card.
+  private func open(_ chats: IdentifiedArrayOf<ChatState>, _ state: inout State) -> Effect<Action> {
+    guard chats.count == 1, let chat = chats.first else { return callChats(&state) }
+    return open(chat.chat)
   }
 
   /// The very chat in the Claude app; anywhere else its app, unless that has quit, and the chat with it.
