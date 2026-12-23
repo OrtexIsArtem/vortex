@@ -165,7 +165,7 @@ struct NotchCardView: View {
   /// does, it ends after three.
   @ViewBuilder private var title: some View {
     let title = Text(verbatim: card.title), large = title.font(.system(size: 15, weight: .semibold))
-    if CardButtons(card).main?.kind == .open || card.title.unicodeScalars.count > NotchCard.longestTitle {
+    if card.rows.isEmpty && card.buttons.allSatisfy({ $0.kind == .open }) || card.title.unicodeScalars.count > NotchCard.longestTitle {
       large.lineLimit(3)
     } else {
       // Room for three of its lines, not for four.
@@ -413,7 +413,8 @@ extension NotchCard.Meter {
   }
 }
 
-/// The order a card's buttons stand in. Without an answer on the card the white one is `write`, or else `open`.
+/// The order a card's buttons stand in. Without an answer on the card the white one is `write`; with none that is the main
+/// one it is `open`, but for a card with rows.
 struct CardButtons {
   let main: NotchCard.Button?
   /// Left of the main one.
@@ -425,8 +426,7 @@ struct CardButtons {
   init(_ card: NotchCard) {
     func first(_ kind: NotchCard.Button.Kind) -> NotchCard.Button? { card.buttons.first { $0.kind == kind } }
     others = card.buttons.filter { $0.kind == .other }
-    let isAnswerless = others.isEmpty && card.rows.isEmpty
-    let main = first(.main) ?? (isAnswerless ? first(.write) ?? first(.open) : nil)
+    let main = first(.main) ?? (card.rows.isEmpty ? (others.isEmpty ? first(.write) : nil) ?? first(.open) : nil)
     self.main = main
     open = main?.kind == .open ? nil : first(.open)
     write = main?.kind == .write ? nil : first(.write)

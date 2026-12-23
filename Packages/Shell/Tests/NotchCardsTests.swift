@@ -56,6 +56,19 @@ struct NotchCardsTests {
     #expect(cards.inSight == "push" && cards.position == "1 of 2")
   }
 
+  /// So the questions of one request go by one after another. After Hide the oldest comes, as he puts off what is in sight.
+  @Test(arguments: [false, true])
+  func afterAnAnswerTheNextOneComes(hides: Bool) async {
+    await bringOut(.question("push"), .question("merge"), .question("tests"), .question("docs"))
+    await cards.send(.nextPressed)
+    await cards.pass(.seconds(1))
+    for next in hides ? ["push", "tests", "docs"] : ["tests", "docs", "push"] {
+      if hides { await cards.hide() } else { await cards.press("yes") }
+      #expect(cards.inSight == next)
+      await cards.pass(.seconds(1))
+    }
+  }
+
   @Test
   func theLastAnswerPutsTheCardAway() async {
     await bringOut(.question("push"))

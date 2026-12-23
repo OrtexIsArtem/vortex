@@ -356,16 +356,16 @@ extension NotchCardsFeature.State {
     }
   }
 
-  /// The request in sight leaves the card for `phase`. The oldest one left that still asks comes into sight; the card goes
-  /// with the last such one, and what is taken back comes beside the next.
-  private mutating func leaveSight(for phase: Request.Phase, at time: Duration) {
-    guard let open else { return }
-    requests[id: open.inSight]?.phase = phase
-    if let oldest = onCard.first(where: { !$0.isTakenBack }) {
-      self.open?.turn(to: oldest.id, at: time)
-    } else {
-      putAway(to: .folded)
-    }
+  /// The request in sight leaves the card for `phase`. The oldest one left that still asks comes into sight, but after an
+  /// answer the next one to the right, if there is one. The card goes with the last such one, and what is taken back comes
+  /// beside the next.
+  private mutating func leaveSight(for phase: Request.Phase, isAnswered: Bool = false, at time: Duration) {
+    guard let open, let last = requests.index(id: open.inSight) else { return }
+    requests[last].phase = phase
+    let left = requests.indices.filter { requests[$0].phase == .out && !requests[$0].isTakenBack }
+    guard let next = left.first(where: { isAnswered && $0 > last }) ?? left.first else { return putAway(to: .folded) }
+    let id = requests[next].id
+    self.open?.turn(to: id, at: time)
   }
 
   private mutating func remove(_ id: Request.ID, at time: Duration) {
@@ -437,7 +437,7 @@ extension NotchCardsFeature.State {
       let words = request.draft.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !words.isEmpty else { return }
       answers.append(.init(feature: id.feature, answer: .wrote(card: id.card, text: words)))
-      return leaveSight(for: .over, at: next)
+      return leaveSight(for: .over, isAnswered: true, at: next)
     }
     if let named = card.rows.first(where: { $0.id == button })?.opens {
       let named = Request.ID(feature: id.feature, card: named)
@@ -450,7 +450,7 @@ extension NotchCardsFeature.State {
       if request.life == .untilSeen { end(id, at: time) } else { requests[id: id]?.phase = .hidden }
       putAway(to: .folded)
     } else {
-      leaveSight(for: .over, at: next)
+      leaveSight(for: .over, isAnswered: true, at: next)
     }
   }
 

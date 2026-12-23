@@ -17,7 +17,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
       /// The answer in the person's own words, one at most: a click brings a line to write in, and what he sends comes as
       /// `.wrote`. White with no answer to choose; otherwise a bare word.
       case write
-      /// Goes where the question waits, as "Open chat"; it answers nothing and stands at the left.
+      /// Goes where the question waits, as "Open chat"; it answers nothing and stands at the left. Without a main answer it is
+      /// the white one at the right, but not under rows.
       case open
     }
 
