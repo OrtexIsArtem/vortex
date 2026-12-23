@@ -27,7 +27,10 @@ struct ClaudeCodeStepTests {
         return answers.withValue { $0.isEmpty ? CommandClient.Output(exitCode: 0) : $0.removeFirst() }
       }
       $0.fileClient.open = { [opened] url in opened.withValue { $0.append(url) } }
+      // The live client over a shell and a disk of the test's own.
+      $0.claudeCodeClient = .liveValue
       $0.fileClient.info = { [files] url in files.value[url.path] }
+      $0.fileClient.contents = { _ in [] }
       $0.continuousClock = clock
     }
     store.exhaustivity = .off
@@ -105,48 +108,6 @@ struct ClaudeCodeStepTests {
     #expect(store.state.connect == .added)
   }
 
-  /// The check asks the shell only for its PATH, in plain commands zsh, bash and fish all run.
-  @Test
-  func theCheckIsPlainCommandsEveryShellRuns() {
-    let check = ClaudeFinder.pathCommand
-    #expect(check == "echo __vortex_claude_path__; printenv PATH; echo __vortex_claude_path__")
-    // No sh-only syntax: fish has no do/done, then/fi, { …; } or ||.
-    for syntax in ["do ", "done", "then", "fi", "{", "||", "&&", "$("] {
-      #expect(!check.contains(syntax))
-    }
-  }
-
-  /// What zsh, bash and fish print for the check reads the same; what a startup file prints first is never read, and
-  /// without both markers there is no PATH.
-  @Test
-  func theMarkedPathIsReadFromEveryShellsOutput() {
-    let marker = ClaudeFinder.pathMarker
-    let path = "/Users/me/.local/bin:/opt/homebrew/bin:/usr/bin:/bin"
-    // zsh and bash: `echo` and `printenv` print lines; fish prints the PATH list joined by colons for `printenv` too.
-    #expect(ClaudeFinder.markedPath("\(marker)\n\(path)\n\(marker)\n") == path)
-    // A greeting from .zshenv or config.fish, and a CRLF line end.
-    #expect(ClaudeFinder.markedPath("Welcome back\nalias claude=/x/claude\n\(marker)\r\n\(path)\r\n\(marker)\r\n") == path)
-    // An unset PATH: `printenv` prints nothing.
-    #expect(ClaudeFinder.markedPath("\(marker)\n\(marker)\n") == "")
-    // Not ours: one marker, none, or more than a line between them.
-    #expect(ClaudeFinder.markedPath("\(marker)\n\(path)\n") == nil)
-    #expect(ClaudeFinder.markedPath("/opt/homebrew/bin/claude\n") == nil)
-    #expect(ClaudeFinder.markedPath("\(marker)\n/a\n/b\n\(marker)\n") == nil)
-    #expect(ClaudeFinder.markedPath("x\(marker)\n\(path)\n\(marker)\n") == nil)
-  }
-
-  /// Only absolute PATH entries count, then the installers' places; each candidate is an absolute path named `claude`.
-  @Test
-  func candidatesAreAbsolutePathsNamedClaude() {
-    let home = URL(fileURLWithPath: "/Users/me", isDirectory: true)
-    let candidates = ClaudeFinder.claudeCandidates(path: "/usr/bin:.:bin:~/bin::/opt/homebrew/bin/:/usr/bin", home: home)
-    #expect(candidates.map(\.path) == [
-      "/usr/bin/claude", "/opt/homebrew/bin/claude", "/Users/me/.local/bin/claude", "/Users/me/.claude/local/claude",
-      "/usr/local/bin/claude",
-    ])
-    #expect(candidates.allSatisfy { $0.path.hasPrefix("/") && $0.lastPathComponent == "claude" })
-  }
-
   /// A greeting before the PATH changes nothing: Vortex runs the executable it found on the PATH, by its absolute
   /// path, never a line of output.
   @Test
@@ -197,12 +158,6 @@ struct ClaudeCodeStepTests {
     await store.send(.connectTapped)
     await store.receive(\.connectFinished) { $0.connect = .notInstalled }
     #expect(runs.value.count == 1)
-  }
-
-  @Test
-  func shellQuotingKeepsAPathOneWord() {
-    #expect(ClaudeFinder.shellQuoted("/a b/claude") == "'/a b/claude'")
-    #expect(ClaudeFinder.shellQuoted("/it's/claude") == "'/it'\\''s/claude'")
   }
 
   var isStepDone: Bool {
@@ -304,6 +259,33 @@ struct ClaudeCodeStepTests {
       await store.send(.connectTapped).finish()
     }
     #expect(runs.value.isEmpty)
+  }
+
+  /// The onboarding's one click for all of Claude's features: it waits for the server, which has only just begun to start,
+  /// and hears once it is over how it ended.
+  @Test
+  func theOnboardingsClickWaitsForTheServerAndHearsHowItEnded() async {
+    func click(_ server: SecretsFeature.ServerStatus, _ result: CommandClient.Output? = nil) async -> String? {
+      let test = makeStore([Self.shellPATH("/usr/bin")] + [result].compactMap(\.self), server: .starting)
+      let store = Store(initialState: test.state) { SecretsFeature() } withDependencies: { $0 = test.dependencies }
+      async let problem = store.connect()
+      for _ in 0..<20 { await Task.yield() }
+      #expect(runs.value.isEmpty)
+      switch server {
+      case let .listening(port): store.send(.server(.listening(port: port)))
+      case let .failed(failure): store.send(.server(.failed(failure)))
+      default: store.send(.tokenFailed)
+      }
+      let end = await problem
+      runs.setValue([])
+      return end
+    }
+    #expect(await click(.listening(port: 47823)) != nil)
+    installClaude(at: "/usr/bin/claude")
+    #expect(await click(.listening(port: 47823), .init(exitCode: 7))?.contains("7") == true)
+    #expect(await click(.failed(.portTaken)) != nil)
+    #expect(await click(.tokenUnavailable) != nil && !isStepDone)
+    #expect(await click(.listening(port: 47823), .init(exitCode: 0)) == nil && isStepDone)
   }
 
   /// Done also when Claude Code connected before, or connects now.

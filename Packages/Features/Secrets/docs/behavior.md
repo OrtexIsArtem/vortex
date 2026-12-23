@@ -12,7 +12,7 @@
 - A key whose time is up deletes itself, also while Vortex was closed (at the next launch).
 
 ## Claude
-- Until Claude Code has connected once, the tab shows how: one command that removes an earlier `vortex` and adds this one with `--scope user`, copied whole with "Copy"; its token is not shown.
+- Until Vortex was added to Claude Code, or Claude Code has connected once, the tab shows how: one command that removes an earlier `vortex` and adds this one with `--scope user`, copied whole with "Copy"; its token is not shown.
 - Claude gets two tools: `keys` lists names, kinds, notes and expiry, never values; `run` runs a shell command with {{name}} where a value goes.
 - The command runs in the user's shell with the environment their terminal has, `.zshrc` included (only the login profile if the shell doesn't answer in 10 s), in the folder Claude gives (else the home folder), with no input; it is stopped after 60 s unless Claude asks for up to 180, with everything it started.
 - Only what the terminal's shell exports carries over, not its aliases, functions or options; the shell is asked again after a startup file changes (also through a link, or under ZDOTDIR), after 10 minutes, or after a command isn't found.
@@ -31,16 +31,17 @@
 - Turning the feature off, or a new port, ends every session and the requests waiting in them, and stops the commands still running (Claude gets «Cancelled.»); so does Vortex quitting.
 - Vortex keeps no log of uses: Claude Code shows every command in its own history, and a key shows when a command last ran with it (a command stopped while running counts).
 
-## Onboarding step (Keys)
-- `makeOnboardingStep()` gives the shell the step "Keys": "Let Claude run commands with your saved keys without ever seeing their values. Skip this if you don't use Claude Code."; until it is done, the last line says it can be done later in the Keys tab.
+## The step that connects Claude Code
+- In the onboarding one click connects Claude Code to Keys and to Agents, on the shell's page (Shell's onboarding.md). For Keys it waits while the server starts, then does what "Connect" does, and gives the page nothing once that worked, else why not: "Claude Code isn't installed", the line with the exit code, or "Claude can't reach the keys" where the server doesn't run.
+- The feature's catalog page shows the step itself, "Keys", until it is done: "Let Claude run commands with your saved keys without ever seeing their values. Skip this if you don't use Claude Code."; until then its last line says it can be done later in the Keys tab.
 - "Connect" is enabled only while the server listens, and hidden when it failed to start: the step then shows the Keys card's "Claude can't reach the keys" with the port, the reason ("Port 47823 is taken", or "An unexpected error occurred": the system's own words go only to the log) and "Pick another port in Settings › Features › Keys".
 - Without the MCP token (the keychain refused it, such as after its prompt was denied) the server doesn't start, and the card says "Vortex could not get its token from the keychain. Restart Vortex and click Always Allow when macOS asks."; turning Keys on again asks too.
-- Connect first asks the user's shell (zsh, bash or fish) only for its PATH, between two `__vortex_claude_path__` lines (5 s): what startup files print before them is never read.
-- Vortex then looks for `claude` itself: in each absolute PATH directory, then ~/.local/bin, ~/.claude/local (an old install .zshrc reaches by an alias), /opt/homebrew/bin and /usr/local/bin.
-- It runs only an absolute path to an existing executable file named `claude`, checked before the run; none found reads as not installed.
-- The connect command then runs with that path (25 s). Both go through CommandClient, as Keys' `run`, non-interactive (`shell -c`), so nothing lands in shell history.
+- Connect runs the user's own `claude`, else the newest copy that the Claude app keeps for itself, as Agents do (`ClaudeCodeClient.copies`): the app's chats read the same settings. None found reads as not installed.
+- For the user's own the shell (zsh, bash or fish) is asked only for its PATH, between two `__vortex_claude_path__` lines (5 s): what startup files print is never read. Vortex looks in each absolute directory of it, then in ~/.local/bin, ~/.claude/local (an old install .zshrc reaches by an alias), /opt/homebrew/bin and /usr/local/bin.
+- It runs only an absolute path to an existing executable file, checked before the run.
+- The connect command then runs with that path (25 s), through CommandClient, as Keys' `run`, non-interactive (`shell -c`), so nothing lands in shell history.
 - The whole step stops 30 s after Connect on the clock, the shell's first start included: the run is stopped and the failure line shows exit code 143.
-- In QA, put an executable `claude` in the run's folder and script the PATH: `sim shell match="printenv PATH" stdout=<marker>\n<that folder>\n<marker>`; unscripted, nothing is found, which reads as not installed.
+- In QA `claude` is where `sim set claude=command|app|none` says, and `sim shell match="mcp add" exit=0` answers for it.
 - The token goes in the environment (`VORTEX_MCP_TOKEN`), never into the command Vortex builds, the screen, the logs, QA's state or snapshots; output is never kept.
 - That guards Vortex's own outputs only: while it runs, the user's other programs can see the token in the shell's environment and in `claude`'s arguments, and Claude Code then keeps it in ~/.claude.json.
 - Success: "Added to Claude Code ✓ — start a new Claude Code session to use your keys.", saved as `addedToClaudeCode`.

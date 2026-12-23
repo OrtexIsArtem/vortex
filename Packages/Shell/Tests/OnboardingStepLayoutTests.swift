@@ -13,35 +13,50 @@ import VortexCore
   @testable import FeatureSecrets
 #endif
 
-/// The features' own steps, each under its film, which goes where both don't fit (`StepContent`).
+/// A step under its film, which goes where both don't fit (`StepContent`).
 extension OnboardingLayoutTests {
-  func expectFits(_ step: some View, underTheFilmOf id: FeatureID) {
-    let feature = FeatureDescriptor(id: id, title: "Feature", symbol: "star")
-    let page = PageScaffold(store: store(.at(.step(id)), presentation: .flow(.window)), title: Text(verbatim: "Feature")) {
-      StepContent(feature: feature, step: OnboardingStep(id: id, title: "Feature", view: step))
+  /// The page that connects `features`, some of them `done`, others under way or with a problem.
+  func connectPage(
+    _ features: [FeatureDescriptor], done: Set<FeatureID> = [], connecting: [FeatureID] = [], problems: [FeatureID: String] = [:]
+  ) -> some View {
+    @Shared(.onboardingStepsDone) var stepsDone
+    $stepsDone.withLock { $0 = done }
+    let store = store(.at(.step(features[0].id)), presentation: .flow(.window)) {
+      $0.choosable = features
+      $0.steps = features.map(\.id)
+      $0.connecting = connecting
+      $0.connectProblems = problems
     }
-    expectFits(page.column, "\(id)")
+    return PageScaffold(store: store, title: Text(verbatim: "Claude Code")) {
+      StepContent(film: features[0]) {
+        ConnectContent(store: store, companion: features[0].companion!, features: features)
+      }
+    }.column
   }
 
-  #if canImport(FeatureAgents)
-    /// Its longest: Claude Code isn't installed, and where to get it.
-    @Test
-    func agentsStepFitsUnderItsFilmWithoutClaudeCodeToo() {
-      var state = AgentsFeature.State()
-      state.connection.refusal = .notInstalled
-      expectFits(ConnectStepView(store: Store(initialState: state) { AgentsFeature() }), underTheFilmOf: "agents")
-    }
-  #endif
+  @Test
+  func theFilmIsAsWideAsTheWords() {
+    let feature = OnboardingFamilyTests.all[0], width = FittingPage<EmptyView>.columnSpace.width
+    let film = NSHostingView(rootView: StepContent(film: feature) { EmptyView() }).fittingSize
+    #expect(film.width == width && film.height == width * FeaturePreviewView.size.height / FeaturePreviewView.size.width)
+  }
 
-  #if canImport(FeatureSecrets)
-    /// Its longest that isn't an error: added, and Claude Code has connected since.
+  #if canImport(FeatureAgents) && canImport(FeatureSecrets)
+    /// Before, meanwhile, after and where one of them fails the page keeps its height: the button stays under the pointer.
+    /// In English; Ukrainian is checked on QA snapshots.
     @Test
-    func keysStepFitsUnderItsFilmOnceItIsDone() {
-      var state = SecretsFeature.State()
-      state.server = .listening(port: 47823)
-      state.connect = .added
-      state.$settings.withLock { $0.hasConnected = true }
-      expectFits(ClaudeCodeStepView(store: Store(initialState: state) { SecretsFeature() }), underTheFilmOf: "secrets")
+    func nothingMovesUnderItsFilm() {
+      let both = [AgentsModule.descriptor, SecretsModule.descriptor]
+      let missing = "Claude Code isn't installed", failed = "Couldn't add Vortex to Claude Code (exit code 143)."
+      let before = connectPage(both), height = fullHeight(before)
+      expectFits(before, "connect")
+      #expect(fullHeight(connectPage(both, connecting: ["agents", "secrets"])) == height)
+      #expect(fullHeight(connectPage(both, done: ["agents"], connecting: ["secrets"])) == height)
+      #expect(fullHeight(connectPage(both, done: ["agents", "secrets"])) == height)
+      #expect(fullHeight(connectPage(both, done: ["agents"], problems: ["secrets": failed])) == height)
+      #expect(fullHeight(connectPage(both, problems: ["agents": missing, "secrets": missing])) == height)
+      expectFits(connectPage([both[0]], problems: ["agents": missing]), "connect one, without Claude Code")
+      expectFits(connectPage([both[1]], done: ["secrets"]), "connect one, done")
     }
   #endif
 }

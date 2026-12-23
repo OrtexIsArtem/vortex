@@ -17,8 +17,8 @@ struct OnboardingCompanionTests {
   static let agents: FeatureDescriptor = {
     var agents = FeatureDescriptor.agents
     agents.companion = Companion(
-      app: "com.anthropic.claudefordesktop", programs: [URL(fileURLWithPath: "/usr/local/bin/claude"), command],
-      label: "Claude is on this Mac"
+      app: "com.anthropic.claudefordesktop", name: "Claude Code",
+      programs: [URL(fileURLWithPath: "/usr/local/bin/claude"), command], label: "For Claude"
     )
     return agents
   }()

@@ -20,6 +20,12 @@ public enum SecretsModule: FeatureModule {
     video: Bundle.module.url(forResource: "preview", withExtension: "mov"),
     still: Bundle.module.url(forResource: "still", withExtension: "jpg")
   )
+  /// Without `programs`: whoever has Claude Code needn't have keys for it, so it is never checked by itself.
+  public static let companion: Companion? = Companion(
+    app: "com.anthropic.claudefordesktop",
+    name: "Claude Code",
+    label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL))
+  )
 
   /// One store for the life of the app: Claude reaches the keys while the window is closed.
   static let store = Store(initialState: SecretsFeature.State()) {
@@ -36,9 +42,10 @@ public enum SecretsModule: FeatureModule {
     AnyView(SecretsSettingsView(store: store))
   }
 
-  /// The onboarding's page for keys in Claude Code: done once Connect worked or Claude Code connected.
+  /// Keys in Claude Code: done once Connect worked or Claude Code connected. The onboarding connects it together with the
+  /// other features of Claude.
   public static func makeOnboardingStep() -> OnboardingStep? {
-    OnboardingStep(id: id, title: title, view: ClaudeCodeStepView(store: store))
+    OnboardingStep(id: id, title: title, view: ClaudeCodeStepView(store: store)) { await store.connect() }
   }
 
   /// Erase Data: every key's value and the MCP token leave the keychain, and Claude Code forgets the server. The shell
@@ -59,7 +66,7 @@ public enum SecretsModule: FeatureModule {
   }
 
   #if DEBUG
-    /// The onboarding shows the Claude Code step now: its view appeared and hasn't gone.
+    /// The Claude Code step shows now: its view appeared and hasn't gone.
     static var isStepShowing = false
 
     /// QA mode: `keys press=connect|connectAgain|copyCommand|getClaudeCode` presses the Claude Code step's buttons,
@@ -90,7 +97,7 @@ public enum SecretsModule: FeatureModule {
         }
         let stepPresses: Set<String> = ["connect", "connectAgain", "copyCommand", "getClaudeCode"]
         if let press = arguments["press"], stepPresses.contains(press), !isStepShowing {
-          throw QAError("the Claude Code step's buttons are on its onboarding page, which isn't showing")
+          throw QAError("the Claude Code step's buttons are on the feature's catalog page, which isn't showing them")
         }
         switch arguments["press"] {
         case "allow", "deny":

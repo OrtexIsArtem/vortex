@@ -16,11 +16,12 @@
       progress: OnboardingProgress,
       presentation: OnboardingFeature.Presentation,
       steps: [FeatureID] = [],
-      statuses: [Permission: PermissionStatus] = OnboardingNeeds.allOff
+      statuses: [Permission: PermissionStatus] = OnboardingNeeds.allOff,
+      features: [FeatureDescriptor] = OnboardingNeeds.all
     ) -> StoreOf<ShellFeature> {
       @Shared(.permissionStatuses) var shared
       $shared.withLock { $0 = statuses }
-      var state = ShellFeature.State(features: OnboardingNeeds.all, onboarding: progress)
+      var state = ShellFeature.State(features: features, onboarding: progress)
       state.onboarding.presentation = presentation
       state.onboarding.steps = steps
       state.onboarding.stepOrder = steps
@@ -31,6 +32,7 @@
         $0.onboardingWindow.present = { [windowCalls] mode, _ in windowCalls.record(mode.rawValue) }
         $0.onboardingWindow.hide = { [windowCalls] _ in windowCalls.record("hide") }
         $0.permissionsClient.setFrequentChecks = { _ in }
+        $0.featuresClient.connect = { _ in nil }
         $0.permissionsClient.refresh = {}
         $0.systemClient.relaunch = {}
         $0.continuousClock = TestClock()
@@ -113,6 +115,26 @@
       #expect(throws: QAError.self) { try OnboardingQA.press("skip", store: connected) }
       try OnboardingQA.press("start", store: connected)
       #expect(connected.onboarding.progress.completed)
+    }
+
+    /// "Connect Claude Code" is pressed only where it shows, once at a time, and not once all is connected.
+    @Test
+    func connectIsPressedOnlyWhereItShows() throws {
+      func makeStore(at page: OnboardingPage) -> StoreOf<ShellFeature> {
+        self.makeStore(
+          progress: .at(page), presentation: .flow(.window), steps: ["plain", "secrets"], features: OnboardingFamilyTests.all
+        )
+      }
+      for page in [OnboardingPage.basics, .step("plain")] {
+        #expect(throws: QAError.self) { try OnboardingQA.press("connect", store: makeStore(at: page)) }
+      }
+      let store = makeStore(at: .step("secrets"))
+      try OnboardingQA.press("connect", store: store)
+      #expect(store.onboarding.connecting == ["secrets"])
+      #expect(throws: QAError.self) { try OnboardingQA.press("connect", store: store) }
+      @Shared(.onboardingStepsDone) var done
+      $done.withLock { _ = $0.insert("secrets") }
+      #expect(throws: QAError.self) { try OnboardingQA.press("connect", store: makeStore(at: .step("secrets"))) }
     }
 
     @Test

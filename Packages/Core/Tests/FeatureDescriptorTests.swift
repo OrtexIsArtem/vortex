@@ -21,7 +21,8 @@ private enum SampleModule: FeatureModule {
   static let hasOnboardingStep = true
   static let country: Country? = Country(code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"], label: "For Ukraine")
   static let companion: Companion? = Companion(
-    app: "com.example.app", programs: [URL(fileURLWithPath: "/usr/local/bin/example")], label: "Example is on this Mac"
+    app: "com.example.app", name: "Example", programs: [URL(fileURLWithPath: "/usr/local/bin/example")],
+    label: "For Example"
   )
   static let internetAccess: InternetAccess? = InternetAccess(
     hosts: [InternetAccess.Host(name: "siren.pp.ua"), InternetAccess.Host(name: "api.alerts.in.ua", note: "only with a token")],

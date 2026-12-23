@@ -144,6 +144,15 @@ extension AgentsFeature {
   private static let downloadURL = URL(string: "https://claude.com/claude-code")!
 }
 
+extension Store where State == AgentsFeature.State, Action == AgentsFeature.Action {
+  /// "Connect" on the onboarding's page of Claude, see `OnboardingStep.connect`.
+  func connect() async -> String? {
+    send(.connection(.connectTapped))
+    for await isConnecting in publisher.map(\.connection.isConnecting).values where !isConnecting { break }
+    return state.connection.failure?.line
+  }
+}
+
 extension ClaudeConnection.Outcome {
   /// Why it isn't connected, and what to do about it where something can be done.
   var line: String? {

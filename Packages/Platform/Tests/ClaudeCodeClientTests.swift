@@ -111,6 +111,57 @@ struct ClaudeCodeClientTests {
   }
 }
 
+/// Where `claude` is looked for, and how its path is written for the shell.
+struct ClaudeFinderTests {
+  /// The check asks the shell only for its PATH, in plain commands zsh, bash and fish all run.
+  @Test
+  func theCheckIsPlainCommandsEveryShellRuns() {
+    let check = ClaudeFinder.pathCommand
+    #expect(check == "echo __vortex_claude_path__; printenv PATH; echo __vortex_claude_path__")
+    // No sh-only syntax: fish has no do/done, then/fi, { …; } or ||.
+    for syntax in ["do ", "done", "then", "fi", "{", "||", "&&", "$("] {
+      #expect(!check.contains(syntax))
+    }
+  }
+
+  /// What zsh, bash and fish print for the check reads the same; what a startup file prints first is never read, and
+  /// without both markers there is no PATH.
+  @Test
+  func theMarkedPathIsReadFromEveryShellsOutput() {
+    let marker = ClaudeFinder.pathMarker
+    let path = "/Users/me/.local/bin:/opt/homebrew/bin:/usr/bin:/bin"
+    // zsh and bash: `echo` and `printenv` print lines; fish prints the PATH list joined by colons for `printenv` too.
+    #expect(ClaudeFinder.markedPath("\(marker)\n\(path)\n\(marker)\n") == path)
+    // A greeting from .zshenv or config.fish, and a CRLF line end.
+    #expect(ClaudeFinder.markedPath("Welcome back\nalias claude=/x/claude\n\(marker)\r\n\(path)\r\n\(marker)\r\n") == path)
+    // An unset PATH: `printenv` prints nothing.
+    #expect(ClaudeFinder.markedPath("\(marker)\n\(marker)\n") == "")
+    // Not ours: one marker, none, or more than a line between them.
+    #expect(ClaudeFinder.markedPath("\(marker)\n\(path)\n") == nil)
+    #expect(ClaudeFinder.markedPath("/opt/homebrew/bin/claude\n") == nil)
+    #expect(ClaudeFinder.markedPath("\(marker)\n/a\n/b\n\(marker)\n") == nil)
+    #expect(ClaudeFinder.markedPath("x\(marker)\n\(path)\n\(marker)\n") == nil)
+  }
+
+  /// Only absolute PATH entries count, then the installers' places; each candidate is an absolute path named `claude`.
+  @Test
+  func candidatesAreAbsolutePathsNamedClaude() {
+    let home = URL(fileURLWithPath: "/Users/me", isDirectory: true)
+    let candidates = ClaudeFinder.claudeCandidates(path: "/usr/bin:.:bin:~/bin::/opt/homebrew/bin/:/usr/bin", home: home)
+    #expect(candidates.map(\.path) == [
+      "/usr/bin/claude", "/opt/homebrew/bin/claude", "/Users/me/.local/bin/claude", "/Users/me/.claude/local/claude",
+      "/usr/local/bin/claude",
+    ])
+    #expect(candidates.allSatisfy { $0.path.hasPrefix("/") && $0.lastPathComponent == "claude" })
+  }
+
+  @Test
+  func shellQuotingKeepsAPathOneWord() {
+    #expect(ClaudeFinder.shellQuoted("/a b/claude") == "'/a b/claude'")
+    #expect(ClaudeFinder.shellQuoted("/it's/claude") == "'/it'\\''s/claude'")
+  }
+}
+
 #if DEBUG
   /// In the simulated clients' suite, which changes the simulation one test at a time.
   extension QAClientsTests {

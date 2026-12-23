@@ -84,8 +84,7 @@ struct SecretsFeature: Sendable {
 
   /// Connect's wall-clock limit: reached, the run stops and the step shows the failure line.
   static let connectLimit: Duration = .seconds(30)
-  /// Each run's own limit inside it: checking for `claude`, then adding.
-  static let checkTime: Duration = .seconds(5)
+  /// The command's own limit inside it, after looking for `claude`.
   static let connectTime: Duration = .seconds(25)
   /// The environment variable the connect command reads the token from.
   static let tokenVariable = "VORTEX_MCP_TOKEN"
@@ -220,6 +219,7 @@ struct SecretsFeature: Sendable {
   }
 
   @Dependency(\.calendar) var calendar
+  @Dependency(\.claudeCodeClient) var claudeCode
   @Dependency(\.continuousClock) var clock
   @Dependency(\.commandClient) var commands
   @Dependency(\.database) var database
@@ -513,15 +513,12 @@ struct SecretsFeature: Sendable {
     $done.withLock { _ = $0.insert(Self.id) }
   }
 
-  /// Asks the user's shell for its PATH and finds `claude` itself (`ClaudeFinder`), then runs the connect command with
-  /// that path, in the user's shell with the terminal's environment, as Keys runs Claude's commands, and the token only
-  /// in the environment. Both run non-interactive (`shell -c`), so neither lands in the shell's history. Only the marked
-  /// PATH is read from the check; the connect's output is never kept, as it could echo the token.
+  /// Runs the connect command with the `claude` that Agents would use too (`ClaudeCodeClient.copies`), in the user's
+  /// shell with the terminal's environment, as Keys runs Claude's commands, and the token only in the environment. It runs
+  /// non-interactive (`shell -c`), so it doesn't land in the shell's history; its output is never kept, as it could echo
+  /// the token.
   private func connect(_ state: State, token: String) async throws -> ConnectStatus {
-    let check = try await commands.run(ClaudeFinder.pathCommand, nil, [:], Self.checkTime)
-    guard !check.timedOut else { return .failed(exitCode: check.exitCode) }
-    let path = ClaudeFinder.markedPath(String(decoding: check.stdout, as: UTF8.self)) ?? ""
-    guard let claude = await ClaudeFinder.usersClaude(path: path) else { return .notInstalled }
+    guard let claude = await claudeCode.copies().first else { return .notInstalled }
     let output = try await commands.run(state.connectRunCommand(claude: claude.path), nil, [Self.tokenVariable: token], Self.connectTime)
     return output.exitCode == 0 && !output.timedOut ? .added : .failed(exitCode: output.exitCode)
   }

@@ -48,6 +48,23 @@ struct ConnectionTests {
     #expect(connection.failure == nil)
   }
 
+  /// The onboarding's one click for all of Claude's features hears once it is over how it ended.
+  @Test(arguments: [ClaudeConnection.Outcome.connected, .notInstalled, .tooOld, .forbidden, .failed])
+  func theOnboardingHearsHowItEnded(outcome: ClaudeConnection.Outcome) async {
+    let store = Store(initialState: AgentsFeature.State(isRunning: true)) {
+      AgentsFeature()
+    } withDependencies: {
+      $0.defaultInMemoryStorage = InMemoryStorage()
+      $0.defaultFileStorage = .inMemory
+      $0.awakeTime = { .zero }
+      $0.date = .constant(AgentsHarness.start)
+      $0.agentsBridge.openChats = { nil }
+      $0.claudeConnection.connect = { outcome }
+    }
+    #expect(await store.connect() == outcome.line)
+    #expect(store.state.isConnected == (outcome == .connected))
+  }
+
   // MARK: Coming and going with the feature
 
   @Test

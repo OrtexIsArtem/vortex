@@ -113,7 +113,7 @@ private struct KeysList: View {
     TimelineView(.everyMinute) { context in
       ScrollView {
         VStack(alignment: .leading, spacing: 2) {
-          if !store.settings.hasConnected || store.server.isFailed {
+          if !store.isClaudeStepDone || store.server.isFailed {
             ConnectCard(store: store)
               .padding(.horizontal, 6)
               .padding(.bottom, 10)

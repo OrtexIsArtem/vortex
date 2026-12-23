@@ -2,9 +2,10 @@ import ComposableArchitecture
 import SwiftUI
 import VortexCore
 
-/// The onboarding's Claude Code step, hosted by the shell: "Connect" adds Vortex to Claude Code with the
-/// same command as the tab's card, run in the user's login shell. The token never shows: the command reads it from the
-/// environment, and only a fixed line with the exit code is shown on a failure.
+/// The step that connects Claude Code, on the feature's catalog page until it is done; the onboarding has one page for all
+/// of Claude's features. "Connect" adds Vortex to Claude Code with the same command as the tab's card, run in the user's
+/// login shell. The token never shows: the command reads it from the environment, and only a fixed line with the exit
+/// code is shown on a failure.
 struct ClaudeCodeStepView: View {
   let store: StoreOf<SecretsFeature>
 
@@ -16,8 +17,7 @@ struct ClaudeCodeStepView: View {
 
       switch store.claudeStepBody {
       case let .serverFailure(failure):
-        // The server isn't running: nothing to connect to, and the onboarding offers Skip. The Keys card's text, which
-        // names the port and says what to do.
+        // The server isn't running: nothing to connect to. The Keys card's text, which names the port and says what to do.
         ServerFailureMessage(failure: failure)
       case .connect:
         VStack(alignment: .leading, spacing: 10) {
@@ -38,7 +38,7 @@ struct ClaudeCodeStepView: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     #if DEBUG
-      // QA presses the step's buttons only while the onboarding shows it.
+      // QA presses the step's buttons only while it shows.
       .onAppear { SecretsModule.isStepShowing = true }
       .onDisappear { SecretsModule.isStepShowing = false }
     #endif
@@ -157,5 +157,22 @@ extension SecretsFeature.State {
   /// The step's button reads "Connect again", quiet: a client connected, or Connect worked, also before a relaunch.
   var showsConnectAgain: Bool {
     isConnectedNow || settings.hasConnected || settings.addedToClaudeCode
+  }
+}
+
+extension Store where State == SecretsFeature.State, Action == SecretsFeature.Action {
+  /// "Connect" on the onboarding's page of Claude, see `OnboardingStep.connect`. There the server has only just begun to
+  /// start.
+  func connect() async -> String? {
+    for await server in publisher.server.values where server != .starting { break }
+    send(.connectTapped)
+    for await connect in publisher.connect.values where connect != .running { break }
+    return switch state.connect {
+    case .added: nil
+    case .notInstalled: String(localized: "Claude Code isn't installed", bundle: .module)
+    case let .failed(exitCode): String(localized: "Couldn't add Vortex to Claude Code (exit code \(Int(exitCode))).", bundle: .module)
+    // The click changed nothing, as the server doesn't run: its page says why.
+    case .idle, .running: String(localized: "Claude can't reach the keys", bundle: .module)
+    }
   }
 }

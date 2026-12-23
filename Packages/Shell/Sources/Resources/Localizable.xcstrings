@@ -122,6 +122,16 @@
         }
       }
     },
+    "Adds Vortex to %@'s settings." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додасть Vortex у налаштування %@."
+          }
+        }
+      }
+    },
     "Allow notifications" : {
       "localizations" : {
         "uk" : {
@@ -345,6 +355,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закривати, коли вказівник залишає вікно"
+          }
+        }
+      }
+    },
+    "Connect %@" : {
+      "comment" : "On the onboarding page that connects a program, as \"Connect Claude Code\".",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Підʼєднати %@"
           }
         }
       }
@@ -949,6 +970,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відкривати під час входу"
+          }
+        }
+      }
+    },
+    "Open chats join after a restart." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкриті чати долучаться після перезапуску."
           }
         }
       }
@@ -1654,6 +1685,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запрацює після перезапуску"
+          }
+        }
+      }
+    },
+    "You can do this later in Features." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Це можна зробити й пізніше у Функціях."
           }
         }
       }

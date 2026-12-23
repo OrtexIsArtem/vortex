@@ -37,6 +37,11 @@ struct OnboardingFeature {
     /// has looked.
     var companions: [FeatureID: FoundCompanion] = [:]
 
+    /// What the last click on a program's page still has to connect, the one under way first.
+    var connecting: [FeatureID] = []
+    /// Why it couldn't connect a feature.
+    var connectProblems: [FeatureID: String] = [:]
+
     /// The Features page's first group, on a Mac in a country some of its features are made for: those features, under
     /// the country's label. Empty elsewhere, where the page has no header but "Utilities".
     var countryFeatures: [FeatureDescriptor] { choosable.filter { $0.isMade(for: macCountry) } }
@@ -205,7 +210,8 @@ struct OnboardingFeature {
       pages += catalog.asked.map(\.permission)
         .filter { !$0.isGrantedInPlace && statuses[$0] != .notNeeded }
         .map(OnboardingPage.permission)
-      pages += steps.map(OnboardingPage.step)
+      // One page for a family, named by its first.
+      pages += steps.filter { family(of: $0).first == $0 }.map(OnboardingPage.step)
       pages.append(.done)
       return pages
     }
@@ -222,11 +228,19 @@ struct OnboardingFeature {
       }
     }
 
+    /// The features whose steps share a page with `id`'s, in sidebar order: those that connect the same companion.
+    func family(of id: FeatureID) -> [FeatureID] {
+      func app(_ id: FeatureID) -> String? { choosable.first { $0.id == id }?.companion?.app }
+      return steps.filter { $0 == id || app($0) != nil && app($0) == app(id) }
+    }
+
     /// The saved page; one that no longer exists resumes at the next page in order, else Done. A page id this
     /// build can't read starts at Welcome.
     var page: OnboardingPage {
       let pages = pages
-      guard let saved = OnboardingPage(id: progress.page) else { return .welcome }
+      guard var saved = OnboardingPage(id: progress.page) else { return .welcome }
+      // The first of its family names the page, and that may be another one since.
+      if case let .step(id) = saved, let first = family(of: id).first { saved = .step(first) }
       if pages.contains(saved) { return saved }
       let savedRank = rank(saved)
       return pages.first { rank($0) > savedRank } ?? .done
@@ -301,7 +315,7 @@ struct OnboardingFeature {
       case .features:
         return Buttons(nextVisible: true, nextEnabled: true, skipVisible: false)
       case let .step(feature):
-        let isDone = stepsDone.contains(feature)
+        let isDone = stepsDone.isSuperset(of: family(of: feature))
         return Buttons(nextVisible: isDone, nextEnabled: isDone, skipVisible: !isDone)
       case .basics, .permission:
         let rows = rows(on: page)
@@ -496,6 +510,9 @@ struct OnboardingFeature {
     case featureToggled(FeatureID)
     case nextTapped
     case skipTapped
+    /// "Connect Claude Code", for what isn't connected yet.
+    case connectTapped
+    case connectEnded(FeatureID, String?)
     /// Done's final button: "Start using Vortex" or "Restart and start".
     case finishTapped
     case turnOnTapped(Permission)
@@ -548,6 +565,7 @@ struct OnboardingFeature {
   }
 
   @Dependency(\.continuousClock) var clock
+  @Dependency(\.featuresClient) var features
   @Dependency(\.hotkeyClient) var hotkeys
   @Dependency(\.launchAtLoginClient) var launchAtLogin
   @Dependency(\.onboardingProgress) var progressClient
@@ -604,6 +622,19 @@ struct OnboardingFeature {
       case .skipTapped:
         guard state.isFlow, !state.isNavigationLocked, !state.isRelaunching, state.buttons.skipVisible else { return .none }
         return leave(&state)
+
+      case .connectTapped:
+        guard state.isFlow, state.connecting.isEmpty, case let .step(id) = state.page else { return .none }
+        state.connecting = state.family(of: id).filter { !state.stepsDone.contains($0) }
+        // One after another: each writes into the program's own files. Leaving the page stops none of them.
+        return .run { [connecting = state.connecting] send in
+          for id in connecting { await send(.connectEnded(id, features.connect(id))) }
+        }
+
+      case let .connectEnded(id, problem):
+        state.connecting.removeAll { $0 == id }
+        state.connectProblems[id] = problem
+        return .none
 
       case .finishTapped:
         guard state.isFlow, state.page == .done, !state.isNavigationLocked, !state.isRelaunching, state.finishEnabled

@@ -23,8 +23,9 @@ public enum AgentsModule: TablessModule {
   /// Whoever has the command works with Claude Code; many have the app only to talk.
   public static let companion: Companion? = Companion(
     app: Chat.claudeAppID,
+    name: "Claude Code",
     programs: ClaudeFinder.claudeCandidates(path: "", home: URL.homeDirectory),
-    label: LocalizedStringResource("Claude is on this Mac", bundle: .atURL(Bundle.module.bundleURL))
+    label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL))
   )
   public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your settings and the plugin's files; nothing your chats say.", bundle: .atURL(Bundle.module.bundleURL))
   public static let dataFolder: String? = "Agents"
@@ -57,9 +58,10 @@ public enum AgentsModule: TablessModule {
     ]
   }
 
-  /// Connecting Claude Code, which its catalog page and the onboarding show until it is done.
+  /// Connecting Claude Code, which its catalog page shows until it is done; the onboarding connects it together with
+  /// the other features of Claude.
   public static func makeOnboardingStep() -> OnboardingStep? {
-    OnboardingStep(id: id, title: title, view: ConnectStepView(store: store))
+    OnboardingStep(id: id, title: title, view: ConnectStepView(store: store)) { await store.connect() }
   }
 
   /// The plugin comes back with the feature and goes with it.

@@ -23,7 +23,7 @@
           store.send(.onboarding(.reset))
         } else {
           throw QAError(
-            "onboarding takes press=next|skip|close|escape|start|restart|restartNow|later|back|getStarted|turnOn:<p>|"
+            "onboarding takes press=next|skip|connect|close|escape|start|restart|restartNow|later|back|getStarted|turnOn:<p>|"
               + "row:<p>|pane:<p>|loginItem:on|off|loginItems|feature:<id>, open, or reset"
           )
         }
@@ -50,6 +50,12 @@
       case "skip":
         try need(isFlow && state.buttons.skipVisible, "Skip isn't shown")
         action = .skipTapped
+      case "connect":
+        // "Connect Claude Code": on the page of a program's features, while one isn't connected, and once at a time.
+        guard case let .step(id) = state.page, state.choosable.contains(where: { $0.id == id && $0.companion != nil })
+        else { throw QAError("Connect is only on the page of a program's features") }
+        try need(isFlow && state.buttons.skipVisible && state.connecting.isEmpty, "Connect isn't shown, or connects already")
+        action = .connectTapped
       case "close":
         try need(!state.isPanel, "the panel has no close control")
         action = .closeTapped
@@ -179,6 +185,9 @@
       /// The Features page: what it offers, in order, and what is checked.
       var choosable: [FeatureID]
       var chosen: [FeatureID]
+      /// The last click on "Connect Claude Code": what it still has to connect, and why it couldn't connect a feature.
+      var connecting: [FeatureID]
+      var connectProblems: [FeatureID: String]
       var saved: OnboardingProgress
       var windows: [String: Frame]
       /// For each illustration mounted in the window or the panel: whether Core Animation plays its pointer and switch.
@@ -239,6 +248,8 @@
         afterUpdate = state.afterUpdate
         choosable = state.choosable.map(\.id)
         chosen = state.choosable.map(\.id).filter(state.chosen.contains)
+        connecting = state.connecting
+        connectProblems = state.connectProblems
         saved = state.progress
         var windows: [String: Frame] = [:]
         let controller = OnboardingWindowController.shared

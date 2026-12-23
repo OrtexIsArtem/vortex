@@ -20,6 +20,16 @@ struct FeatureRegistryTests {
     }
   }
 
+  /// Features of one program are one family to the person, on one page and in one group: each says the same of it.
+  @Test
+  func featuresOfOneProgramSayTheSameOfIt() {
+    let families = Dictionary(grouping: FeatureRegistry.all.compactMap { $0.companion }, by: \.app)
+    for family in families.values {
+      let said = family.map { [$0.name, $0.label.key] }
+      #expect(Set(said).count == 1, "\(said)")
+    }
+  }
+
   /// Every shipped feature but the built-in ones shows itself at work on its page in the catalog: its preview's video
   /// and still are files in its own bundle, the one its title is translated from, and both can be read: the still is
   /// an image, and AVFoundation plays the video.

@@ -209,10 +209,11 @@ struct FeaturePreviewTests {
     let shown = try await area(of: isRed, in: host, within: .seconds(30))
     let film = try #require(shown)
     let setup = try #require(try area(of: isBlue, in: host))
-    #expect(film.size == FeaturePreviewView.size && film.maxY < setup.minY, "\(film) above \(setup)")
+    // As wide as the words.
+    #expect(film.size == CGSize(width: 480, height: 300) && film.minX == setup.minX && film.maxY < setup.minY, "\(film) above \(setup)")
 
     // A little more to say: it goes on without a break, not anew from its placeholder.
-    host.rootView = stepPage(music, setup: 120)
+    host.rootView = stepPage(music, setup: 100)
     #expect(try area(of: isRed, in: host) == film)
     for height in [300.0, 40] {
       host.rootView = stepPage(music, setup: height)

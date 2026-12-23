@@ -115,9 +115,11 @@ To keep the permissions across rebuilds, sign the build with your Apple team. A 
 For daily use, prefer `make install` over a Run in Xcode: a debug session ends when the Mac sleeps for a while, and the app with it.
 
 ## Claude Code
-For keys in Claude's commands, add **Keys** first: check it during setup, or add it later in **Features**. During setup, press **Connect** on the Claude Code page. Later, open **Keys**, press **Copy**, and run the command once in Terminal. Claude Code then lists your keys by name and can use them in commands.
+Add **Keys** for your keys in Claude's commands, **Agents** to answer Claude from the notch, or both. Check them during setup, then press **Connect Claude Code** once. Or add them later in **Features**: each has its own button on its page there. A chat that was open before may join only after a restart.
 
-To answer Claude from the notch, add **Agents** the same way and press **Connect Claude Code**: Vortex adds a small plugin of its own to Claude Code. A chat that was open before may join only after a restart. Remove Agents in **Features**, and the plugin goes with it. If you have deleted Vortex already, run this in Terminal:
+For Keys, Vortex adds its local server to Claude Code, which then lists your keys by name and can use them in commands. You can also add it by hand: open **Keys**, press **Copy**, and run the command once in Terminal.
+
+For Agents, it adds a small plugin of its own. Remove Agents in **Features**, and the plugin goes with it. If you have deleted Vortex already, run this in Terminal:
 ```sh
 claude plugin marketplace remove vortex-local
 ```

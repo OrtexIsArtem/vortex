@@ -21,6 +21,8 @@ struct SecretsEraseTests {
         let marker = ClaudeFinder.pathMarker
         return CommandClient.Output(exitCode: 0, stdout: Data("\(marker)\n/opt/tools\n\(marker)\n".utf8), stderr: Data(), timedOut: false)
       }
+      $0.claudeCodeClient = .liveValue
+      $0.fileClient.contents = { _ in [] }
       $0.fileClient.info = { url in
         url.path == "/opt/tools/claude" ? FileInfo(size: 1, isDirectory: false, isExecutable: true) : nil
       }
@@ -48,6 +50,8 @@ struct SecretsEraseTests {
         commands.withValue { $0.append(command) }
         return CommandClient.Output(exitCode: 0, stdout: Data(), stderr: Data(), timedOut: false)
       }
+      $0.claudeCodeClient = .liveValue
+      $0.fileClient.contents = { _ in [] }
       $0.fileClient.info = { _ in nil }
     } operation: {
       await SecretsModule.eraseData()

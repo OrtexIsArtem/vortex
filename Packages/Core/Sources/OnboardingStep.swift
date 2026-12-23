@@ -8,12 +8,19 @@ public struct OnboardingStep {
   public var id: FeatureID
   public var title: LocalizedStringResource
   public var view: AnyView
+  /// For a feature with a `companion`: connects it, as the button on `view` does, and returns once that is over, with a
+  /// line that says why it couldn't. The onboarding then connects all features of that companion on one page, in place of
+  /// their views.
+  public var connect: (@MainActor () async -> String?)?
 
   @MainActor
-  public init(id: FeatureID, title: LocalizedStringResource, view: some View) {
+  public init(
+    id: FeatureID, title: LocalizedStringResource, view: some View, connect: (@MainActor () async -> String?)? = nil
+  ) {
     self.id = id
     self.title = title
     self.view = AnyView(view)
+    self.connect = connect
   }
 }
 

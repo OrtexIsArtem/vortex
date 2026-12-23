@@ -1,7 +1,7 @@
 # Contracts
 
 ## Provides
-- `AgentsModule`: id `agents`, a feature without a tab: its settings, the step that connects Claude Code (`hasOnboardingStep`), and the utility action `agents.chats`.
+- `AgentsModule`: id `agents`, a feature without a tab: its settings, the step that connects Claude Code (`hasOnboardingStep`, with `connect` for the onboarding's page of Claude Code), its `companion`, the same as Keys' and with the places of the `claude` command, and the utility action `agents.chats`.
 - Its entry in `@Shared(.notchCards)`: what Claude's chats ask and tell, written nowhere else.
 - Its entry in `@Shared(.notchIndicators)`: the markers of the limits, behind all others (priority −1), with what is left of them in one ear (`inOneEar`).
 - `eraseData()` takes the plugin out of Claude Code.

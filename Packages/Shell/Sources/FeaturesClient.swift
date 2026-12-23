@@ -24,6 +24,8 @@ struct FeaturesClient: Sendable {
   var utilityActions: @Sendable (_ ids: [FeatureID]) async -> [UtilityActionInfo] = { _ in [] }
   /// Runs a running feature's utility action, see `UtilityAction.perform`.
   var performUtilityAction: @Sendable (_ feature: FeatureID, _ id: String) async -> Void
+  /// Connects a running feature's companion, see `OnboardingStep.connect`.
+  var connect: @Sendable (_ id: FeatureID) async -> String? = { _ in nil }
 }
 
 extension FeaturesClient: DependencyKey {
@@ -102,7 +104,8 @@ extension FeaturesClient: DependencyKey {
       await MainActor.run {
         launchGuard.around(feature) { FeatureViews.shared.utilityActions(feature).first { $0.id == id }?.perform() }
       }
-    }
+    },
+    connect: { @MainActor id in await FeatureViews.shared.onboardingStep(id)?.connect?() }
   )
 
   /// Runs the feature's own erase hook, but waits for it no longer than `limit`: a hook that hangs mustn't hold the

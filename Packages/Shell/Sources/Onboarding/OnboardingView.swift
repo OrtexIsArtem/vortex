@@ -47,10 +47,19 @@ struct OnboardingView: View {
         HardPermissionContent(store: store, permission: permission, isSingle: false)
       }
     case let .step(id):
-      if let step = step(id), let feature = features.first(where: { $0.id == id }) {
-        PageScaffold(store: store, title: Text(step.title)) {
+      let family = store.state.family(of: id).compactMap { id in features.first { $0.id == id } }
+      if let step = step(id), let feature = family.first {
+        let companion = step.connect == nil ? nil : feature.companion
+        PageScaffold(store: store, title: companion.map { Text(verbatim: $0.name) } ?? Text(step.title)) {
           // Each step's own: the film one went without is there on the next.
-          StepContent(feature: feature, step: step).id(id)
+          StepContent(film: feature) {
+            if let companion {
+              ConnectContent(store: store, companion: companion, features: family)
+            } else {
+              step.view
+            }
+          }
+          .id(id)
         }
       } else {
         PageScaffold(store: store, title: Text(verbatim: "")) { EmptyView() }
@@ -283,25 +292,25 @@ struct PermissionRowView: View {
 
 // MARK: - A feature's step
 
-/// A feature's own setup, and above it the feature's film from the catalog: one sees what one is about to connect. Words
-/// come first, though: once both don't fit on the page, as with an error and what to do about it, the film is gone, and
-/// stays away on the next try, so that the button doesn't move under the pointer.
-struct StepContent: View {
-  let feature: FeatureDescriptor
-  let step: OnboardingStep
+/// A step's setup, and above it a feature's film from the catalog, as wide as the words: one sees what one is about to
+/// connect. Words come first, though: once both don't fit on the page, as with an error and what to do about it, the film
+/// is gone, and stays away on the next try, so that the button doesn't move under the pointer.
+struct StepContent<Setup: View>: View {
+  let film: FeatureDescriptor
+  @ViewBuilder let setup: Setup
   @State private var showsFilm = true
 
   var body: some View {
-    let room = FittingPage<EmptyView>.columnSpace.height
+    let room = FittingPage<EmptyView>.columnSpace
     VStack(alignment: .leading, spacing: 16) {
       if showsFilm {
-        FeaturePreviewView(feature: feature)
-          .frame(width: FeaturePreviewView.size.width, height: FeaturePreviewView.size.height)
-          .frame(maxWidth: .infinity)
+        FeaturePreviewView(feature: film)
+          .aspectRatio(FeaturePreviewView.size, contentMode: .fit)
+          .frame(width: room.width)
       }
-      step.view
+      setup
     }
-    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY > room + 1 } action: { isTooLong in
+    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY > room.height + 1 } action: { isTooLong in
       if isTooLong { showsFilm = false }
     }
   }

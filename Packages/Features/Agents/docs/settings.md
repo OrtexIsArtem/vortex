@@ -9,4 +9,4 @@
 | Shortcut for Claude's chats | none | Recorded on the feature's page; stored by KeyboardShortcuts as `claudeChats`. Erase Data forgets it |
 
 - Kept in DataFolder/agents.json; a key that can't be read falls back to its default.
-- The step in the onboarding and on the catalog's page is the settings' first row, and shows there until Claude Code is connected; on the page it then stays, to say so, until one leaves.
+- The step on the catalog's page is the settings' first row, and shows there until Claude Code is connected; then it stays, to say so, until one leaves. In the onboarding one click connects Claude Code to Agents and to Keys (Shell's onboarding.md).
