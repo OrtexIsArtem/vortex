@@ -28,10 +28,10 @@ struct Mod {
   }
 
   /// `said`: what the mod told Vortex. `sent`: what it said in the chat. `print`: a line of the helper. `road`: what a
-  /// message waits for on its way. `work`: what a tool does, and `pass` lets time go by meanwhile.
+  /// message waits for on its way, `until`: what a prompt does. `work`: what a tool does, and `pass` lets time go by meanwhile.
   static let claudeCode = """
     const said = [], sent = [], hooks = {}, passed = [], tools = [], timers = []
-    let print, helpers = 0, agents = [], refusal, isVortexThere = true, session = 's', isAttended = '1', road, work, now = 0
+    let print, helpers = 0, agents = [], refusal, isVortexThere = true, session = 's', isAttended = '1', road, work, until, now = 0
     const pass = ms => {
       now += ms
       for (const timer of timers.filter(timer => timer.at <= now)) {
@@ -56,7 +56,7 @@ struct Mod {
       },
       session: { id: async () => session, root: async () => '/p' },
       agent: { list: async () => { needsVortex(); return agents } },
-      prompt: { submit: async prompt => { sent.push(prompt); return refusal ? { drop: refusal } : prompt } },
+      prompt: { submit: async prompt => { sent.push(prompt); await until; return refusal ? { drop: refusal } : prompt } },
       clock: { after: (ms, run) => {
         const timer = { at: now + ms, run }
         timers.push(timer)
@@ -113,28 +113,81 @@ struct PluginRulesTests {
     #expect(mod.value("said[0].env") == #"{"CLAUDE_PID":"7","CLAUDE_CODE_SESSION_ATTENDED":"1"}"#)
   }
 
-  /// What Claude suggests by itself to do in a chat of its own, once the app has taken it.
+  /// What Claude suggests by itself to do in a chat of its own, once the app has taken it. Each goes by a number that nothing
+  /// else has.
   @Test
   func whatClaudeSuggestsIsToldWithTheEnd() {
     mod.run("""
+      const start = async (input, result = { result: 'Proposed' }) => {
+        work = async () => result
+        await hooks['tool.call']({ tool: 'mcp__ccd_session__start_session', ...input })
+        work = undefined
+      }
       (async () => {
-        const start = async (input, result = { result: 'Proposed' }) => {
-          work = async () => result
-          await hooks['tool.call']({ tool: 'mcp__ccd_session__start_session', ...input })
-        }
         await hooks['turn.start']({})
         await start({ initiation: 'own_initiative', title: 'Tidy up', prompt: 'Remove what nobody uses.', background: 'x' })
         await start({ initiation: 'user_asked', title: 'Asked for' })
         await start({ initiation: 'offer', title: 'Offered' })
         await start({ initiation: 'own_initiative', title: 'Refused' }, { result: 'No prompt', isError: true })
         await start({ initiation: 'own_initiative', title: 'Second', prompt: 'b' })
-        work = undefined
         await hooks['turn.complete']({ reason: 'answer', answer: 'Ready.' })
       })()
       """)
-    #expect(mod.value("last('end').tasks") == #"[{"title":"Tidy up","prompt":"Remove what nobody uses."},{"title":"Second","prompt":"b"}]"#)
+    #expect(mod.value("last('end').tasks")
+      == #"[{"number":1,"title":"Tidy up","prompt":"Remove what nobody uses."},{"number":2,"title":"Second","prompt":"b"}]"#)
+    #expect(mod.value("last('end').number") == "3")
     mod.run("(async () => { await hooks['turn.start']({}); await hooks['turn.complete']({ reason: 'answer', answer: 'Ready.' }) })()")
     #expect(mod.value("'tasks' in last('end')") == "false")
+  }
+
+  /// A turn that suggests these tasks and asks "Push?" ends.
+  func suggest(_ titles: String...) {
+    mod.run("""
+      work = async () => ({ result: 'Proposed' });
+      (async () => {
+        await hooks['turn.start']({})
+        for (const title of \(titles)) {
+          await hooks['tool.call']({ tool: 'mcp__ccd_session__start_session', initiation: 'own_initiative', title })
+        }
+        await hooks['tool.call']({ tool: 'mcp__ccd_turn__wrap_up', ask: 'Push?', actions: [{ label: 'Push' }] })
+        await hooks['turn.complete']({ reason: 'answer', answer: 'Ready.' })
+      })()
+      """)
+  }
+
+  func start(_ task: Int, in chat: String = "s") {
+    mod.run(#"print('{"chat":"\#(chat)","question":\#(task),"text":"Start \#(task)"}\n')"#)
+  }
+
+  /// It outlives the turn that suggested it. What is said during another one Claude Code keeps until its end: the mod waits no
+  /// longer for that than the click does.
+  @Test
+  func aSuggestedTaskIsAnsweredWhateverRuns() {
+    suggest("Tidy up", "Second")
+    click(3, 0)
+    mod.run("hooks['turn.start']({}); until = new Promise(() => {})")
+    start(1, in: "another")
+    #expect(mod.value("sent.map(prompt => prompt.text)") == #"["Push"]"#)
+    start(1)
+    #expect(mod.value("[last('answered').question, last('answered').isSent]") == "[1,true]")
+    start(1)
+    start(2)
+    #expect(mod.value("sent.map(prompt => prompt.text)") == #"["Push","Start 1","Start 2"]"#)
+    #expect(mod.value("said.filter(message => message.event === 'answered').map(message => [message.body.question, message.body.isSent])")
+      == "[[3,true],[1,false],[1,true],[1,false],[2,true]]")
+  }
+
+  /// With another turn's, and with his own words.
+  @Test
+  func anOlderSuggestionIsOver() {
+    suggest("Tidy up")
+    suggest("Second")
+    start(1)
+    #expect(mod.value("sent") == "[]")
+    mod.run("ask('Push?', 'Push')")
+    mod.run("hooks['prompt.submit']({ origin: { kind: 'sdk' } })")
+    start(3)
+    #expect(mod.value("[sent.length, last('answered').isSent]") == "[0,false]")
   }
 
   /// Half an emoji at the cut would make the whole message unreadable, its question with it.

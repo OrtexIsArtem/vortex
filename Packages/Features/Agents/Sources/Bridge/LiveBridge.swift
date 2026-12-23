@@ -100,7 +100,7 @@ actor LiveBridge {
         click.yield(isSent)
       } else if isSent, let chat = book.chat(message.chat)?.chat {
         // Nobody waits for it any more, but the chat has the answer and works on it.
-        tell([.tookWords, .began].map { ChatEvent(chat: chat, kind: $0) })
+        tell([.took(question), .began].map { ChatEvent(chat: chat, kind: $0) })
       }
     }
     let running = await apps.running()

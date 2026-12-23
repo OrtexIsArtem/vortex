@@ -201,7 +201,7 @@ struct LiveBridgeTests {
       kinds.append(event.kind)
       if event.kind == .wrote { break }
     }
-    #expect(kinds == [.began, .tookWords, .began, .wrote])
+    #expect(kinds == [.began, .took(1), .began, .wrote])
   }
 
   // MARK: - A hook that waits

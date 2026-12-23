@@ -171,7 +171,8 @@ extension Message.Mod {
         isAnswer: reason != "aborted", question: (body["question"] as? [String: Any]).flatMap(Question.init),
         recap: body.text("recap"), text: body.end(of: "text"), runningAgents: body["agents"] as? Int ?? 0,
         tasks: (body["tasks"] as? [[String: Any]] ?? []).prefix(10).compactMap { task in
-          task.text("title", 200).map { SuggestedTask(title: $0, prompt: task.text("prompt") ?? "") }
+          guard let number = task["number"] as? Int, let title = task.text("title", 200) else { return nil }
+          return SuggestedTask(number: number, title: title, prompt: task.text("prompt") ?? "")
         },
         number: body["number"] as? Int
       )

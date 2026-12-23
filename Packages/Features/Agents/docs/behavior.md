@@ -18,8 +18,8 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 
 ## A task that Claude suggests
 - What Claude suggests by itself to do in a chat of its own is a card as its turn ends, after the question's: the task's title, up to three lines of what that chat would be told, "Start session", "Do it here" and the way to the chat.
-- A click says it in the chat in words, "Start the session “…”", as the app tells nobody of its own two buttons. They are the person's words, so the turn's question is over too.
-- Nobody waits for it: it goes once the person has seen it, with his next words, the chat's next turn, or as the app puts the chat to sleep.
+- A click says it in the chat in words, "Start the session “…”", as the app tells nobody of its own two buttons. They are the person's words, so a question that still stands is over too. While the chat works Claude Code says them once that turn is over, and not at all if the person stops it.
+- Nobody waits for it, and whatever the chat goes on with leaves it, as in the app: he can answer the question and then the task. It goes once the person has seen it, with his own words there, or with what a later turn suggests. Once the chat sleeps it has only the way there.
 
 ## Done, and errors
 - Work lasts from a chat's first turn, whoever began it, until one ends with none of its agents running. In an old terminal, which doesn't tell that Esc has stopped a turn, it begins anew with what the person writes. While the Mac sleeps nobody works or waits: that time doesn't count.

@@ -10,6 +10,9 @@ let told = Promise.resolve()
 let box = null
 /** What Claude suggests in this turn to do in a chat of its own: the app shows it, and nobody waits for an answer. */
 let tasks = []
+/** The numbers of those that can still be answered. */
+let offered = new Set()
+/** Each question and each task has one of its own, so that no answer passes for another's. */
 let number = 0
 let question = null
 let isListening = false
@@ -85,21 +88,23 @@ async function listen($) {
 }
 
 /**
- * An answer names the chat and its last turn: after a later one Vortex would answer something it hasn't seen. It is one of
- * Claude's own, by its number, or what the person has written.
+ * An answer names the chat and what it answers: its last turn, as after a later one Vortex would answer something it hasn't
+ * seen, or a task. It is one of Claude's own, by its number, or what the person has written.
  */
 async function answer($, line) {
   let click
   try { click = JSON.parse(line) } catch { return }
   let isSent = false
   try {
-    // The person may have cleared the chat. And during a turn Claude Code would say it only at the end, whatever he has
-    // written by then.
-    const isAsked = click?.chat === await $.session.id() && click.question === question?.number && !isWorking
+    // The person may have cleared the chat. And during a turn Claude Code says it only at the end, whatever he has written by
+    // then: a task can wait for that, a question can't.
+    const isHere = click?.chat === await $.session.id()
+    const isAsked = isHere && (offered.delete(click.question) || click.question === question?.number && !isWorking)
     const text = isAsked ? click.text ?? question?.answers[click.answer] : undefined
     if (text !== undefined) {
       question = null
-      isSent = (await $.prompt.submit({ text, asUser: true })).drop === undefined
+      const said = $.prompt.submit({ text, asUser: true }).then(prompt => prompt.drop === undefined, () => false)
+      isSent = isWorking || await said
     }
   } catch {}
   tell($, 'answered', { question: click?.question, isSent })
@@ -114,6 +119,7 @@ export function register(on) {
   on('prompt.submit', ($, e, next) => {
     if (PERSON.includes(e.origin?.kind)) {
       question = null
+      offered.clear()
       tell($, 'wrote')
     }
     return next(e)
@@ -146,7 +152,7 @@ export function register(on) {
   // Whether the person trusts the folder of a new chat, or wants one for a task at all. Unasked it takes no time.
   on('tool.call', { tool: START }, async ($, e, next) => {
     const result = await watch($, e, next, 3_000, e.cwd ? { folder: e.cwd } : { task: e.title })
-    if (e.initiation === 'own_initiative' && isDone(result)) tasks.push({ title: e.title, prompt: e.prompt })
+    if (e.initiation === 'own_initiative' && isDone(result)) tasks.push({ number: ++number, title: e.title, prompt: e.prompt })
     return result
   })
   // As a wait begins and as it ends; nobody asks for the rest.
@@ -169,12 +175,14 @@ export function register(on) {
       const isAsked = e.reason === 'answer' && Boolean(box?.ask)
       // What was asked before still stands, unless this turn asks something: it goes by the new number too.
       if (e.reason === 'answer') question = { number: ++number, answers: isAsked ? answers : question?.answers ?? [] }
+      const isSuggested = e.reason === 'answer' && tasks.length > 0
+      if (isSuggested) offered = new Set(tasks.map(task => task.number))
       let agents = 0
       try { agents = (await $.agent.list()).filter(agent => ['pending', 'running'].includes(agent.status)).length } catch {}
       tell($, 'end', {
         reason: e.reason, number: question?.number, agents, recap: box?.recap, text: end(result?.text ?? e.answer ?? ''),
         question: isAsked ? { number, title: box.ask, answers, isBlocking: box.blocked === true } : undefined,
-        tasks: e.reason === 'answer' && tasks.length ? tasks : undefined,
+        tasks: isSuggested ? tasks : undefined,
       })
       listen($)
     }

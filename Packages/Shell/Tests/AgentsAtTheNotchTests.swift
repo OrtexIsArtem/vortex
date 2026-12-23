@@ -144,12 +144,28 @@
       await notch.write("Лише main")
       await notch.pass(.seconds(seconds))
       #expect(seconds == 2 ? notch.draft == "Лише main" : notch.mark == 1)
-      await notch.hear(.tookWords, from: .claude("a"))
+      await notch.hear(.took(7), from: .claude("a"))
       await notch.hear(.began, from: .claude("a"))
       #expect(notch.inSight == nil && notch.mark == nil)
       await notch.hear(.asks("Merge it?", number: 8), from: .claude("a"))
       await notch.pass(.seconds(2))
       #expect(notch.inSight != nil && notch.count == 1)
+    }
+
+    /// Claude asks, and suggests a task beside it. He answers both: the second while the chat works on the first.
+    @Test
+    func aQuestionAndThenTheTaskBesideIt() async {
+      let question = Question(number: 7, title: "What next?", answers: ["Push", "Not yet"], isBlocking: false)
+      let task = SuggestedTask(number: 6, title: "Tidy up", prompt: "Remove what nobody uses.")
+      await notch.hear(.ended(TurnEnd(isAnswer: true, question: question, text: "", runningAgents: 0, tasks: [task], number: 7)), from: .claude("a"))
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "a/question-1" && notch.count == 2)
+      await notch.press("0")
+      await notch.hear(.began, from: .claude("a"))
+      await notch.pass(.seconds(1))
+      #expect(notch.inSight == "a/task-2" && notch.sent == ["a 7 [0]"])
+      await notch.press("0")
+      #expect(notch.sent == ["a 7 [0]", "a 6 " + OfferedTask(card: "", task: task).words[0]] && notch.inSight == nil && notch.mark == nil)
     }
 
     /// Without any it is over: he sees it there.

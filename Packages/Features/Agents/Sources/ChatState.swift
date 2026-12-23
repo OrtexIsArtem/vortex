@@ -54,16 +54,12 @@ struct ChatState: Equatable, Sendable, Identifiable {
       wroteAt = time.date
       // An old terminal doesn't tell that Esc has stopped the last turn.
       if !chat.hasMod { worksSince = nil }
-    case .tookWords:
-      question?.words = nil
-      // The question they answered instead of a task's button is over.
-      if tasks.contains(where: { $0.stage == .notSent }) { question = nil }
+    case let .took(number):
+      if let place = tasks.firstIndex(where: { $0.task.number == number }) { taskTaken(at: place) } else { question?.words = nil }
     case .began:
       // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is. Of words he
       // wrote only the chat's own word counts: a turn that began by itself mustn't take them along.
       if question?.words == nil, question?.stage == .answering || question?.stage == .notSent { question = nil }
-      // Of one that was answered just now the chat has yet to say whether it took that.
-      tasks.removeAll { $0.stage != .answering }
       failure = nil
       worksSince = worksSince ?? time.awake
     case let .ended(turn):
@@ -77,7 +73,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
       } else if let number = turn.number {
         question?.question.number = number
       }
-      tasks = turn.isAnswer ? turn.tasks.map { OfferedTask(card: newCard("task"), task: $0, number: turn.number) } : []
+      if !turn.tasks.isEmpty { tasks = turn.tasks.map { OfferedTask(card: newCard("task"), task: $0) } }
       guard turn.runningAgents == 0, let since = worksSince else { return }
       worksSince = nil
       let duration = time.awake - since
@@ -98,7 +94,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
       if self.failure?.failure != failure { self.failure = FailedTurn(card: newCard("failed"), failure: failure) }
     case .asleep:
       question?.isAnswerable = false
-      tasks = []
+      for place in tasks.indices { tasks[place].isAnswerable = false }
       wait = nil
       guess = nil
       worksSince = nil
@@ -149,8 +145,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   /// Whether the chat took the answer a click gave it. Once the chat has gone on, the question is no longer this one.
   mutating func answered(_ card: String, isTaken: Bool) {
     if let place = tasks.firstIndex(where: { $0.card == card }) {
-      // They were his words: the question from before is over too.
-      if isTaken { (question, tasks) = (nil, []) } else { (tasks[place].card, tasks[place].stage) = (newCard("task"), .notSent) }
+      if isTaken { taskTaken(at: place) } else { (tasks[place].card, tasks[place].stage) = (newCard("task"), .notSent) }
     }
     guard var asked = question, asked.card == card else { return }
     question = nil
@@ -158,6 +153,12 @@ struct ChatState: Equatable, Sendable, Identifiable {
     asked.card = newCard("question")
     asked.stage = .notSent
     question = asked
+  }
+
+  /// The chat has his answer to this task. It was said as his words, so the question from before is over too.
+  private mutating func taskTaken(at place: Int) {
+    tasks.remove(at: place)
+    question = nil
   }
 
   /// The line of an error has passed unopened: the mark stays, unless the person has seen the error in its own app.

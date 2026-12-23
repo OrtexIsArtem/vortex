@@ -115,9 +115,9 @@
           TurnEnd(
             isAnswer: true, question: question, recap: arguments["recap"], text: arguments["text"] ?? "",
             runningAgents: Int(arguments["agents"] ?? "") ?? 0,
-            tasks: (arguments["tasks"] ?? "").split(separator: "|").map { task in
+            tasks: (arguments["tasks"] ?? "").split(separator: "|").enumerated().map { number, task in
               let parts = task.split(separator: ":", maxSplits: 1).map(String.init)
-              return SuggestedTask(title: parts[0], prompt: parts.count > 1 ? parts[1] : "")
+              return SuggestedTask(number: number, title: parts[0], prompt: parts.count > 1 ? parts[1] : "")
             },
             number: Int(arguments["number"] ?? "")
           )

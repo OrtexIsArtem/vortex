@@ -46,8 +46,8 @@ struct ChatEvent: Equatable, Sendable {
     case wrote
     /// A turn begins, whoever began it: the person, our answer, a timer, a background task.
     case began
-    /// The words that `answer` had given up on have reached it after all.
-    case tookWords
+    /// What `answer` had given up on has reached it after all, by its number.
+    case took(Int)
     case ended(TurnEnd)
     /// It stands still until the person answers in the chat; again: now more is known.
     case waits(Prompt)
@@ -90,6 +90,8 @@ struct TurnEnd: Equatable, Sendable {
 
 /// The Claude app shows it with "Start session" and "Do it here", and nobody waits for the answer.
 struct SuggestedTask: Equatable, Sendable {
+  /// `answer` names it by the number, which no question of the chat has.
+  var number: Int
   var title: String
   /// What the chat of its own would be told.
   var prompt: String

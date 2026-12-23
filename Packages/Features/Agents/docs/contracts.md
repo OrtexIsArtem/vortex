@@ -51,7 +51,8 @@
 ## What it can do
 - All that comes in is data and may be anyone's: over a megabyte, nested deeper than 64 levels, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
 - An answer goes down the line that the chat's mod holds open, as `{"answer":0,"chat":"<its id>","question":1}`, or in the person's own words with `"text":"…"` in place of `answer`; whatever is in them, it is one line. The mod says it once, only while that question lives and never during a turn, as Claude Code would keep it until its end.
+- A task that Claude suggested has a number of its own in place of the question's, so the word on one click never counts for another. It lives until the person writes or a turn suggests others, and its answer may wait for a turn's end.
 - `question` is the number of the chat's last answered turn, which the mod gives each (`number`); what was asked before goes by the newest. So Vortex answers only a chat whose last turn it has heard. A mod of before the numbers takes no words.
 - The question dies as the person writes, by an answer, a stop or the next question; a turn that a background task began leaves it.
 - An answer counts as sent once the mod says so within 2 s.
-- The risk that stays: a program of this user that sits down at the socket file in Vortex's place can say any words to a chat that waits, in the person's name, and auto mode takes them for his. It could do so without Vortex, with a hook or a mod of its own or with `claude` itself.
+- The risk that stays: a program of this user that sits down at the socket file in Vortex's place can say any words to a chat that has asked or suggested something, in the person's name, and auto mode takes them for his. It could do so without Vortex, with a hook or a mod of its own or with `claude` itself.
