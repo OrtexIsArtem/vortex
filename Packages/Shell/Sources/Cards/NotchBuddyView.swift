@@ -19,8 +19,10 @@ struct NotchBuddyView: View {
     var mood = Mood.waiting
     /// An answer has been given: it hops for joy and waits on, or goes home with joy.
     var isGlad = false
-    /// Otherwise it is at home, in the notch.
+    /// Otherwise it is at home, in the notch, or behind its edge.
     var isOut = true
+    /// It closes the card, or has just been stopped.
+    var closing: CardStage.Closing?
     /// What it stands on: it hops over to another.
     var ground: AnyHashable = 0
     /// How long what was there before stays: a climb begins after that.

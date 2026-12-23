@@ -53,10 +53,10 @@ struct NotchCardView: View {
       CardRow(turn: 3) {
         if !card.meters.isEmpty {
           VStack(spacing: 0) {
-            Hairline()
+            PulledHairline()
             limits
               .padding(.horizontal, CardMetrics.padding)
-              .frame(minHeight: 34)
+              .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
           }
           .cardWords("limits", turn: 2, slides: false, hangs: true)
         }
@@ -511,7 +511,10 @@ private struct CardBuddy: View {
     let isWorried = page.card.isProblem || page.card.box?.warning != nil
     let ground: [AnyHashable] = [page.id, page.isWriting]
     NotchBuddyView(
-      cue: .init(mood: isWorried ? .worried : .waiting, isGlad: isGlad, isOut: isIn, ground: ground, wait: stage.wait),
+      cue: .init(
+        mood: isWorried ? .worried : .waiting, isGlad: isGlad, isOut: isIn && stage.closing == nil, closing: stage.closing,
+        ground: ground, wait: stage.wait
+      ),
       isOnCard: true, home: home, gaze: gaze
     )
     .frame(width: 0, height: 0, alignment: .bottom)
@@ -580,6 +583,9 @@ private struct MeterBar: View {
       .clipShape(Capsule())
       .frame(minWidth: 24, idealWidth: 24, maxWidth: .infinity)
       .frame(height: 3)
+      .background {
+        GeometryReader { Color.clear.preference(key: LimitBars.self, value: [$0.frame(in: CardList.space)]) }
+      }
       .accessibilityHidden(true)
   }
 }

@@ -74,6 +74,35 @@ struct NotchBuddyTests {
     #expect(movement(Cue(isOut: false), Cue(isOut: false, stirs: 1)) == nil)
   }
 
+  /// To close the card it goes behind its button and comes up at the card's edge. There it pulls, and goes with the card or
+  /// lets go; and is back on the button.
+  @Test
+  func itGoesToTheEdgeAndBack() {
+    func movement(_ old: Cue, _ new: Cue) -> EyesMovement? { EyesMovement(from: old, to: new, climbs: true) }
+    let comes = Cue(isOut: false, closing: .comes), pulls = Cue(isOut: false, closing: .pulls)
+    #expect(movement(Cue(), comes) == .duck && movement(comes, pulls) == nil && movement(pulls, Cue()) == .climb)
+    #expect(movement(pulls, Cue(isOut: false, closing: .folds)) == nil)
+    let edge = Cue(closing: .comes), pulling = Cue(closing: .pulls), caught = Cue(closing: .caught)
+    #expect(movement(Cue(isOut: false), edge) == .climb && movement(edge, pulling) == .pull)
+    #expect(movement(pulling, Cue(closing: .folds)) == .fold && movement(pulling, caught) == .startle)
+    #expect(movement(caught, Cue(isOut: false)) == .sink && movement(edge, Cue(isOut: false)) == .sink)
+  }
+
+  /// It is never at two places, and pulls for the third time as the rules let the card go.
+  @Test
+  func itKeepsToTheClockOfTheClosing() {
+    func seconds(_ movement: EyesMovement, wait: Double = 0) -> Double {
+      movement.poses(for: Cue(wait: wait)).reduce(0) { $0 + $1.seconds }
+    }
+    #expect(seconds(.duck) < CardMotion.climbDelay + CardCloser.wait && seconds(.sink) < CardMotion.climbDelay)
+    #expect(abs(seconds(.climb, wait: CardCloser.wait) - CardMotion.arrival) < 0.03)
+    #expect(abs(seconds(.pull) - (CardMotion.closing - CardMotion.arrival)) < 0.001)
+    #expect(abs(seconds(.startle) - CardMotion.caught) < 0.001)
+    // The edge gives way for the third time then.
+    let edge = KeyframeTimeline(initialValue: CGFloat.zero) { CardMotion.pull(true) }
+    #expect(abs(edge.value(time: CardMotion.closing - CardMotion.arrival) + 2.8) < 0.01)
+  }
+
   /// The button of a request that follows an answer waits until that has gone, and so does the climb: its paws are black
   /// and show on whatever is still there.
   @Test
@@ -83,11 +112,12 @@ struct NotchBuddyTests {
     #expect(start(Cue(wait: CardMotion.hold)) == CardMotion.climbDelay + CardMotion.hold)
   }
 
-  /// Once a movement is over, it is the still picture of its mood, or at home.
-  @Test(arguments: EyesMovement.allCases, Mood.allCases)
+  /// Once a movement is over, it is the still picture of its mood, or out of sight. Only while it closes a card one goes on
+  /// from the other.
+  @Test(arguments: Set(EyesMovement.allCases).subtracting([.pull, .startle, .fold]), Mood.allCases)
   func everyMovementEndsInAStillPicture(movement: EyesMovement, mood: Mood) {
-    let cue = Cue(mood: mood)
-    #expect(movement.poses(for: cue).last?.pose == (movement == .leave ? .gone : EyesPose(cue)))
+    let cue = Cue(mood: mood), end = movement.poses(for: cue).last?.pose
+    #expect(end == (movement == .leave ? .gone : [.duck, .sink].contains(movement) ? .behind : EyesPose(cue)))
   }
 
   /// The ears' panel has room for its paws, however it moves in the notch, and the card between the button and the arrows
@@ -97,7 +127,7 @@ struct NotchBuddyTests {
     let cue = Cue(mood: mood)
     let timeline = KeyframeTimeline(initialValue: EyesPose(cue)) { movement.keyframes(for: cue) }
     for pose in stride(from: 0, through: timeline.duration, by: 1.0 / 120).map(timeline.value(time:)) where movement != .leave {
-      if ![.climb, .step, .hop].contains(movement) {
+      if ![.climb, .step, .hop, .duck, .pull, .startle].contains(movement) {
         #expect(EyesPicture.paws(max(pose.left, pose.right)) * NotchBuddyView.height(isOnCard: false) / 22 <= EarsMetrics.paws)
       }
       if movement != .peek {

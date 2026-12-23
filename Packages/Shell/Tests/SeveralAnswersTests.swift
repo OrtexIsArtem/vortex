@@ -66,7 +66,7 @@ struct SeveralAnswersTests {
     await cards.hide()
     for _ in 1...2 {
       // First with the other one, then by itself.
-      await cards.pass(.seconds(20))
+      await cards.pass(.untilItFolds)
       await cards.send(.markPressed)
       #expect(cards.inSight == "sounds" && chosen == ["1"])
     }

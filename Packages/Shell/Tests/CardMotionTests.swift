@@ -99,6 +99,55 @@ struct CardMotionTests {
     await expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }
   }
 
+  /// All of the card gives as the one who waits pulls at it: nor is a word outside the black then, or as the card goes.
+  @Test(arguments: [false, true])
+  func noWordLeavesTheBlackAsItIsClosed(isCaught: Bool) async {
+    let icon = CGRect(x: 439, y: 0, width: 22, height: 24)
+    for place in [Self.place, .menuBar(icon: icon, visibleFrame: CGRect(x: 0, y: -900, width: 900, height: 900))] {
+      let film = CardFilm(sample(1), at: place)
+      func watch(_ seconds: Double) async {
+        // A picture of every third frame is enough, and leaves time for others on the main thread.
+        for _ in 0..<Int(seconds * 20) {
+          await Task.yield()
+          film.run(2.0 / 60)
+          film.watch(1.0 / 60)
+        }
+      }
+      film.comeOut()
+      film.run(1)
+      film.model.close(.comes)
+      film.run(CardMotion.arrival)
+      film.model.close(.pulls)
+      if isCaught {
+        await watch(1.8)
+        film.model.close(.caught)
+      } else {
+        await watch(CardMotion.closing - CardMotion.arrival)
+        film.goBack()
+      }
+      await watch(0.6)
+      #expect(film.mostOutside < 10)
+    }
+  }
+
+  /// The one who closes it holds the edge where it covers no letter: under a bar, which is wider, or anywhere without limits.
+  @Test
+  func theEdgeIsHeldUnderABar() {
+    func bar(_ x: CGFloat, _ width: CGFloat) -> CGRect { CGRect(x: x, y: 190, width: width, height: 3) }
+    #expect(CardMotion.grip(under: [], width: 440) == 286)
+    #expect(CardMotion.grip(under: [bar(66, 200)], width: 440) == 256)
+    #expect(CardMotion.grip(under: [bar(66, 280)], width: 440) == 286)
+    #expect(CardMotion.grip(under: [bar(64, 24), bar(207, 24), bar(351, 24)], width: 440) == 221)
+    // On a real card there is one, over all of its width.
+    let film = CardFilm(sample(1), at: Self.place)
+    film.comeOut()
+    film.run(1)
+    let stage = film.model.stage
+    for x in stride(from: stage.grip - 9, through: stage.grip + 8, by: 1) {
+      #expect(film.light(in: CGRect(x: x, y: stage.size.height - 18, width: 1, height: 2)) > 0.1)
+    }
+  }
+
   /// The edge overshoots, and the panel has room for that.
   @Test
   func thePanelHasRoomForTheEdge() {
@@ -266,5 +315,29 @@ struct CardMotionTests {
     #expect(eyes(below) > 0.8)
     below.show(sample(10) { ($0.id, $0.meters) = ("b", []); $0.rows.removeLast() })
     #expect(eyes(below) > 0.8)
+  }
+
+  /// It closes the card from the edge, also one without a button for it to stand on, and then nobody is on the button.
+  /// Stopped, it is back there.
+  @Test(arguments: [NotchCard.Button.Kind.main, .other])
+  func itIsAtTheEdgeOrOnItsButton(answer: NotchCard.Button.Kind) {
+    let film = CardFilm(page("a", 1, of: 1, answer: answer), at: Self.place)
+    let (height, grip) = (film.model.stage.size.height, film.model.stage.grip), isOnButton = answer == .main
+    func expect(atTheEdge: Bool, after seconds: Double) {
+      film.run(seconds)
+      #expect((film.light(in: CGRect(x: grip - 8, y: height - 12, width: 16, height: 11)) > 0.8) == atTheEdge)
+      #expect((film.light(in: CGRect(x: 370, y: height - 72, width: 54, height: 18)) > 0.8) == (isOnButton && !atTheEdge))
+    }
+    film.comeOut()
+    expect(atTheEdge: false, after: 1)
+    film.model.close(.comes)
+    expect(atTheEdge: true, after: CardMotion.arrival)
+    film.model.close(.pulls)
+    expect(atTheEdge: true, after: 1.2)
+    film.model.close(.caught)
+    expect(atTheEdge: true, after: 0.3)
+    film.run(CardMotion.caught - 0.3)
+    film.model.close(nil)
+    expect(atTheEdge: false, after: 0.7)
   }
 }

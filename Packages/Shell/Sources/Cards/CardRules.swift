@@ -141,7 +141,11 @@ extension NotchCardsFeature.State {
     for request in requests where request.life == .untilSeen && request.phase != .over && request.phase != .out {
       if look.hasPassed(request.cameAtTheMac + .seconds(3600), on: atTheMac) { end(request.id, at: look.time) }
     }
-    if let open, !open.isWriting, open.stay.isOver(&look) { putAway(to: .folded) }
+    isClosing = false
+    if let open, !open.isWriting, open.stay.isOver(&look) {
+      isClosing = !open.isCalled && !open.isTouched && !open.stay.isOver(&look, by: .seconds(CardMotion.closing))
+      if !isClosing { putAway(to: .folded) }
+    }
     endOldNews(&look)
     readAsNeeded(at: look.time)
     letOut(&look)
@@ -385,7 +389,7 @@ extension NotchCardsFeature.State {
 
   private mutating func pointerChanged(isInside: Bool, at time: Duration) {
     openLine?.stay.pointerChanged(isInside: isInside, at: time)
-    open?.stay.pointerChanged(isInside: isInside, at: time)
+    open?.pointerChanged(isInside: isInside, at: time)
   }
 
   // MARK: Own words
@@ -447,6 +451,7 @@ extension NotchCardsFeature.State {
       }
       if card.takesSeveral {
         requests[id: id]?.ticks.formSymmetricDifference([button])
+        open?.isTouched = true
         return
       }
     }

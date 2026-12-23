@@ -72,6 +72,7 @@ struct NotchLinesTests {
     #expect(await cards.answers(1) == ["claude": [.lineEnded("done")]])
     #expect(await cards.panel(2) == ["present", "present"])
     // One that comes meanwhile waits until the card has gone.
+    await cards.touch()
     await cards.tell(.news("limit"))
     await cards.pass(.milliseconds(19_999))
     #expect(cards.line == nil)

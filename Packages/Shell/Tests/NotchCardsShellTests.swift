@@ -92,7 +92,7 @@ struct NotchCardsShellTests {
   /// The same in the mark, once its time on the card is over.
   func fold() {
     bringOut()
-    look(after: .seconds(20))
+    look(after: .untilItFolds)
     #expect(inSight == nil && store.cards.mark?.count == 1)
   }
 
@@ -147,7 +147,7 @@ struct NotchCardsShellTests {
   func theMarkCountsFromTwoOnAndSaysSomethingIsWrong() {
     ask(.question("push"), .question("merge"), .question("deploy"))
     look(after: .seconds(1))
-    look(after: .seconds(20))
+    look(after: .untilItFolds)
     #expect(NotchEars(indicators: indicators).left == [.symbol("ellipsis.bubble"), .text("3")])
     ask(.question("push"), .problem("limits"))
     look(after: .seconds(1))

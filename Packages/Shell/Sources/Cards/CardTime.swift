@@ -70,8 +70,9 @@ struct Stay: Equatable, Sendable {
     }
   }
 
-  func isOver(_ look: inout Look) -> Bool {
-    look.hasPassed(length, on: watch)
+  /// Whether its time is over, and so much more has passed. It never is under the pointer.
+  func isOver(_ look: inout Look, by more: Duration = .zero) -> Bool {
+    pointerInsideSince == nil && look.hasPassed(length + more, on: watch)
   }
 }
 

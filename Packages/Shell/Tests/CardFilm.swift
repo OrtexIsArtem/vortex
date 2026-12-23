@@ -78,7 +78,11 @@ final class CardFilm {
 
   private var pointsOutside: Int {
     let (all, black) = (Self.picture(of: panel, .alphaOnly), Self.picture(of: black, .alphaOnly))
-    return all == black ? 0 : zip(all, black).count { Int($0) - Int($1) > 12 }
+    guard all != black else { return 0 }
+    // But for the paws of the one who closes it: they hang below the edge, and go a little to the side as the card goes.
+    let width = Int(panel.bounds.width), grip = Int(model.stage.grip) + (width - Int(model.stage.size.width)) / 2
+    let reach = model.stage.closing == nil ? 0 : model.stage.closing == .folds ? 24 : 12, paws = grip - reach..<grip + reach
+    return all.indices.count { Int(all[$0]) - Int(black[$0]) > 12 && !paws.contains($0 % width) }
   }
 
   /// What a view draws, a byte for a point from the top left corner: its light, or with `alphaOnly` how much it covers.
@@ -105,6 +109,7 @@ final class CardFilm {
       CardBlack(outline: CardOutline(model.stage, hangs: model.place.notch != nil, reduceMotion: false))
         .frame(width: model.stage.size.width, height: model.stage.size.height)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .pulled(model.stage.closing)
     }
   }
 }

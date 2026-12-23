@@ -175,6 +175,12 @@ final class CardsHarness {
     await send(.panel(.pointerChanged(isInside: isInside)))
   }
 
+  /// The pointer passes over the card, which folds after its 20 s then, without the one who waits (CardClosingTests).
+  func touch() async {
+    await pointer(isInside: true)
+    await pointer(isInside: false)
+  }
+
   /// What the panel was told, once it was told as much as the test expects.
   func panel(_ count: Int) async -> [String] {
     await wait { panel.value.count >= count }
@@ -280,6 +286,12 @@ final class ManualClock: Clock, Sendable {
     }
     for wake in due { wake.resume() }
   }
+}
+
+extension Duration {
+  /// From a card's coming until it has folded, though nobody touches it: its 20 s, and a little more than the one who waits
+  /// takes to close it.
+  static let untilItFolds = Duration.seconds(24)
 }
 
 extension NotchCard {

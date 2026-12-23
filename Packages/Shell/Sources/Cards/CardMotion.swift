@@ -107,6 +107,9 @@ struct CardStage: Equatable {
   var side: CGFloat = 0
   /// Until the card goes on to something else than what follows it.
   var taken: Taken?
+  /// The one who waits closes the card, and where it takes hold of the lower edge.
+  var closing: Closing?
+  var grip: CGFloat = 0
 
   /// What comes after an answer waits for it.
   var wait: Double { taken == nil ? 0 : isOut ? CardMotion.hold : CardMotion.joy }
@@ -137,6 +140,9 @@ struct CardOutline: Shape {
   let hangs: Bool
   /// For a hairline around it.
   var inset: CGFloat = 0
+  /// Where the one who waits holds its lower edge, and how it pulls.
+  var grip: CGFloat = 0
+  var pull = CardPull()
 
   var animatableData: CGFloat {
     get { progress }
@@ -145,27 +151,57 @@ struct CardOutline: Shape {
 
   func path(in rect: CGRect) -> Path {
     let sides = 1 - pow(1 - min(max(progress, 0), 1), 3)
-    let left = rect.minX + bud.minX * (1 - sides)
-    let right = rect.minX + bud.maxX + (rect.width - bud.maxX) * sides
-    let height = bud.height + (rect.height - bud.height) * max(progress, 0)
+    // Pulled up it draws its sides in too, as if it began to go.
+    let left = rect.minX + bud.minX * (1 - sides) + pull.draw
+    let right = rect.minX + bud.maxX + (rect.width - bud.maxX) * sides - pull.draw
+    let height = bud.height + (rect.height - bud.height) * max(progress, 0) - 0.6 * pull.lift
     if hangs {
-      let radius = hasEars ? EarsMetrics.cornerRadius : VortexMetrics.notchCornerRadius
-      return HangingShape(
-        width: right - left, height: height, cornerRadius: radius + (VortexMetrics.windowCornerRadius - radius) * sides,
+      let small = hasEars ? EarsMetrics.cornerRadius : VortexMetrics.notchCornerRadius
+      let radius = small + (VortexMetrics.windowCornerRadius - small) * sides
+      let shape = HangingShape(
+        width: right - left, height: height, cornerRadius: radius,
         shoulder: VortexMetrics.shoulder * (hasEars ? 1 : sides), left: left
       )
-      .path(in: rect)
+      return bent(shape.path(in: rect), at: height, from: left + radius, to: right - radius)
     }
     let frame = CGRect(x: left, y: 0, width: right - left, height: height).insetBy(dx: inset, dy: inset)
-    let radius = min(VortexMetrics.menuBarWindowCornerRadius - inset, frame.height / 2, frame.width / 2)
-    return RoundedRectangle(cornerRadius: max(radius, 0), style: .continuous).path(in: frame)
+    let radius = max(min(VortexMetrics.menuBarWindowCornerRadius - inset, frame.height / 2, frame.width / 2), 0)
+    let path = RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: frame)
+    return bent(path, at: frame.maxY, from: frame.minX + radius, to: frame.maxX - radius)
   }
+
+  /// Where it is held the lower edge, at `low`, goes a little farther than the rest, with a slope to both sides.
+  private func bent(_ path: Path, at low: CGFloat, from left: CGFloat, to right: CGFloat) -> Path {
+    let top = low - 0.4 * pull.lift, grip = grip + Self.home(of: grip, bud) * (1 - min(max(progress, 0), 1))
+    guard top != low, left < grip, grip < right else { return path }
+    let (a, b) = (max(grip - 96, left), min(grip + 96, right)), isUp = top < low
+    let slope = Path { slope in
+      slope.move(to: CGPoint(x: b, y: low + (isUp ? 1 : -1)))
+      slope.addLine(to: CGPoint(x: a, y: low + (isUp ? 1 : -1)))
+      slope.addLine(to: CGPoint(x: a, y: low))
+      slope.addCurve(
+        to: CGPoint(x: grip, y: top), control1: CGPoint(x: (a + grip) / 2, y: low),
+        control2: CGPoint(x: grip - (grip - a) * 0.38, y: top)
+      )
+      slope.addCurve(
+        to: CGPoint(x: b, y: low), control1: CGPoint(x: grip + (b - grip) * 0.38, y: top),
+        control2: CGPoint(x: (b + grip) / 2, y: low)
+      )
+      slope.closeSubpath()
+    }
+    return isUp ? path.subtracting(slope) : path.union(slope)
+  }
+
+  /// The way of the place where it is held as the sides draw in: that stays below the notch.
+  static func home(of grip: CGFloat, _ bud: CGRect) -> CGFloat { (bud.midX - grip) * 0.45 }
 }
 
 extension CardOutline {
   /// With Reduce Motion it has its full size from the first frame on: it fades.
   init(_ stage: CardStage, hangs: Bool, reduceMotion: Bool) {
-    self.init(progress: stage.isOut || reduceMotion ? 1 : 0, bud: stage.bud, hasEars: stage.hasEars, hangs: hangs)
+    self.init(
+      progress: stage.isOut || reduceMotion ? 1 : 0, bud: stage.bud, hasEars: stage.hasEars, hangs: hangs, grip: stage.grip
+    )
   }
 }
 
@@ -177,6 +213,7 @@ struct CardRow<Content: View>: View {
   var hasAnswers = false
   @ViewBuilder let content: Content
   @Environment(\.cardStage) private var stage
+  @Environment(\.cardPull) private var pull
   @Environment(\.isCardRowIn) private var isCardIn
   @Environment(\.reduceMotion) private var reduceMotion
 
@@ -194,6 +231,9 @@ struct CardRow<Content: View>: View {
           .opacity(isIn ? 1 : 0)
           .offset(y: isIn || holds || reduceMotion ? 0 : -CardMotion.rowTravel)
       }
+      // The lowest gives the most.
+      .offset(y: -pull.lift * [0, 0.1, 0.3, 0.7][turn])
+      .opacity(1 - pull.dim)
   }
 }
 

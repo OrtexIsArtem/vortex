@@ -199,7 +199,7 @@ struct OwnWordsTests {
     await bringOut(.words("merge"))
     #expect(cards.inSight == "merge" && cards.position == "2 of 2" && !cards.state.isOver)
     // Unseen they come again.
-    await cards.pass(.seconds(20))
+    await cards.pass(.untilItFolds)
     #expect(cards.state.mark?.count == 1)
     await cards.send(.markPressed)
     #expect(cards.inSight == "merge" && cards.position == "2 of 2")

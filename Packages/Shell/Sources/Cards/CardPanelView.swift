@@ -75,6 +75,7 @@ enum CardContent: Equatable {
     return .card(page)
   }
 
+  var isCard: Bool { if case .card = self { true } else { false } }
   var isWriting: Bool { if case let .card(page) = self { page.isWriting } else { false } }
 
   /// Its first words, for VoiceOver.
@@ -125,6 +126,7 @@ final class CardPanelModel {
     self.place = place
     let size = content.size(at: place)
     stage = CardStage(size: size, bud: place.bud(for: size), hasEars: place.hasEars, isOut: isOut)
+    hold(under: [])
   }
 
   /// The answer to the request in sight has just been given.
@@ -141,6 +143,8 @@ final class CardPanelModel {
     stage.bud = place.bud(for: stage.size)
     stage.hasEars = place.hasEars
     stage.isOut = false
+    // The one who waits goes with it if it holds the edge.
+    stage.closing = stage.closing == .pulls ? .folds : nil
   }
 
   func show(_ content: CardContent, size: CGSize) {
@@ -153,6 +157,16 @@ final class CardPanelModel {
     self.content = content
     stage.size = size
     stage.bud = place.bud(for: size)
+  }
+
+  /// The one who waits begins to close the card, pulls at it, or is stopped.
+  func close(_ closing: CardStage.Closing?) {
+    stage.closing = closing
+  }
+
+  /// Where the limits have their bars.
+  func hold(under bars: [CGRect]) {
+    stage.grip = CardMotion.grip(under: bars, width: stage.size.width)
   }
 
   /// All that it asks was in sight: the main answer wakes, and what is on its way goes on.
@@ -203,12 +217,17 @@ struct CardPanelView: View {
             .frame(maxWidth: .infinity)
             .frame(height: CardMetrics.maxHeight, alignment: .top)
         }
+        .overlay(alignment: .bottomLeading) {
+          if !reduceMotion, model.content.isCard || stage.closing != nil { CardCloser(stage: stage) }
+        }
         // The line he writes in stays the same one as it grows, with the caret where he is.
         .id(reduceMotion && !model.content.isWriting ? stage.size.height : 0)
         .transition(CardExchange())
     }
     // Its place doesn't hang on the panel's height, which follows the card's.
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .pulled(stage.closing)
+    .onPreferenceChange(LimitBars.self) { model.hold(under: $0) }
     .environment(\.cardStage, stage)
     .environment(model)
     .sensoryFeedback(.alignment, trigger: model.ticks)
@@ -222,8 +241,11 @@ struct CardPanelView: View {
 /// All of the notch's black, or with a hairline around it where it doesn't hang from the notch.
 struct CardBlack: View {
   let outline: CardOutline
+  @Environment(\.cardPull) private var pull
 
   var body: some View {
+    var outline = outline
+    outline.pull = pull
     var inside = outline
     inside.inset = outline.hangs ? 0 : 1
     return ZStack {

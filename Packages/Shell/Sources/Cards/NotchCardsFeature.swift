@@ -110,6 +110,9 @@ struct NotchCardsFeature {
     /// The person writes an answer: a line to write in stands in place of the answers, and the panel has the keyboard.
     /// Nothing takes the card away from him by itself.
     private(set) var isWriting = false
+    /// The pointer has been on it since what is in sight came, or he has ticked or written something there: he knows how to
+    /// hold it.
+    var isTouched = false
 
     private static let length = Duration.seconds(20)
 
@@ -123,12 +126,19 @@ struct NotchCardsFeature {
 
     mutating func turn(to id: Request.ID, at time: Duration) {
       inSight = id
+      isTouched = stay.pointerInsideSince != nil
       write(false, at: time)
+    }
+
+    mutating func pointerChanged(isInside: Bool, at time: Duration) {
+      stay.pointerChanged(isInside: isInside, at: time)
+      if isInside { isTouched = true }
     }
 
     /// The answers go for the line to write in, or come back: a click may still be meant for what was there.
     mutating func write(_ isWriting: Bool, at time: Duration) {
       self.isWriting = isWriting
+      if isWriting { isTouched = true }
       inSightSince = time
       startOver(at: time)
     }
@@ -203,6 +213,9 @@ struct NotchCardsFeature {
     /// The request in sight or the pointer has only just come: an answer and Hide do nothing, as the click may be meant
     /// for what was there before.
     var isDeaf = false
+    /// The card's time is over, but nobody has touched it, and he may be reading it: the one who waits takes a while to
+    /// close it, and the pointer stops him.
+    var isClosing = false
     /// When to look at the rules again: the first moment one of them waits for.
     var nextLook: Duration?
     /// Answers the reducer is about to send, and words it is about to copy.

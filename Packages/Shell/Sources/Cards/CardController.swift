@@ -30,6 +30,8 @@ final class CardController {
   private var out: Out?
   /// Ends the time in which clicks go through what is out.
   private var untilClicks: Task<Void, Never>?
+  /// The one who waits closes the card, or is on its way back.
+  private var closing: Task<Void, Never>?
   /// Whether the pointer is on the panel, as the feature last heard; nil: it hasn't heard of this panel yet.
   private var isPointerInside: Bool?
   /// The last size of what waits to come out: it stands as long as that says the same at the same place.
@@ -58,7 +60,7 @@ final class CardController {
   func install(store: StoreOf<NotchCardsFeature>) {
     self.store = store
     changes = observe { [weak self] in
-      _ = (store.shown, CardContent(store.state))
+      _ = (store.shown, CardContent(store.state), store.isClosing)
       // Not in here, where no change is heard: a view that is laid out by it may say that its box was read.
       Task { self?.redraw() }
     }
@@ -179,6 +181,7 @@ final class CardController {
   private func redraw() {
     guard let store, let content = CardContent(store.state), let out, out.shown == store.shown else { return }
     let (panel, model) = (out.panel, out.model)
+    letBeClosed(out, store.isClosing, by: content)
     guard content != model.content else { return }
     if content == model.content.read { return model.read() }
     turnKeyboard(to: out, store.isWriting)
@@ -191,6 +194,22 @@ final class CardController {
       model.show(content, size: size)
     } completion: {
       if model.stage.size == size { self.fit(out) }
+    }
+  }
+
+  /// The one who waits closes the card, or is stopped; or a line that has waited takes the black over as the card goes. The
+  /// panel has room for its paws below the card until it is back on its button.
+  private func letBeClosed(_ out: Out, _ isClosing: Bool, by content: CardContent) {
+    let model = out.model, last = model.stage.closing, size = model.stage.size
+    guard isClosing ? last == nil : last == .comes || last == .pulls else { return }
+    if isClosing { out.panel.setFrame(frame(for: size, at: model.place, isMoving: true), display: true) }
+    model.close(isClosing ? .comes : last != .pulls ? nil : content.isCard ? .caught : .folds)
+    closing?.cancel()
+    closing = Task {
+      try? await clock.sleep(for: .seconds(isClosing ? CardMotion.arrival : CardMotion.caught))
+      guard !Task.isCancelled, self.out?.panel === out.panel else { return }
+      model.close(isClosing ? .pulls : nil)
+      if !isClosing, model.stage.size == size { fit(out) }
     }
   }
 
@@ -369,6 +388,8 @@ struct Swipe {
   extension CardController {
     /// What is out, for `snapshot window=card`.
     var qaPanel: NSWindow? { out?.panel }
+    /// Where the one who waits is as he closes it.
+    var qaClosing: CardStage.Closing? { out?.model.stage.closing }
 
     /// Where the pretended pointer is: on what is out, or where the next would stand, or away from both.
     func qaMovePointer(isInPlace: Bool) {

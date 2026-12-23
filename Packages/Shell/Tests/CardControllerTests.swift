@@ -158,6 +158,46 @@ struct CardControllerTests {
     await wait { panel.ignoresMouseEvents }
   }
 
+  /// The one who waits goes to the card's edge and pulls. The panel has room for its paws below that until the pointer has
+  /// stopped it, and it is back on its button.
+  @Test
+  func thePanelHasRoomForTheOneWhoClosesTheCard() async throws {
+    await bringOut("push")
+    controller.present(isCalled: true)
+    let panel = try #require(controller.qaPanel)
+    defer { panel.close() }
+    let height = try #require(CardContent(cards.state)).size(at: place.value).height
+    await wait { panel.frame.height == height }
+    await cards.pass(.seconds(20))
+    await wait { controller.qaClosing == .comes }
+    #expect(panel.frame.height > height)
+    await wait { clock.deadlines == [.seconds(CardMotion.arrival)] }
+    clock.move(to: .seconds(1))
+    await wait { controller.qaClosing == .pulls }
+    await cards.pointer(isInside: true)
+    await wait { controller.qaClosing == .caught && !clock.deadlines.isEmpty }
+    clock.move(to: .seconds(2))
+    await wait { controller.qaClosing == nil && panel.frame.height == height }
+  }
+
+  /// A line that has waited for the card to go takes its black over: the one who waits is done, not caught.
+  @Test
+  func theOneWhoClosesTheCardGoesWithItAsALineComes() async throws {
+    await bringOut("push")
+    controller.present(isCalled: true)
+    let panel = try #require(controller.qaPanel)
+    defer { panel.close() }
+    await cards.tell(.news("done"))
+    await cards.pass(.seconds(20))
+    await wait { controller.qaClosing == .comes && !clock.deadlines.isEmpty }
+    clock.move(to: .seconds(1))
+    await wait { controller.qaClosing == .pulls }
+    await cards.pass(.seconds(CardMotion.closing))
+    #expect(cards.inSight == nil && cards.line == "done")
+    controller.present(isCalled: false)
+    #expect(controller.qaPanel === panel && controller.qaClosing == .folds)
+  }
+
   /// The order to go may come late, as something else is out by then: that stays.
   @Test
   func whatHasComeOutSinceStays() async throws {

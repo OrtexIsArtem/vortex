@@ -196,7 +196,9 @@ struct NotchCardsTests {
   @Test
   func afterTwentySecondsAllOfItFolds() async {
     await cards.ask(.question("push"), .question("merge"))
-    await cards.pass(.milliseconds(20_900))
+    await cards.pass(.seconds(1))
+    await cards.touch()
+    await cards.pass(.milliseconds(19_900))
     #expect(cards.inSight == "push" && cards.state.mark == nil)
     await cards.pass(.milliseconds(100))
     #expect(cards.inSight == nil)
@@ -225,8 +227,8 @@ struct NotchCardsTests {
 
   @Test
   func aCalledCardGoesThreeSecondsAfterThePointer() async {
-    await cards.ask(.question("push"))
-    await cards.pass(.seconds(21))
+    await bringOut(.question("push"))
+    await cards.pass(.untilItFolds)
     await cards.send(.markPressed)
     await cards.pass(.seconds(10))
     #expect(cards.inSight == "push")
@@ -252,6 +254,7 @@ struct NotchCardsTests {
     await cards.pass(.milliseconds(19_900))
     #expect(cards.inSight == "push")
     await cards.send(.nextPressed)
+    await cards.touch()
     await cards.pass(.milliseconds(19_900))
     #expect(cards.inSight == "merge")
     await cards.pass(.milliseconds(100))
@@ -374,7 +377,7 @@ struct NotchCardsTests {
     await cards.send(.nextPressed)
     await cards.pass(.seconds(1))
     await cards.hide()
-    await cards.pass(.seconds(20))
+    await cards.pass(.untilItFolds)
     #expect(cards.state.mark?.count == 3)
     await cards.send(.markPressed)
     #expect(cards.inSight == "push" && cards.position == "1 of 3")
@@ -386,7 +389,7 @@ struct NotchCardsTests {
   func aNewRequestOpensOnItselfWithTheFoldedAndNotTheHidden() async {
     await bringOut(.question("push"), .question("merge"))
     await cards.hide()
-    await cards.pass(.seconds(20))
+    await cards.pass(.untilItFolds)
     #expect(cards.state.mark?.count == 2)
     await bringOut(.question("tests"))
     #expect(cards.inSight == "tests" && cards.position == "2 of 2")
@@ -404,7 +407,7 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.mark == .init(owner: "keys", count: 1, isProblem: true))
     await bringOut(.question("push"))
     #expect(cards.inSight == "push" && cards.position == "1 of 1")
-    await cards.pass(.seconds(20))
+    await cards.pass(.untilItFolds)
     #expect(cards.state.mark == .init(owner: "keys", count: 2, isProblem: true))
     await cards.send(.markPressed)
     #expect(cards.inSight == "limits" && cards.position == "1 of 2")
@@ -456,7 +459,7 @@ struct NotchCardsTests {
   @Test(arguments: [false, true])
   func aRequestTakenBackIsNotSaidToHaveEnded(hides: Bool) async {
     await bringOut(.question("push", life: .untilSeen, app: "claude"))
-    await cards.pass(.seconds(20))
+    await cards.pass(.untilItFolds)
     await cards.send(.markPressed)
     await cards.pointer(isInside: true)
     await cards.pass(.seconds(1))
@@ -476,6 +479,7 @@ struct NotchCardsTests {
     await cards.ask(.question("push"), .question("merge"))
     await cards.pass(.seconds(11))
     await cards.send(.nextPressed)
+    await cards.touch()
     await cards.pass(.seconds(10))
     await cards.ask(.question("merge", text: "Tests passed"))
     #expect(cards.state.inSight?.text == "Tests passed" && cards.position == "2 of 2")
@@ -496,6 +500,7 @@ struct NotchCardsTests {
   func anotherQuestionUnderTheSameIDIsDeafAtFirst() async {
     await cards.ask(.question("push"), .question("merge"))
     await cards.pass(.seconds(10))
+    await cards.touch()
     await cards.ask(.question("merge", title: "Merge now?"))
     #expect(!cards.state.isDeaf)
     var other = NotchCard.question("push", title: "Delete the branch?")
@@ -586,7 +591,9 @@ struct NotchCardsTests {
   @Test
   func theOneWhoWaitsFallsAsleepAfterTwoMinutes() async {
     await cards.ask(.question("push"))
-    await cards.pass(.seconds(21))
+    await cards.pass(.seconds(1))
+    await cards.touch()
+    await cards.pass(.seconds(20))
     #expect(cards.state.mark?.mood == .waiting)
     await cards.pass(.milliseconds(119_900))
     #expect(cards.state.mark?.mood == .waiting && cards.state.nextLook != nil)
@@ -624,7 +631,7 @@ struct NotchCardsTests {
         == ["claude": [.ended(card: "new"), .ended(card: "hidden"), .ended(card: "out")]]
     )
     #expect(cards.inSight == "other" && cards.position == "1 of 1")
-    await cards.pass(.seconds(20))
+    await cards.pass(.untilItFolds)
     #expect(cards.state.mark?.count == 2)
   }
 
@@ -650,7 +657,7 @@ struct NotchCardsTests {
     await cards.pass(.seconds(1))
     #expect(cards.inSight == "push" && cards.flashes == 1)
     // One called back counts as put away by hand.
-    await cards.pass(.seconds(20))
+    await cards.pass(.untilItFolds)
     await cards.send(.markPressed)
     await cards.send(.vortexOpenChanged(true))
     await cards.send(.vortexOpenChanged(false))
