@@ -32,7 +32,7 @@ Two features for Ukraine, in beta, go online once you add them (in Ukrainian: [v
     <td><b>Tasks</b><br><img src=".github/media/tasks.gif" alt="An illustration from the website: a frame on a chat becomes a task, found later by the text in its picture"></td>
   </tr>
   <tr>
-    <td><b>Keys for Claude</b><br><img src=".github/media/keys.gif" alt="Claude Code asks for the github key; the notch shows it and the Keys tab asks Allow"></td>
+    <td><b>Keys for Claude</b><br><img src=".github/media/keys.gif" alt="Claude Code wants the github key: a card comes out of the notch with the folder and the whole command, and goes back once Allow is pressed"></td>
     <td><b>Keyboard cleaning</b><br><img src=".github/media/keyboard.gif" alt="Home's utilities button puts its strip out; the keyboard button there locks every key, keys light up as a cloth passes, and Turn the keyboard back on unlocks them"></td>
   </tr>
 </table>
