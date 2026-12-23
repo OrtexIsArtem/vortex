@@ -305,6 +305,8 @@ struct ChatBookTests {
     #expect(Self.hook("SessionStart", cwd: "/Users/me/vortex/.claude/worktrees/x")?.folder == "vortex")
     #expect(Self.hook("SessionStart", cwd: "/Users/me/vortex/.claude/worktrees/x/Packages")?.folder == "vortex")
     #expect(Self.hook("SessionStart", cwd: "/Users/me/my proj/")?.folder == "my proj")
+    // A text, never looked for on the disk: that would find the folder Vortex runs in.
+    #expect(Self.hook("SessionStart", cwd: "")?.folder == "")
   }
 
   @Test

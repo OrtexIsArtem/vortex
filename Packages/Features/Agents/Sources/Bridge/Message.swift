@@ -83,13 +83,13 @@ extension Chat {
   /// The project's name: the folder's last part, or for a worktree of Claude Code's the folder it belongs to.
   static func folder(of path: String) -> String {
     let project = path.components(separatedBy: "/.claude/worktrees/")[0]
-    return String(URL(fileURLWithPath: project).lastPathComponent.prefix(200))
+    return String(project.lastPathComponent.prefix(200))
   }
 
   /// Nil for the stand-in that Claude Code gives a chat without a name: its folder's name and two hex digits.
   static func name(_ name: String?, in folder: String) -> String? {
     guard let name, !name.isEmpty else { return nil }
-    let standIn = URL(fileURLWithPath: folder).lastPathComponent + "-"
+    let standIn = folder.lastPathComponent + "-"
     let isStandIn = name.hasPrefix(standIn) && name.dropFirst(standIn.count).wholeMatch(of: /[0-9a-f]{2}/) != nil
     return isStandIn ? nil : String(name.prefix(200))
   }
@@ -171,7 +171,7 @@ extension Question {
 extension Prompt {
   /// What a tool asks to do; its bare name when its input has another shape than Claude Code's tools have.
   fileprivate init(tool: String, input: [String: Any]) {
-    func file(_ key: String) -> Prompt? { input.text(key).map { .file(URL(fileURLWithPath: $0).lastPathComponent) } }
+    func file(_ key: String) -> Prompt? { input.text(key).map { .file($0.lastPathComponent) } }
     let known: Prompt? = switch tool {
     case "Bash": input.text("command").map { .command($0, reason: input.text("description")) }
     case "Edit", "Write": file("file_path")
@@ -201,6 +201,11 @@ extension Failure {
     default: .other
     }
   }
+}
+
+extension String {
+  /// Of a path that a message names, which stays a text: a URL made of it would look for it on the disk.
+  fileprivate var lastPathComponent: String { (self as NSString).lastPathComponent }
 }
 
 extension [String: Any] {
