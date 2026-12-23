@@ -242,9 +242,48 @@ struct AskTests {
     #expect(options([question { $0["options"] = [red, ["label": "Blue", "preview": "<svg>"]] }]) == nil)
     #expect(options([question { $0["options"] = [red, ["description": "cold"]] }]) == nil)
     #expect(options([]) == nil)
-    // Only so much of a name is shown; whole it goes back.
-    let long = String(repeating: "x", count: 5000)
-    #expect(options([question { $0["options"] = [red, ["label": long]] }])?.last?.title.count == 200)
+  }
+
+  /// What the card can't show whole and plain: of the question, and of an answer that a click would send.
+  static let notPlain = [
+    "", "   ", "Run the tests?\nAnd push", "a\r\nb", "a\u{2028}b", "a\u{200B}b", "a\u{202E}b", "\u{5D0}", "\u{627}?", "a\u{0}b",
+  ]
+
+  @Test(arguments: notPlain + [String(repeating: "x", count: 601)])
+  func aQuestionThatIsntPlainIsOnlyForTheChat(text: String) {
+    let ask = Ask(tool: "AskUserQuestion", input: ["questions": [question { $0["question"] = text }]])
+    #expect(ask.request == nil && ask.answer(.option(0)) == nil)
+  }
+
+  @Test(arguments: notPlain + [String(repeating: "x", count: 61), "Yes, run them" + String(repeating: " ", count: 185) + "and push"])
+  func anAnswerThatIsntPlainIsOnlyForTheChat(label: String) {
+    func isAsked(_ options: [[String: Any]]) -> Bool {
+      Ask(tool: "AskUserQuestion", input: ["questions": [question { $0["options"] = options }]]).request != nil
+    }
+    #expect(isAsked([["label": "a"], ["label": "b"]]) && !isAsked([["label": "a"], ["label": label]]))
+    // Those that Claude proposes at the end of an answer go the same way, and so does what they answer.
+    func proposed(_ title: String, _ answers: [String]) -> [String]? {
+      let question: [String: Any] = ["number": 1, "title": title, "answers": answers]
+      guard case let .mod(.ends(turn))? = ChatBookTests.mod("end", ["reason": "answer", "question": question])?.event else { return nil }
+      return turn.question?.answers
+    }
+    #expect(proposed("Push?", ["Yes", "No", label]) == ["Yes", "No"] && proposed("Push?", ["Yes", label]) == [])
+    #expect(proposed(label.count > 60 ? label + String(repeating: "x", count: 540) : label, ["Yes"]) ?? [] == [])
+  }
+
+  /// As long as his own are, letter for letter. What an answer means may have lines, and what hides in it is written out.
+  @Test
+  func aLongQuestionIsShownWhole() {
+    let (text, label) = (String(repeating: "Чому? ", count: 100), String(repeating: "Ї", count: 60))
+    let meaning = String(repeating: "Довге пояснення. ", count: 300)
+    func ask(_ meaning: String) -> Ask {
+      let options = [["label": label, "description": meaning], ["label": "No", "description": ""]]
+      return Ask(tool: "AskUserQuestion", input: ["questions": [question { ($0["question"], $0["options"]) = (text, options) }]])
+    }
+    #expect(text.count == 600 && ask(meaning).prompt == .question(text, count: 1))
+    #expect(ask(meaning).request?.options == [.init(title: label, text: meaning), .init(title: "No")])
+    #expect(ask("a\n\u{202E}b").request?.options.first?.text == "a\n⟨U+202E⟩b")
+    #expect(ask("\u{5D0}").request == nil)
   }
 
   // MARK: - What goes back

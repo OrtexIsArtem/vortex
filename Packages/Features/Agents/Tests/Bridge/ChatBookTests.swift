@@ -602,7 +602,7 @@ struct ChatBookTests {
       Issue.record("Not heard")
       return
     }
-    #expect([turn.text, turn.recap, turn.question?.title, turn.question?.answers.first].map { $0?.unicodeScalars.count } == [2000, 2000, 2000, 200])
+    #expect([turn.text, turn.recap, turn.question?.title].map { $0?.unicodeScalars.count } == [2000, 2000, 2000] && turn.question?.answers == [])
     #expect(Self.hook("SessionStart", ["session_title": accents], cwd: "/" + accents).map { [$0.name, $0.folder].map { $0?.unicodeScalars.count } } == [200, 200])
     let many: [String: Any] = ["number": 1, "title": "Which?", "answers": Array(repeating: "Yes", count: 90), "isBlocking": true]
     #expect(hear(Self.mod("end", ["reason": "answer", "question": many])) == [

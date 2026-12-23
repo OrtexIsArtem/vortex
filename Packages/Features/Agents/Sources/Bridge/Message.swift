@@ -1,4 +1,5 @@
 import Foundation
+import VortexCore
 import VortexPlatform
 
 /// Who speaks: what each request says of its process in the headers, in the words of Claude Code's own environment.
@@ -196,8 +197,10 @@ extension OpenChat.Status {
 extension Question {
   fileprivate init?(_ body: [String: Any]) {
     guard let number = body["number"] as? Int, let title = body.text("title") else { return nil }
-    let answers = (body["answers"] as? [String] ?? []).prefix(2).map { $0.start(200) }
-    self.init(number: number, title: title, answers: answers, isBlocking: body["isBlocking"] as? Bool == true)
+    let answers = (body["answers"] as? [String] ?? []).prefix(2)
+    // A click answers by an answer's place among them: all or none.
+    let isWhole = Ask.isPlain(title, upTo: NotchCard.longestTitle) && answers.allSatisfy { Ask.isPlain($0, upTo: NotchCard.longestAnswer) }
+    self.init(number: number, title: title, answers: isWhole ? Array(answers) : [], isBlocking: body["isBlocking"] as? Bool == true)
   }
 }
 

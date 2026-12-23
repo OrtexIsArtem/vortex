@@ -32,7 +32,7 @@ struct Ask: Equatable, Sendable {
       var input = input
       if Self.reasonAbove(prompt) != nil { input["description"] = nil }
       let lines = Self.lines(of: tool, input), folders = path == nil ? Self.folders(suggestions, beside: lines) : []
-      guard folders.count <= 3, Self.fit(folders + lines), path.map(Self.isPlain) != false else { break }
+      guard folders.count <= 3, Self.fit(folders + lines), path.map(Self.isWhole) != false else { break }
       request = Request(number: 0, prompt: prompt, lines: folders + lines, options: [])
     }
   }
@@ -44,7 +44,7 @@ struct Ask: Equatable, Sendable {
     self.path = nil
     let parts = found.components(separatedBy: "\n"), place = parts.joined()
     if !Self.isAt(place, path) { request.lines.insert(contentsOf: Self.wordForWord("→ " + place), at: 0) }
-    let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isPlain(place)
+    let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isWhole(place)
     self.request = isKnown && Self.fit(request.lines) ? request : nil
   }
 
@@ -84,22 +84,30 @@ struct Ask: Equatable, Sendable {
 
   // MARK: - A question
 
-  /// One question that takes one answer of two to four, without pictures of them: more needs the chat's own window. An
-  /// answer goes back in the question's own input.
+  /// One question that takes one answer of two to four, without pictures of them, and that the card shows whole: any other
+  /// needs the chat's own window. An answer goes back in the question's own input.
   private static func options(of input: [String: Any]) -> [(option: Request.Option, pick: String)]? {
     guard let questions = input["questions"] as? [[String: Any]], questions.count == 1,
-          let text = questions[0]["question"] as? String, questions[0]["multiSelect"] as? Bool != true,
+          let text = questions[0]["question"] as? String, isPlain(text, upTo: NotchCard.longestTitle),
+          questions[0]["multiSelect"] as? Bool != true,
           let options = questions[0]["options"] as? [[String: Any]], (2...4).contains(options.count)
     else { return nil }
     let read = options.compactMap { option -> (Request.Option, String)? in
-      guard let label = option["label"] as? String, option["preview"] == nil else { return nil }
+      let meaning = (option["description"] as? String ?? "").withHiddenWrittenOut
+      guard let label = option["label"] as? String, isPlain(label, upTo: NotchCard.longestAnswer), option["preview"] == nil,
+            fit(wordForWord(meaning))
+      else { return nil }
       let answered = input.merging(["answers": [text: label]]) { $1 }
-      return (
-        .init(title: label.start(200), text: option.text("description")),
-        output(["behavior": "allow", "updatedInput": answered])
-      )
+      return (.init(title: label, text: meaning.isEmpty ? nil : meaning), output(["behavior": "allow", "updatedInput": answered]))
     }
     return read.count == options.count ? read : nil
+  }
+
+  /// One line that hides nothing and is no longer than so many letters: what a click says or answers stands on the card as it
+  /// is, or nothing can be clicked.
+  static func isPlain(_ text: String, upTo length: Int) -> Bool {
+    let lines = wordForWord(text)
+    return lines.map(\.text) == [text] && fit(lines) && text.unicodeScalars.count <= length && !text.allSatisfy(\.isWhitespace)
   }
 
   // MARK: - A permission, word for word
@@ -107,9 +115,8 @@ struct Ask: Equatable, Sendable {
   /// Why a command runs, if the card can say it above the box: in a short line that hides nothing. Any other stands in the
   /// box with all the rest.
   static func reasonAbove(_ prompt: Prompt) -> String? {
-    guard case let .command(_, reason?) = prompt, reason.unicodeScalars.count <= 100 else { return nil }
-    let lines = wordForWord(reason)
-    return lines.map(\.text) == [reason] && fit(lines) ? reason : nil
+    guard case let .command(_, reason?) = prompt, isPlain(reason, upTo: 100) else { return nil }
+    return reason
   }
 
   /// What the tool works on first, then every other field of its input, known or not.
@@ -155,9 +162,9 @@ struct Ask: Equatable, Sendable {
   /// The tools that work on one file, and what they call it.
   private static let files = ["Read": "file_path", "Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"]
 
-  /// A whole path in one line that means the same to Claude Code and to the shell: no `..`, which is another folder to each
-  /// of them once a link stands before it.
-  private static func isPlain(_ path: String) -> Bool {
+  /// A path from the root, in one line, that means the same to Claude Code and to the shell: no `..`, which is another folder
+  /// to each of them once a link stands before it.
+  private static func isWhole(_ path: String) -> Bool {
     path.utf8.count <= 1024 && path.wholeMatch(of: /(\/(?!\.\.?(\/|$))[^\/\n]+)+/.matchingSemantics(.unicodeScalar)) != nil
   }
 
