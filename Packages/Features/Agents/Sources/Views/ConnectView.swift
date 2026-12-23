@@ -91,9 +91,9 @@ struct ConnectStepView: View {
   let store: StoreOf<AgentsFeature>
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 0) {
       ConnectView(store: store)
-      Spacer(minLength: 0)
+      Spacer(minLength: 12)
       if !store.isConnected {
         Text("You can do this later in Settings › Features › Agents.", bundle: .module)
           .font(.system(size: 11.5))
