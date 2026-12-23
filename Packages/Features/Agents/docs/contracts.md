@@ -49,7 +49,7 @@
 - `openChats()` leaves scripts and sessions in the background out, and calls a chat heard that has spoken, or that came after the plugin and before this Vortex. The app of a terminal's chat that hasn't spoken is the one its process runs in; under tmux it stays unknown.
 
 ## What it can do
-- All that comes in is data and may be anyone's: over a megabyte, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
+- All that comes in is data and may be anyone's: over a megabyte, nested deeper than 64 levels, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
 - A click goes down the line that the chat's mod holds open, as `{"question":1,"answer":0}`. The mod says the words Claude itself proposed, once, and only while that question lives.
 - The question dies as the person writes, by an answer, a stop or the next question; a turn that a background task began leaves it.
 - An answer counts as sent once the mod says so within 2 s.

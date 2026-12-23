@@ -34,4 +34,26 @@ struct HTTPMessageTests {
     #expect(parsed.headers["content-length"] == "999")
     #expect(HTTPRequest.parse(Data(head.utf8)) == .incomplete)
   }
+
+  /// Reading a body that nests some hundred deep takes more than a thread's stack, and Vortex would be gone.
+  @Test
+  func aBodyNestedDeepIsRefused() {
+    func isRead(_ body: Data) -> Bool {
+      let head = "POST /hook HTTP/1.1\r\nContent-Length: \(body.count)\r\n\r\n"
+      return HTTPRequest.parse(Data(head.utf8) + body) != .invalid
+    }
+    func nested(_ depth: Int, _ inside: String = "1") -> String {
+      String(repeating: #"{"a":["#, count: depth / 2) + inside + String(repeating: "]}", count: depth / 2)
+    }
+    #expect(isRead(Data(nested(64).utf8)))
+    #expect(!isRead(Data(nested(66).utf8)))
+    #expect(!isRead(Data(nested(66).prefix(300).utf8)))
+    // Side by side they are no deeper, and in a text they are only letters, also after a quote of its own.
+    #expect(isRead(Data("[\(Array(repeating: "[]", count: 100).joined(separator: ","))]".utf8)))
+    let letters = String(repeating: "[{", count: 100)
+    #expect(isRead(Data(nested(64, #""\#(letters)\"\#(letters)\\""#).utf8)))
+    #expect(!isRead(Data(nested(64, #""\\",\#(letters)"#).utf8)))
+    // In UTF-16, which JSON may come in too, half of a letter looks like a quote and hides what comes after it.
+    #expect(!isRead(Data((#"["∀","# + nested(200)).utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })))
+  }
 }

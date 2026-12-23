@@ -19,6 +19,9 @@ public struct HTTPRequest: Equatable, Sendable {
   public static let maxBody = 1 << 20
   /// The request line and headers past this are refused.
   public static let maxHead = 16 * 1024
+  /// Bodies are JSON, and one that nests deeper is refused: reading some hundred levels takes more than a thread's stack,
+  /// which ends Vortex.
+  public static let maxDepth = 64
 
   public enum Parsed: Equatable, Sendable {
     case incomplete
@@ -84,7 +87,38 @@ public struct HTTPRequest: Equatable, Sendable {
       guard rest.count >= length else { return .incomplete }
       body = Array(rest[..<length])
     }
+    guard isShallow(body) else { return .invalid }
     return .complete(HTTPRequest(method: head.method, path: head.path, headers: headers, body: Data(body)))
+  }
+
+  /// Counts the brackets outside of texts. A zero byte is only in JSON of UTF-16, where half of a letter may look like a
+  /// quote.
+  private static func isShallow(_ body: [UInt8]) -> Bool {
+    var depth = 0
+    var isText = false
+    var isEscaped = false
+    for byte in body {
+      switch byte {
+      case 0:
+        return false
+      case _ where isEscaped:
+        isEscaped = false
+      case UInt8(ascii: "\""):
+        isText.toggle()
+      case UInt8(ascii: "\\"):
+        isEscaped = isText
+      case _ where isText:
+        break
+      case UInt8(ascii: "{"), UInt8(ascii: "["):
+        depth += 1
+        guard depth <= maxDepth else { return false }
+      case UInt8(ascii: "}"), UInt8(ascii: "]"):
+        depth -= 1
+      default:
+        break
+      }
+    }
+    return true
   }
 
   private enum Dechunked {

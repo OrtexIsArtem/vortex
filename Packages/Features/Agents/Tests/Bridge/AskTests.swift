@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import FeatureAgents
 
@@ -64,6 +65,14 @@ struct AskTests {
   func aNumberIsShownAsItIs() throws {
     let input = try JSONSerialization.jsonObject(with: Data(#"{"a":19.99,"b":[0.1,-5,5000,true,null,12345678901234567890123]}"#.utf8))
     #expect(try box("x", #require(input as? [String: Any])) == ["x", "a: 19.99", "b: [0.1,-5,5000,true,null,12345678901234567890123]"])
+  }
+
+  /// As deep as a message may be.
+  @Test
+  func theDeepestInputIsShown() throws {
+    let note = String(repeating: #"{"a":"#, count: HTTPRequest.maxDepth) + "1" + String(repeating: "}", count: HTTPRequest.maxDepth)
+    let input = try JSONSerialization.jsonObject(with: Data(#"{"note":\#(note)}"#.utf8))
+    #expect(try box("x", #require(input as? [String: Any])) == ["x", "note: \(note)"])
   }
 
   /// A character that draws nothing could hide what a command does.
