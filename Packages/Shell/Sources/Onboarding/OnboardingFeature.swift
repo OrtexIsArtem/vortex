@@ -11,6 +11,11 @@ struct OnboardingFeature {
   /// System Settings' bundle id: the guide panel sits next to its window.
   static let systemSettingsID = "com.apple.systempreferences"
 
+  /// What this Mac has of a program that a feature works with: its command, or only its app.
+  enum FoundCompanion: Equatable, Sendable {
+    case program, app
+  }
+
   @ObservableState
   struct State: Equatable {
     /// Saved in DataFolder/onboarding.json on every change.
@@ -28,6 +33,9 @@ struct OnboardingFeature {
     var chosen: Set<FeatureID> = []
     /// The country this Mac is in, of those features are made for (`ShellFeature.State.macCountry`).
     var macCountry: Country?
+    /// What this Mac has of the programs that features work with (`FeatureDescriptor.companion`); empty until the shell
+    /// has looked.
+    var companions: [FeatureID: FoundCompanion] = [:]
 
     /// The Features page's first group, on a Mac in a country some of its features are made for: those features, under
     /// the country's label. Empty elsewhere, where the page has no header but "Utilities".
@@ -36,6 +44,10 @@ struct OnboardingFeature {
     var choosableFeatures: [FeatureDescriptor] { choosable.filter { $0.kind != .utility && !$0.isMade(for: macCountry) } }
     /// Last, "Utilities".
     var choosableUtilities: [FeatureDescriptor] { choosable.filter { $0.kind == .utility && !$0.isMade(for: macCountry) } }
+    /// The ones that get checked as the page first comes: made for this Mac's country, or for a program it has.
+    var checkedOnArrival: [FeatureDescriptor] {
+      choosable.filter { $0.isMade(for: macCountry) || companions[$0.id] == .program }
+    }
     @SharedReader(.permissionStatuses) var statuses
     @SharedReader(.onboardingStepsDone) var stepsDone
     /// Whether the window shows, what, and as the full window or the guide panel.

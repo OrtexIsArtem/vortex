@@ -14,6 +14,13 @@ public enum AgentsModule: TablessModule {
   public static let author = "@OrtexIsArtem"
   /// Claude Code's mods, which bring the questions, are only months old.
   public static let isBeta = true
+  /// Whoever has the command works with Claude Code; many have the app only to talk.
+  public static let companion: Companion? = Companion(
+    app: Chat.claudeAppID,
+    programs: [".local/bin/claude", ".claude/local/claude"].map { URL.homeDirectory.appending(path: $0) }
+      + ["/opt/homebrew/bin/claude", "/usr/local/bin/claude"].map { URL(fileURLWithPath: $0) },
+    label: LocalizedStringResource("Claude is on this Mac", bundle: .atURL(Bundle.module.bundleURL))
+  )
   public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your settings and the plugin's files; nothing your chats say.", bundle: .atURL(Bundle.module.bundleURL))
   public static let dataFolder: String? = "Agents"
   public static let hasOnboardingStep = true

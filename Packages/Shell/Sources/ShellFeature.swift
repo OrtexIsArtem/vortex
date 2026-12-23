@@ -708,6 +708,8 @@ struct ShellFeature {
     case lastRequestLoaded(FeatureID, Date?)
     /// macOS's statuses, at the first read and on every change.
     case permissionStatusesChanged([Permission: PermissionStatus])
+    /// What this Mac has of the programs that features work with, looked for as an onboarding not done yet launches.
+    case companionsFound([FeatureID: OnboardingFeature.FoundCompanion])
     /// A feature asked for the page of one permission.
     case permissionPageRequested(Permission)
     /// A feature asked for the page of a permission macOS refused while it reads granted, as keyboard cleaning after a
@@ -725,6 +727,7 @@ struct ShellFeature {
   }
 
   @Dependency(\.activeAppClient) var activeApp
+  @Dependency(\.appsClient) var apps
   @Dependency(\.continuousClock) var clock
   @Dependency(\.featuresClient) var features
   @Dependency(\.fileClient) var files
@@ -1239,6 +1242,7 @@ struct ShellFeature {
             // A notch window opened before it closes first when the onboarding window shows.
             if state.onboarding.showsAtLaunch { effects.append(close(&state)) }
             effects.append(.send(.onboarding(.launched)))
+            effects.append(lookForCompanions(state.onboarding.choosable))
             if let reason = state.pendingEntry {
               let tab = state.pendingTab
               state.pendingEntry = nil
@@ -1247,6 +1251,10 @@ struct ShellFeature {
             }
           }
           return .merge(effects)
+
+        case let .companionsFound(companions):
+          state.onboarding.companions = companions
+          return .none
 
         case .continueSetupTapped:
           // Bringing the onboarding forward closes the notch window first, as every other way does.
@@ -1277,10 +1285,11 @@ struct ShellFeature {
         // Leaving the Features page is the user's choice: from now on the chosen features run. Before the observer of
         // `runningFeatures` below, so it starts them in this same action.
         if old == OnboardingPage.features.id { state.settings.featuresChosen = true }
-        // Coming to it before that choice, the features made for this Mac's country are checked, as a fresh install's
-        // recommended ones are; only now, so one that goes online is added only once the user sees it there.
+        // Coming to it before that choice, the features made for this Mac's country or for a program it has are checked,
+        // as a fresh install's recommended ones are; only now, so one that goes online is added only once the user sees
+        // it there.
         if new == OnboardingPage.features.id, !state.settings.featuresChosen {
-          for feature in state.onboarding.countryFeatures { state.setAdded(feature.id, true) }
+          for feature in state.onboarding.checkedOnArrival { state.setAdded(feature.id, true) }
         }
         return .none
       }
@@ -1538,6 +1547,25 @@ struct ShellFeature {
       }
       await send(.dockKeysLoaded(keys))
     }
+  }
+
+  /// Whether this Mac has the programs that `features` work with. Only their files and apps are looked for: that asks
+  /// for no permission and runs nothing.
+  private func lookForCompanions(_ features: [FeatureDescriptor]) -> Effect<Action> {
+    let companions = features.compactMap { feature in feature.companion.map { (id: feature.id, companion: $0) } }
+    guard !companions.isEmpty else { return .none }
+    return .run { send in
+      var found: [FeatureID: OnboardingFeature.FoundCompanion] = [:]
+      for (id, companion) in companions { found[id] = await look(for: companion) }
+      await send(.companionsFound(found))
+    }
+  }
+
+  private func look(for companion: Companion) async -> OnboardingFeature.FoundCompanion? {
+    for program in companion.programs {
+      if await files.info(program)?.isExecutable == true { return .program }
+    }
+    return await apps.isInstalled(companion.app) ? .app : nil
   }
 
   /// Listens for a utility action's shortcut, if it has one, while the action is there; cancelling it frees the keys. A

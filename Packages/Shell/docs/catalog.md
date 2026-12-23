@@ -10,7 +10,7 @@
 - Right after Welcome, while the onboarding isn't completed: every feature but Home, the paused ones and those that go online, then the utilities under "Utilities", the recommended ones checked; a check adds it, an uncheck removes it, without a trial. A row names the permissions the feature needs but the optional ones, and Internet for one that goes online; its one line wraps to a second rather than being cut.
 - Only on a Mac in a country some features are made for (`country`; how the shell finds it: contracts.md) are the features grouped: those first, under the country's label, then the others under "For everyone".
 - On such a Mac, the country's features that go online are offered too, but one made for another country or for none stays off the page: the user adds it from its catalog page, where it shows the hosts.
-- The country's features are checked as the onboarding comes to the page, only while the features aren't chosen yet (`featuresChosen`), so nothing starts before the user leaves the page.
+- The country's features, and those whose program has its command on this Mac (`companion`), are checked as the onboarding comes to the page, only while the features aren't chosen yet (`featuresChosen`), so nothing starts before the user leaves the page. "Claude is on this Mac" stands in place of Recommended, also where only the app is; the shell looks once, as an onboarding not done yet launches, and what it finds later checks nothing.
 - The footer counts the checked features and names the permissions the next pages ask for; leaving the page with Next, or closing the onboarding, starts the checked ones.
 
 ## The catalog

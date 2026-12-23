@@ -62,7 +62,11 @@ struct FeaturesPage: View {
 
   private func rows(_ features: [FeatureDescriptor]) -> some View {
     ForEach(features) { feature in
-      FeatureChoiceRow(feature: feature, isChosen: store.chosen.contains(feature.id)) {
+      FeatureChoiceRow(
+        feature: feature,
+        companion: store.companions[feature.id] == nil ? nil : feature.companion,
+        isChosen: store.chosen.contains(feature.id)
+      ) {
         store.send(.featureToggled(feature.id))
       }
     }
@@ -101,6 +105,8 @@ struct FeaturesPage: View {
 /// A feature to check or uncheck: its box, symbol, name and line, and what it needs (`choiceNeeds`).
 private struct FeatureChoiceRow: View {
   let feature: FeatureDescriptor
+  /// The program it works with, if this Mac has it.
+  let companion: Companion?
   let isChosen: Bool
   let toggle: () -> Void
 
@@ -128,8 +134,8 @@ private struct FeatureChoiceRow: View {
             Text(feature.title)
               .font(.system(size: 13, weight: .semibold))
               .foregroundStyle(VortexColor.primaryText)
-            if feature.isRecommended {
-              Text("Recommended", bundle: .module)
+            if let tag {
+              tag
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(VortexColor.secondaryText)
                 .padding(.horizontal, 6)
@@ -160,6 +166,12 @@ private struct FeatureChoiceRow: View {
     .buttonStyle(.plain)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(isChosen ? [.isSelected] : [])
+  }
+
+  /// Why it is offered here, in a word beside its name.
+  private var tag: Text? {
+    if let companion { return Text(companion.label) }
+    return feature.isRecommended ? Text("Recommended", bundle: .module) : nil
   }
 
   private var needs: [String] {

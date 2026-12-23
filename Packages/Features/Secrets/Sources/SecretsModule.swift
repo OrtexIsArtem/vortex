@@ -42,9 +42,9 @@ public enum SecretsModule: FeatureModule {
     AnyView(SecretsSettingsView(store: store))
   }
 
-  /// The onboarding's Claude Code step: done once Connect worked or Claude Code connected.
+  /// The onboarding's page for keys in Claude Code: done once Connect worked or Claude Code connected.
   public static func makeOnboardingStep() -> OnboardingStep? {
-    OnboardingStep(id: id, title: LocalizedStringResource(stringLiteral: "Claude Code"), view: ClaudeCodeStepView(store: store))
+    OnboardingStep(id: id, title: title, view: ClaudeCodeStepView(store: store))
   }
 
   /// Erase Data: every key's value and the MCP token leave the keychain, and Claude Code forgets the server. The shell

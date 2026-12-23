@@ -20,6 +20,9 @@ private enum SampleModule: FeatureModule {
   static let dataFolder: String? = "Sample"
   static let hasOnboardingStep = true
   static let country: Country? = Country(code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"], label: "For Ukraine")
+  static let companion: Companion? = Companion(
+    app: "com.example.app", programs: [URL(fileURLWithPath: "/usr/local/bin/example")], label: "Example is on this Mac"
+  )
   static let internetAccess: InternetAccess? = InternetAccess(
     hosts: [InternetAccess.Host(name: "siren.pp.ua"), InternetAccess.Host(name: "api.alerts.in.ua", note: "only with a token")],
     reason: "Checks for alerts every 10 seconds."
@@ -80,15 +83,17 @@ struct FeatureDescriptorTests {
     #expect(d.suspension == nil && d.keeps == nil && d.dataFolder == nil && d.preview == nil)
   }
 
-  /// The hosts a feature reaches, with their notes, and the country it is made for reach the shell as declared; a
-  /// feature that declares neither never goes online and is made for everyone.
+  /// The hosts a feature reaches, with their notes, the country it is made for and the program it works with reach the
+  /// shell as declared; a feature that declares none of them never goes online, is made for everyone and needs nothing.
   @Test
-  func theDescriptorCarriesTheInternetAccessAndTheCountry() {
+  func theDescriptorCarriesTheInternetAccessTheCountryAndTheCompanion() {
     #expect(SampleModule.descriptor.internetAccess == SampleModule.internetAccess)
     #expect(SampleModule.descriptor.internetAccess?.hosts.map(\.name) == ["siren.pp.ua", "api.alerts.in.ua"])
     #expect(SampleModule.descriptor.country == SampleModule.country)
     #expect(SampleModule.descriptor.country?.code == "UA")
+    #expect(SampleModule.descriptor.companion == SampleModule.companion)
     #expect(PlainModule.descriptor.internetAccess == nil && PlainModule.descriptor.country == nil)
+    #expect(PlainModule.descriptor.companion == nil)
   }
 
   /// The type is the kind: a `FeatureModule` is a feature, which must make its tab, a `TablessModule` a feature that

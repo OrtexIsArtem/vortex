@@ -120,6 +120,17 @@
         }
       }
     },
+    "Claude is on this Mac" : {
+      "comment" : "A tag beside Agents on the onboarding's Features page",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude є на цьому Mac"
+          }
+        }
+      }
+    },
     "Claude is waiting in the chat" : {
       "comment" : "A card's title: it isn't known what for",
       "localizations" : {

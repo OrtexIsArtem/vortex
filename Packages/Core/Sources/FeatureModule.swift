@@ -83,6 +83,8 @@ public protocol FeatureModule {
   /// The country the feature is made for: its code, its time zones and a short label from its own bundle, "For
   /// Ukraine"; see `Country`. Nil for a feature made for everyone.
   static var country: Country? { get }
+  /// The program the feature works with, which this Mac may have; see `Companion`. Nil for one that needs none.
+  static var companion: Companion? { get }
   /// Always added and running, never in the catalog or the onboarding, never stopped after a crash: Home.
   static var isBuiltIn: Bool { get }
   /// Set by the maintainer for a release in which the feature must not run, with the reason the catalog shows.
@@ -125,6 +127,7 @@ extension FeatureModule {
   public static var isRecommended: Bool { false }
   public static var isBeta: Bool { false }
   public static var country: Country? { nil }
+  public static var companion: Companion? { nil }
   public static var isBuiltIn: Bool { false }
   public static var suspension: LocalizedStringResource? { nil }
   public static var keeps: LocalizedStringResource? { nil }
@@ -150,6 +153,7 @@ extension FeatureModule {
       isRecommended: isRecommended,
       isBeta: isBeta,
       country: country,
+      companion: companion,
       isBuiltIn: isBuiltIn,
       suspension: suspension,
       keeps: keeps,
@@ -196,6 +200,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
   public var isRecommended: Bool
   public var isBeta: Bool
   public var country: Country?
+  public var companion: Companion?
   public var isBuiltIn: Bool
   public var suspension: LocalizedStringResource?
   public var keeps: LocalizedStringResource?
@@ -220,6 +225,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     isRecommended: Bool = false,
     isBeta: Bool = false,
     country: Country? = nil,
+    companion: Companion? = nil,
     isBuiltIn: Bool = false,
     suspension: LocalizedStringResource? = nil,
     keeps: LocalizedStringResource? = nil,
@@ -241,6 +247,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
     self.isRecommended = isRecommended
     self.isBeta = isBeta
     self.country = country
+    self.companion = companion
     self.isBuiltIn = isBuiltIn
     self.suspension = suspension
     self.keeps = keeps
