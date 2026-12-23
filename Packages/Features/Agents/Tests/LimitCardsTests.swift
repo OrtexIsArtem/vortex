@@ -225,6 +225,51 @@ struct LimitCardsTests {
     #expect(agents.lines.count == 1 && agents.lines.first?.text == nil)
   }
 
+  // MARK: Several chats at once
+
+  /// After every turn Claude Code tells the numbers of that chat's last answer again, however long that took, and another
+  /// chat may have told newer ones since.
+  @Test
+  func anOlderNumberThatComesLastIsNoNews() async {
+    await agents.hear(.began, from: .test("a"))
+    await agents.hear(measured(69, 20), from: .test("a"))
+    await agents.hear(measured(70, 20), from: .test("b"))
+    await passes("limit")
+    await agents.hear(measured(69, 20, context: 48), from: .test("a"))
+    #expect(agents.markers == marker("5h 70%", nil, inOneEar: "5h 70%"))
+    // How full the chat is that it tells of all the same.
+    #expect(agents.store.state.chats[id: "a"]?.measure.context == 48)
+    await agents.hear(measured(71, 20), from: .test("b"))
+    #expect(agents.lines.isEmpty && agents.markers == marker("5h 71%", nil, inOneEar: "5h 71%"))
+    // Its next answer counts again.
+    await agents.hear(measured(72, 20), from: .test("a"))
+    #expect(agents.markers == marker("5h 72%", nil, inOneEar: "5h 72%"))
+  }
+
+  /// He has reset the week himself while a chat was at a long answer: that one's 91% was before.
+  @Test
+  func theNumberFromBeforeAResetByHandIsNoNews() async {
+    await agents.hear(.began, from: .test("a"))
+    await agents.hear(measured(20, 91), from: .test("a"))
+    await passes("limit")
+    await agents.hear(measured(1, 0), from: .test("b"))
+    #expect(agents.lines.isEmpty && agents.markers == nil)
+    await agents.hear(measured(20, 91), from: .test("a"))
+    #expect(agents.lines.isEmpty && agents.markers == nil)
+    // The next time it is one.
+    await agents.hear(measured(1, 90), from: .test("b"))
+    #expect(agents.lines.map(\.id) == ["limit"] && agents.lines.first?.title.contains("90") == true)
+  }
+
+  @Test
+  func anOlderNumberBringsNoLimitBack() async {
+    await agents.hear(measured(99, 20), from: .test("a"))
+    await agents.hear(measured(100, 20), from: .test("b"))
+    await agents.hear(.failed(.limit), from: .test("b"))
+    await agents.hear(measured(99, 20), from: .test("a"))
+    #expect(agents.lines.map(\.id) == ["limit-out"])
+  }
+
   // MARK: How long the markers stay
 
   /// Five minutes after the last work, and no longer than the limit. Nothing else happens meanwhile.

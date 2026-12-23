@@ -11,7 +11,7 @@ extension AgentsFeature.State {
   func entry(at now: Moment) -> NotchCards? {
     guard isRunning else { return nil }
     let asked = chats.flatMap { chat in
-      cards(of: chat).map { withLimits($0, context: chat.context, at: now.date) }
+      cards(of: chat).map { withLimits($0, context: chat.measure.context, at: now.date) }
     }
     let cards = asked + [calledCard(at: now)].compactMap { $0 }
     // The word at a threshold waits for the one that says more.

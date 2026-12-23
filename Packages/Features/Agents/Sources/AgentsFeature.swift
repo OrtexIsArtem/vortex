@@ -201,10 +201,10 @@ struct AgentsFeature: Sendable {
       return .none
     }
     var chat = state.chats[id: event.chat.id] ?? ChatState(chat: event.chat, at: moment)
+    if case let .measured(measure) = event.kind { state.read(measure, after: chat.measure, at: now) }
     chat.chat = event.chat
     chat.hear(event.kind, at: moment, tells: state.settings.finishedTasks)
     state.chats.updateOrAppend(chat)
-    if case let .measured(measure) = event.kind { state.read(measure, at: now) }
     // Nobody will tell when he answers there. In front the app shows the prompt itself: then he has seen it.
     guard !chat.chat.hasMod, let app = chat.chat.app, let wait = chat.wait, !wait.isOver else { return .none }
     return .run { send in

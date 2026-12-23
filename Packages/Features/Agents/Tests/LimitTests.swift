@@ -46,6 +46,23 @@ struct LimitTests {
     #expect(limit.isPassed(at: later) && !limit.isTold(at: later))
   }
 
+  /// Unless it is the one that stands: then nobody has told a newer one, and it is as good as new.
+  @Test
+  mutating func whatAChatTellsAgainIsNoNews() {
+    let older = Measure.Limit(percent: 69, resetsAt: Self.reset)
+    let newer = Measure.Limit(percent: 70, resetsAt: Self.reset)
+    limit.read(older, at: before(60))
+    limit.read(newer, at: before(50))
+    limit.tell(at: before(50))
+    limit.read(older, after: older, at: before(40))
+    #expect(limit.percent == 70 && limit.readAt == before(50) && limit.isTold(at: before(40)))
+    limit.read(newer, after: newer, at: before(30))
+    #expect(limit.percent == 70 && limit.readAt == before(30) && limit.isTold(at: before(30)))
+    // Told by a chat for the first time, a lower one counts, as after a reset by hand.
+    limit.read(older, after: newer, at: before(20))
+    #expect(limit.percent == 69 && limit.readAt == before(20) && !limit.isTold(at: before(20)))
+  }
+
   /// Claude Code says it a second later or earlier from one answer to the next.
   @Test
   mutating func aJitteringResetIsTheSamePeriod() {

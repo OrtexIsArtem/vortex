@@ -29,7 +29,7 @@ One checkable rule per line, in plain language. When and where a card or a line 
 
 ## The limits
 - At the bottom of every card stand how much of the account's 5-hour and weekly limit is used and how full this chat is; on the chats' card the two limits alone, each with its reset: "Resets at 16:27", on another day with the date. Nothing stands there until Claude Code has told of one.
-- The numbers are Claude Code's own, from whichever chat told them last. From 10 minutes on the card says "as of 14:05", the older of the two times. Past its reset a limit is a dash, not 0, until the next number.
+- The numbers are Claude Code's own, from whichever chat told a new one last: what a chat only repeats, as each does after a turn, is none. From 10 minutes on the card says "as of 14:05", the older of the two times. Past its reset a limit is a dash, not 0, until the next number.
 - As a limit reaches its threshold (settings.md) a line says so for 6 s, "72% of the 5-hour limit used", of two at once the one with more used. Only once it has passed is there a marker: `5h 72%` left of the notch, `w 91%` right of it.
 - That is said once until the limit's reset, also across a relaunch. A number under the threshold, as after a reset by hand or with a higher threshold, makes it news again. Held back while nobody is at the Mac, it says the number of then, and nothing once the limit has started over.
 - The markers stand there while a chat works, its agents in the background too, and 5 minutes more; an old terminal's work doesn't count, as it never tells of Esc. At its reset a marker goes by itself.

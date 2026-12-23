@@ -17,11 +17,12 @@ extension AgentsFeature.State {
 
   // MARK: What has changed
 
-  /// The account's numbers, whichever chat they came from. A limit that an answer doesn't tell of keeps its last one.
-  mutating func read(_ measure: Measure, at now: Date) {
+  /// The account's numbers, whichever chat they came from; `last` is what that one told before. A limit that an answer
+  /// doesn't tell of keeps its last one.
+  mutating func read(_ measure: Measure, after last: Measure, at now: Date) {
     $settings.withLock {
-      if let fiveHour = measure.fiveHour { $0.fiveHour.read(fiveHour, at: now) }
-      if let week = measure.week { $0.week.read(week, at: now) }
+      if let fiveHour = measure.fiveHour { $0.fiveHour.read(fiveHour, after: last.fiveHour, at: now) }
+      if let week = measure.week { $0.week.read(week, after: last.week, at: now) }
     }
   }
 

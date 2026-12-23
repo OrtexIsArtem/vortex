@@ -14,8 +14,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
   var lastTurn: EndedTurn?
   /// Work the notch has yet to tell of.
   var finished: FinishedWork?
-  /// How full it is, in percent, as last measured.
-  var context: Int?
+  /// What its last answer told of the account's limits, and how full it is itself.
+  var measure = Measure()
   /// When the person last wrote in the chat itself.
   var wroteAt: Date?
   /// When something last happened in it: neither its name nor its falling asleep counts.
@@ -39,7 +39,9 @@ struct ChatState: Equatable, Sendable, Identifiable {
     }
     switch kind {
     case .opened, .named, .closed, .opens: break
-    case let .measured(measure): context = measure.context ?? context
+    case var .measured(measure):
+      measure.context = measure.context ?? self.measure.context
+      self.measure = measure
     case .wrote:
       question = nil
       wait = nil

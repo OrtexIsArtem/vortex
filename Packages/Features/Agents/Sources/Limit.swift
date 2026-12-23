@@ -20,8 +20,10 @@ struct Limit: Codable, Equatable, Sendable {
     self.threshold = threshold
   }
 
-  /// The newest number wins, whichever chat it came from.
-  mutating func read(_ reading: Measure.Limit, at now: Date) {
+  /// The newest number wins, whichever chat it came from. `last` is what that chat told before: after every turn it tells
+  /// its last answer's number again, and another chat may have told a newer one since.
+  mutating func read(_ reading: Measure.Limit, after last: Measure.Limit? = nil, at now: Date) {
+    guard reading != last || (percent, resetsAt) == (reading.percent, reading.resetsAt) else { return }
     (percent, resetsAt, readAt) = (reading.percent, reading.resetsAt, now)
     let end = reading.resetsAt ?? .distantFuture
     // The same reset is told a second later or earlier each time; the next one is hours away.
