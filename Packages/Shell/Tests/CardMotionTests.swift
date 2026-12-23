@@ -75,9 +75,11 @@ struct CardMotionTests {
 
   // MARK: What a panel shows
 
-  func page(_ id: String, _ index: Int, of count: Int, title: String = "Push?") -> CardContent {
-    let card = NotchCard(id: id, sender: "Claude", title: title, buttons: [.init(id: "yes", title: "Yes", kind: .main)])
-    return .card(CardPage(id: .init(feature: "claude", card: id), card: card, index: index, count: count))
+  func page(
+    _ id: String, _ index: Int, of count: Int, title: String = "Push?", answer: NotchCard.Button.Kind = .main, isOver: Bool = false
+  ) -> CardContent {
+    let card = NotchCard(id: id, sender: "Claude", title: title, buttons: [.init(id: "yes", title: "Yes", kind: answer)])
+    return .card(CardPage(id: .init(feature: "claude", card: id), card: card, index: index, count: count, isOver: isOver))
   }
 
   func show(_ content: CardContent, in model: CardPanelModel) {
@@ -110,5 +112,35 @@ struct CardMotionTests {
     #expect(!model.isAnswered && model.stage.taken?.button == "yes")
     model.goBack(earWidth: 0)
     #expect(model.stage.taken == nil)
+  }
+
+  /// The white answer is at its full white only as a click on it counts: as the card comes, as it turns, after an answer
+  /// and in a line's place.
+  @Test
+  func theWhiteAnswerWakesWithEveryRequest() {
+    let film = CardFilm(page("a", 1, of: 3), at: Self.place)
+    // In the capsule, beside its word.
+    let spot = CGRect(x: 416, y: film.model.stage.size.height - 34, width: 1, height: 1)
+    func expectWaking(_ film: CardFilm, after wait: Double = 0, _ way: Comment) {
+      film.run(wait + 0.4)
+      #expect(film.light(in: spot) < 0.8, way)
+      film.run(0.15)
+      #expect(film.light(in: spot) > 0.94, way)
+      film.run(0.5)
+    }
+    film.comeOut()
+    expectWaking(film, "as the card comes")
+    film.show(page("b", 2, of: 3))
+    expectWaking(film, "as it turns")
+    film.model.take("yes", of: .init(feature: "claude", card: "b"))
+    film.show(page("c", 2, of: 2))
+    expectWaking(film, after: CardMotion.hold, "after an answer")
+
+    let news = NotchLine(id: "done", title: "Done", staysFor: .seconds(3))
+    let line = CardFilm(.line(.init(id: .init(feature: "claude", line: "done"), line: news, cameAtTheMac: .zero)), at: Self.place)
+    line.comeOut()
+    line.run(1)
+    line.show(page("a", 1, of: 1))
+    expectWaking(line, "in a line's place")
   }
 }

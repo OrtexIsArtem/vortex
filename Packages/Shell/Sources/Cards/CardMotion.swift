@@ -68,7 +68,7 @@ enum CardMotion {
   static let joy = 0.18
   static func answerOut(after wait: Double) -> Animation { .easeOut(duration: 0.12).delay(wait) }
   /// The white one is at its full white as a click on it begins to count.
-  static let wake = Animation.easeIn(duration: CardRules.deafTime / .seconds(1))
+  static func wake(after wait: Double) -> Animation { .easeIn(duration: CardRules.deafTime / .seconds(1)).delay(wait) }
 }
 
 /// Where a card or a line is on its way, for its black and its rows.

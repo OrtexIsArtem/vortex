@@ -400,14 +400,18 @@ private struct CardBuddy: View {
   }
 }
 
-/// The white answer reaches its full white as a click on it begins to count: the card is deaf until then.
+/// The white answer reaches its full white as a click on it begins to count: the card is deaf until then. Each wakes by
+/// itself, as one that comes with another request finds its row already there.
 struct WakingAnswer: ViewModifier {
   let isWhite: Bool
+  @State private var isAwake = false
+  @Environment(\.cardStage) private var stage
   @Environment(\.isCardRowIn) private var isIn
 
   func body(content: Content) -> some View {
     content
-      .animation(CardMotion.wake) { $0.opacity(isIn || !isWhite ? 1 : 0.45) }
+      .animation(CardMotion.wake(after: stage.wait)) { $0.opacity(isAwake || !isWhite ? 1 : 0.45) }
+      .onChange(of: isIn, initial: true) { isAwake = isIn }
   }
 }
 

@@ -42,7 +42,7 @@ struct NotchBuddyWhirl: View {
           LinearKeyframe(film.length, duration: film.length)
         }
       }
-      .modifier(WakingAnswer(isWhite: true))
+      .modifier(WakingAnswer(isWhite: climbs))
       .onChange(of: cue) { old, new in play(from: old, to: new) }
       .onAppear { play(from: Cue(isOut: false), to: cue) }
   }
