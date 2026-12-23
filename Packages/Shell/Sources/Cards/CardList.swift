@@ -1,7 +1,8 @@
 import SwiftUI
 import VortexCore
 
-/// The rows of a card, one under another, and what it says under them. What doesn't fit scrolls.
+/// The rows of a card, one under another, and what it says under them. What doesn't fit scrolls, and ends within a row: so
+/// it shows that there is more.
 struct CardList: View {
   /// Where the pointer is on the card, as `CardPanelModel` knows it.
   static let space = NamedCoordinateSpace.named("card")
@@ -15,14 +16,16 @@ struct CardList: View {
   var body: some View {
     ViewThatFits(in: .vertical) {
       list
-      ScrollView {
-        list.padding(.bottom, Self.fade)
-      }
-      .scrollIndicators(.never)
-      .mask {
-        VStack(spacing: 0) {
-          Rectangle()
-          LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+      EndWithinARow {
+        ScrollView {
+          list.padding(.bottom, Self.fade)
+        }
+        .scrollIndicators(.never)
+        .mask {
+          VStack(spacing: 0) {
+            Rectangle()
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+          }
         }
       }
     }
@@ -51,6 +54,19 @@ struct CardList: View {
           .modifier(AmongAnswers(request: page.id))
       }
     }
+  }
+}
+
+/// Leaves its one view as many whole rows as there is room for, and of one more just the words, which fade there.
+private struct EndWithinARow: Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let (row, words) = (VortexMetrics.hitTarget, CGFloat(32))
+    let height = proposal.height.map { max((($0 - words) / row).rounded(.down) * row + words, 0) }
+    return subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
   }
 }
 

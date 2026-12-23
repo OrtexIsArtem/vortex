@@ -84,11 +84,13 @@ struct NotchCardLayoutTests {
       return sent.value.first
     }
 
-    /// Scrolls to the end of what doesn't fit; false: all of it does.
+    /// Scrolls to the end of what doesn't fit; false: all of it does. By an even way: `clicks` stand at odd points, and a
+    /// click right on the edge between two rows is neither's.
     func scrollToTheEnd() -> Bool {
       func find(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(find).first }
       guard let scroll = panel.contentView.flatMap(find), let all = scroll.documentView else { return false }
-      scroll.contentView.scroll(to: CGPoint(x: 0, y: all.frame.height - scroll.contentView.bounds.height))
+      let end = all.frame.height - scroll.contentView.bounds.height
+      scroll.contentView.scroll(to: CGPoint(x: 0, y: (end / 2).rounded(.down) * 2))
       scroll.reflectScrolledClipView(scroll.contentView)
       panel.contentView?.layoutSubtreeIfNeeded()
       return true
@@ -248,6 +250,11 @@ struct NotchCardLayoutTests {
     )
   }
 
+  let bothLimits: [NotchCard.Meter] = [
+    .init(id: "fiveHour", title: "5 hours", value: 0.72, note: "Resets at 16:27"),
+    .init(id: "week", title: "Week", value: 0.91, note: "Resets 24 December at 10:00"),
+  ]
+
   /// Six stand whole under the highest notch there is, each 44 pt to click from edge to edge.
   @Test
   func sixRowsFit() {
@@ -265,16 +272,27 @@ struct NotchCardLayoutTests {
     var card = chats(6, text: "and 3 more")
     card.meters = [.init(id: "5h", title: "5 hours", value: 0.72)]
     let shown = Shown(content(card), at: place)
-    #expect(shown.size.height == 380)
-    #expect(shown.click(30, 380 - 34) == nil)
+    let limits = shown.size.height - 34
+    #expect(shown.size.height <= 380 && shown.click(30, limits) == nil)
     let atFirst = shown.clicks(down: 30)
-    #expect(atFirst.map(\.action) == (1...6).map { press("\($0)") })
-    #expect(atFirst.prefix(5).allSatisfy { $0.points == 44 } && atFirst[5].points < 44)
+    #expect(atFirst.map(\.action) == (1...5).map { press("\($0)") })
+    #expect(atFirst.prefix(4).allSatisfy { $0.points == 44 })
     #expect(shown.scrollToTheEnd())
     let atTheEnd = shown.clicks(down: 30)
     #expect(atTheEnd.last?.action == press("6") && atTheEnd.last?.points == 44)
-    #expect(atTheEnd.first?.action == press("2"))
-    #expect(shown.click(30, 380 - 34) == nil)
+    #expect(atTheEnd.first?.action == press("3") && shown.click(30, limits) == nil)
+  }
+
+  /// However much room there is, the last row in sight is cut below its words: so it shows that the list goes on.
+  @Test(arguments: [CGFloat(28), 32, 38], [nil, "as of 14:05"])
+  func aListThatGoesOnEndsWithinARow(notch: CGFloat, asOf: String?) {
+    var card = chats(6, text: "and 1 more")
+    card.meters = bothLimits
+    card.metersNote = asOf
+    let shown = Shown(content(card), at: .notch(CGRect(x: 0, y: 0, width: 220, height: notch), earWidth: 0))
+    let points = shown.clicks(down: 30).map(\.points)
+    #expect(shown.size.height <= 380)
+    #expect(points.count >= 4 && points.last == 32 && points.dropLast().allSatisfy { $0 == 44 }, "\(points)")
   }
 
   /// "and 3 more" is said after them: they begin where they would without it.
@@ -334,12 +352,9 @@ struct NotchCardLayoutTests {
   @Test
   func theLimitsStayInSightUnderSixRows() {
     var card = chats(6, text: "and 3 more")
-    card.meters = [
-      .init(id: "fiveHour", title: "5 hours", value: 0.72, note: "Resets at 16:27"),
-      .init(id: "week", title: "Week", value: 0.91, note: "Resets 24 December at 10:00"),
-    ]
+    card.meters = bothLimits
     let shown = Shown(content(card), at: .notch(CGRect(x: 0, y: 0, width: 220, height: 38), earWidth: 0))
-    #expect(shown.size.height == 380)
+    #expect(shown.size.height <= 380)
     // Both of them stand below what scrolls, whole.
     let rows = shown.clicks(down: 30)
     #expect(rows.map(\.action) == (1...5).map { press("\($0)") } && rows.prefix(4).allSatisfy { $0.points == 44 })

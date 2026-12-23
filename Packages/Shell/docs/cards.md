@@ -34,7 +34,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - While a card is out, its feature shows nothing in the ears. While a card or a line is out, hovering the notch opens nothing.
 
 ## Rows
-- They stand under the question, above the buttons, 44 pt each; `text` then stands under them. What doesn't fit scrolls and fades at its lower edge, while the buttons and the limits stay in sight.
+- They stand under the question, above the buttons, 44 pt each; `text` then stands under them. What doesn't fit scrolls, ends within a row and fades there, so it shows that there is more; the buttons and the limits stay in sight.
 - A click on a row is an answer. With `opens` it ends this card and brings out the one it names, alone, as from the mark; if that one is over or isn't asked, the click does nothing.
 - A row with `isButton` false takes no click and doesn't light up under the pointer.
 
