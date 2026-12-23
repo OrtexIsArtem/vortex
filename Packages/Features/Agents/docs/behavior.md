@@ -6,7 +6,7 @@ One checkable rule per line, in plain language. When and where a card or a line 
 - An answer that ends with the next-step box of the Claude app brings out a card: the chat's name and folder, the question, the box's words under it, and its answers, the first one white. The box's own actions (commit, merge…) aren't offered.
 - A click on an answer takes the card back at once and says that answer in that very chat. Nothing is ever answered without a click.
 - If the chat refuses it, can't be reached or is silent for 2 s, the card comes back as "Couldn't send the answer" with the question and only the way to the chat; not if the chat has gone on meanwhile.
-- Without the box, an answer whose last sentence ends with "?" is a question as well, with only the way to the chat. A line of a list or a web address isn't one.
+- Without the box, an answer whose last line ends with "?" is a question as well: that sentence is the title, and there is only the way to the chat. One further up, or in a web address, isn't.
 - It goes as the person writes in the chat, stops the turn or closes the chat, and as another question comes. An agent or a timer that wakes the chat leaves it; the same question again is the same card.
 - Once the Claude app has put an idle chat to sleep, its question stays without the answers: nobody there would hear them.
 - A box marked as blocking waits until it is answered, any other question until the person has seen it, an hour at the Mac at most.
@@ -19,7 +19,7 @@ One checkable rule per line, in plain language. When and where a card or a line 
 - A chat has one such card at most; beside its question it is a second one.
 
 ## Done, and errors
-- Work lasts from a chat's first turn, whoever began it, until one ends with none of its agents running. In an old terminal it begins anew with what the person writes: it doesn't tell that Esc has stopped a turn.
+- Work lasts from a chat's first turn, whoever began it, until one ends with none of its agents running. In an old terminal, which doesn't tell that Esc has stopped a turn, it begins anew with what the person writes.
 - As it ends, "Done in 12 min · <name>" passes for 3 s with the first sentence of what came of it; which tasks, settings.md says. A question comes instead of it, and what the person stops is never done.
 - Several since the line last passed are one line, "Done: 3 chats"; a click on it calls the chats, on any other its chat.
 - An error passes for 10 s and says what to do: its servers are overloaded, sign in again, a payment problem, the limit is used up, or only that there is one.
@@ -29,7 +29,7 @@ One checkable rule per line, in plain language. When and where a card or a line 
 - "Claude's chats" among Home's utilities, or its key, calls the card; the same again takes it away.
 - Who waits for the person, or has a card, stands first, then who works, then the rest, each from the latest event on: "waits 3 min", "works 12 min", "done at 14:05", or "stopped at 14:05" after Esc or an error. Six rows, then "and 3 more".
 - A row whose chat has a card brings that out; any other opens its chat.
-- What Vortex has heard is there at once. A moment later `claude` lists the open chats: those that don't talk to Vortex join, without since when, and an old terminal is put right, which tells neither Esc nor "Yes".
+- What Vortex has heard is there at once. A moment later `claude` lists the open chats: those that don't talk to Vortex join, without since when, and an old terminal, which tells neither Esc nor "Yes", is put right.
 - A chat at rest leaves the list 12 h after its last event, a closed one at once. The list starts anew with Vortex.
 
 ## Connecting
