@@ -15,6 +15,9 @@ struct MCPCall: Identifiable, Equatable, Sendable {
   let client: String
   let tool: MCPProtocol.Tool
   let arguments: JSONValue
+
+  /// Where `run` is to run its command, if Claude says so. An empty path says nothing: it would be Vortex's own folder.
+  var folder: String? { arguments["cwd"]?.string.flatMap { $0.isEmpty ? nil : $0 } }
 }
 
 struct MCPToolResult: Equatable, Sendable {

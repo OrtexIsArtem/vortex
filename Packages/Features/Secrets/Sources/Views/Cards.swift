@@ -12,13 +12,25 @@ struct ApprovalCard: View {
   /// The command is taller than the box: the box fades out at the bottom and says it scrolls.
   @State private var overflows = false
 
+  /// The folder, then the command, as in the box of the card at the notch.
   private var command: some View {
-    Text(verbatim: approval.lines.map(\.text).joined(separator: "\n"))
-      .font(.system(size: 11.5, design: .monospaced))
-      .foregroundStyle(VortexColor.secondaryText)
-      .textSelection(.enabled)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .onGeometryChange(for: Bool.self) { $0.size.height > commandHeight + 1 } action: { overflows = $0 }
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(verbatim: "→")
+        lines(.place)
+      }
+      .foregroundStyle(VortexColor.primaryText)
+      lines(.plain)
+        .foregroundStyle(VortexColor.secondaryText)
+    }
+    .font(.system(size: 11.5, design: .monospaced))
+    .textSelection(.enabled)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .onGeometryChange(for: Bool.self) { $0.size.height > commandHeight + 1 } action: { overflows = $0 }
+  }
+
+  private func lines(_ kind: NotchCard.Box.Line.Kind) -> Text {
+    Text(verbatim: approval.lines.filter { $0.kind == kind }.map(\.text).joined(separator: "\n"))
   }
 
   var body: some View {
@@ -51,17 +63,9 @@ struct ApprovalCard: View {
           .foregroundStyle(VortexColor.tertiaryText)
       }
       HStack(spacing: 8) {
-        Group {
-          if let folder = approval.folder {
-            Text(verbatim: (folder as NSString).abbreviatingWithTildeInPath)
-          } else {
-            Text("Until this session ends, it won't ask again.", bundle: .module)
-          }
-        }
-        .font(.system(size: 11.5))
-        .foregroundStyle(VortexColor.tertiaryText)
-        .lineLimit(1)
-        .truncationMode(.head)
+        Text("Until this session ends, it won't ask again.", bundle: .module)
+          .font(.system(size: 11.5))
+          .foregroundStyle(VortexColor.tertiaryText)
         Spacer(minLength: 8)
         Button(action: deny) {
           Text("Deny", bundle: .module)

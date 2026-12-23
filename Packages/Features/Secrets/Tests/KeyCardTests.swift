@@ -39,6 +39,21 @@ extension SecretsFeatureTests {
     await store.send(.stop)
   }
 
+  /// An empty folder is none: a path that says nothing would be Vortex's own.
+  @Test
+  func anEmptyFolderIsTheHomeFolder() async throws {
+    let store = makeStore()
+    await start(store)
+    await addKey(store)
+    await ask("psql \"{{prod-db}}\"", folder: "", in: store)
+    let card = try #require(cards(store).first)
+    #expect(card.place == nil && card.box?.lines.first == .init(text: URL.homeDirectory.path, kind: .place))
+    answers.continuation.yield(.pressed(card: card.id, button: "allow"))
+    await store.receive(\.commandEnded)
+    #expect(ran.value.count == 1 && ran.value.first?.folder == nil)
+    await store.send(.stop)
+  }
+
   /// A press answers the request on its card, whatever came since; a button nobody knows allows nothing.
   @Test
   func aPressAnswersTheRequestOnItsCard() async throws {
@@ -136,7 +151,7 @@ extension SecretsFeatureTests {
     await ask("{{prod-db}} v1\u{200B} --yes\u{202E}", folder: "/a\u{200B}b", in: store)
     #expect(cards(store)[0].box?.lines.map(\.text) == ["/a⟨U+200B⟩b", "{{prod-db}} v1⟨U+200B⟩ --yes⟨U+202E⟩"])
     #expect(cards(store)[0].place == "a⟨U+200B⟩b")
-    #expect(store.state.approvals[0].lines == Array(cards(store)[0].box!.lines.dropFirst()))
+    #expect(store.state.approvals[0].lines == cards(store)[0].box?.lines)
     await store.send(.stop)
   }
 }

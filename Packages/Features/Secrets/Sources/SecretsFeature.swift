@@ -40,12 +40,11 @@ struct Approval: Identifiable, Equatable, Sendable {
   /// The keys to allow, by name.
   let names: [String]
   let command: String
-  let folder: String?
 
-  /// The command as a click allows it: word for word, in the tab and on the card at the notch alike.
-  var lines: [NotchCard.Box.Line] { NotchCard.Box.wordForWord(command) }
+  /// What a click allows, word for word, in the tab and on the card at the notch alike: where the command runs, then all of it.
+  var lines: [NotchCard.Box.Line] { NotchCard.Box.wordForWord(place, .place) + NotchCard.Box.wordForWord(command) }
   /// Where it runs.
-  var place: String { folder ?? URL.homeDirectory.path }
+  var place: String { call.folder ?? URL.homeDirectory.path }
 }
 
 /// Keys Claude uses by name without ever seeing them. Values live in the keychain; Claude reaches them through the
@@ -776,7 +775,7 @@ struct SecretsFeature: Sendable {
   }
 
   private func ask(_ call: MCPCall, names: [String], command: String, _ state: inout State) -> Effect<Action> {
-    let approval = Approval(id: uuid(), call: call, names: names, command: command, folder: call.arguments["cwd"]?.string)
+    let approval = Approval(id: uuid(), call: call, names: names, command: command)
     // Nothing is allowed that wasn't shown whole.
     guard let box = approval.card.box, NotchCard.Box.canShow(box.lines), approval.card.title.count <= NotchCard.longestTitle
     else { return reply(call, Self.cannotShow, isError: true) }
@@ -812,7 +811,7 @@ struct SecretsFeature: Sendable {
 
   private func execute(_ call: MCPCall, _ prepared: KeyCommand, _ state: inout State) -> Effect<Action> {
     let keys = prepared.names.compactMap { state.key(named: $0, at: now) }
-    let folder = call.arguments["cwd"]?.string.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    let folder = call.folder.map { URL(fileURLWithPath: $0, isDirectory: true) }
     let timeout = min(max(call.arguments["timeout"]?.int ?? Self.defaultTimeout, Self.timeouts.lowerBound), Self.timeouts.upperBound)
     state.running[call.id] = keys.map(\.id)
     return .run { send in
@@ -891,11 +890,11 @@ extension Approval {
     return NotchCard(
       id: id.uuidString,
       sender: call.client,
-      place: folder == nil ? nil : (place as NSString).lastPathComponent.withHiddenWrittenOut,
+      place: call.folder == nil ? nil : (place as NSString).lastPathComponent.withHiddenWrittenOut,
       title: self.names.count == 1
         ? String(localized: "Use the key \(names)?", bundle: .module) : String(localized: "Use the keys \(names)?", bundle: .module),
       text: String(localized: "Until this session ends, it won't ask again.", bundle: .module),
-      box: NotchCard.Box(lines: NotchCard.Box.wordForWord(place, .place) + lines),
+      box: NotchCard.Box(lines: lines),
       buttons: [
         NotchCard.Button(id: "deny", title: String(localized: "Deny", bundle: .module), kind: .other),
         NotchCard.Button(id: Self.allow, title: String(localized: "Allow", bundle: .module), kind: .main),

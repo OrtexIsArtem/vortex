@@ -14,8 +14,9 @@
   struct KeysAtTheNotchTests {
     let notch = CardsHarness()
     let card = Approval(
-      id: UUID(1), call: MCPCall(id: UUID(1), session: "s1", client: "Claude Code", tool: .run, arguments: [:]), names: ["prod-db"],
-      command: "psql \"{{prod-db}}\"", folder: "/Users/demo/shop"
+      id: UUID(1),
+      call: MCPCall(id: UUID(1), session: "s1", client: "Claude Code", tool: .run, arguments: ["cwd": "/Users/demo/shop"]),
+      names: ["prod-db"], command: "psql \"{{prod-db}}\""
     ).card
 
     /// Claude Code asks whether to run a command, and then Keys whether it may have the key. The second card comes once the

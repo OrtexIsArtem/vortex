@@ -8,8 +8,12 @@ struct SecretsView: View {
   @Bindable var store: StoreOf<SecretsFeature>
   @Environment(\.notchCutout) private var cutout
   @Environment(\.isWindowOpen) private var isWindowOpen
+  /// Claude's requests once they have stood still for half a second: only then do they take clicks. As one goes, the next
+  /// slides under the pointer, and a click meant for the first would allow it unread.
+  @State private var still: [Approval.ID] = []
 
   var body: some View {
+    let asked = store.approvals.map(\.id)
     VStack(alignment: .leading, spacing: 0) {
       header
         .frame(height: VortexMetrics.headerHeight)
@@ -30,6 +34,7 @@ struct SecretsView: View {
           }
           .padding(.horizontal, 12)
           .padding(.bottom, 10)
+          .allowsHitTesting(still == asked)
         }
         .frame(maxHeight: VortexMetrics.windowSize.height - VortexMetrics.headerHeight - roomBelowRequests)
         .fixedSize(horizontal: false, vertical: true)
@@ -49,8 +54,14 @@ struct SecretsView: View {
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
-    .animation(.snappy(duration: 0.22), value: store.approvals.map(\.id))
+    .animation(.snappy(duration: 0.22), value: asked)
     .animation(.snappy(duration: 0.22), value: store.deleted)
+    .task(id: asked) {
+      still = []
+      // The next change cancels it and waits anew.
+      guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+      still = asked
+    }
     // A value shown, here or in the form, stays out of sight once the window closes or another tab shows.
     .onChange(of: isWindowOpen) { _, isOpen in
       if !isOpen { store.send(.windowClosed) }
