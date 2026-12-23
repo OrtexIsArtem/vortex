@@ -20,16 +20,24 @@ struct LiveConnection: Sendable {
       let copy = try await copy()
       // With a longer path nothing would ever be heard.
       guard socket.path.utf8.count <= LocalSocketClient.longestPath, await refresh() else { return .failed }
-      var words = ""
-      for command in [ClaudeCommand.addMarketplace(pluginFolder), .install(plugin: Self.plugin)] {
-        guard let output = await claude.run(copy, command) else { return .failed }
-        words += String(decoding: output.stdout + output.stderr, as: UTF8.self)
-      }
-      if await plugin(in: copy)?.first?.isOn == true { return .connected }
-      return words.contains("policy") ? .forbidden : .failed
+      let outcome = await install(with: copy)
+      // What was done all the same goes again, or the plugin would come alive once the person mends what stopped it, such
+      // as a slip in his settings.json.
+      if outcome != .connected { _ = await claude.run(copy, .removeMarketplace(ClaudePlugin.marketplace)) }
+      return outcome
     } catch {
       return error
     }
+  }
+
+  private func install(with copy: URL) async -> ClaudeConnection.Outcome {
+    var words = ""
+    for command in [ClaudeCommand.addMarketplace(pluginFolder), .install(plugin: Self.plugin)] {
+      guard let output = await claude.run(copy, command) else { return .failed }
+      words += String(decoding: output.stdout + output.stderr, as: UTF8.self)
+    }
+    if await plugin(in: copy)?.first?.isOn == true { return .connected }
+    return words.contains("policy") ? .forbidden : .failed
   }
 
   /// Takes all of ours away, also what is left of a plugin that was switched off or uninstalled inside Claude Code.

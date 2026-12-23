@@ -19,15 +19,17 @@ struct LiveConnectionTests {
   let marketplaces = LockIsolated<String?>(#"[{"name":"other"},{"name":"vortex-local","source":"directory"}]"#)
 
   /// Copies of `claude` by their versions, nil for one that doesn't answer; what they list of the plugins at the end; what
-  /// they say to all else, each time refusing it.
+  /// they say to all else, each time refusing it; the command at which they hang until they are stopped.
   func connection(
-    _ copies: [(URL, String?)] = [(own, "2.1.355")], lists list: String?, says words: String = "", folder: URL = folder
+    _ copies: [(URL, String?)] = [(own, "2.1.355")], lists list: String?, says words: String = "",
+    hangsAt hanging: ClaudeCommand? = nil, folder: URL = folder
   ) -> LiveConnection {
     withDependencies {
       $0.claudeCodeClient.copies = { copies.map(\.0) }
       $0.claudeCodeClient.run = { [done, marketplaces] claude, command in
         done.withValue { $0.append("\(claude == Self.own ? "own" : "app's") \(command)") }
         switch command {
+        case hanging: return nil
         case .version: return copies.first { $0.0 == claude }?.1.map { .init(exitCode: 0, stdout: Data("\($0) (Claude Code)\n".utf8)) }
         case .plugins: return list.map { .init(exitCode: 0, stdout: Data($0.utf8)) }
         case .marketplaces: return marketplaces.value.map { .init(exitCode: 0, stdout: Data($0.utf8)) }
@@ -98,6 +100,17 @@ struct LiveConnectionTests {
     #expect(await connection(lists: "[]", says: "✘ No space left on device").connect() == .failed)
     // It doesn't matter what a command said of itself once the plugin is there.
     #expect(await connection(lists: Self.isThere, says: words).connect() == .connected)
+  }
+
+  /// A slip in the person's settings.json lets the commands do half of it, and the plugin would come alive as he mends that.
+  @Test
+  func aFailedConnectionTakesBackWhatItsCommandsDid() async {
+    #expect(await connection(lists: "[]").connect() == .failed)
+    #expect(done.value.suffix(2) == ["own plugins", #"own removeMarketplace("vortex-local")"#])
+    // Nor does it wait for more of a `claude` that hangs.
+    done.setValue([])
+    #expect(await connection(lists: Self.isThere, hangsAt: .install(plugin: "vortex-notch@vortex-local")).connect() == .failed)
+    #expect(done.value.suffix(2) == [#"own install(plugin: "vortex-notch@vortex-local")"#, #"own removeMarketplace("vortex-local")"#])
   }
 
   /// No socket can have a path of more than 103 bytes.
