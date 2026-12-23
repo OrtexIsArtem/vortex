@@ -16,6 +16,8 @@ final class AgentsHarness {
   /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
   let answers = LockIsolated<[String]>([])
   private let replies = AsyncStream.makeStream(of: Bool.self)
+  /// The decisions that went to the bridge: "<request's number> <decision>".
+  let decisions = LockIsolated<[String]>([])
   /// What was asked of Claude Code: "refresh", "listen", "check", "connect", "disconnect". The last three wait for the
   /// test's word: `finds`, `connects` and `disconnects`.
   let commands = LockIsolated<[String]>([])
@@ -32,7 +34,7 @@ final class AgentsHarness {
     store = TestStore(initialState: AgentsFeature.State(isRunning: true)) {
       AgentsFeature()
     } withDependencies: {
-      [clock, slept, answers, replies, commands, found, connected, disconnected, openChats, running, frontApp, opened] in
+      [clock, slept, answers, replies, decisions, commands, found, connected, disconnected, openChats, running, frontApp, opened] in
       // The cases of one test would share it.
       $0.defaultInMemoryStorage = InMemoryStorage()
       $0.defaultFileStorage = .inMemory
@@ -43,6 +45,7 @@ final class AgentsHarness {
         answers.withValue { $0.append("\(chat) \(question) \(index)") }
         return await replies.stream.first { _ in true } ?? false
       }
+      $0.agentsBridge.decide = { request, decision in decisions.withValue { $0.append("\(request) \(decision)") } }
       $0.agentsBridge.events = {
         commands.withValue { $0.append("listen") }
         return .never
@@ -163,6 +166,14 @@ extension Chat {
     _ id: String = "a", name: String? = "Fix the login tests", home: Home = .claudeApp, hasMod: Bool = true
   ) -> Chat {
     Chat(id: id, folder: "vortex", name: name, home: home, hasMod: hasMod)
+  }
+}
+
+extension Request {
+  static func test(
+    _ number: Int, _ prompt: Prompt = .command("git push", reason: "Publish the fix"), lines: [String] = ["git push"], options: [Option] = []
+  ) -> Request {
+    Request(number: number, prompt: prompt, lines: lines.map { .init(text: $0) }, options: options)
   }
 }
 

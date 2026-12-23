@@ -57,16 +57,45 @@ extension AgentsFeature.State {
   }
 
   private func waitCard(of chat: ChatState) -> NotchCard? {
-    guard let wait = chat.wait, !wait.isOver else { return nil }
+    guard let wait = chat.wait else { return nil }
     var card = card(wait.card, of: chat, title: wait.prompt.title)
-    card.text = wait.prompt.text
     if chat.chat.hasMod {
       card.life = .untilAnswered
     } else {
       // Nobody tells when he answers there: the card ends as he goes there.
       card.app = chat.chat.app
     }
+    switch wait.stage {
+    case .answering, .over: return nil
+    case .asked:
+      if let request = wait.request { offer(request, on: &card) } else { card.text = wait.prompt.text }
+    case .notSent:
+      card.title = String(localized: "Couldn't send the answer", bundle: .module)
+      card.text = wait.prompt.title
+    }
     return card
+  }
+
+  /// All that is asked, and what the person can answer: a permission's Deny and Allow, or a question's options.
+  private func offer(_ request: Request, on card: inout NotchCard) {
+    guard request.options.isEmpty else {
+      card.rows = request.options.enumerated().map { index, option in
+        NotchCard.Row(id: "\(index)", title: option.title, detail: option.text)
+      }
+      card.buttons = card.buttons.map { NotchCard.Button(id: $0.id, title: String(localized: "Other, in the chat", bundle: .module), kind: $0.kind) }
+      return
+    }
+    var box = NotchCard.Box(lines: request.lines)
+    if case let .command(_, reason) = request.prompt {
+      card.text = reason
+      let hints = CommandHint.all(in: request.lines.map(\.text).joined(separator: "\n"))
+      if !hints.isEmpty { box.warning = hints.map(\.title).joined(separator: " · ") }
+    }
+    card.box = box
+    card.buttons = [
+      NotchCard.Button(id: "deny", title: String(localized: "Deny", bundle: .module), kind: .other),
+      NotchCard.Button(id: "allow", title: String(localized: "Allow", bundle: .module), kind: .main),
+    ] + card.buttons
   }
 
   private func errorCard(of chat: ChatState) -> NotchCard? {

@@ -183,10 +183,10 @@ actor LiveBridge {
       chat.name = chat.name ?? Chat.name(listed.name, in: listed.cwd)
       // One that came with the plugin and before this Vortex is only silent so far.
       let startedAt = Date(timeIntervalSince1970: listed.startedAt / 1000)
-      return OpenChat(
-        chat: chat, status: OpenChat.Status(listed.status, waitingFor: listed.waitingFor),
-        isHeard: spoke != nil || chat.hasMod || cameAt < startedAt && startedAt < began
-      )
+      let isHeard = spoke != nil || chat.hasMod || cameAt < startedAt && startedAt < began
+      let status = OpenChat.Status(listed.status, waitingFor: listed.waitingFor)
+      if isHeard, status == .waiting { book.waitsAlready(chat, pid: pid) }
+      return OpenChat(chat: chat, status: status, isHeard: isHeard)
     }
   }
 

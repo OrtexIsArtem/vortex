@@ -385,6 +385,19 @@ struct LiveBridgeTests {
     #expect(runs.value == [.version, .chats])
   }
 
+  /// The list tells that it waits, and from then on the bridge knows: the chat tells the end of it as of any other wait.
+  @Test(arguments: ["/mod/state", "/hook"])
+  func whatWaitedBeforeVortexCameEndsAsAnyOther(path: String) async {
+    let list = #"[{"pid":1,"sessionId":"\#(Self.a)","cwd":"/Users/me/proj","status":"waiting","waitingFor":"permission prompt","startedAt":500001}]"#
+    let plugins = #"[{"id":"vortex-notch@vortex-local","enabled":true,"installedAt":"1970-01-01T00:08:20.000Z"}]"#
+    let bridge = makeBridge(lists: list, plugins: plugins)
+    var events = bridge.listen().makeAsyncIterator()
+    for _ in 0..<2 { #expect(await bridge.openChats()?.map(\.status) == [.waiting]) }
+    // With the mod its state says so, in an old terminal the next word.
+    await say(path, ["status": "busy", "at": 1_000_000, "hook_event_name": "UserPromptSubmit"])
+    #expect(await events.next()?.kind == .goesOn)
+  }
+
   /// Spoke; started before the plugin came; after it and before this Vortex; after Vortex, and silent; started before the
   /// plugin came, but its mod has called. A script, a chat in the background and one whose process is gone aren't open.
   @Test

@@ -135,6 +135,13 @@ struct ChatBook {
     entries.first { $0.chat.id == id && $0.life == .open }.map { ($0.chat, $0.pid) }
   }
 
+  /// One that has waited since before Vortex came: it says no more of that than when it is over.
+  mutating func waitsAlready(_ chat: Chat, pid: Int32) {
+    guard self.chat(chat.id) == nil else { return }
+    entries.removeAll { $0.chat.id == chat.id }
+    entries.append(Entry(chat: chat, pid: pid, isWaiting: true, told: .waits(.other)))
+  }
+
   /// A process is gone, maybe without a word.
   mutating func processEnded(_ pid: Int32) -> [ChatEvent] {
     mods.remove(pid)

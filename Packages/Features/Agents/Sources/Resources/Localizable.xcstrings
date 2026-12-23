@@ -148,6 +148,16 @@
         }
       }
     },
+    "Allow" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дозволити"
+          }
+        }
+      }
+    },
     "and %lld more" : {
       "comment" : "Under the first six chats",
       "localizations" : {
@@ -351,6 +361,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося вилучити плагін із Claude Code. Виконайте це в Терміналі:"
+          }
+        }
+      }
+    },
+    "Deletes files" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видаляє файли"
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заборонити"
+          }
+        }
+      }
+    },
+    "Discards uncommitted changes" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкидає незакомічені зміни"
           }
         }
       }
@@ -623,6 +663,16 @@
         }
       }
     },
+    "Other, in the chat" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Інше, в чаті"
+          }
+        }
+      }
+    },
     "Over a minute" : {
       "comment" : "Finished tasks: those that took over a minute",
       "localizations" : {
@@ -676,6 +726,26 @@
         }
       }
     },
+    "Runs as administrator" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виконується від імені адміністратора"
+          }
+        }
+      }
+    },
+    "Runs what it downloads" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запускає завантажене"
+          }
+        }
+      }
+    },
     "Show an example" : {
       "comment" : "A button: a sample question comes out of the notch",
       "localizations" : {
@@ -683,6 +753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показати приклад"
+          }
+        }
+      }
+    },
+    "Skips the checks" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускає перевірки"
           }
         }
       }

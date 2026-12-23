@@ -44,7 +44,6 @@ struct ChatState: Equatable, Sendable, Identifiable {
       self.measure = measure
     case .wrote:
       question = nil
-      wait = nil
       failure = nil
       finished = nil
       wroteAt = time.date
@@ -56,8 +55,6 @@ struct ChatState: Equatable, Sendable, Identifiable {
       failure = nil
       worksSince = worksSince ?? time.awake
     case let .ended(turn):
-      // One of its agents may wait on.
-      if turn.runningAgents == 0 { wait = nil }
       failure = nil
       lastTurn = EndedTurn(at: time.date, isAnswer: turn.isAnswer)
       if !turn.isAnswer {
@@ -74,11 +71,10 @@ struct ChatState: Equatable, Sendable, Identifiable {
     case let .waits(prompt):
       wait(for: prompt, since: time.awake)
     case let .asks(request):
-      wait(for: request.prompt, since: time.awake)
+      wait(for: request.prompt, request, since: time.awake)
     case .goesOn:
       wait = nil
     case let .failed(failure):
-      wait = nil
       worksSince = nil
       lastTurn = EndedTurn(at: time.date, isAnswer: false)
       if self.failure?.failure != failure { self.failure = FailedTurn(card: newCard("failed"), failure: failure) }
@@ -101,12 +97,18 @@ struct ChatState: Equatable, Sendable, Identifiable {
     }
   }
 
-  /// First the chat may say only that it waits, then what for: that is one wait. Any other prompt is another one.
-  private mutating func wait(for prompt: Prompt, since time: Duration) {
-    if let known = wait?.prompt, known == .other || prompt == .other || known == prompt {
+  /// First the chat may say only that it waits, then what for, and last that it can be answered here: that is one wait.
+  /// Another prompt is another one, and so is another request, whatever it says: a click on a card answers what it shows.
+  private mutating func wait(for prompt: Prompt, _ request: Request? = nil, since time: Duration) {
+    let isSame = wait.map { known in
+      known.request.map { $0.number == request?.number }
+        ?? (known.prompt == .other || prompt == .other || known.prompt == prompt)
+    }
+    if isSame == true {
       if prompt != .other { wait?.prompt = prompt }
+      wait?.request = request
     } else {
-      wait = Wait(card: newCard("wait"), prompt: prompt, since: time)
+      wait = Wait(card: newCard("wait"), prompt: prompt, request: request, since: time)
     }
   }
 
@@ -137,8 +139,16 @@ struct ChatState: Equatable, Sendable, Identifiable {
   /// The person is done with this card, or its time is up. What it said may still hold in the chat.
   mutating func end(_ card: String) {
     if question?.card == card { question?.stage = .over }
-    if wait?.card == card { wait?.isOver = true }
+    if wait?.card == card { wait?.stage = .over }
     if failure?.card == card { failure?.stage = .over }
+  }
+
+  /// Nobody says whether an answer got through: that the chat still waits for this very request shows that it didn't.
+  mutating func waitTimedOut(_ card: String) {
+    guard var wait, wait.card == card else { return }
+    wait.card = newCard("wait")
+    wait.stage = .notSent
+    self.wait = wait
   }
 
   private mutating func newCard(_ kind: String) -> String {
@@ -175,13 +185,14 @@ struct AskedQuestion: Equatable, Sendable {
   var stage = Stage.asked
 }
 
-/// What a chat stands still for, until the person answers in it.
+/// What a chat stands still for, until the person answers in it or at the notch.
 struct Wait: Equatable, Sendable {
-  let card: String
+  var card: String
   var prompt: Prompt
+  /// Nil: only the chat can answer it.
+  var request: Request?
   let since: Duration
-  /// The person has seen it, or its time is up: no card.
-  var isOver = false
+  var stage = AskedQuestion.Stage.asked
 }
 
 /// A turn that ended with an error, until the chat goes on.

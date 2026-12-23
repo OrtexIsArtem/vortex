@@ -55,14 +55,22 @@ struct WaitTests {
     #expect(agents.cards.map(\.text) == ["Run the login tests"])
   }
 
-  @Test(arguments: [
-    ChatEvent.Kind.goesOn, .wrote, .stopped, .says(), .asks(), .failed(.overloaded), .asleep, .closed,
-  ])
+  @Test(arguments: [ChatEvent.Kind.goesOn, .asleep, .closed])
   func itGoesAsTheChatGoesOn(event: ChatEvent.Kind) async {
     await agents.hear(.waits(.tool("github")))
     #expect(agents.cards.map(\.id) == ["a/wait-1"])
     await agents.hear(event)
-    #expect(!agents.cards.contains { $0.id == "a/wait-1" })
+    #expect(agents.cards.isEmpty)
+  }
+
+  /// An agent in the background waits on, whatever happens in the chat itself.
+  @Test(arguments: [ChatEvent.Kind.wrote, .began, .stopped, .says(), .says(agents: 1), .asks(), .failed(.overloaded)])
+  func anAgentsRequestOutlivesTheTurn(event: ChatEvent.Kind) async {
+    await agents.hear(.asks(.test(1)))
+    await agents.hear(event)
+    #expect(agents.cards.contains { $0.id == "a/wait-1" })
+    await agents.press("allow", on: "a/wait-1")
+    #expect(agents.decisions.value == ["1 allow"])
   }
 
   /// The mod says at once that the chat waits, the hook what for, one just before or after the other.
@@ -85,16 +93,132 @@ struct WaitTests {
     #expect(agents.cards.map(\.id) == ["a/wait-3"])
   }
 
-  /// An agent in the background waits on as the turn ends, and the chat tells of it again: he sees one card, not two.
+  // MARK: - Answered at the notch
+
+  /// The title asks, why Claude wants it stands under that, and the frame has all of it, word for word.
   @Test
-  func anAgentsWaitOutlivesTheTurn() async {
-    await agents.hear(.waits(.tool("github")))
-    await agents.hear(.says("One agent works on it.", agents: 1))
-    await agents.hear(.waits(.tool("github")))
+  func aPermissionHasItsCard() async {
+    let prompts: [Prompt] = [
+      .command("git push", reason: "Publish the fix"), .command("ls", reason: nil), .file("Login.swift"), .page("https://x.y"), .tool("github"),
+    ]
+    for (index, prompt) in prompts.enumerated() {
+      await agents.hear(.asks(.test(index + 1, prompt, lines: ["line \(index)"])), from: .test("\(index)"))
+      await agents.hear(.waits(prompt), from: .test("the same \(index)"))
+    }
+    let cards = agents.cards.filter { !$0.id.hasPrefix("the same") }
+    #expect(cards.map(\.title) == agents.cards.filter { $0.id.hasPrefix("the same") }.map(\.title))
+    #expect(cards.map(\.text) == ["Publish the fix", nil, nil, nil, nil])
+    #expect(cards.map(\.box) == prompts.indices.map { NotchCard.Box(lines: [.init(text: "line \($0)")]) })
+    #expect(cards.allSatisfy { $0.buttons.map(\.id) == ["deny", "allow", "open"] && $0.buttons.map(\.kind) == [.other, .main, .open] })
+    #expect(cards.allSatisfy { $0.life == .untilAnswered && $0.rows.isEmpty })
+  }
+
+  /// A click on an option answers; anything else is said in the chat.
+  @Test
+  func aQuestionHasItsOptionsAsRows() async {
+    let options = [Request.Option(title: "Blue", text: "Calm"), .init(title: "Red"), .init(title: "Green")]
+    await agents.hear(.asks(.test(1, .question("Which color?", count: 1), lines: [], options: options)))
+    await agents.hear(.waits(.question("Which color?", count: 1)), from: .test("b"))
+    let cards = agents.cards
+    #expect(cards[0].title == "Which color?" && cards[0].text == nil && cards[0].box == nil)
+    #expect(cards[0].rows == [
+      .init(id: "0", title: "Blue", detail: "Calm"), .init(id: "1", title: "Red"), .init(id: "2", title: "Green"),
+    ])
+    #expect(cards.map { $0.buttons.map(\.kind) } == [[.open], [.open]] && cards[0].buttons[0].title != cards[1].buttons[0].title)
+  }
+
+  /// Nothing is allowed that the card didn't show.
+  @Test
+  func aLongRequestHasOnlyTheWay() async {
+    let ask = Ask(tool: "Bash", input: ["command": String(repeating: "ls\n", count: 300)])
+    await agents.hear(ask.request.map(ChatEvent.Kind.asks) ?? .waits(ask.prompt))
+    #expect(agents.cards.map { $0.buttons.map(\.id) } == [["open"]] && agents.cards.first?.box == nil)
+  }
+
+  @Test
+  func aDangerousCommandHasItsWarning() async {
+    await agents.hear(.asks(.test(1, .command("sudo rm -rf x", reason: nil), lines: ["sudo rm -rf x"])))
+    let words = agents.cards.first?.box?.warning ?? ""
+    #expect(CommandHint.all(in: "sudo rm -rf x").map(\.title).allSatisfy(words.contains))
+    // What stands in a file is no command.
+    await agents.hear(.asks(.test(2, .file("clean.sh"), lines: ["sudo rm -rf x"])))
+    #expect(agents.cards.count == 1 && agents.cards.first?.box?.warning == nil)
+  }
+
+  /// First the chat says that it waits, then what for, and once its hook waits too the card gets its buttons.
+  @Test
+  func theSameWaitGetsItsButtons() async {
+    let command = Prompt.command("git push", reason: nil)
+    await agents.hear(.waits(.other))
+    await agents.hear(.waits(command))
+    await agents.hear(.asks(.test(1, command)))
+    #expect(agents.cards.map(\.id) == ["a/wait-1"] && agents.cards.first?.buttons.count == 3)
+    await agents.hear(.asks(.test(1, command)))
     #expect(agents.cards.map(\.id) == ["a/wait-1"])
+  }
+
+  /// Whatever it says: a click on the first card can never answer the second request.
+  @Test
+  func anotherNumberIsAnotherCard() async {
+    await agents.hear(.asks(.test(1)))
+    await agents.hear(.asks(.test(2)))
+    #expect(agents.cards.map(\.id) == ["a/wait-2"])
+    await agents.press("allow", on: "a/wait-1")
+    #expect(agents.decisions.value == [])
+    // Its hook doesn't wait yet, and it is another one all the same.
+    await agents.hear(.waits(Request.test(2).prompt))
+    #expect(agents.cards.map(\.id) == ["a/wait-3"] && agents.cards.first?.buttons.count == 1)
+  }
+
+  @Test
+  func eachAnswerNamesItsRequest() async {
+    await agents.hear(.asks(.test(1)), from: .test("a"))
+    await agents.hear(.asks(.test(2)), from: .test("b"))
+    await agents.hear(.asks(.test(3, .question("Which?", count: 1), options: [.init(title: "One"), .init(title: "Two")])), from: .test("c"))
+    await agents.press("deny", on: "b/wait-1")
+    // It goes at once, whatever comes of it.
+    #expect(agents.cards.map(\.id) == ["a/wait-1", "c/wait-1"])
+    await agents.press("allow", on: "a/wait-1")
+    await agents.press("1", on: "c/wait-1")
+    #expect(agents.cards.isEmpty)
+    #expect(agents.decisions.value == ["2 deny", "1 allow", "3 option(1)"])
+    // The way to the chat decides nothing, and leaves the card to the shell.
+    await agents.hear(.asks(.test(4)))
+    await agents.press("open", on: "a/wait-2")
+    #expect(agents.decisions.value.count == 3 && agents.cards.map(\.id) == ["a/wait-2"])
+  }
+
+  /// Nobody says that an answer got through; that the chat waits on shows that it didn't.
+  @Test
+  func stillWaitingAfterTwoSecondsItSaysSo() async {
+    await agents.hear(.asks(.test(1)))
+    let title = agents.cards.first?.title
+    await agents.press("allow", on: "a/wait-1")
+    await agents.clock.advance(by: .seconds(1.99))
+    #expect(agents.cards.isEmpty)
+    await agents.clock.advance(by: .seconds(0.01))
+    await agents.store.receive(\.waitTimedOut)
+    #expect(agents.cards.map(\.id) == ["a/wait-2"])
+    #expect(agents.cards.first?.text == title && agents.cards.first?.box == nil)
+    #expect(agents.cards.first?.buttons.map(\.id) == ["open"] && agents.cards.first?.life == .untilAnswered)
+    // He answers in the chat.
     await agents.hear(.goesOn)
     #expect(agents.cards.isEmpty)
   }
+
+  @Test(arguments: [ChatEvent.Kind.goesOn, .asks(.test(2)), .closed])
+  func onceTheChatHasGoneOnNothingIsMissing(event: ChatEvent.Kind) async {
+    await agents.hear(.asks(.test(1)))
+    await agents.press("allow", on: "a/wait-1")
+    await agents.clock.advance(by: .seconds(1))
+    await agents.hear(event)
+    let cards = agents.cards
+    await agents.clock.advance(by: .seconds(1))
+    await agents.store.receive(\.waitTimedOut)
+    #expect(agents.cards == cards)
+  }
+
+  // MARK: - Where nobody says that it is over
 
   /// It never says that "Yes" was pressed in it. So its card always names it, also when he wrote to another chat there
   /// last, and ends as the terminal comes forward. With the mod the chat itself says when the wait is over.

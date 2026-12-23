@@ -61,6 +61,8 @@ struct AgentsFeature: Sendable {
     case notch(NotchCardAnswer)
     /// Whether the chat took the answer the person gave on this card.
     case answered(card: String, isTaken: Bool)
+    /// By now the chat would have gone on with the answer that was given on this card.
+    case waitTimedOut(card: String)
     /// The line of an error has passed unopened, and whether the chat's app was in front and showed it itself.
     case errorPassed(card: String, isSeen: Bool)
     /// The moment has come when the notch changes though nothing happens.
@@ -141,6 +143,10 @@ struct AgentsFeature: Sendable {
         state.chats[id: Chat.id(ofCard: card)]?.answered(card, isTaken: isTaken)
         return .none
 
+      case let .waitTimedOut(card):
+        state.chats[id: Chat.id(ofCard: card)]?.waitTimedOut(card)
+        return .none
+
       case let .errorPassed(card, isSeen):
         state.chats[id: Chat.id(ofCard: card)]?.errorPassed(card, isSeen: isSeen)
         return .none
@@ -208,7 +214,7 @@ struct AgentsFeature: Sendable {
     chat.hear(event.kind, at: moment, tells: state.settings.finishedTasks)
     state.chats.updateOrAppend(chat)
     // Nobody will tell when he answers there. In front the app shows the prompt itself: then he has seen it.
-    guard !chat.chat.hasMod, let app = chat.chat.app, let wait = chat.wait, !wait.isOver else { return .none }
+    guard !chat.chat.hasMod, let app = chat.chat.app, let wait = chat.wait, wait.stage == .asked else { return .none }
     return .run { send in
       if await activeApp.frontmost() == app { await send(.notch(.ended(card: wait.card))) }
     }
@@ -280,6 +286,15 @@ struct AgentsFeature: Sendable {
     let id = Chat.id(ofCard: card)
     guard let chat = state.chats[id: id], let shown = state.cards[Self.id]?.cards.first(where: { $0.id == card })
     else { return .none }
+    if let wait = chat.wait, wait.card == card, let request = wait.request, let decision = Decision(button) {
+      state.chats[id: id]?.wait?.stage = .answering
+      return .run { send in
+        await bridge.decide(request.number, decision)
+        try await clock.sleep(for: .seconds(2))
+        await send(.waitTimedOut(card: card))
+      }
+      .cancellable(id: CancelID.running)
+    }
     guard let index = Int(button), let asked = chat.question, asked.card == card else {
       if shown.life == .untilSeen { state.chats[id: id]?.end(card) }
       return open(chat.chat)
@@ -319,6 +334,19 @@ struct AgentsFeature: Sendable {
         await apps.open(app.bundleID, nil)
       case .app(nil): break
       }
+    }
+  }
+}
+
+extension Decision {
+  /// What a button or a row of a request's card answers; nil: it only leads to the chat.
+  fileprivate init?(_ button: String) {
+    switch button {
+    case "allow": self = .allow
+    case "deny": self = .deny
+    default:
+      guard let index = Int(button) else { return nil }
+      self = .option(index)
     }
   }
 }
