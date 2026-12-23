@@ -47,13 +47,6 @@
 - Never one where Claude Code says that nobody sits there: `claude -p`, the SDK, and a session in the background (`claude --bg`), also while a person writes in it. Such a one tells only its start: `claude agents` lists a script like a chat, and nothing else tells them apart.
 - `openChats()` leaves scripts and sessions in the background out, and calls a chat heard that has spoken, or that came after the plugin and before this Vortex. The app of a terminal's chat that hasn't spoken is the one its process runs in; under tmux it stays unknown.
 
-## What a click can allow
-- A permission's hook gives its request and gets a number, or nothing, and ends; then it waits at `/wait/<number>`, a day at most, while Claude Code asks in its own window as well. The first step takes 2 s at most, so a hung Vortex holds nobody up.
-- No number: without the mod, as nobody would say that the wait is over; for an agent in the background of a terminal, whose own dialog waits for the hooks; for a plan, a form, several questions, and what the card can't show whole.
-- A number is random and never comes again. The first hook that waits for it keeps the place, any other gets nothing.
-- The answer goes to the hook of the very request that was shown, once: this one call as it is, never a rule for later or a changed command, or one option of a question. As a request ends, however it does, its hook is let go without a word, and Claude Code asks by itself.
-- The risk that stays: a program of this user could sit down at the socket file in Vortex's place and allow everything. It could as well give Claude Code a hook of its own.
-
 ## What it can do
 - All that comes in is data and may be anyone's: over a megabyte, nested deeper than 64 levels, broken or unknown it changes nothing. A chat's id must be a UUID, texts are cut at 2,000 characters, names at 200, and 50 chats are kept at most.
 - A click goes down the line that the chat's mod holds open, as `{"chat":"<its id>","question":1,"answer":0}`. The mod says the words Claude itself proposed, once, only while that question lives and never during a turn, as Claude Code would keep them until its end.

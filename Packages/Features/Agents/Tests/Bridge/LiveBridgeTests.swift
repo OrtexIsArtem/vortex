@@ -205,6 +205,25 @@ struct LiveBridgeTests {
     #expect(await first.line.hear() == nil)
   }
 
+  /// In plan and auto mode Claude Code may ask only once every hook has ended, and this one would wait for a click on a card
+  /// that nobody sees.
+  @Test
+  func aHookGoesAfterTwoSecondsUnlessItsChatWaits() async throws {
+    let clock = ImmediateClock()
+    let start = clock.now
+    let bridge = makeBridge(clock: clock)
+    var events = bridge.listen().makeAsyncIterator()
+    await say("/mod/turn")
+    #expect(await events.next()?.kind == .began)
+    let number = await say("/hook", ["hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": ["command": "ls"]])
+    let line = await openLine("/wait/\(number)")
+    await line.closed()
+    #expect(await line.hear() == nil)
+    #expect(start.duration(to: clock.now) == .seconds(2))
+    await say("/mod/state", ["status": "waiting", "at": Self.vortexBegan.timeIntervalSince1970 * 1000 + 100])
+    #expect(await events.next()?.kind == .waits(.command("ls", reason: nil)))
+  }
+
   /// Claude Code asks by itself then, as it did all the time.
   @Test
   func aSecondWaitGetsNothing() async throws {

@@ -105,16 +105,18 @@ struct RequestTests {
   }
 
   /// The hooks' words and the mod's are two rows, and either may be late. Whatever comes first, each command is asked once,
-  /// also when the person answers the first one here, and at the end no hook waits.
+  /// and at the end no hook waits. When the person answers the first one here, the word that this wait is over may come after
+  /// the second request, which then goes and comes again.
   @Test(arguments: [false, true])
   func anyOrderIsTheSame(isAnsweredHere: Bool) {
     let hooks: [Step] = [.asks("one"), .holds("one"), .asks("two"), .holds("two")]
     let mod: [Step] = [.begins(1), .ends(2), .begins(2.01), .ends(3)]
     let times = ["one": 1.02, "two": 2.02]
-    let orders = Self.merges(hooks, mod).filter { order in
-      func isBefore(_ one: Step, _ other: Step) -> Bool { order.firstIndex(of: one)! < order.firstIndex(of: other)! }
+    func isBefore(_ one: Step, _ other: Step, in order: [Step]) -> Bool { order.firstIndex(of: one)! < order.firstIndex(of: other)! }
+    let orders = Self.merges(hooks, mod).filter {
       // A wait ends only once its hook waits and, when the answer comes from here, once it was told.
-      return isBefore(.holds("one"), .ends(2)) && isBefore(.holds("two"), .ends(3)) && (!isAnsweredHere || isBefore(.begins(1), .asks("two")))
+      isBefore(.holds("one"), .ends(2), in: $0) && isBefore(.holds("two"), .ends(3), in: $0)
+        && (!isAnsweredHere || isBefore(.begins(1), .asks("two"), in: $0))
     }
     #expect(orders.count > 10)
     for order in orders + [[.asks("one"), .holds("one"), .begins(1), .ends(2)], [.begins(1), .asks("one"), .holds("one"), .ends(2)]] {
@@ -137,7 +139,11 @@ struct RequestTests {
         all += events
       }
       let waits = ChatBookTests().waits(all)
-      #expect(waits.filter { $0.hasPrefix("asks") } == (order.contains(.asks("two")) ? ["asks one", "asks two"] : ["asks one"]), "\(order): \(waits)")
+      var asks = ["asks one"]
+      if order.contains(.asks("two")) {
+        asks += isAnsweredHere && isBefore(.holds("two"), .ends(2), in: order) ? ["asks two", "asks two"] : ["asks two"]
+      }
+      #expect(waits.filter { $0.hasPrefix("asks") } == asks, "\(order): \(waits)")
       #expect(waits.last == "goes on" && book.held == [], "\(order): \(waits)")
     }
   }
@@ -178,6 +184,60 @@ struct RequestTests {
     #expect(state("waiting") == [.waits(.command("one", reason: nil))])
     #expect(state("busy") == [.goesOn])
     #expect(state("waiting") == [.waits(.other)])
+  }
+
+  // MARK: - A chat that doesn't say that it waits
+
+  /// In plan and auto mode Claude Code may run its hooks to their end before it asks, and ours has none but the click.
+  @Test
+  func aHookWhoseChatDoesNotWaitIsLetGo() throws {
+    var book = Self.book()
+    let number = try #require(Self.ask(&book, "git push").number)
+    #expect(book.hold(number).isHeld)
+    book.letGo(number, at: Date(timeIntervalSince1970: 3))
+    #expect(book.held == [] && book.decide(number, .allow) == nil)
+    // Now it asks: the person is told what, and the chat answers.
+    func hear(_ status: String, at time: TimeInterval) -> [ChatEvent.Kind]? { Self.state(status, at: time).map { book.hear($0) }?.map(\.kind) }
+    #expect(hear("waiting", at: 3.3) == [.waits(.command("git push", reason: nil))])
+    #expect(hear("busy", at: 9) == [.goesOn])
+    #expect(hear("waiting", at: 10) == [.waits(.other)])
+  }
+
+  /// His own hook decided it after all, and nothing was asked: the next wait is about something else.
+  @Test
+  func whatWasLetGoAndNeverAskedIsForgotten() throws {
+    var book = Self.book()
+    let number = try #require(Self.ask(&book, "one").number)
+    _ = book.hold(number)
+    book.letGo(number, at: Date(timeIntervalSince1970: 3))
+    let next = try #require(Self.ask(&book, "two", at: 5.02).number)
+    _ = book.hold(next)
+    #expect(ChatBookTests().waits(Self.state("waiting", at: 5).map { book.hear($0) } ?? []) == ["asks two"])
+  }
+
+  @Test
+  func aHookWhoseChatWaitsIsHeldOn() throws {
+    var book = Self.book()
+    let one = try #require(Self.ask(&book, "one").number), two = try #require(Self.ask(&book, "two", at: 1.03).number)
+    for number in [one, two] { _ = book.hold(number) }
+    _ = Self.state("waiting", at: 1).map { book.hear($0) }
+    for number in [one, two] { book.letGo(number, at: Date(timeIntervalSince1970: 3)) }
+    #expect(book.held == [one, two] && book.decide(one, .allow) != nil && book.decide(two, .allow) != nil)
+  }
+
+  /// The next request came with the answer to the last, before the chat's word that it goes on: it waits only once the chat
+  /// says so.
+  @Test
+  func theNextOneIsLetGoToo() throws {
+    var book = Self.book()
+    let one = try #require(Self.ask(&book, "one").number)
+    _ = (book.hold(one), Self.state("waiting", at: 1).map { book.hear($0) }, book.decide(one, .allow))
+    let two = try #require(Self.ask(&book, "two", at: 5.02).number)
+    _ = book.hold(two)
+    #expect(ChatBookTests().waits(Self.state("busy", at: 5).map { book.hear($0) } ?? []) == ["goes on"])
+    #expect(book.held == [two])
+    book.letGo(two, at: Date(timeIntervalSince1970: 7))
+    #expect(book.held == [])
   }
 
   // MARK: - Every way it leaves

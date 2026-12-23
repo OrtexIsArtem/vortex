@@ -95,6 +95,16 @@ struct ChatBook {
     return (false, [])
   }
 
+  /// Its hook has waited for a while, and the chat hasn't said that it waits too. Claude Code may ask only once every hook has
+  /// ended: so this one goes, and only the chat can answer what it asks within the next second.
+  mutating func letGo(_ number: Int, at time: Date) {
+    for index in entries.indices where !entries[index].isWaiting {
+      guard let place = entries[index].asked.firstIndex(where: { $0.number == number }) else { continue }
+      entries[index].asked[place].ask.request = nil
+      entries[index].asked[place].at = time + 1
+    }
+  }
+
   /// What the hook has to print. Nil: its chat doesn't show this request, or no longer, or it has no such answer.
   mutating func decide(_ number: Int, _ decision: Decision) -> (answer: String, events: [ChatEvent])? {
     guard let index = entries.firstIndex(where: { $0.shown?.number == number }),
@@ -223,15 +233,12 @@ extension ChatBook.Entry {
       // be sure, and nothing else: its word may come after the next request.
       if isOver, !isAnswered, !asked.isEmpty { asked.removeFirst() }
       asked.removeAll { $0.at < time - 0.05 }
-      // What came since the answer here waits by now, and the word of that follows.
-      self.isWaiting = isWaiting || isOver && isAnswered && !asked.isEmpty
-      if isOver { isAnswered = false }
-      if self.isWaiting {
-        kinds += news()
-      } else if isOver {
-        told = nil
+      self.isWaiting = isWaiting
+      if isOver {
+        (isAnswered, told) = (false, nil)
         kinds += [.goesOn]
       }
+      kinds += news()
     // Neither ends a wait: an agent in the background waits on.
     case var .mod(.ends(turn)):
       turn.runningAgents = max(turn.runningAgents, runningAgents)

@@ -1,6 +1,6 @@
 # What Claude waits for
 
-When Claude stands still for a word of the person, a card says what for. One checkable rule per line; what a hook of Claude Code does meanwhile, and what a click can allow, is in contracts.md.
+When Claude stands still for a word of the person, a card says what for. One checkable rule per line.
 
 ## Answered at the notch
 - A permission: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`. The reason stands above the frame if it is one line of 100 letters at most and hides nothing, otherwise in it.
@@ -11,8 +11,16 @@ When Claude stands still for a word of the person, a card says what for. One che
 - Tried in the Claude app's way of asking and in a terminal; not in VS Code, which asks as the app does.
 
 ## Answered only in the chat
-- A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, and what the card can't show whole: over 200 lines or 20,000 characters, or letters written from right to left.
+- A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole: over 200 lines or 20,000 characters, or letters written from right to left.
 - Such a card has only the way there. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
+
+## What a click can allow
+- A permission's hook gives its request and gets a number, or nothing, and ends; then it waits at `/wait/<number>`, a day at most, while Claude Code asks in its own window as well. The first step takes 2 s at most, so a hung Vortex holds nobody up.
+- In plan and auto mode Claude Code may ask only once every hook has ended. So a hook waits on only if its chat says within 2 s that it waits too; otherwise it goes, and the card that comes then has only the way to the chat.
+- No number: without the mod, as nobody would say that the wait is over; for an agent in the background of a terminal, whose own dialog waits for the hooks; for a plan, a form, several questions, and what the card can't show whole.
+- A number is random and never comes again. The first hook that waits for it keeps the place, any other gets nothing.
+- The answer goes to the hook of the very request that was shown, once: this one call as it is, never a rule for later or a changed command, or one option of a question. As a request ends, however it does, its hook is let go without a word, and Claude Code asks by itself.
+- The risk that stays: a program of this user could sit down at the socket file in Vortex's place and allow everything. It could as well give Claude Code a hook of its own.
 
 ## When it goes
 - As the request is answered, wherever that was, also by a hook of the person's own. A turn's end or the person's next words end no wait: an agent in the background still asks.

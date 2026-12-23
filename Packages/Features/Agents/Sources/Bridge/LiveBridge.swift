@@ -73,6 +73,7 @@ actor LiveBridge {
     } else if path.hasPrefix("/wait/"), let number = Int(path.dropFirst(6)), case let (true, events) = book.hold(number) {
       hooks[number] = hold(call, in: &group) { _ in await self.forgetHook(number) }
       tell(events)
+      group.addTask { await self.letGo(number) }
     } else if let message = Message(call.request, from: speaker, at: time) {
       await hear(message, call)
     } else {
@@ -141,6 +142,13 @@ actor LiveBridge {
 
   private func forgetHook(_ number: Int) {
     hooks[number] = nil
+  }
+
+  /// In plan and auto mode Claude Code may ask only once every hook has ended: one whose chat doesn't wait within 2 s goes.
+  private func letGo(_ number: Int) async {
+    try? await clock.sleep(for: .seconds(2))
+    book.letGo(number, at: now)
+    tell([])
   }
 
   /// The click's answer goes to the hook of the very request that was shown. That it gets through nobody says: the chat
