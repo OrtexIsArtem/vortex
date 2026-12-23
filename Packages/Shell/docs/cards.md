@@ -64,7 +64,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - The black grows out of the closed notch with its ears and goes back into the ears of that moment; what a card takes from the ears goes before the rest moves there, and what comes back waits for the black. What takes the place of a card or a line that is out keeps its black and its panel: only the words change, and the edge follows.
 - The white button is at its full white as answers begin to count. The answer pressed, a button or a row, lights up and stays alone, 0.12 s before the next request comes or 0.18 s before the card goes back.
 - On the card the one who waits climbs on the white button, last of all. It looks where the pointer is, leaps for joy at an answer, whichever it is, and goes home into the notch, hops over to the next request or, as a line takes the card's place, fades with the button. It takes no clicks and no room, covers no words, and VoiceOver doesn't see it.
-- With Reduce Motion nothing grows, slides or blinks: everything fades, in the same order.
+- With Reduce Motion nothing grows, slides or blinks: everything fades, in the same order, and the ears change at once.
 - Only transforms, opacities, blurs and the outline move, never the layout. Nothing runs while a card or the mark stands still, but for a blink or a look aside every 4–8 s, and none asleep, worried or with the display off.
 
 ## For all of them
