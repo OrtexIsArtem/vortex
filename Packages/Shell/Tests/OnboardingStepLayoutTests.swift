@@ -5,9 +5,12 @@ import VortexCore
 
 @testable import VortexShell
 
-// A build without it, as any feature can be removed, leaves its test out.
+// A build without one of them, as any feature can be removed, leaves its test out.
 #if canImport(FeatureAgents)
   @testable import FeatureAgents
+#endif
+#if canImport(FeatureSecrets)
+  @testable import FeatureSecrets
 #endif
 
 /// The features' own steps, each under its film, which goes where both don't fit (`StepContent`).
@@ -27,6 +30,18 @@ extension OnboardingLayoutTests {
       var state = AgentsFeature.State()
       state.connection.refusal = .notInstalled
       expectFits(ConnectStepView(store: Store(initialState: state) { AgentsFeature() }), underTheFilmOf: "agents")
+    }
+  #endif
+
+  #if canImport(FeatureSecrets)
+    /// Its longest that isn't an error: added, and Claude Code has connected since.
+    @Test
+    func keysStepFitsUnderItsFilmOnceItIsDone() {
+      var state = SecretsFeature.State()
+      state.server = .listening(port: 47823)
+      state.connect = .added
+      state.$settings.withLock { $0.hasConnected = true }
+      expectFits(ClaudeCodeStepView(store: Store(initialState: state) { SecretsFeature() }), underTheFilmOf: "secrets")
     }
   #endif
 }

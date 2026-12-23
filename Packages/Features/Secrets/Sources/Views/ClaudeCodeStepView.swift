@@ -30,9 +30,11 @@ struct ClaudeCodeStepView: View {
       }
 
       Spacer(minLength: 0)
-      Text("You can do this later in the Keys tab.", bundle: .module)
-        .font(.system(size: 11.5))
-        .foregroundStyle(VortexColor.tertiaryText)
+      if !store.isClaudeStepDone {
+        Text("You can do this later in the Keys tab.", bundle: .module)
+          .font(.system(size: 11.5))
+          .foregroundStyle(VortexColor.tertiaryText)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     #if DEBUG
