@@ -722,10 +722,8 @@ final class WindowController: NSObject {
     let newEars = NotchEars(indicators: indicators)
     let wasCardOut = isCardOut
     isCardOut = indicators[NotchCardsFeature.Mark.ear]?.leading.isEmpty == true
-    // What a card takes from the ears fades as it comes, and what comes back as it goes waits for its black.
-    let fade = isCardOut == wasCardOut ? nil : isCardOut ? CardMotion.rowOut : CardMotion.earsIn
     for entry in ears.values where entry.model.ears != newEars {
-      withAnimation(fade) { entry.model.ears = newEars }
+      withAnimation(isCardOut == wasCardOut ? nil : CardMotion.ears(isCardOut: isCardOut)) { entry.model.ears = newEars }
     }
     if newEars != currentEars, isCardOut, !wasCardOut, !ears.isEmpty {
       // The card grows out of the ears that make way for it: they are as wide until it covers them.

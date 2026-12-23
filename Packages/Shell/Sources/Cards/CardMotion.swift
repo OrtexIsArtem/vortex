@@ -50,8 +50,9 @@ enum CardMotion {
 
   /// The black of ears that make way for a card stays this long: the card grows out of it and covers it.
   static let earsStay = Duration.milliseconds(150)
-  /// What comes back to the ears as a card goes waits for its black.
-  static let earsIn = Animation.easeOut(duration: 0.15).delay(0.2)
+  /// What stays in the ears moves over to its new place as soon as the rest has left them, and what comes back as a card
+  /// goes waits for its black.
+  static func ears(isCardOut: Bool) -> Animation { .easeOut(duration: 0.15).delay(isCardOut ? 0.06 : 0.2) }
 
   // MARK: Answers
 

@@ -31,16 +31,19 @@ struct NotchEarsView: View {
       cornerRadius: hasEars ? EarsMetrics.cornerRadius : VortexMetrics.notchCornerRadius,
       shoulder: hasEars ? VortexMetrics.shoulder : 0
     )
+    // As a card comes their black may be wider for a moment (`CardMotion.earsStay`).
+    let earWidth = EarsMetrics.earWidth(for: model.ears)
     HStack(spacing: 0) {
       EarItems(items: model.ears.left, tint: model.ears.leftTint, isMark: model.ears.leftFeature == NotchCardsFeature.Mark.ear)
-        .frame(width: model.earWidth)
+        .frame(width: earWidth)
       Color.clear
         .frame(width: model.notchSize.width)
       EarItems(items: model.ears.right, tint: model.ears.rightTint, isMark: model.ears.rightFeature == NotchCardsFeature.Mark.ear)
-        .frame(width: model.earWidth)
+        .frame(width: earWidth)
     }
-    .frame(height: model.notchSize.height)
-    .padding(.horizontal, hasEars ? VortexMetrics.shoulder : 0)
+    .frame(
+      width: model.notchSize.width + (model.earWidth + (hasEars ? VortexMetrics.shoulder : 0)) * 2, height: model.notchSize.height
+    )
     .background {
       shape.fill(VortexColor.notch)
       shape.fill(model.flashColor.color.opacity(flash))
@@ -72,23 +75,38 @@ private struct EarItems: View {
           if isMark, let mood = NotchBuddyView.Mood(symbol: name) {
             WaitingBuddy(mood: mood, height: EarsMetrics.iconWidth)
               .frame(maxHeight: .infinity, alignment: .bottom)
+              .transition(EarChange())
           } else {
             Image(systemName: name)
               .font(EarsMetrics.font)
               .frame(width: EarsMetrics.iconWidth)
               .foregroundStyle(tint?.color ?? VortexColor.notchText)
+              .transition(EarChange())
           }
         case let .text(text):
           Text(verbatim: text)
             .font(EarsMetrics.font)
+            .transition(EarChange())
         case let .progress(value):
           ProgressRing(value: value)
             .frame(width: EarsMetrics.iconWidth, height: EarsMetrics.iconWidth)
+            .transition(EarChange())
         }
       }
     }
     .foregroundStyle(VortexColor.notchText)
     .lineLimit(1)
+  }
+}
+
+/// As a card comes or goes, what leaves an ear is gone before anything moves there, and what comes waits until that has
+/// passed.
+private struct EarChange: Transition {
+  func body(content: Content, phase: TransitionPhase) -> some View {
+    content
+      .opacity(phase.isIdentity ? 1 : 0)
+      .transaction { $0.animation = $0.animation.map { phase == .didDisappear ? CardMotion.rowOut : $0.delay(0.06) } }
+      .geometryGroup()
   }
 }
 
