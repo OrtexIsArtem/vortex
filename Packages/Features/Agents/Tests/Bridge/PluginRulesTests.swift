@@ -360,6 +360,22 @@ struct PluginRulesTests {
     #expect(slow(what) == name + "|")
   }
 
+  /// It is over only once none of them takes long any more.
+  @Test
+  func twoSlowNewChatsAtOnce() {
+    mod.run("""
+      const ends = []
+      work = () => new Promise(resolve => ends.push(resolve))
+      for (const cwd of ['/a', '/b']) hooks['tool.call']({ tool: 'mcp__ccd_session__start_session', title: 'x', cwd })
+      pass(3_000)
+      """)
+    #expect(slow("folder") == "/a|/b")
+    mod.run("ends[0]({ result: 'Started' })")
+    #expect(slow("folder") == "/a|/b")
+    mod.run("ends[1]({ result: 'Started' })")
+    #expect(slow("folder") == "/a|/b|")
+  }
+
   @Test(arguments: [
     ("navigate", "{ url: 'https://example.com/a?b' }", 10_000), ("preview_start", "{ url: 'example.com' }", 10_000),
     ("browser_batch", "{ actions: [{ name: 'computer', input: {} }, { name: 'navigate', input: { url: 'example.com' } }] }", 40_000),

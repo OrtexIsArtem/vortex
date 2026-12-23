@@ -47,7 +47,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - When two agents wait and the first is answered in the app, its card stays until the other is answered too, as nothing tells; a click on it changes nothing.
 
 ## What the Claude app may be asking about
-- Some things the app asks and tells nobody: only that Claude's step takes long shows it. Then a card says that Claude may be waiting in the chat, about what, and has the way there. It goes as the step ends.
+- Some things the app asks and tells nobody: only that Claude's step takes long shows it. Then a card says that Claude may be waiting in the chat, about what, and has the way there. It goes as the step ends, of several at once as the last one does.
 - Whether Claude may open a site: opening one takes over 10 s, or over 40 s among other steps. Not for a site that this chat has opened before, `localhost`, an IP address, "back" or a dev server by its name. One that was refused or stopped counts as new again.
 - Whether the person trusts the folder of a new chat, or wants a new chat for his task at all: starting one takes over 3 s. The card has the folder's name or the task's title.
 - It never comes out while the Claude app is in front; after 30 s there it goes into the mark. Beside a permission it is a second card.

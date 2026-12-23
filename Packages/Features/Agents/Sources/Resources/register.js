@@ -18,6 +18,8 @@ let question = null
 let isListening = false
 let isWorking = false
 let isWaiting = false
+/** How many of the things that the app may be asking about take long now. */
+let slow = 0
 /** The sites this chat has opened: the app asks about each once. */
 const sites = new Set()
 
@@ -55,13 +57,14 @@ async function watch($, e, next, patience, what) {
   let isTold = false
   const wait = what && $.clock.after(patience, () => {
     isTold = true
+    slow += 1
     tell($, 'slow', what)
   })
   try {
     return await next(e)
   } finally {
     wait?.cancel()
-    if (isTold) tell($, 'slow')
+    if (isTold && --slow === 0) tell($, 'slow')
   }
 }
 
