@@ -15,6 +15,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 ## Answered only in the chat
 - A plan, a form, a sign-in, several questions or answers at once, anything in an old terminal or of an agent in the background of a terminal, what Claude Code asks only after its hooks, and what the card can't show whole.
 - That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, more than three folders that only Claude Code names, a path with `..` and a file that nobody found.
+- It is also over 500 emoji or other letters put together of parts, which are drawn slowly, and over three marks on one letter, which cover the lines around it.
 - Of a question: one over 600 letters, an answer over 60, a line break or anything hidden in either. So it is too with the two answers that Claude proposes at the end of its own: then the card has neither.
 - Such a card has only the way there. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 

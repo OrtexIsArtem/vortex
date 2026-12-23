@@ -11,9 +11,12 @@ struct CardBoxView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Self.spacing) {
       ViewThatFits(in: .vertical) {
-        text
-          .background { frame }
-          .onAppear(perform: read)
+        // More lines never fit, and to find that out with 200 of them takes a tenth of a second.
+        if box.lines.count <= 30 {
+          text
+            .background { frame }
+            .onAppear(perform: read)
+        }
         VStack(alignment: .leading, spacing: Self.spacing) {
           CardScroll(atEnd: read) { text }
             .background { frame }

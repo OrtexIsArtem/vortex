@@ -191,6 +191,29 @@ struct AskTests {
     #expect(box("Bash", ["command": String(repeating: "x", count: 20_001)]) == nil)
   }
 
+  /// A heap of marks covers the lines around its letter. No language needs so many: `ậ` has two, `ᾧ` three.
+  @Test
+  func aHeapOfMarksIsOnlyForTheChat() {
+    func marks(_ mark: String, _ count: Int) -> [String]? {
+      box("Bash", ["command": "rm -rf x\ne" + String(repeating: mark, count: count)])
+    }
+    for mark in ["\u{301}", "\u{323}", "\u{33D}"] { #expect(marks(mark, 3) != nil && marks(mark, 4) == nil) }
+    // They stand in one another's place.
+    #expect(box("Bash", ["command": "echo မြွှော ស្ត្រី र्त्स्न्या กี่"]) != nil)
+  }
+
+  /// Emoji, flags and many letters of India are put together of parts, and are drawn slowly.
+  @Test
+  func whatIsDrawnSlowlyIsOnlyForTheChat() {
+    for (letter, count) in [("😀", 500), ("👍🏽", 166), ("🇺🇦", 166), ("கொ", 500), ("e\u{301}", 500)] {
+      func command(_ count: Int) -> [String]? { box("Bash", ["command": String(repeating: letter, count: count)]) }
+      #expect(command(count) != nil && command(count + 1) == nil, "\(letter)")
+    }
+    // Of all its lines together.
+    #expect(box("Bash", ["command": Array(repeating: String(repeating: "😀", count: 100), count: 6).joined(separator: "\n")]) == nil)
+    for text in ["слово ", "界", "→", "┼"] { #expect(box("Bash", ["command": String(repeating: text, count: 3_000)]) != nil, "\(text)") }
+  }
+
   /// They would turn the order in which a command is drawn.
   @Test
   func rightToLeftIsOnlyForTheChat() {
@@ -209,7 +232,7 @@ struct AskTests {
     #expect(Ask.reasonAbove(ask(short).prompt) == short && ask(short).request?.lines.map(\.text) == ["ls"])
     for (reason, shown) in [
       (short + "a", ["description: " + short + "a"]), ("one\ntwo", ["description: one", "  two"]),
-      ("a\u{200B}b", ["description: a⟨U+200B⟩b"]), (short + String(repeating: "\u{301}", count: 9), ["description: " + short + String(repeating: "\u{301}", count: 9)]),
+      ("a\u{200B}b", ["description: a⟨U+200B⟩b"]), (String(repeating: "e\u{301}", count: 51), ["description: " + String(repeating: "e\u{301}", count: 51)]),
     ] {
       #expect(Ask.reasonAbove(ask(reason).prompt) == nil && ask(reason).request?.lines.map(\.text) == ["ls"] + shown)
     }

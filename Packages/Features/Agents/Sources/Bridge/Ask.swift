@@ -176,11 +176,14 @@ struct Ask: Equatable, Sendable {
     text.withHiddenWrittenOut.split(separator: "\n", omittingEmptySubsequences: false).map { .init(text: String($0), kind: kind) }
   }
 
-  /// No more than a person reads through, and nothing that turns the order in which the letters around it are drawn.
+  /// No more than a person reads through, nothing that turns the order in which the letters around it are drawn, no heap of
+  /// marks that covers the lines around it, and little that is put together of parts, as emoji, flags and the letters of
+  /// India are: that is drawn slowly, a long line of flags for minutes.
   private static func fit(_ lines: [NotchCard.Box.Line]) -> Bool {
-    let letters = lines.map(\.text.unicodeScalars)
-    return lines.count <= 200 && letters.reduce(0) { $0 + $1.count } <= 20_000
-      && !letters.contains { $0.contains { scalar in rightToLeft.contains { $0.contains(scalar.value) } } }
+    let text = lines.map(\.text).joined(separator: "\n"), letters = text.unicodeScalars
+    return lines.count <= 200 && letters.count <= 20_000 && text.utf16.count - text.count <= 500
+      && !letters.contains { scalar in rightToLeft.contains { $0.contains(scalar.value) } }
+      && !text.contains { $0.unicodeScalars.count { $0.properties.canonicalCombiningClass.rawValue >= 200 } > 3 }
   }
 
   /// Hebrew, Arabic and their kin.

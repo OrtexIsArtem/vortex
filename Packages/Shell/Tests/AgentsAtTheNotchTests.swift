@@ -185,6 +185,40 @@
     }
   }
 
+  /// Whatever stands in a box that he may allow, it is there as soon as plain code of the most lines: what is drawn slowly the
+  /// bridge leaves to the chat.
+  @MainActor
+  struct SlowLettersTests {
+    let layout = NotchCardLayoutTests()
+
+    /// From the text to the drawing.
+    func time(_ text: String) -> Duration {
+      let card = layout.permission(text.split(separator: "\n").map(String.init))
+      return (0..<2).map { _ in
+        ContinuousClock().measure { NotchCardLayoutTests.Shown(layout.content(card), at: layout.place).panel.contentView?.displayIfNeeded() }
+      }.min() ?? .zero
+    }
+
+    @Test
+    func whatHeMayAllowIsDrawnAtOnce() {
+      let code = time(String(repeating: "    let value = try await store.load(\"settings\")\n", count: 200))
+      for letter in ["😀", "👍🏽", "🇺🇦", "கொ", "မြွှာ", "क्षि", "𓀀", "界"] {
+        func text(_ count: Int) -> String { String(repeating: letter, count: count) }
+        // The most of them that he may allow: in one line, where they are slowest.
+        var (most, more) = (1, 20_001)
+        while more - most > 1 {
+          let count = (most + more) / 2
+          if Ask(tool: "Bash", input: ["command": text(count)]).request == nil { more = count } else { most = count }
+        }
+        // Twice, as the Mac may be busier by now.
+        guard time(text(most)) < code * 2 else {
+          Issue.record("\(most) of \(letter)")
+          return
+        }
+      }
+    }
+  }
+
   /// The feature's store and the shell's rules on one clock. The test stands for the chats and for a person who sits at
   /// the Mac and neither types nor points at the notch.
   @MainActor
