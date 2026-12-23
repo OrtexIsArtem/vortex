@@ -10,7 +10,8 @@ struct CardMotionTests {
   static let place = CardPlace.notch(CGRect(x: 0, y: 0, width: 185, height: 32), earWidth: 0)
 
   /// No word is ever outside the black, neither as a card comes and goes nor as one way breaks into another: he may turn the
-  /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 4 low.
+  /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 2 as
+  /// high without them, 4 low.
   @Test
   func noWordLeavesTheBlack() {
     let deaf = CardRules.deafTime / .seconds(1)
@@ -26,6 +27,7 @@ struct CardMotionTests {
     let highest = sample(1) { $0.rows = (1...9).map { .init(id: "\($0)", title: "Chat \($0)") } }
     expectInside("the highest comes and goes", from: highest) { $0.goBack() }
     expectInside("turned to a lower one as it comes", from: sample(3, of: 2), for: 0.3) { $0.show(sample(1, 2, of: 2)) }
+    expectInside("a lower one whose limits come", from: sample(2, of: 2)) { $0.show(sample(1, 2, of: 2)) }
     expectInside("two lower ones", from: sample(3, of: 3)) { $0.show(sample(1, 2, of: 3)); $0.watch(0.3); $0.show(sample(4, 3, of: 3)) }
     expectInside("a lower one, then hidden", from: sample(3, of: 2)) { $0.show(sample(1, 2, of: 2)); $0.watch(deaf); $0.goBack() }
     expectInside("a higher one, then hidden", from: sample(4, of: 2)) { $0.show(sample(3, 2, of: 2)); $0.watch(deaf); $0.goBack() }

@@ -42,8 +42,10 @@ enum CardMotion {
   static let rowBlur: CGFloat = 3
   static let rowOut = Animation.easeOut(duration: 0.08)
 
-  /// When the `turn`th row from the top starts: the black is there by then, or the old words have gone.
+  /// When the `turn`th row from the top starts: the black is there by then.
   static func rowDelay(_ turn: Int) -> Double { 0.07 + 0.03 * Double(turn) }
+  /// Words that slide in over the last of the old ones start so much sooner: the card is hardly ever empty.
+  static let slideLead = 0.04
 
   static func rowIn(_ turn: Int, after delay: Double = 0) -> Animation {
     .spring(row).delay(delay + rowDelay(turn))
@@ -237,7 +239,7 @@ private struct CardWords: Transition {
       content
         .environment(\.isCardRowIn, isRowIn && (isIn || holds))
         .geometryGroup()
-        .animation(CardMotion.row(turn, isIn: isIn, holds: holds, after: stage.wait)) {
+        .animation(CardMotion.row(turn, isIn: isIn, holds: holds, after: stage.wait - (isIn && slides ? CardMotion.slideLead : 0))) {
           $0.blur(radius: isIn || reduceMotion ? 0 : CardMotion.rowBlur)
             .opacity(isIn ? 1 : 0)
             // As far as it stands from the card's side: it never gets there.
