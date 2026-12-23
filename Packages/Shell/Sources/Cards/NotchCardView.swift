@@ -205,7 +205,7 @@ struct NotchCardView: View {
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [stage] width in
       guard isMain else { return }
       // The one who waits leaps over to the middle of another button once the last one has gone.
-      withAnimation(.easeInOut(duration: 0.15).delay(stage.wait + 0.05)) { mainWidth = width }
+      withAnimation(CardMotion.across(after: stage.wait)) { mainWidth = width }
     }
   }
 
@@ -427,7 +427,7 @@ private struct MeterBar: View {
       .overlay {
         Rectangle()
           .fill(VortexColor.notchText)
-          .animation(.spring(response: 0.36, dampingFraction: 1).delay(0.14)) {
+          .animation(CardMotion.meter) {
             $0.scaleEffect(x: isIn || reduceMotion ? min(max(value, 0), 1) : 0, anchor: .leading)
           }
       }

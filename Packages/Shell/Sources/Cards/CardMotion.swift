@@ -51,6 +51,10 @@ enum CardMotion {
   /// The one who waits comes last: on a card once there is a button to climb on, in the notch once that has closed.
   static let climbDelay = 0.16
   static let peekDelay = 0.1
+  /// Its way to the middle of another button.
+  static func across(after wait: Double) -> Animation { .easeInOut(duration: 0.15).delay(wait + 0.05) }
+  /// The bar of a limit runs up to its value as its row comes.
+  static let meter = Animation.spring(response: 0.36, dampingFraction: 1).delay(0.14)
 
   // MARK: Ears
 
@@ -59,6 +63,8 @@ enum CardMotion {
   /// What stays in the ears moves over to its new place as soon as the rest has left them, and what comes back as a card
   /// goes waits for its black.
   static func ears(isCardOut: Bool) -> Animation { .easeOut(duration: 0.15).delay(isCardOut ? 0.06 : 0.2) }
+  /// What is new in an ear waits so much longer, until what moves there has passed.
+  static let earDelay = 0.09
 
   // MARK: Answers
 

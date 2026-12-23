@@ -113,7 +113,9 @@ private struct EarChange: Transition {
   func body(content: Content, phase: TransitionPhase) -> some View {
     content
       .opacity(phase.isIdentity || comesByItself && phase == .willAppear ? 1 : 0)
-      .transaction { $0.animation = $0.animation.map { phase == .didDisappear ? CardMotion.rowOut : $0.delay(0.09) } }
+      .transaction {
+        $0.animation = $0.animation.map { phase == .didDisappear ? CardMotion.rowOut : $0.delay(CardMotion.earDelay) }
+      }
       .geometryGroup()
   }
 }
