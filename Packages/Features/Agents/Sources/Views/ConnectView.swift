@@ -10,7 +10,7 @@ struct ConnectView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      if store.settings.isConnected {
+      if store.isConnected {
         connected
       } else {
         connect
@@ -26,7 +26,7 @@ struct ConnectView: View {
   @ViewBuilder
   private var connect: some View {
     let failure = store.connection.failure
-    let isRunning = store.connection.running == .connect
+    let isConnecting = store.connection.isConnecting
     if let line = failure?.line {
       Text(verbatim: line)
     }
@@ -49,8 +49,8 @@ struct ConnectView: View {
         failure == nil ? Text("Connect Claude Code", bundle: .module) : Text("Try again", bundle: .module)
       }
       .buttonStyle(.primaryCapsule)
-      .disabled(isRunning)
-      if isRunning { ProgressView().controlSize(.small) }
+      .disabled(isConnecting)
+      if isConnecting { ProgressView().controlSize(.small) }
     }
     caption(
       Text("Vortex adds a small plugin to Claude Code. It tells Vortex when Claude asks, finishes or nears a limit. Nothing leaves this Mac.", bundle: .module)
@@ -86,7 +86,7 @@ struct ConnectView: View {
   }
 }
 
-/// The onboarding's page of it, where one may leave it for later.
+/// The onboarding's page of it and the catalog's, where one may leave it for later.
 struct ConnectStepView: View {
   let store: StoreOf<AgentsFeature>
 
@@ -94,9 +94,11 @@ struct ConnectStepView: View {
     VStack(alignment: .leading, spacing: 16) {
       ConnectView(store: store)
       Spacer(minLength: 0)
-      Text("You can do this later in Settings › Features › Agents.", bundle: .module)
-        .font(.system(size: 11.5))
-        .foregroundStyle(VortexColor.tertiaryText)
+      if !store.isConnected {
+        Text("You can do this later in Settings › Features › Agents.", bundle: .module)
+          .font(.system(size: 11.5))
+          .foregroundStyle(VortexColor.tertiaryText)
+      }
     }
   }
 }

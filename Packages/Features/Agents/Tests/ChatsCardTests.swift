@@ -51,6 +51,24 @@ struct ChatsCardTests {
     #expect(rows.map(\.id) == ["failed", "waits", "asks", "works", "done later", "done"])
   }
 
+  /// How long a question waits is counted from the turn that asked it, whatever has woken the chat since; and the Mac's
+  /// sleep is no time to wait or to work in.
+  @Test
+  func theirAgesAreTheirOwn() async {
+    await agents.hear(.asks(), from: .test("asks"))
+    await agents.hear(.waits(.other), from: .test("waits"))
+    await agents.hear(.began, from: .test("works"))
+    await agents.clock.advance(by: .seconds(3 * 3600))
+    await agents.hear(.began, from: .test("asks"))
+    await agents.hear(.says("The build is ready."), from: .test("asks"))
+    agents.sleeps(.seconds(9 * 3600))
+    await call()
+    for chat in ["asks", "waits", "works"] {
+      let note = row(chat)?.note ?? ""
+      #expect(note.contains("3") && note.filter(\.isNumber).count == 1, "\(chat): \(note)")
+    }
+  }
+
   /// A click on it brings the card out; what has no card any more leads to the chat.
   @Test
   func aWaitingRowNamesItsCard() async {
@@ -76,6 +94,28 @@ struct ChatsCardTests {
     await agents.hear(.asks("Which one?", isBlocking: true), from: .test("d"))
     await agents.store.send(.notch(.ended(card: "d/question-1")))
     #expect(rows.last?.id == "a" && row("d")?.opens == nil)
+    // Asleep nobody there would hear the answer: the chat is at rest, and is forgotten in time.
+    let waits = row("d")?.note
+    await agents.hear(.asleep, from: .test("d"))
+    #expect(row("d")?.note != waits)
+    await agents.clock.advance(by: .seconds(12 * 3600))
+    await agents.hear(.asleep, from: .test("d"))
+    #expect(row("d") == nil)
+  }
+
+  /// Nobody knows in which app it is: only its card can be brought out.
+  @Test
+  func aRowThatLeadsNowhereIsNoButton() async {
+    let unknown = Chat.test("a", home: .app(nil))
+    await agents.hear(.asks(), from: unknown)
+    await call([
+      OpenChat(chat: unknown, status: .idle, isHeard: true), OpenChat(chat: .test("b"), status: .idle, isHeard: false),
+      OpenChat(chat: .test("c", home: .app(.iTerm)), status: .idle, isHeard: false),
+      OpenChat(chat: .test("d", home: .app(nil)), status: .idle, isHeard: false),
+    ])
+    #expect(["a", "b", "c", "d"].map { row($0)?.isButton } == [true, true, true, false])
+    await agents.hear(.wrote, from: unknown)
+    #expect(row("a")?.isButton == false)
   }
 
   @Test
@@ -135,7 +175,9 @@ struct ChatsCardTests {
     await agents.hear(.says(), from: .test("done"))
     await agents.hear(.began, from: .test("works"))
     await agents.hear(.waits(.other), from: .test("waits"))
-    await agents.clock.advance(by: .seconds(12 * 3600 - 1))
+    // By the clock on the wall, as "done at 14:05" is read: the Mac may sleep meanwhile.
+    agents.sleeps(.seconds(9 * 3600))
+    await agents.clock.advance(by: .seconds(3 * 3600 - 1))
     await agents.hear(.named, from: .test("done"))
     await agents.hear(.asleep, from: .test("done"))
     await call([OpenChat(chat: .test("done"), status: .idle, isHeard: true)])
@@ -159,12 +201,16 @@ struct ChatsCardTests {
 
   @Test
   func withoutChatsItSaysSo() async {
-    await call([])
+    // `claude` doesn't answer: nobody knows whether there are any.
+    await call(nil)
     let title = card?.title
-    #expect(title != nil && rows.isEmpty && card?.text == nil)
+    #expect(title != nil && rows.isEmpty)
+    await agents.store.send(.chatsTapped)
+    await call([])
+    #expect(card?.title != title && rows.isEmpty && card?.text == nil)
     // One that has only been opened: there is nothing to say of it yet.
     await agents.hear(.opened)
-    #expect(card?.title != title && rows.map(\.id) == ["a"] && row("a")?.note == nil)
+    #expect(card?.title == title && rows.map(\.id) == ["a"] && row("a")?.note == nil)
   }
 
   /// Of a chat that doesn't talk to Vortex `claude` says what it does, not since when.

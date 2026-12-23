@@ -71,6 +71,17 @@ struct WaitTests {
     #expect(agents.cards.map(\.id) == ["a/wait-3"])
   }
 
+  /// An agent in the background waits on as the turn ends, and the chat tells of it again: he sees one card, not two.
+  @Test
+  func anAgentsWaitOutlivesTheTurn() async {
+    await agents.hear(.waits(.tool("github")))
+    await agents.hear(.says("One agent works on it.", agents: 1))
+    await agents.hear(.waits(.tool("github")))
+    #expect(agents.cards.map(\.id) == ["a/wait-1"])
+    await agents.hear(.goesOn)
+    #expect(agents.cards.isEmpty)
+  }
+
   /// It never says that "Yes" was pressed in it. So its card always names it, also when he wrote to another chat there
   /// last, and ends as the terminal comes forward. With the mod the chat itself says when the wait is over.
   @Test
@@ -90,13 +101,72 @@ struct WaitTests {
     #expect(agents.cards.map(\.id) == ["b/wait-1"] && agents.opened.value == [AppInfo.iTerm.bundleID])
   }
 
+  /// While it is in front he sees the prompt itself, and "Yes" there tells nobody: nothing may come of it later.
+  @Test
+  func inFrontOfItAnOldTerminalsWaitIsOverAtOnce() async {
+    let old = Chat.test("a", home: .app(.iTerm), hasMod: false)
+    agents.frontApp.setValue("com.apple.Safari")
+    await agents.hear(.waits(.tool("github")), from: old)
+    await agents.settle()
+    #expect(agents.cards.map(\.id) == ["a/wait-1"])
+    await agents.hear(.goesOn, from: old)
+    agents.frontApp.setValue(AppInfo.iTerm.bundleID)
+    await agents.hear(.waits(.tool("github")), from: old)
+    // The mod says when it is over, and until then it stands.
+    await agents.hear(.waits(.tool("github")), from: .test("b", home: .app(.iTerm)))
+    await agents.settle()
+    #expect(agents.cards.map(\.id) == ["b/wait-1"])
+    // In the list it still waits: whether he has answered nobody knows.
+    #expect(agents.store.state.chats[id: "a"]?.wait != nil)
+  }
+
+  /// Vortex starts while Claude waits already: only the list of open chats tells of that, and nobody when it is over. So
+  /// it ends as the chat's app comes forward, as an old terminal's does.
+  @Test
+  func whatWaitedBeforeVortexCameWaitsToo() async {
+    func open(_ id: String, home: Chat.Home = .claudeApp, _ status: OpenChat.Status = .waiting, isHeard: Bool = true) -> OpenChat {
+      OpenChat(chat: .test(id, home: home, hasMod: false), status: status, isHeard: isHeard)
+    }
+    agents.frontApp.setValue("com.apple.Safari")
+    let chats = [
+      open("a"), open("b", .working), open("c", .idle), open("before the plugin", isHeard: false),
+      open("app unknown", home: .app(nil)), open("d", home: .app(.iTerm)),
+    ]
+    await agents.store.send(.openChatsFound(chats))
+    await agents.settle()
+    #expect(agents.cards.map(\.id) == ["a/wait-1", "d/wait-1"])
+    #expect(agents.cards.map(\.life) == [.untilSeen, .untilSeen])
+    #expect(agents.cards.map(\.app) == [Chat.claudeAppID, AppInfo.iTerm.bundleID])
+    // Once it is over the next look doesn't bring it back.
+    await agents.store.send(.notch(.ended(card: "a/wait-1")))
+    await agents.store.send(.openChatsFound(chats))
+    await agents.settle()
+    #expect(agents.cards.map(\.id) == ["d/wait-1"])
+  }
+
+  /// He has started Vortex with the prompt before his eyes.
+  @Test
+  func whatWaitedInFrontOfHimIsOverAtOnce() async {
+    agents.frontApp.setValue(Chat.claudeAppID)
+    await agents.store.send(.openChatsFound([OpenChat(chat: .test("a", hasMod: false), status: .waiting, isHeard: true)]))
+    await agents.settle()
+    #expect(agents.cards.isEmpty)
+  }
+
   @Test
   func aWaitBesideAQuestionIsASecondCard() async {
     await agents.hear(.asks(agents: 1))
     await agents.hear(.began)
     await agents.hear(.waits(.tool("github")))
     #expect(agents.cards.map(\.id) == ["a/question-1", "a/wait-2"])
+    // A click answers the question only from the question's own card, whatever the other's buttons are called.
+    await agents.press("1", on: "a/wait-2")
+    await agents.settle()
+    #expect(agents.cards.map(\.id) == ["a/question-1", "a/wait-2"] && agents.answers.value.isEmpty)
+    await agents.press("1", on: "a/question-1")
+    await agents.reply(true)
+    #expect(agents.cards.map(\.id) == ["a/wait-2"] && agents.answers.value == ["a 1 1"])
     await agents.hear(.goesOn)
-    #expect(agents.cards.map(\.id) == ["a/question-1"])
+    #expect(agents.cards.isEmpty)
   }
 }

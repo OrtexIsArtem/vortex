@@ -58,8 +58,11 @@
       return try argument.split(separator: ",").map { entry in
         let parts = entry.split(separator: ":").map(String.init)
         guard parts.count >= 2 else { throw QAError("open takes <id>:<status>[:deaf],…") }
+        var chat = chat(parts[0], in: state)
+        // The bridge learns of a chat's mod only from the chat itself.
+        if state.chats[id: chat.id] == nil { chat.hasMod = false }
         return OpenChat(
-          chat: chat(parts[0], in: state), status: try one(of: statuses, parts[1], "open=<id>:"), isHeard: parts.count == 2
+          chat: chat, status: try one(of: statuses, parts[1], "open=<id>:"), isHeard: parts.count == 2
         )
       }
     }
@@ -168,7 +171,7 @@
             asks: entry?.cards.map(\.id).filter(isIts) ?? [], tells: entry?.lines.map(\.id).filter(isIts) ?? []
           )
         }
-        isConnected = state.settings.isConnected
+        isConnected = state.isConnected
         isTakenAway = state.settings.isTakenAway
         command = state.connection.running.map { "\($0)" }
         nextCommand = state.connection.next.map { "\($0)" }

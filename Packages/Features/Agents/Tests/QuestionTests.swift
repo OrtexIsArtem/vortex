@@ -29,6 +29,9 @@ struct QuestionTests {
   func aBlockingOneWaitsUntilAnswered() async {
     await agents.hear(.asks(isBlocking: true))
     #expect(agents.cards.map(\.life) == [.untilAnswered])
+    // Asleep nobody there would hear the answer: it lives like any other.
+    await agents.hear(.asleep)
+    #expect(agents.cards.map(\.life) == [.untilSeen])
   }
 
   /// The box without an answer of Claude's own, and an answer without the box that ends with a question.
@@ -122,14 +125,15 @@ struct QuestionTests {
     #expect(agents.cards == card && !card.isEmpty)
   }
 
-  /// It never comes out twice: the same card stands, whatever number the bridge knows the question by. Another question
-  /// is another card, and so is the same one once the person has had his word.
+  /// It never comes out twice: the same card stands, whatever number the bridge knows the question by, and says what the
+  /// box says now. Another question is another card, and so is the same one once the person has had his word.
   @Test
-  func theSameQuestionAgainOnlyChangesItsNumber() async {
+  func theSameQuestionAgainIsTheSameCard() async {
     await agents.hear(.asks(number: 1))
     await agents.hear(.began)
-    await agents.hear(.asks(number: 2))
+    await agents.hear(.asks(number: 2, recap: "The build has failed on the server."))
     #expect(agents.cards.map(\.id) == ["a/question-1"])
+    #expect(agents.cards.map(\.text) == ["The build has failed on the server."])
     await agents.press("0", on: "a/question-1")
     await agents.reply(true)
     #expect(agents.answers.value == ["a 2 0"])
@@ -176,16 +180,23 @@ struct QuestionTests {
   func onlyTheChatWrittenToLastCarriesItsApp() async {
     let claude = Chat.claudeAppID
     await agents.hear(.asks(), from: .test("a"))
+    // Alone there, it is the one.
+    #expect(agents.cards.map(\.app) == [claude])
     await agents.hear(.asks(), from: .test("b"))
     await agents.hear(.asks(), from: .test("c", home: .app(.iTerm)))
     await agents.hear(.asks(), from: .test("d", home: .app(nil)))
-    // Nobody knows yet which one it is.
-    #expect(agents.cards.map(\.app) == [claude, claude, AppInfo.iTerm.bundleID, nil])
+    // Of two, as long as he has written to neither, nobody knows which.
+    #expect(agents.cards.map(\.app) == [nil, nil, AppInfo.iTerm.bundleID, nil])
     await agents.hear(.wrote, from: .test("b"))
     await agents.hear(.asks(), from: .test("b"))
     #expect(agents.cards.map(\.app) == [nil, claude, AppInfo.iTerm.bundleID, nil])
     await agents.hear(.closed, from: .test("b"))
     #expect(agents.cards.map(\.app) == [claude, AppInfo.iTerm.bundleID, nil])
+    // One that is open there and has said nothing yet may be the one as well.
+    await agents.store.send(.openChatsFound([
+      OpenChat(chat: .test("a"), status: .idle, isHeard: true), OpenChat(chat: .test("e"), status: .idle, isHeard: false),
+    ]))
+    #expect(agents.cards.map(\.app) == [nil, AppInfo.iTerm.bundleID, nil])
   }
 
   @Test
@@ -228,6 +239,7 @@ struct QuestionTests {
     let answers = AsyncStream.makeStream(of: NotchCardAnswer.self)
     let store = agents.store
     await store.send(.stopped)
+    await agents.disconnects(true)
     store.dependencies.agentsBridge.events = { events.stream }
     store.dependencies.notchCardClient.answers = { feature in
       feature == AgentsFeature.id ? answers.stream : .finished
@@ -244,6 +256,7 @@ struct QuestionTests {
     await store.send(.stopped)
     #expect(store.state.cards[AgentsFeature.id] == nil && store.state.chats.isEmpty)
     await agents.finds(false)
+    await agents.disconnects(true)
     await store.finish()
   }
 }

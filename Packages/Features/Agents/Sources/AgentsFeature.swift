@@ -27,6 +27,9 @@ struct AgentsFeature: Sendable {
     /// Holds the feature exactly while Claude Code is connected: otherwise the catalog's page and the onboarding show how.
     @Shared(.onboardingStepsDone) var stepsDone
     @Shared(.leftovers) var leftovers
+
+    /// The plugin is in Claude Code, and Vortex hears what it tells.
+    var isConnected: Bool { settings.isConnected && !connection.isDeaf }
   }
 
   enum CalledCard: Equatable {
@@ -62,6 +65,7 @@ struct AgentsFeature: Sendable {
   @Dependency(\.activeAppClient) var activeApp
   @Dependency(\.agentsBridge) var bridge
   @Dependency(\.appsClient) var apps
+  @Dependency(\.awakeTime) var awakeTime
   @Dependency(\.claudeConnection) var claude
   @Dependency(\.date.now) var now
   @Dependency(\.fileClient) var files
@@ -75,43 +79,36 @@ struct AgentsFeature: Sendable {
         state.isRunning = true
         state.$leftovers.withLock { $0[Self.id] = nil }
         return .merge(
-          .run { send in
-            await claude.refresh()
-            // It listens before it connects: a chat that starts right after the plugin came is heard.
-            let events = bridge.events()
-            await send(.connection(.begun))
-            for await event in events { await send(.heard(event)) }
-          },
+          listen(&state),
           .run { send in
             for await answer in notchCards.answers(Self.id) { await send(.notch(answer)) }
           }
+          .cancellable(id: CancelID.running)
         )
-        .cancellable(id: CancelID.running)
 
       case .stopped:
         state.isRunning = false
         state.chats = []
         state.open = nil
         state.called = nil
-        return .merge(.cancel(id: CancelID.running), takePluginAway(&state))
+        // Whatever was seen of the plugin last: one that is switched off goes too, and without any the bridge does nothing.
+        return .merge(.cancel(id: CancelID.running), run(.disconnect, &state))
 
       case let .heard(event):
-        guard state.isRunning else { return .none }
-        guard event.kind != .closed else {
-          state.chats.remove(id: event.chat.id)
-          state.open?.removeAll { $0.chat.id == event.chat.id }
-          return .none
-        }
-        var chat = state.chats[id: event.chat.id] ?? ChatState(chat: event.chat, at: now)
-        chat.chat = event.chat
-        chat.hear(event.kind, at: now, tells: state.settings.finishedTasks)
-        state.chats.updateOrAppend(chat)
-        return .none
+        return state.isRunning ? hear(event, &state) : .none
 
       case let .openChatsFound(open):
         state.open = open
-        for found in open ?? [] { state.chats[id: found.chat.id]?.putRight(found.status) }
-        return .none
+        var effects: [Effect<Action>] = []
+        for found in open ?? [] {
+          if state.chats[id: found.chat.id] != nil {
+            state.chats[id: found.chat.id]?.putRight(found.status)
+          } else if !state.connection.isDeaf, found.isHeard, found.status == .waiting, found.chat.app != nil {
+            // It has waited since before Vortex came: it will say no more of that itself.
+            effects.append(hear(ChatEvent(chat: found.chat, kind: .waits(.other)), &state))
+          }
+        }
+        return .merge(effects)
 
       case .chatsTapped:
         guard state.called != .chats else {
@@ -140,16 +137,37 @@ struct AgentsFeature: Sendable {
       }
     }
     Reduce { state, _ in
-      let entry = state.entry(at: now)
+      let entry = state.entry(at: moment)
       if state.cards[Self.id] != entry {
         state.$cards.withLock { $0[Self.id] = entry }
       }
-      let isConnected = state.settings.isConnected
-      if state.stepsDone.contains(Self.id) != isConnected {
+      if state.stepsDone.contains(Self.id) != state.isConnected {
         state.$stepsDone.withLock { $0.formSymmetricDifference([Self.id]) }
       }
       return .none
     }
+  }
+
+  private var moment: Moment { Moment(date: now, awake: awakeTime()) }
+
+  // MARK: The chats
+
+  private func hear(_ event: ChatEvent, _ state: inout State) -> Effect<Action> {
+    guard event.kind != .closed else {
+      state.chats.remove(id: event.chat.id)
+      state.open?.removeAll { $0.chat.id == event.chat.id }
+      return .none
+    }
+    var chat = state.chats[id: event.chat.id] ?? ChatState(chat: event.chat, at: moment)
+    chat.chat = event.chat
+    chat.hear(event.kind, at: moment, tells: state.settings.finishedTasks)
+    state.chats.updateOrAppend(chat)
+    // Nobody will tell when he answers there. In front the app shows the prompt itself: then he has seen it.
+    guard !chat.chat.hasMod, let app = chat.chat.app, let wait = chat.wait, !wait.isOver else { return .none }
+    return .run { send in
+      if await activeApp.frontmost() == app { await send(.notch(.ended(card: wait.card))) }
+    }
+    .cancellable(id: CancelID.running)
   }
 
   // MARK: At the notch
@@ -203,7 +221,7 @@ struct AgentsFeature: Sendable {
     let id = Chat.id(ofCard: card)
     guard let chat = state.chats[id: id], let shown = state.cards[Self.id]?.cards.first(where: { $0.id == card })
     else { return .none }
-    guard let index = Int(button), let asked = chat.question else {
+    guard let index = Int(button), let asked = chat.question, asked.card == card else {
       if shown.life == .untilSeen { state.chats[id: id]?.end(card) }
       return open(chat.chat)
     }

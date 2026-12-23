@@ -54,13 +54,18 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     public var note: String?
     /// The id of another card of this feature: the click brings that one out instead.
     public var opens: String?
+    /// False: there is nowhere to go from it, it only says what it says.
+    public var isButton: Bool
 
-    public init(id: String, title: String, text: String? = nil, note: String? = nil, opens: String? = nil) {
+    public init(
+      id: String, title: String, text: String? = nil, note: String? = nil, opens: String? = nil, isButton: Bool = true
+    ) {
       self.id = id
       self.title = title
       self.text = text
       self.note = note
       self.opens = opens
+      self.isButton = isButton
     }
   }
 

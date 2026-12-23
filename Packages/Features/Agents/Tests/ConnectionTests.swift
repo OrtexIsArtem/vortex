@@ -15,12 +15,16 @@ struct ConnectionTests {
 
   @Test
   func oneClickConnects() async {
-    #expect(!store.state.settings.isConnected && !isStepDone)
+    #expect(!store.state.isConnected && !isStepDone && !connection.isConnecting)
+    // The step has only just come and still looks for the plugin itself: the click shows at once all the same.
+    await store.send(.connection(.shown))
     await store.send(.connection(.connectTapped))
-    #expect(connection.running == .connect && !store.state.settings.isConnected)
+    #expect(connection.isConnecting)
+    await agents.finds(false)
+    #expect(connection.isConnecting && !store.state.isConnected)
     await agents.connects(.connected)
-    #expect(store.state.settings.isConnected && isStepDone && connection.running == nil && connection.failure == nil)
-    #expect(agents.commands.value == ["connect"])
+    #expect(store.state.isConnected && isStepDone && !connection.isConnecting && connection.failure == nil)
+    #expect(agents.commands.value == ["check", "connect"])
   }
 
   /// Each says what to do; only one who hasn't got Claude Code is sent to where it is.
@@ -37,6 +41,11 @@ struct ConnectionTests {
     await store.send(.connection(.downloadTapped))
     await store.finish()
     #expect(agents.opened.value == ["https://claude.com/claude-code"])
+    // Added anew the feature begins anew.
+    await store.send(.stopped)
+    await agents.disconnects(true)
+    await store.send(.started)
+    #expect(connection.failure == nil)
   }
 
   // MARK: Coming and going with the feature
@@ -80,14 +89,15 @@ struct ConnectionTests {
     await agents.connects(.connected)
     #expect(store.state.settings.isConnected && isStepDone && connection.running == nil)
 
-    // The other way round: removed while it connects.
+    // The other way round: removed again before it has come back.
     await store.send(.stopped)
     await store.send(.started)
     await store.receive(\.connection.begun)
     await store.send(.stopped)
     await agents.disconnects(true)
+    await agents.disconnects(true)
     #expect(!store.state.settings.isConnected && connection.running == nil)
-    #expect(agents.commands.value.filter { ["connect", "disconnect"].contains($0) } == ["disconnect", "connect", "disconnect"])
+    #expect(agents.commands.value.filter { $0 == "connect" }.count == 1)
   }
 
   /// Removed while a command runs, that has the last word on whether there is a plugin to take along.
@@ -112,15 +122,76 @@ struct ConnectionTests {
     await store.send(.connection(.connectTapped))
     await store.send(.stopped)
     await agents.connects(.notInstalled)
+    await agents.disconnects(true)
     #expect(connection.running == nil && store.state.leftovers.isEmpty)
   }
 
-  /// Never connected, it has nothing to take along.
+  /// The plugin may be there also when it was last seen gone, as one that is switched off in Claude Code; where there is
+  /// none the bridge does nothing. Who has never connected gets no plugin as he adds the feature again.
   @Test
-  func neverConnectedItRunsNothing() async {
+  func neverConnectedItLooksForItAllTheSame() async {
     await store.send(.stopped)
-    await store.finish()
-    #expect(agents.commands.value.isEmpty && !store.state.settings.isTakenAway)
+    #expect(agents.commands.value == ["disconnect"])
+    // Undo, while the bridge still looks.
+    await store.send(.started)
+    await store.receive(\.connection.begun)
+    await agents.disconnects(true)
+    await agents.finds(false)
+    // And a year later.
+    await store.send(.stopped)
+    await agents.disconnects(true)
+    await store.send(.started)
+    await store.receive(\.connection.begun)
+    await agents.finds(false)
+    #expect(!agents.commands.value.contains("connect") && connection.running == nil)
+    #expect(!store.state.isConnected && !store.state.settings.isTakenAway && store.state.leftovers.isEmpty)
+  }
+
+  /// The bridge can't listen any more: nobody tells what becomes of the chats, so nothing of theirs stays, and
+  /// "Connected" would be a lie, whatever `claude` says of the plugin. The next click listens anew.
+  @Test
+  func whenNobodyListensItIsNotConnected() async {
+    let events = AsyncStream.makeStream(of: ChatEvent.self)
+    store.dependencies.agentsBridge.events = { events.stream }
+    await store.send(.stopped)
+    await agents.disconnects(true)
+    await store.send(.started)
+    await store.receive(\.connection.begun)
+    await agents.finds(true)
+    events.continuation.yield(ChatEvent(chat: .test(), kind: .waits(.other)))
+    await store.receive(\.heard)
+    #expect(agents.cards.count == 1 && store.state.isConnected && isStepDone)
+
+    events.continuation.finish()
+    await store.receive(\.connection.listeningEnded)
+    #expect(agents.cards.isEmpty && !store.state.isConnected && !isStepDone && connection.failure == .failed)
+    // `claude` still lists the plugin, and a chat that waits; but nobody would tell when that is over.
+    agents.openChats.setValue([OpenChat(chat: .test(), status: .waiting, isHeard: true)])
+    await store.send(.connection(.shown))
+    await agents.finds(true)
+    await store.receive(\.openChatsFound)
+    #expect(agents.cards.isEmpty && !store.state.isConnected)
+  }
+
+  @Test
+  func theNextClickListensAnew() async {
+    store.dependencies.agentsBridge.events = { .finished }
+    await store.send(.connection(.listeningEnded))
+    await store.send(.connection(.connectTapped))
+    #expect(connection.failure == nil)
+    // In vain: the step still says so once the plugin is there.
+    await store.receive(\.connection.listeningEnded)
+    await agents.connects(.connected)
+    #expect(!store.state.isConnected && connection.failure == .failed)
+
+    // This one comes while `claude` looks for the plugin, and isn't lost.
+    store.dependencies.agentsBridge.events = { .never }
+    await store.send(.connection(.connectTapped))
+    await store.receive(\.connection.begun)
+    #expect(connection.isConnecting)
+    await agents.finds(false)
+    await agents.connects(.connected)
+    #expect(store.state.isConnected && isStepDone && connection.failure == nil)
   }
 
   @Test

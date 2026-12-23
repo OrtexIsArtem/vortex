@@ -8,7 +8,7 @@ extension AgentsFeature.State {
 
   /// All that the feature asks and tells at the notch, made anew from what the chats have said after every action: the
   /// one place where cards and lines are written.
-  func entry(at now: Date) -> NotchCards? {
+  func entry(at now: Moment) -> NotchCards? {
     let cards = chats.flatMap { cards(of: $0) } + [calledCard(at: now)].compactMap { $0 }
     let lines = chats.compactMap { errorLine(of: $0) } + [doneLine].compactMap { $0 }
     return cards.isEmpty && lines.isEmpty ? nil : NotchCards(cards: cards, lines: lines)
@@ -21,7 +21,7 @@ extension AgentsFeature.State {
     [questionCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
   }
 
-  private func calledCard(at now: Date) -> NotchCard? {
+  private func calledCard(at now: Moment) -> NotchCard? {
     switch called {
     case .example: exampleCard
     case .chats: chatsCard(at: now)
@@ -32,7 +32,7 @@ extension AgentsFeature.State {
   private func questionCard(of chat: ChatState) -> NotchCard? {
     guard let asked = chat.question else { return nil }
     var card = card(asked.card, of: chat, title: asked.question.title)
-    if asked.question.isBlocking { card.life = .untilAnswered }
+    if asked.question.isBlocking, asked.isAnswerable { card.life = .untilAnswered }
     switch asked.stage {
     case .answering, .over: return nil
     case .asked:
@@ -126,11 +126,14 @@ extension AgentsFeature.State {
   }
 
   /// The app that shows this chat itself while it is in front. From outside one can't see which chat it shows: most
-  /// likely the one the person wrote to last, and as long as he has written to none, it may be any.
+  /// likely the one the person wrote to last. As long as he has written to none it may be any that is open there, so only
+  /// one that is alone is the one.
   private func app(showing chat: ChatState) -> String? {
     guard let app = chat.chat.app else { return nil }
-    let last = chats.filter { $0.chat.app == app }.compactMap(\.wroteAt).max()
-    return chat.wroteAt == last ? app : nil
+    let there = chats.filter { $0.chat.app == app }
+    if let last = there.compactMap(\.wroteAt).max() { return chat.wroteAt == last ? app : nil }
+    let isAlone = there.count == 1 && open?.contains { $0.chat.app == app && $0.chat.id != chat.id } != true
+    return isAlone ? app : nil
   }
 }
 

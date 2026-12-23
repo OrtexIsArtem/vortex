@@ -11,6 +11,8 @@ final class AgentsHarness {
   let store: TestStoreOf<AgentsFeature>
   /// It has a date of its own, which moves with it.
   let clock = TestClock()
+  /// How long the Mac has slept: only the date moved on.
+  private let slept = LockIsolated(Duration.zero)
   /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
   let answers = LockIsolated<[String]>([])
   private let replies = AsyncStream.makeStream(of: Bool.self)
@@ -30,21 +32,20 @@ final class AgentsHarness {
     store = TestStore(initialState: AgentsFeature.State(isRunning: true)) {
       AgentsFeature()
     } withDependencies: {
-      [clock, answers, replies, commands, found, connected, disconnected, openChats, running, frontApp, opened] in
+      [clock, slept, answers, replies, commands, found, connected, disconnected, openChats, running, frontApp, opened] in
       // The cases of one test would share it.
       $0.defaultInMemoryStorage = InMemoryStorage()
       $0.defaultFileStorage = .inMemory
       $0.continuousClock = clock
-      $0.date = DateGenerator {
-        Self.start.addingTimeInterval(TestClock<Duration>.Instant().duration(to: clock.now) / .seconds(1))
-      }
+      $0.awakeTime = { Self.elapsed(clock) }
+      $0.date = DateGenerator { Self.start.addingTimeInterval((Self.elapsed(clock) + slept.value) / .seconds(1)) }
       $0.agentsBridge.answer = { chat, question, index in
         answers.withValue { $0.append("\(chat) \(question) \(index)") }
         return await replies.stream.first { _ in true } ?? false
       }
       $0.agentsBridge.events = {
         commands.withValue { $0.append("listen") }
-        return .finished
+        return .never
       }
       $0.agentsBridge.openChats = { openChats.value }
       $0.claudeConnection.refresh = { commands.withValue { $0.append("refresh") } }
@@ -74,6 +75,10 @@ final class AgentsHarness {
 
   nonisolated static let start = Date(timeIntervalSince1970: 1_766_400_000)
 
+  private nonisolated static func elapsed(_ clock: TestClock<Duration>) -> Duration {
+    TestClock<Duration>.Instant().duration(to: clock.now)
+  }
+
   var cards: [NotchCard] { store.state.cards[AgentsFeature.id]?.cards ?? [] }
   var lines: [NotchLine] { store.state.cards[AgentsFeature.id]?.lines ?? [] }
 
@@ -90,6 +95,17 @@ final class AgentsHarness {
     await hear(.began, from: chat)
     await clock.advance(by: time)
     await hear(ends, from: chat)
+  }
+
+  /// The lid is closed for so long.
+  func sleeps(_ time: Duration) {
+    slept.withValue { $0 += time }
+  }
+
+  /// All that the last action has set off has come, if anything has.
+  func settle() async {
+    await store.finish()
+    await store.skipReceivedActions(strict: false)
   }
 
   /// A line of an error passes unopened.

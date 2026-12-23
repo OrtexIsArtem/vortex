@@ -32,8 +32,8 @@ struct Chat: Equatable, Sendable, Identifiable {
 ///   before `answer` returns.
 /// - A question is alive until `wrote`, an `ended` that isn't an answer, or an `ended` with another question. `asleep`
 ///   leaves it, but it can't be answered any more.
-/// - A wait ends with `goesOn`, `wrote`, `ended`, `failed`, `asleep` or `closed`. Without the mod it may end with nothing
-///   at all.
+/// - A wait ends with `goesOn`, `wrote`, `failed`, `asleep`, `closed`, or an `ended` that leaves no agents running: one of
+///   theirs waits on. Without the mod it may end with nothing at all.
 struct ChatEvent: Equatable, Sendable {
   enum Kind: Equatable, Sendable {
     /// It starts, or is back after it slept.

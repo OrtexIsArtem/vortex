@@ -36,6 +36,8 @@ struct NotchCardTests {
     let chat = NotchCard.Row(id: "a", title: "vortex", note: "waits 3 min", opens: "push")
     let chats = NotchCard(id: "chats", sender: "Claude", title: "Chats", rows: [chat], isCalledFor: true)
     #expect(chats.rows.map(\.opens) == ["push"] && chats.isCalledFor)
+    // One chooses from them, but for a row that says so.
+    #expect(chat.isButton && !NotchCard.Row(id: "b", title: "vortex", isButton: false).isButton)
   }
 
   /// An answer nobody hears is gone: a feature that starts again must not take an old press for a new one.

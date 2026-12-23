@@ -14,8 +14,15 @@ extension AgentsFeature {
     var running: Command?
     /// What was wished meanwhile: it comes next, and only the last wish counts.
     var next: Command?
-    /// Why the last click didn't connect.
-    var failure: ClaudeConnection.Outcome?
+    /// What the last click came to, if it didn't connect.
+    var refusal: ClaudeConnection.Outcome?
+    /// The bridge can't listen, though the feature runs: nobody hears the chats until the next click.
+    var isDeaf = false
+
+    /// Why it isn't connected, as the step says it.
+    var failure: ClaudeConnection.Outcome? { refusal ?? (isDeaf ? .failed : nil) }
+    /// Under way or next: a click shows at once.
+    var isConnecting: Bool { running == .connect || next == .connect }
   }
 
   @CasePathable
@@ -24,6 +31,8 @@ extension AgentsFeature {
     case begun
     /// The step or the settings show: what they say is asked anew.
     case shown
+    /// The bridge listens no more, though the feature runs.
+    case listeningEnded
     case connectTapped
     /// A command has ended.
     case checked(Bool?)
@@ -37,23 +46,31 @@ extension AgentsFeature {
   func reduce(_ action: ConnectionAction, _ state: inout State) -> Effect<Action> {
     switch action {
     case .begun:
-      // Vortex took it away with the feature, or is just doing so.
-      let comesBack = state.settings.isTakenAway || state.connection.running == .disconnect
-      return run(comesBack ? .connect : .check, &state)
+      // Vortex took it away with the feature, or is just doing so; or the click that had it listen waits for its turn.
+      let connects = state.settings.isTakenAway || state.connection.running == .disconnect && state.settings.isConnected
+        || state.connection.next == .connect
+      return run(connects ? .connect : .check, &state)
 
     case .shown:
       return state.connection.running == nil ? run(.check, &state) : .none
 
+    case .listeningEnded:
+      state.connection.isDeaf = true
+      // Nobody tells any more what becomes of them.
+      state.chats = []
+      return .none
+
     case .connectTapped:
-      state.connection.failure = nil
-      return run(.connect, &state)
+      let listening = state.connection.isDeaf ? listen(&state) : .none
+      state.connection.refusal = nil
+      return .merge(listening, run(.connect, &state))
 
     case let .checked(isConnected):
       if let isConnected { state.$settings.withLock { $0.isConnected = isConnected } }
       return runNext(&state)
 
     case let .connected(outcome):
-      state.connection.failure = outcome == .connected ? nil : outcome
+      state.connection.refusal = outcome == .connected ? nil : outcome
       if outcome == .connected {
         state.$settings.withLock {
           $0.isConnected = true
@@ -65,8 +82,9 @@ extension AgentsFeature {
     case let .disconnected(isDone):
       if isDone {
         state.$settings.withLock {
+          // Only what was connected comes back with the feature.
+          if $0.isConnected { $0.isTakenAway = true }
           $0.isConnected = false
-          $0.isTakenAway = true
         }
       } else if !state.isRunning {
         let leftover = Leftover(
@@ -86,13 +104,21 @@ extension AgentsFeature {
     }
   }
 
-  /// The feature was removed: the plugin goes with it. While a command runs one can't tell yet whether there is any.
-  func takePluginAway(_ state: inout State) -> Effect<Action> {
-    guard state.settings.isConnected || state.connection.running != nil else { return .none }
-    return run(.disconnect, &state)
+  /// It listens before it connects: a chat that starts right after the plugin came is heard.
+  func listen(_ state: inout State) -> Effect<Action> {
+    state.connection.isDeaf = false
+    state.connection.refusal = nil
+    return .run { send in
+      await claude.refresh()
+      let events = bridge.events()
+      await send(.connection(.begun))
+      for await event in events { await send(.heard(event)) }
+      await send(.connection(.listeningEnded))
+    }
+    .cancellable(id: CancelID.running)
   }
 
-  private func run(_ command: Connection.Command, _ state: inout State) -> Effect<Action> {
+  func run(_ command: Connection.Command, _ state: inout State) -> Effect<Action> {
     guard state.connection.running == nil else {
       state.connection.next = command
       return .none
@@ -111,11 +137,8 @@ extension AgentsFeature {
     let next = state.connection.next
     state.connection.running = nil
     state.connection.next = nil
-    let isConnected = state.settings.isConnected
-    // What was to be taken away may have gone, or never have come.
-    if let next, next != .disconnect || isConnected { return run(next, &state) }
-    guard state.isRunning, isConnected else { return .none }
-    return askOpenChats()
+    if let next { return run(next, &state) }
+    return state.isRunning && state.settings.isConnected ? askOpenChats() : .none
   }
 
   private static let downloadURL = URL(string: "https://claude.com/claude-code")!

@@ -37,6 +37,17 @@ struct DoneTests {
     #expect(agents.store.state.chats[id: "a"]?.finished?.duration == .seconds(3600))
   }
 
+  /// The lid is closed over a chat that works: Claude slept as well.
+  @Test
+  func theMacsSleepIsNoWork() async {
+    await agents.hear(.began)
+    await agents.clock.advance(by: .seconds(600))
+    agents.sleeps(.seconds(8 * 3600))
+    await agents.clock.advance(by: .seconds(60))
+    await agents.hear(.says())
+    #expect(agents.store.state.chats[id: "a"]?.finished?.duration == .seconds(660))
+  }
+
   @Test
   func aWakeUpIsNewWork() async {
     await agents.works(.seconds(600))

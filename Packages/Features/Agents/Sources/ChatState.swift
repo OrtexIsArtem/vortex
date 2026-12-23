@@ -1,6 +1,7 @@
 import Foundation
 
-/// What a chat has said that still matters at the notch.
+/// What a chat has said that still matters at the notch. How long something lasts is counted while the Mac is awake
+/// (`Moment.awake`); a date is the wall's.
 struct ChatState: Equatable, Sendable, Identifiable {
   /// As its last event told.
   var chat: Chat
@@ -8,7 +9,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   var wait: Wait?
   var failure: FailedTurn?
   /// Since when it works: from its first turn on, whoever began it, until one ends with none of its agents left.
-  var worksSince: Date?
+  var worksSince: Duration?
   /// How the last of its turns ended.
   var lastTurn: EndedTurn?
   /// Work the notch has yet to tell of.
@@ -23,14 +24,14 @@ struct ChatState: Equatable, Sendable, Identifiable {
 
   var id: Chat.ID { chat.id }
 
-  init(chat: Chat, at time: Date) {
+  init(chat: Chat, at time: Moment) {
     self.chat = chat
-    lastEvent = time
+    lastEvent = time.date
   }
 
   /// `tells` says which finished work is news.
-  mutating func hear(_ kind: ChatEvent.Kind, at time: Date, tells: AgentsSettings.FinishedTasks) {
-    if kind != .named, kind != .asleep { lastEvent = time }
+  mutating func hear(_ kind: ChatEvent.Kind, at time: Moment, tells: AgentsSettings.FinishedTasks) {
+    if kind != .named, kind != .asleep { lastEvent = time.date }
     switch kind {
     case .opened, .named, .closed: break
     case .wrote:
@@ -38,37 +39,38 @@ struct ChatState: Equatable, Sendable, Identifiable {
       wait = nil
       failure = nil
       finished = nil
-      wroteAt = time
+      wroteAt = time.date
       // An old terminal doesn't tell that Esc has stopped the last turn.
       if !chat.hasMod { worksSince = nil }
     case .began:
       // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is.
       if question?.stage == .answering || question?.stage == .notSent { question = nil }
       failure = nil
-      worksSince = worksSince ?? time
+      worksSince = worksSince ?? time.awake
     case let .ended(turn):
-      wait = nil
+      // One of its agents may wait on.
+      if turn.runningAgents == 0 { wait = nil }
       failure = nil
-      lastTurn = EndedTurn(at: time, isAnswer: turn.isAnswer)
+      lastTurn = EndedTurn(at: time.date, isAnswer: turn.isAnswer)
       if !turn.isAnswer {
         question = nil
       } else if let asked = turn.asked {
-        ask(asked, recap: turn.recap)
+        ask(asked, recap: turn.recap, since: time.awake)
       }
       guard turn.runningAgents == 0, let since = worksSince else { return }
       worksSince = nil
-      let duration = Duration.seconds(time.timeIntervalSince(since))
+      let duration = time.awake - since
       if turn.isAnswer, turn.asked == nil, tells.includes(duration) {
         finished = FinishedWork(duration: duration, recap: turn.recap)
       }
     case let .waits(prompt):
-      wait(for: prompt, since: time)
+      wait(for: prompt, since: time.awake)
     case .goesOn:
       wait = nil
     case let .failed(failure):
       wait = nil
       worksSince = nil
-      lastTurn = EndedTurn(at: time, isAnswer: false)
+      lastTurn = EndedTurn(at: time.date, isAnswer: false)
       if self.failure?.failure != failure { self.failure = FailedTurn(card: newCard("failed"), failure: failure) }
     case .asleep:
       question?.isAnswerable = false
@@ -77,18 +79,20 @@ struct ChatState: Equatable, Sendable, Identifiable {
     }
   }
 
-  /// The same question again, as after a wake-up, is the same card: only the number the bridge knows it by changes.
-  private mutating func ask(_ question: Question, recap: String?) {
+  /// The same question again, as after a wake-up, is the same card, with what the box says now and the number the bridge
+  /// knows it by now.
+  private mutating func ask(_ question: Question, recap: String?, since time: Duration) {
     if self.question?.question.title == question.title, self.question?.question.answers == question.answers {
       self.question?.question = question
+      self.question?.recap = recap
       self.question?.isAnswerable = true
     } else {
-      self.question = AskedQuestion(card: newCard("question"), question: question, recap: recap)
+      self.question = AskedQuestion(card: newCard("question"), question: question, recap: recap, since: time)
     }
   }
 
   /// First the chat may say only that it waits, then what for: that is one wait. Any other prompt is another one.
-  private mutating func wait(for prompt: Prompt, since time: Date) {
+  private mutating func wait(for prompt: Prompt, since time: Duration) {
     if let known = wait?.prompt, known == .other || prompt == .other || known == prompt {
       if prompt != .other { wait?.prompt = prompt }
     } else {
@@ -156,6 +160,7 @@ struct AskedQuestion: Equatable, Sendable {
   var card: String
   var question: Question
   var recap: String?
+  let since: Duration
   /// False once the chat has slept: the question is still in it, but nobody there would hear the answer.
   var isAnswerable = true
   var stage = Stage.asked
@@ -165,7 +170,7 @@ struct AskedQuestion: Equatable, Sendable {
 struct Wait: Equatable, Sendable {
   let card: String
   var prompt: Prompt
-  let since: Date
+  let since: Duration
   /// The person has seen it, or its time is up: no card.
   var isOver = false
 }
