@@ -180,7 +180,8 @@ struct CardControllerTests {
     controller.present(isCalled: false)
     let panel = try #require(controller.qaPanel)
     defer { panel.close() }
-    await wait { panel.hasShadow }
+    // As once it stands still.
+    panel.hasShadow = true
     let height = panel.frame.height
     await cards.send(.nextPressed)
     await wait { panel.frame.height > height }

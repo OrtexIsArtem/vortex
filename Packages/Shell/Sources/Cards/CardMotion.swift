@@ -24,7 +24,7 @@ enum CardMotion {
   private static let homeward = Spring(response: 0.26, dampingRatio: 1)
 
   /// Another request, or other words: the edge and the rows that stay move as one, up only once the old words have gone.
-  /// One turn soon after another adds to it: SwiftUI would merge two springs with one delay, and drop the second delay.
+  /// One soon after another adds to it: two springs of the same delay SwiftUI would merge, and drop the second one's.
   static func turn(isLower: Bool, isAnswered: Bool) -> Animation {
     .interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.9)).delay((isLower ? 0.05 : 0) + (isAnswered ? hold : 0))
   }

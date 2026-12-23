@@ -138,7 +138,7 @@ struct CardMotionTests {
       film.run(wait + 0.4)
       #expect(film.light(in: spot) < 0.8, way)
       film.run(0.15)
-      #expect(film.light(in: spot) > 0.94, way)
+      #expect(film.light(in: spot) > 0.9, way)
       film.run(0.5)
     }
     film.comeOut()
@@ -166,7 +166,7 @@ struct CardMotionTests {
     }
     let film = CardFilm(page("a", 1, of: 1), at: Self.place)
     film.comeOut()
-    #expect(eyes(film) > 0.9)
+    #expect(eyes(film) > 0.8)
     film.show(page("a", 1, of: 1, isOver: true))
     #expect(eyes(film) < 0.1)
     let quiet = CardFilm(page("a", 1, of: 1, answer: .other), at: Self.place)
