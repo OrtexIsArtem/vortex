@@ -43,7 +43,7 @@ struct Ask: Equatable, Sendable {
     guard let path, var request else { return }
     self.path = nil
     let parts = found.components(separatedBy: "\n"), place = parts.joined()
-    if !Self.isAt(place, path) { request.lines.insert(contentsOf: Self.wordForWord("→ " + place), at: 0) }
+    if !Self.isAt(place, path) { request.lines.insert(contentsOf: Self.wordForWord(place, .place), at: 0) }
     if request.isNew != nil { request.isNew = parts.last != "" }
     let isKnown = parts.count == 2 && !parts[0].isEmpty && Self.isWhole(place)
     self.request = isKnown && Self.fit(request.lines) ? request : nil
@@ -157,7 +157,7 @@ struct Ask: Equatable, Sendable {
     // Each word, and the folder it lies in.
     let words = lines.flatMap { $0.text.split { " \t\"'`=<>;|&(){},:".contains($0) } }
     let named = words.flatMap { [$0, $0[..<($0.lastIndex(of: "/") ?? $0.startIndex)]] }
-    return Set(folders).filter { folder in !named.contains { isAt(folder, $0) } }.sorted().flatMap { wordForWord("→ " + $0) }
+    return Set(folders).filter { folder in !named.contains { isAt(folder, $0) } }.sorted().flatMap { wordForWord($0, .place) }
   }
 
   /// The tools that work on one file, and what they call it.

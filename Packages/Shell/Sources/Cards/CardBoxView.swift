@@ -78,6 +78,7 @@ extension NotchCard.Box.Line.Kind {
     case .plain: nil
     case .removed: "−"
     case .added: "+"
+    case .place: "→"
     }
   }
 
@@ -85,7 +86,7 @@ extension NotchCard.Box.Line.Kind {
     switch self {
     case .plain: VortexColor.secondaryText
     case .removed: VortexColor.tertiaryText
-    case .added: VortexColor.primaryText
+    case .added, .place: VortexColor.primaryText
     }
   }
 }

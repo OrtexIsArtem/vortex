@@ -9,9 +9,13 @@ import VortexPlatform
 struct AskTests {
   /// The box, a line each: "−" and "+" stand for what goes and what comes; nil: only the chat can answer.
   func box(_ tool: String, _ input: [String: Any]) -> [String]? {
-    Ask(tool: tool, input: input).request?.lines.map { line in
-      (line.kind == .removed ? "−" : line.kind == .added ? "+" : "") + line.text
-    }
+    marked(Ask(tool: tool, input: input))
+  }
+
+  /// Its lines with their marks.
+  func marked(_ ask: Ask) -> [String]? {
+    let marks: [NotchCard.Box.Line.Kind: String] = [.removed: "−", .added: "+", .place: "→ "]
+    return ask.request?.lines.map { (marks[$0.kind] ?? "") + $0.text }
   }
 
   func question(_ change: (inout [String: Any]) -> Void = { _ in }) -> [String: Any] {
@@ -96,7 +100,7 @@ struct AskTests {
   @Test
   func aFolderThatOnlyClaudeCodeNamesStandsAtTheTop() {
     func box(_ command: String, _ suggestions: [String: Any]...) -> [String]? {
-      Ask(tool: "Bash", input: ["command": command], suggestions: suggestions).request?.lines.map(\.text)
+      marked(Ask(tool: "Bash", input: ["command": command], suggestions: suggestions))
     }
     func writes(_ folders: String...) -> [String: Any] { ["type": "addDirectories", "directories": folders, "destination": "session"] }
     func rule(_ content: String) -> [String: Any] { ["type": "addRules", "rules": [["toolName": "Read", "ruleContent": content]]] }
@@ -104,7 +108,7 @@ struct AskTests {
     #expect(box("touch out/b.plist", writes(agents), ["type": "setMode", "mode": "acceptEdits"]) == ["→ " + agents, "touch out/b.plist"])
     #expect(box("cat notes.txt", rule("//Users/me/.ssh/**"), rule("cat notes.txt")) == ["→ /Users/me/.ssh", "cat notes.txt"])
     #expect(box("cp a out/ && cp a in/", writes("/b", "/a"), rule("//a/**")) == ["→ /a", "→ /b", "cp a out/ && cp a in/"])
-    #expect(box("ls x", writes("/a\n→ /b\u{202E}")) == ["→ /a", "→ /b⟨U+202E⟩", "ls x"])
+    #expect(box("ls x", writes("/a\n/b\u{202E}")) == ["→ /a", "→ /b⟨U+202E⟩", "ls x"])
     // A folder isn't named by one that lies in it.
     #expect(box("echo x > h/.zshrc; cat /Users/me/proj/a", writes("/Users/me"))?.first == "→ /Users/me")
     for command in ["cp a \(agents)/", "cp a '\(agents)'", "echo x >\(agents)/b", "x --to=\(agents);", "cd \(agents)\nls"] {
@@ -124,7 +128,7 @@ struct AskTests {
       #expect(ask.path == path && ask.request != nil)
       ask.lies(at: "\(real)\n\(rest)")
       #expect(ask.path == nil)
-      return ask.request?.lines.map(\.text)
+      return marked(ask)
     }
     for (tool, key) in ["Read": "file_path", "Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"] {
       let same = box("/a/b c", "/a/b c", tool: tool, key: key)

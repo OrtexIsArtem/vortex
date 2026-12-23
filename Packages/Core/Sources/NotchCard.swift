@@ -50,7 +50,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   /// end of it has been in sight.
   public struct Box: Equatable, Sendable {
     public struct Line: Equatable, Sendable {
-      public enum Kind: Equatable, Sendable { case plain, removed, added }
+      /// `place`: where what is asked really leads, which it doesn't say itself.
+      public enum Kind: Equatable, Sendable { case plain, removed, added, place }
 
       public var text: String
       public var kind: Kind

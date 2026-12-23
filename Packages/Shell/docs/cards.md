@@ -35,7 +35,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - While a card is out, its feature shows nothing in the ears. While a card or a line is out, hovering the notch opens nothing.
 
 ## A box
-- It shows word for word what is asked, `−` before what goes, `+` before what comes and, where there are several lines, a dim `│` before any other; the rest of a long line has none, so it can't pass for the next one. Nothing in it is ever cut, nor is `text` above it, which elsewhere ends after three lines. What has no room in the box scrolls, and under it stands how many lines there are.
+- It shows word for word what is asked, `−` before what goes, `+` before what comes, `→` before where it really leads and, where there are several lines, a dim `│` before any other; the rest of a long line has none, so it can't pass for the next one. Nothing in it is ever cut, nor is `text` above it, which elsewhere ends after three lines. What has no room in the box scrolls, and under it stands how many lines there are.
 - The main answer does nothing and is grey until all of the box was in sight, of a long one its end. The other buttons work at once. It stays read as the card turns or comes back from the mark; another text or another warning has to be read anew.
 - Beside a `warning` the main answer is never white, a yellow triangle stands before its words, and the one who waits is worried.
 

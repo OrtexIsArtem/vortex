@@ -108,7 +108,7 @@ struct RequestTests {
       Issue.record("Not asked")
       return
     }
-    #expect(request.number == number && request.lines.first?.text == "→ /c/b")
+    #expect(request.number == number && request.lines.first == .init(text: "/c/b", kind: .place))
     // Another word is none.
     #expect(book.lies(number, at: "/a\n/b") == [] && book.lies(number &+ 1, at: "/a\n/b") == [])
     #expect(book.decide(number, .allow) != nil)

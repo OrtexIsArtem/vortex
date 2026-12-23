@@ -229,7 +229,7 @@ struct LiveBridgeTests {
       Issue.record("Not asked")
       return
     }
-    #expect(request.lines.map(\.text) == ["→ /c/$(x) b", "/a/$(x) b", "c"])
+    #expect(request.lines.map(\.text) == ["/c/$(x) b", "/a/$(x) b", "c"] && request.lines[0].kind == .place)
     await bridge.decide(number, .deny)
     #expect(await line.hear()?.contains("deny") == true)
     // Every other request gets its number alone, and a word on none changes nothing.
