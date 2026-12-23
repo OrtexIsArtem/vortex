@@ -76,7 +76,8 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   }
 
   /// One of several things to choose from, as a chat in a list or an answer: full width, at least 44 pt. A click sends
-  /// `.pressed(card:button:)` with its id, or, with `opens`, brings out another card.
+  /// `.pressed(card:button:)` with its id, or, with `opens`, brings out another card; where the card `takesSeveral`, it
+  /// only sets the row's tick or takes it away.
   public struct Row: Equatable, Sendable, Identifiable {
     public var id: String
     public var title: String
@@ -86,20 +87,24 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     public var detail: String?
     /// Grey, at the right, as "waits 3 min".
     public var note: String?
+    /// What this answer would look like, line by line, as a layout drawn in letters: a frame under the rows shows that of the
+    /// row under the pointer, and the first one's until then.
+    public var sample: [String]
     /// The id of another card of this feature: the click brings that one out instead.
     public var opens: String?
     /// False: there is nowhere to go from it, it only says what it says.
     public var isButton: Bool
 
     public init(
-      id: String, title: String, text: String? = nil, detail: String? = nil, note: String? = nil, opens: String? = nil,
-      isButton: Bool = true
+      id: String, title: String, text: String? = nil, detail: String? = nil, note: String? = nil, sample: [String] = [],
+      opens: String? = nil, isButton: Bool = true
     ) {
       self.id = id
       self.title = title
       self.text = text
       self.detail = detail
       self.note = note
+      self.sample = sample
       self.opens = opens
       self.isButton = isButton
     }
@@ -134,6 +139,9 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
   /// Under the question, above the buttons; on a card with rows `text` stands under them, as "and 3 more". Six fit, more
   /// scroll.
   public var rows: [Row]
+  /// Several rows may be chosen: each has a tick, and the main button, grey until there is one, sends them as `.chose`. The
+  /// person's own words go the same way, along with what is ticked.
+  public var takesSeveral: Bool
   public var buttons: [Button]
   /// Words of the person's own that didn't get through (`NotchCardAnswer.wrote`): they stand on this card for him to copy.
   /// Nil again: they did after all.
@@ -163,6 +171,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     text: String? = nil,
     box: Box? = nil,
     rows: [Row] = [],
+    takesSeveral: Bool = false,
     buttons: [Button] = [],
     draft: String? = nil,
     meters: [Meter] = [],
@@ -181,6 +190,7 @@ public struct NotchCard: Equatable, Sendable, Identifiable {
     self.text = text
     self.box = box
     self.rows = rows
+    self.takesSeveral = takesSeveral
     self.buttons = buttons
     self.draft = draft
     self.meters = meters
@@ -241,6 +251,9 @@ public enum NotchCardAnswer: Equatable, Sendable {
   case pressed(card: String, button: String)
   /// The person's own words, never empty: they end the card as a press does. His alone: keep them out of files and logs.
   case wrote(card: String, text: String)
+  /// The rows ticked on a card that takes several, in the card's order, and the person's own words, if he wrote any; never
+  /// neither. It ends the card as a press does.
+  case chose(card: String, rows: [String], text: String?)
   /// The card stopped waiting unanswered: the person hid it a second time, or its life ended, for one that was only to be
   /// seen also by `open`, right after its `.pressed`.
   case ended(card: String)

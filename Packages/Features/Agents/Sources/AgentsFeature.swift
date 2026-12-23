@@ -246,6 +246,10 @@ struct AgentsFeature: Sendable {
     case let .wrote(card, text):
       return give(.words(text), to: card, &state) ?? .none
 
+    case .chose:
+      // No card here takes several answers yet.
+      return .none
+
     case let .ended(card):
       state.chats[id: Chat.id(ofCard: card)]?.end(card)
       return .none
