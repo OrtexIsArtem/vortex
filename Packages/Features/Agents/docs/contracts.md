@@ -3,10 +3,11 @@
 ## Provides
 - `AgentsModule`: id `agents`, a feature without a tab: its settings, the step that connects Claude Code (`hasOnboardingStep`), and the utility action `agents.chats`.
 - Its entry in `@Shared(.notchCards)`: what Claude's chats ask and tell, written nowhere else.
+- Its entry in `@Shared(.notchIndicators)`: the markers of the limits, behind all others (priority −1), with what is left of them in one ear (`inOneEar`).
 - `eraseData()` takes the plugin out of Claude Code.
 
 ## Uses
-- VortexCore: `TablessModule`, `NotchCard` and `NotchCardClient`, `Companion`, `Leftover`, `DataFolder`.
+- VortexCore: `TablessModule`, `NotchCard` and `NotchCardClient`, `NotchIndicator`, `Companion`, `Leftover`, `DataFolder`.
 - VortexPlatform: `LocalSocketClient` (hears Claude Code), `ClaudeCodeClient` (the only commands it is asked with, and where a process's program lies), `ClaudeFinder`, `FileClient` (the plugin's files), `AppsClient` and `ActiveAppClient` (a chat's app).
 
 ## Inside

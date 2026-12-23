@@ -24,8 +24,18 @@ One checkable rule per line, in plain language. When and where a card or a line 
 - Work lasts from a chat's first turn, whoever began it, until one ends with none of its agents running. In an old terminal, which doesn't tell that Esc has stopped a turn, it begins anew with what the person writes. While the Mac sleeps nobody works or waits: that time doesn't count.
 - As it ends, "Done in 12 min · <name>" passes for 3 s with the first sentence of what came of it; which tasks, settings.md says. A question comes instead of it, and what the person stops is never done.
 - Several since the line last passed are one line, "Done: 3 chats"; a click on it calls the chats, on any other its chat.
-- An error passes for 10 s and says what to do: its servers are overloaded, sign in again, a payment problem, the limit is used up, or only that there is one.
-- Passed unopened it leaves "!" in the mark until the chat goes on, unless the chat's app was in front; the used-up limit leaves nothing.
+- An error passes for 10 s and says what to do: its servers are overloaded, sign in again, a payment problem, or only that there is one. Of a used-up limit see below.
+- Passed unopened it leaves "!" in the mark until the chat goes on, unless the chat's app was in front.
+
+## The limits
+- At the bottom of every card stand how much of the account's 5-hour and weekly limit is used and how full this chat is; on the chats' card the two limits alone, each with its reset: "Resets at 16:27", on another day with the date. Nothing stands there until Claude Code has told of one.
+- The numbers are Claude Code's own, from whichever chat told them last. From 10 minutes on the card says "as of 14:05", the older of the two times. Past its reset a limit is a dash, not 0, until the next number.
+- As a limit reaches its threshold (settings.md) a line says so for 6 s, "72% of the 5-hour limit used", of two at once the one with more used. Only once it has passed is there a marker: `5h 72%` left of the notch, `w 91%` right of it.
+- That is said once until the limit's reset, also across a relaunch. A number under the threshold, as after a reset by hand or with a higher threshold, makes it news again. Held back while nobody is at the Mac, it says the number of then, and nothing once the limit has started over.
+- The markers stand there while a chat works, its agents in the background too, and 5 minutes more; an old terminal's work doesn't count, as it never tells of Esc. At its reset a marker goes by itself.
+- Beside the sign of one other feature there is the marker with more used, beside two, or while someone waits in the mark, none.
+- A click on a marker, on its text beside the menu bar icon or on the line calls the chats; so does hovering a marker while "Open on hover" is on.
+- A used-up limit that stops Claude is one line for all its chats, 10 s: "5-hour limit reached" and its reset, of two the later one. A click opens the chat, or calls the chats if there are several. It leaves no "!", and is no news any more once the limit is back.
 
 ## The chats
 - "Claude's chats" among Home's utilities, or its key, calls the card; the same again takes it away.

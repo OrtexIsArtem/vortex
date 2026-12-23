@@ -72,7 +72,9 @@
     /// - `opened`, `named`, `wrote`, `began`, `stopped`, `goesOn`, `asleep`, `closed`;
     /// - `ended [text=] [recap=] [agents=<still running>] [question= [answers=a|b] [number=] [blocking=true]]`;
     /// - `waits prompt=command|file|page|tool|plan|question|form|signIn|other [text=] [reason=] [count=]`;
-    /// - `failed failure=overloaded|signIn|payment|limit|other`.
+    /// - `failed failure=overloaded|signIn|payment|limit|other`;
+    /// - `measured [fiveHour=] [week=] [context=] [resets=<minutes>]`: percentages; a limit starts over in two hours, the
+    ///   week in three days, or those it names in `resets` minutes.
     private static func event(_ arguments: [String: String], in state: AgentsFeature.State) throws -> ChatEvent {
       guard let id = arguments["chat"], !id.isEmpty else { throw QAError("agents heard=<event> takes chat=<id>") }
       var chat = chat(id, in: state)
@@ -114,11 +116,22 @@
       case "waits": return .waits(try prompt(arguments))
       case "goesOn": return .goesOn
       case "failed": return .failed(try one(of: failures, arguments["failure"] ?? "", "failure"))
+      case "measured": return .measured(measure(arguments))
       case "asleep": return .asleep
       case "closed": return .closed
       default:
-        throw QAError("agents takes heard=opened|named|wrote|began|ended|stopped|waits|goesOn|failed|asleep|closed")
+        throw QAError("agents takes heard=opened|named|wrote|began|ended|stopped|waits|goesOn|failed|measured|asleep|closed")
       }
+    }
+
+    private static func measure(_ arguments: [String: String]) -> Measure {
+      func number(_ key: String) -> Int? { arguments[key].flatMap { Int($0) } }
+      func limit(_ key: String, resets minutes: Int) -> Measure.Limit? {
+        number(key).map { .init(percent: $0, resetsAt: .now + 60 * TimeInterval(number("resets") ?? minutes)) }
+      }
+      return Measure(
+        fiveHour: limit("fiveHour", resets: 2 * 60), week: limit("week", resets: 3 * 24 * 60), context: number("context")
+      )
     }
 
     private static func prompt(_ arguments: [String: String]) throws -> Prompt {
@@ -152,6 +165,8 @@
       /// "1 of 3" open chats talk to Vortex; nil: unknown.
       var hearing: String?
       var finishedTasks: String
+      /// "5h 72 told": how much of it is used, or "–", and whether the notch has told that it passed its threshold.
+      var limits: [String]
 
       struct Chat: Encodable {
         var id: String
@@ -178,6 +193,10 @@
         failure = state.connection.failure.map { "\($0)" }
         hearing = state.open.map { "\($0.count(where: \.isHeard)) of \($0.count)" }
         finishedTasks = state.settings.finishedTasks.rawValue
+        limits = [("5h", state.settings.fiveHour), ("w", state.settings.week)].map { name, limit in
+          let percent = limit.known(at: .now).map(String.init) ?? "–"
+          return "\(name) \(percent)" + (limit.isTold(at: .now) ? " told" : "")
+        }
       }
     }
   }
