@@ -56,6 +56,8 @@ struct Message: Equatable, Sendable {
     case state(isWaiting: Bool, at: Date)
     case ends(TurnEnd)
     case fails
+    /// The Claude app takes long to open this site; nil: that is over.
+    case opens(site: String?)
     case measured(Measure)
     /// What became of a click.
     case answered(question: Int, isSent: Bool)
@@ -157,6 +159,8 @@ extension Message.Mod {
       // Esc at a prompt ends the turn too, as an answer without a word.
       if turn.question == nil, turn.recap == nil, turn.text.isEmpty { turn.isAnswer = false }
       self = reason == "error" ? .fails : .ends(turn)
+    case "/mod/site":
+      self = .opens(site: body.text("site", 200))
     case "/mod/measure":
       self = .measured(Measure(body))
     case "/mod/answered":

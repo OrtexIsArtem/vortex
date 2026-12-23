@@ -22,9 +22,9 @@ extension AgentsFeature.State {
 
   // MARK: Cards
 
-  /// What a chat asks, the latest last.
+  /// What a chat asks, what matters most last: that is where its row among the chats leads.
   func cards(of chat: ChatState) -> [NotchCard] {
-    [questionCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
+    [questionCard(of: chat), siteCard(of: chat), waitCard(of: chat), errorCard(of: chat)].compactMap { $0 }
   }
 
   private func calledCard(at now: Moment) -> NotchCard? {
@@ -96,6 +96,15 @@ extension AgentsFeature.State {
       NotchCard.Button(id: "deny", title: String(localized: "Deny", bundle: .module), kind: .other),
       NotchCard.Button(id: "allow", title: String(localized: "Allow", bundle: .module), kind: .main),
     ] + card.buttons
+  }
+
+  /// The app tells nobody that it asks about a site, so this is a guess. In front the app shows its question itself.
+  private func siteCard(of chat: ChatState) -> NotchCard? {
+    guard let site = chat.site, !site.isOver else { return nil }
+    var card = card(site.card, of: chat, title: String(localized: "Claude may be waiting in the chat", bundle: .module))
+    card.text = String(localized: "Opens \(site.name)", bundle: .module)
+    card.app = Chat.claudeAppID
+    return card
   }
 
   private func errorCard(of chat: ChatState) -> NotchCard? {

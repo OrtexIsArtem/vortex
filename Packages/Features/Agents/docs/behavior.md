@@ -1,6 +1,6 @@
 # Behavior
 
-One checkable rule per line, in plain language. When and where a card or a line comes out, and how long it stays, the shell decides: Shell's docs/cards.md.
+One checkable rule per line, in plain language. What Claude stands still for is in waits.md. When and where a card or a line comes out, and how long it stays, the shell decides: Shell's docs/cards.md.
 
 ## A question
 - An answer that ends with the next-step box of the Claude app brings out a card: the chat's name and folder, the question, the box's words under it, and its answers, the first one white. The box's own actions (commit, merge…) aren't offered.
@@ -13,18 +13,6 @@ One checkable rule per line, in plain language. When and where a card or a line 
 - A box marked as blocking waits until it is answered, any other question until the person has seen it, an hour at the Mac at most.
 - "Open chat" opens that very chat in the Claude app; "Open iTerm2" only brings the terminal or the editor forward, while it runs. Where the app isn't known there is no such button.
 - While the chat's app is in front it shows the chat itself: its cards and lines don't come out, and its question has been seen as the app comes to the front. That is only taken of the chat the person wrote to last in that app; as long as he has written to none, as after Vortex starts, only of one that is alone there. The questions of the app's other chats stay.
-
-## What Claude stands still for
-- A permission is a card: what Claude wants to do, why, in Claude's words, and in a frame all of it word for word, with Deny, Allow and the way to the chat. Every field stands there, known or not, and what draws nothing is written out, as `⟨U+202E⟩`.
-- Allow is for this one call. Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
-- Claude's own question with two to four options has them as rows; a click on one answers it, and "Other, in the chat" leads there.
-- Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
-- The card goes with the click. If the chat still waits for that very request 2 s later, "Couldn't send the answer" comes in its place, with the way to the chat.
-- Anything else has only the way there: a plan, a form, a sign-in, several questions or answers at once, an old terminal, an agent in the background of a terminal, and what the card can't show whole: over 200 lines or 20,000 characters, or letters written from right to left. Under the title stand the reason or else the command, the address, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
-- It goes as the request is answered, wherever that was, also by a hook of the person's own. An old terminal doesn't say that "Yes" was pressed: there it goes as the terminal comes to the front, and never comes out while that is in front, whichever of its tabs shows.
-- A chat that waited already as Vortex started has such a card too, with only the way there and where Vortex knows its app; it goes as that app comes to the front.
-- A chat has one such card at most, for its oldest request; beside its question it is a second one. Another request is another card, even with the same words.
-- What an agent in the background waits for outlives the turn. When two of them wait and the first is answered in the app, its card stays until the other is answered too, as nothing tells; a click on it changes nothing.
 
 ## Done, and errors
 - Work lasts from a chat's first turn, whoever began it, until one ends with none of its agents running. In an old terminal, which doesn't tell that Esc has stopped a turn, it begins anew with what the person writes. While the Mac sleeps nobody works or waits: that time doesn't count.

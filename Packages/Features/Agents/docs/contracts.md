@@ -35,7 +35,7 @@
 - Each message says who speaks: the process, how it was started, its app, and whether a person sits there.
 - With the mod its word says when something happened, and a hook's, which may come before it, only what: the command that waits, the kind of the error, the agents of a workflow.
 - Words may come late and out of order. A change of the chat's state says when it happened (`at`): it ends the request whose wait is over and those that came before it, so the second of two keeps its title.
-- The mod hooks one tool alone, the box's: a hook on every tool keeps Claude Code's web pages and searches from moving to the background.
+- The mod hooks four tools by their names, the box's and the Claude app's three that open a site: a hook on every tool keeps Claude Code's web pages and searches from moving to the background. The app tells nobody that it asks about a site, so the mod says when one of those takes long, and when that is over.
 - Only the chat's state ends a wait: an agent in the background still asks after a turn's end or the person's words. Without the mod its end shows only in the chat's next word.
 - A menu that the person opens in a terminal is no wait. An answer without a word is a stop: so a turn ends whose prompt he refuses with Esc.
 - A process that ends without a word: its chats sleep in the Claude app and are closed elsewhere.

@@ -7,6 +7,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   var chat: Chat
   var question: AskedQuestion?
   var wait: Wait?
+  var site: SlowSite?
   var failure: FailedTurn?
   /// Since when it works: from its first turn on, whoever began it, until one ends with none of its agents left.
   var worksSince: Duration?
@@ -38,7 +39,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
     default: lastEvent = time.date
     }
     switch kind {
-    case .opened, .named, .closed, .opens: break
+    case .opened, .named, .closed: break
     case var .measured(measure):
       measure.context = measure.context ?? self.measure.context
       self.measure = measure
@@ -74,6 +75,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
       wait(for: request.prompt, request, since: time.awake)
     case .goesOn:
       wait = nil
+    case let .opens(name):
+      if site?.name != name { site = name.map { SlowSite(card: newCard("site"), name: $0) } }
     case let .failed(failure):
       worksSince = nil
       lastTurn = EndedTurn(at: time.date, isAnswer: false)
@@ -81,6 +84,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
     case .asleep:
       question?.isAnswerable = false
       wait = nil
+      site = nil
       worksSince = nil
     }
   }
@@ -140,6 +144,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
   mutating func end(_ card: String) {
     if question?.card == card { question?.stage = .over }
     if wait?.card == card { wait?.stage = .over }
+    if site?.card == card { site?.isOver = true }
     if failure?.card == card { failure?.stage = .over }
   }
 
@@ -193,6 +198,14 @@ struct Wait: Equatable, Sendable {
   var request: Request?
   let since: Duration
   var stage = AskedQuestion.Stage.asked
+}
+
+/// A site that the Claude app takes long to open: maybe it asks about it.
+struct SlowSite: Equatable, Sendable {
+  let card: String
+  let name: String
+  /// The person has seen it, or its time is up: no card.
+  var isOver = false
 }
 
 /// A turn that ended with an error, until the chat goes on.

@@ -234,6 +234,16 @@
         }
       }
     },
+    "Claude may be waiting in the chat" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можливо, Claude чекає в чаті"
+          }
+        }
+      }
+    },
     "Claude stopped: a payment problem" : {
       "comment" : "A line at the notch: a turn ended with an error",
       "localizations" : {
@@ -659,6 +669,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відкриті чати долучаться після перезапуску."
+          }
+        }
+      }
+    },
+    "Opens %@" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкриває %@"
           }
         }
       }

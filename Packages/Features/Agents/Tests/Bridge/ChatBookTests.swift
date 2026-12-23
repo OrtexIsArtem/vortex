@@ -130,6 +130,16 @@ struct ChatBookTests {
     ])
   }
 
+  /// Another server stands for the app's own, and all goes ten times faster. Only the new ones that take long: not the
+  /// second look at one, a quick one, this Mac's own, "back" or a batch that opens none.
+  @Test
+  func recordedTheSites() throws {
+    let told = try play("site-355", claudeApps: [78544]).compactMap { event -> String?? in
+      if case let .opens(site) = event.kind { .some(site) } else { nil }
+    }
+    #expect(told == ["example.com", nil, "pub.dev", nil, "stopped.example", nil])
+  }
+
   /// The mod doesn't know of its agents; the hook on the turn's end does.
   @Test
   func recordedAWorkflowInTheBackground() throws {

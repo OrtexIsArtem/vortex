@@ -28,10 +28,17 @@ struct Mod {
   }
 
   /// `said`: what the mod told Vortex. `sent`: what it said in the chat. `print`: a line of the helper. `road`: what a
-  /// message waits for on its way.
+  /// message waits for on its way. `work`: what a tool does, and `pass` lets time go by meanwhile.
   static let claudeCode = """
-    const said = [], sent = [], hooks = {}, matchers = {}, passed = []
-    let print, helpers = 0, agents = [], refusal, isVortexThere = true, session = 's', isAttended = '1', road
+    const said = [], sent = [], hooks = {}, passed = [], tools = [], timers = []
+    let print, helpers = 0, agents = [], refusal, isVortexThere = true, session = 's', isAttended = '1', road, work, now = 0
+    const pass = ms => {
+      now += ms
+      for (const timer of timers.filter(timer => timer.at <= now)) {
+        timers.splice(timers.indexOf(timer), 1)
+        timer.run()
+      }
+    }
     const needsVortex = () => { if (!isVortexThere) throw new Error('gone') }
     const $ = {
       process: {
@@ -50,10 +57,17 @@ struct Mod {
       session: { id: async () => session, root: async () => '/p' },
       agent: { list: async () => { needsVortex(); return agents } },
       prompt: { submit: async prompt => { sent.push(prompt); return refusal ? { drop: refusal } : prompt } },
+      clock: { after: (ms, run) => {
+        const timer = { at: now + ms, run }
+        timers.push(timer)
+        return { cancel: () => { if (timers.includes(timer)) timers.splice(timers.indexOf(timer), 1) } }
+      } },
     }
     register((name, matcher, hook = matcher) => {
-      if (hook !== matcher) matchers[name] = matcher
-      hooks[name] = event => hook($, event, async seen => { passed.push(seen === event); return seen })
+      const others = hooks[name], names = hook === matcher ? undefined : [matcher.tool].flat()
+      if (names) tools.push(...names)
+      hooks[name] = event => names === undefined || names.includes(event.tool)
+        ? hook($, event, async seen => { passed.push(seen === event); return work ? await work() : seen }) : others(event)
     })
 
     const events = () => said.map(message => message.event).join()
@@ -193,9 +207,90 @@ struct PluginRulesTests {
 
   /// A hook on every tool, though it only passes the calls on, keeps web pages and searches from moving to the background.
   @Test
-  func ofAllToolsItHooksTheBoxAlone() {
-    #expect(mod.value("matchers") == #"{"tool.call":{"tool":"mcp__ccd_turn__wrap_up"}}"#)
+  func ofAllToolsItHooksTheBoxAndTheThreeThatOpenASite() {
+    #expect(mod.value("tools.join()")
+      == "mcp__ccd_turn__wrap_up,mcp__Claude_Browser__navigate,mcp__Claude_Browser__preview_start,mcp__Claude_Browser__browser_batch")
   }
+
+  /// Claude Code reads the file before it runs it, and takes none of it if anything is assigned to the name of a function
+  /// that gets `$`, also to a variable of its own.
+  @Test
+  func nothingIsAssignedToANameOfItsFunctions() throws {
+    let file = String(decoding: try #require(ClaudePlugin(socket: "/s").files()["vortex-notch/hooks/register.js"]), as: UTF8.self)
+    let names = file.matches(of: /function\*? (\w+)\(\$/).map(\.1)
+    #expect(names == ["run", "tell", "listen", "answer"])
+    for name in names { #expect(!file.contains(try Regex("[^.\\w]\(name) = ")), "\(name)") }
+  }
+
+  // MARK: - A site that the app may be asking about
+
+  /// Claude opens a site, which takes until `comes` or `breaks`.
+  func open(_ tool: String, _ input: String) {
+    mod.run("""
+      var comes, breaks
+      work = () => new Promise((resolve, reject) => { [comes, breaks] = [resolve, reject] })
+      hooks['tool.call']({ tool: 'mcp__Claude_Browser__\(tool)', ...\(input) }).catch(() => {})
+      """)
+  }
+
+  /// What was told of sites, in short: "example.com", then "" as it is over.
+  var sites: String? { mod.value("said.filter(message => message.event === 'site').map(message => message.body.site ?? '').join('|')") }
+
+  @Test(arguments: [
+    ("navigate", "{ url: 'https://example.com/a?b' }", 10_000), ("preview_start", "{ url: 'example.com' }", 10_000),
+    ("browser_batch", "{ actions: [{ name: 'computer', input: {} }, { name: 'navigate', input: { url: 'example.com' } }] }", 40_000),
+  ])
+  func aSlowNewSiteIsTold(tool: String, input: String, patience: Int) {
+    open(tool, input)
+    mod.run("pass(\(patience - 1))")
+    #expect(sites == "")
+    mod.run("pass(1)")
+    #expect(sites == "example.com")
+    mod.run("pass(60_000); comes({ result: 'Opened' })")
+    #expect(sites == "example.com|")
+  }
+
+  @Test
+  func aQuickOneIsNoNews() {
+    open("navigate", "{ url: 'example.com' }")
+    mod.run("pass(9_000); comes({ result: 'Opened' })")
+    mod.run("pass(60_000)")
+    #expect(sites == "")
+  }
+
+  /// The app asks about a site once, and never about this Mac's own.
+  @Test(arguments: [
+    "{ url: 'https://EXAMPLE.com/another' }", "{ url: 'http://localhost:3000/a.b' }", "{ url: 'app.localhost' }",
+    "{ url: '127.0.0.1:5173' }", "{ url: 'http://[::1]:80' }", "{ url: 'back' }", "{ name: 'site' }", "{ actions: [] }", "{}",
+  ])
+  func aKnownSiteALocalOneAndBackSayNothing(input: String) {
+    open("navigate", "{ url: 'example.com' }")
+    mod.run("comes({ result: 'Opened' })")
+    open("browser_batch", input)
+    mod.run("pass(60_000); comes({ result: 'Opened' })")
+    #expect(sites == "")
+  }
+
+  /// Refused by the person or by a rule, or stopped: it never opened, so the app asks again.
+  @Test(arguments: ["comes({ isError: true, result: 'Refused' })", "comes({ deny: 'Refused' })", "breaks('Stopped')"])
+  func oneThatDidNotOpenIsAskedAboutAgain(ending: String) {
+    for _ in 1...2 {
+      open("navigate", "{ url: 'example.com' }")
+      mod.run("pass(10_000)")
+      mod.run(ending)
+    }
+    #expect(sites == "example.com||example.com|")
+  }
+
+  /// The one that the browser would go to, whatever else stands in the address.
+  @Test(arguments: ["https://user@example.com", "https://swift.org@example.com/a", #"https://example.com\\@swift.org"#, "example.com:8080"])
+  func itIsTheSiteThatOpens(address: String) {
+    open("navigate", "{ url: '\(address)' }")
+    mod.run("pass(10_000)")
+    #expect(sites == "example.com")
+  }
+
+  // MARK: - What it tells
 
   /// Nobody asks for the others.
   @Test

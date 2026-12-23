@@ -12,6 +12,8 @@ let question = null
 let isListening = false
 let isWorking = false
 let isWaiting = false
+/** The sites this chat has opened: the app asks about each once. */
+const sites = new Set()
 
 /**
  * A small program each time, as the hooks do it: the chat's next turn would wait for a request of the mod's own, and so
@@ -33,6 +35,12 @@ function tell($, event, body = {}) {
   told = Promise.all([chat($), told]).then(async ([chat]) => {
     for await (const _ of run($, TELL, event, JSON.stringify({ ...chat, ...body })));
   }).catch(() => {})
+}
+
+/** The site an address leads to; none for this Mac's own, for "back" and "forward". */
+function site(url) {
+  const host = /^(?:https?:\/\/)?(?:[^\s/\\?#]*@)?([^\s/\\?#:@.]+(?:\.[^\s/\\?#:@.]+)+)/i.exec(url)?.[1].toLowerCase()
+  return host === undefined || /\.localhost$|^[\d.]+$/.test(host) ? undefined : host
 }
 
 /** The end of a text; half a character at the cut would make the whole message unreadable. */
@@ -94,10 +102,31 @@ export function register(on) {
     }
     return next(e)
   })
-  // This tool alone: a hook on every tool keeps web pages and searches from moving to the background.
+  // By its name: a hook on every tool keeps web pages and searches from moving to the background.
   on('tool.call', { tool: BOX }, ($, e, next) => {
     if (e.agentId === undefined) box = { ask: e.ask, recap: e.recap, blocked: e.blocked, actions: e.actions }
     return next(e)
+  })
+  // The app tells nobody that it asks about a site: only the time shows it. A batch does other things too.
+  on('tool.call', {
+    tool: ['mcp__Claude_Browser__navigate', 'mcp__Claude_Browser__preview_start', 'mcp__Claude_Browser__browser_batch'],
+  }, async ($, e, next) => {
+    const opens = (e.actions ?? [{ name: 'navigate', input: e }])
+      .filter(action => action.name === 'navigate').map(action => site(action.input?.url)).filter(Boolean)
+    const asked = opens.find(name => !sites.has(name))
+    let isTold = false
+    const wait = asked && $.clock.after(e.actions ? 40_000 : 10_000, () => {
+      isTold = true
+      tell($, 'site', { site: asked })
+    })
+    let result
+    try {
+      return result = await next(e)
+    } finally {
+      wait?.cancel()
+      if (result?.result !== undefined && !result.isError) opens.forEach(name => sites.add(name))
+      if (isTold) tell($, 'site')
+    }
   })
   // As a wait begins and as it ends; nobody asks for the rest.
   on('session.state', ($, e, next) => {

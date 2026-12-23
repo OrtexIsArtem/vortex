@@ -5,6 +5,7 @@ Claude Code at the notch: a question at the end of an answer comes out as a card
 | File | What it covers |
 | --- | --- |
 | behavior.md | what comes to the notch, when, and what a click does |
+| waits.md | what Claude waits for: permissions, questions with options, sites |
 | settings.md | connecting Claude Code, and its settings |
 | data.md | what is stored, where and for how long |
 | contracts.md | what it gives the shell, what it uses, and how it talks to Claude Code |
