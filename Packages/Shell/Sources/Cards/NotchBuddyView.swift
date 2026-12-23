@@ -62,7 +62,7 @@ struct NotchBuddyView: View {
   /// `defaults write io.github.ortexisartem.vortex notchBuddy whirl`, or `symbol`, or `eyes`.
   @ViewBuilder private func figure(_ cue: Cue, gaze: CGVector) -> some View {
     let eyes = NotchBuddyEyes(
-      cue: cue, height: isOnCard ? 22 : EarsMetrics.iconWidth, climbs: isOnCard, home: home, gaze: gaze
+      cue: cue, height: Self.height(isOnCard: isOnCard), climbs: isOnCard, home: home, gaze: gaze
     )
     #if DEBUG
       switch chosen {
@@ -75,6 +75,9 @@ struct NotchBuddyView: View {
       eyes
     #endif
   }
+
+  /// From the top of its open eyes to the tips of its paws.
+  static func height(isOnCard: Bool) -> CGFloat { isOnCard ? 15 : 13.8 }
 
   /// Whether it stirs. Otherwise there is no timer.
   static func isAwake(_ cue: Cue, reduceMotion: Bool) -> Bool {

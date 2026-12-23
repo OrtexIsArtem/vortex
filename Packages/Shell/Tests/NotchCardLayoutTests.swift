@@ -264,7 +264,7 @@ struct NotchCardLayoutTests {
     let shown = Shown(content(card(short)), at: place)
     let row = shown.clicks(across: shown.size.height - 65)
     #expect(row.map(\.action) == ["open", "no", "yes"].map(press))
-    #expect(row.map(\.points) == [44, 44, 72])
+    #expect(row.map(\.points) == [44, 44, 56])
   }
 
   /// Too long for one row, each has a row of its own, the main one first.

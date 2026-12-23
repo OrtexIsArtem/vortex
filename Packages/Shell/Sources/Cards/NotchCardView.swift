@@ -41,7 +41,7 @@ struct NotchCardView: View {
             .padding(.horizontal, CardMetrics.padding)
             .padding(.top, 11)
             // The eyes of the one who waits stay below it.
-            .padding(.bottom, 8)
+            .padding(.bottom, 4)
             .cardWords([page.id.card] + box.words, turn: 1)
         }
       }
@@ -386,9 +386,9 @@ struct NotchCardView: View {
   /// From the question to the answers' targets, and from a target's edge to its capsule.
   private static let answersTop: CGFloat = 8
   fileprivate static let capsuleInset: CGFloat = 4
-  /// The least room for the words of the main button: with its sides it is 72 pt wide, and both paws of the one who waits
+  /// The least room for the words of the main button: with its sides it is 56 pt wide, and both paws of the one who waits
   /// stand on its straight edge.
-  private static let mainWords: CGFloat = 44
+  private static let mainWords: CGFloat = 28
   /// More than within a meter.
   private static let betweenMeters: CGFloat = 10
 }
@@ -504,7 +504,7 @@ private struct CardBuddy: View {
   @Environment(\.reduceMotion) private var reduceMotion
 
   /// So far from the card's side it never touches the question.
-  private static let farthest: CGFloat = 68
+  private static let farthest: CGFloat = 77
 
   var body: some View {
     let isIn = stage.isOut && isRowIn && isNeeded, isGlad = stage.taken != nil
@@ -534,14 +534,14 @@ private struct CardBuddy: View {
 
   /// The middle of the notch, or of what the card grew out of; its eyes stand higher than its paws.
   private var home: CGSize {
-    CGSize(width: stage.bud.midX - stage.size.width + fromSide, height: 14 - edge)
+    CGSize(width: stage.bud.midX - stage.size.width + fromSide, height: 8 - edge)
   }
 
   /// The pointer; or, while the person writes, about where the next letter goes: it reads along.
   private var gaze: CGVector {
     let next = CGPoint(x: 60 + CGFloat(page.draft.count % 45) * 7, y: edge + 18)
     guard let point = page.isWriting ? next : panel?.pointer else { return .zero }
-    return CGVector(from: CGPoint(x: stage.size.width - fromSide, y: edge - 11), to: point)
+    return CGVector(from: CGPoint(x: stage.size.width - fromSide, y: edge - 7), to: point)
   }
 }
 

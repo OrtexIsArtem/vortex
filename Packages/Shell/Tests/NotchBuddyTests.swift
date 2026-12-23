@@ -98,10 +98,10 @@ struct NotchBuddyTests {
     let timeline = KeyframeTimeline(initialValue: EyesPose(cue)) { movement.keyframes(for: cue) }
     for pose in stride(from: 0, through: timeline.duration, by: 1.0 / 120).map(timeline.value(time:)) where movement != .leave {
       if ![.climb, .step, .hop].contains(movement) {
-        #expect(EyesPicture.paws(max(pose.left, pose.right)) * EarsMetrics.iconWidth / 20 <= EarsMetrics.paws)
+        #expect(EyesPicture.paws(max(pose.left, pose.right)) * NotchBuddyView.height(isOnCard: false) / 22 <= EarsMetrics.paws)
       }
       if movement != .peek {
-        #expect((pose.lift + 8 * pose.stretch) * 22 / 20 <= 37)
+        #expect((pose.lift + 8 * pose.stretch) * NotchBuddyView.height(isOnCard: true) / 22 <= 37)
       }
     }
   }

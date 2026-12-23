@@ -47,7 +47,7 @@ struct NotchBuddyEyes: View {
   }
 }
 
-/// How it holds itself. A still picture is one pose, a movement a few of them. Sizes are for a height of 20.
+/// How it holds itself. A still picture is one pose, a movement a few of them. Sizes are for a height of 22.
 @Animatable
 struct EyesPose: Equatable {
   /// How far the eyes are shut, and the right one alone.
@@ -85,7 +85,7 @@ extension EyesPose {
     switch cue.mood {
     case .waiting: self.init()
     case .asleep: self.init(shut: 1, lift: 6.6, lean: 9, right: 1.3)
-    case .worried: self.init(worry: 1, lift: 6.9, left: 0.85, right: 0.85)
+    case .worried: self.init(worry: 1, lift: 7.5, left: 0.85, right: 0.85)
     }
     if cue.isGlad, !cue.isOut { smiles() }
   }
@@ -205,25 +205,25 @@ struct EyesPicture: View {
     let look = min(max(gaze.width + pose.glance, -1), 1), near = max(pose.near, 0)
     Canvas { canvas, size in
       canvas.translateBy(x: size.width / 2, y: size.height - height)
-      canvas.scaleBy(x: height / 20, y: height / 20)
+      canvas.scaleBy(x: height / 22, y: height / 22)
       for (side, reach) in [(-1.0, pose.left), (1.0, pose.right)] where reach > 0 {
-        let paw = CGRect(x: side * (11 - pose.worry) - 4.8, y: Self.paws(reach) - 8, width: 9.6, height: 8)
+        let paw = CGRect(x: side * 10.1 - 4.5, y: Self.paws(reach) - 8.8, width: 9, height: 8.8)
         canvas.fill(Path(ellipseIn: paw), with: .color(VortexColor.notch))
       }
       // The edge is in front of it, and a black rim keeps its eyes off a white button.
-      canvas.clip(to: Path(CGRect(x: -100, y: -200, width: 200, height: 199)))
-      canvas.translateBy(x: look * 3.2, y: gaze.height * 2 - pose.lift)
+      canvas.clip(to: Path(CGRect(x: -100, y: -200, width: 200, height: 198.5)))
+      canvas.translateBy(x: look * 2.8, y: gaze.height * 1.5 - pose.lift)
       canvas.rotate(by: .degrees(pose.lean + look * 3))
       canvas.scaleBy(x: near / pose.stretch, y: near * pose.stretch)
       for side in [-1.0, 1.0] {
-        // The eye at the side it looks to is farther away.
-        let far = max(0, look * side)
+        // The eye at the side it looks to is farther away. Shut they are wider.
+        let far = max(0, look * side), shut = min(max(side < 0 ? pose.shut : max(pose.shut, pose.wink), 0), 1)
         var canvas = canvas
-        canvas.translateBy(x: side * (6.1 - 0.4 * abs(look) - 0.4 * pose.worry), y: 0)
+        canvas.translateBy(x: side * (6.1 + 0.7 * shut - 0.4 * abs(look)), y: 0)
         canvas.scaleBy(x: 1 - 0.16 * far, y: 1 - 0.05 * far)
-        let eye = eye(side), ink = GraphicsContext.Shading.color(VortexColor.notchText)
+        let eye = eye(side, shut: shut), ink = GraphicsContext.Shading.color(VortexColor.notchText)
         canvas.fill(eye, with: ink)
-        canvas.stroke(eye, with: ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+        canvas.stroke(eye, with: ink, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
       }
     }
     .frame(width: height * 4, height: height * 6)
@@ -234,11 +234,11 @@ struct EyesPicture: View {
   static func paws(_ reach: CGFloat) -> CGFloat { reach * 4.6 - 0.2 }
 
   /// Two curves, the lids, and in worry a line above them. A round pen goes over it all, so nothing has a sharp corner.
-  private func eye(_ side: CGFloat) -> Path {
-    let shut = min(max(side < 0 ? pose.shut : max(pose.shut, pose.wink), 0), 1), worry = min(max(pose.worry, 0), 1)
-    let half = 3.1 + 0.8 * shut - 0.7 * worry, open = 6.5 - 2.1 * worry
+  private func eye(_ side: CGFloat, shut: CGFloat) -> Path {
+    let worry = min(max(pose.worry, 0), 1)
+    let half = 3.8 + 0.8 * shut - 0.7 * worry, open = 8.2 - 2.5 * worry
     // Where the lids meet: a little down in sleep, up in a smile. Shut, they bend softer.
-    let line = 2 - 5.7 * pose.smile, soft = half * (1 - 0.5 * shut)
+    let line = 2.4 - 6.9 * pose.smile, soft = half * (1 - 0.5 * shut)
     let upper = shut * (line + open) - open, lower = shut * (line - open) + open
     return Path { path in
       path.move(to: CGPoint(x: -half, y: 0))
@@ -248,8 +248,8 @@ struct EyesPicture: View {
       // The brow comes out of the upper lid once the eye has got smaller.
       let brow = 1.6 * worry - 0.6
       guard brow > 0 else { return }
-      path.move(to: CGPoint(x: side * 2.7 * brow, y: -6.1 * brow))
-      path.addLine(to: CGPoint(x: side * -1.7 * brow, y: -8 * brow))
+      path.move(to: CGPoint(x: side * 4 * brow, y: -8.6 * brow))
+      path.addLine(to: CGPoint(x: side * -2.4 * brow, y: -10.8 * brow))
     }
   }
 }

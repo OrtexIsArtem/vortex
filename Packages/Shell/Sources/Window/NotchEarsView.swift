@@ -143,7 +143,7 @@ enum EarsMetrics {
   static let iconWidth: CGFloat = 16
   nonisolated static let cornerRadius: CGFloat = 14
   /// How far the paws of the one who waits hang below the notch.
-  nonisolated static let paws: CGFloat = 5
+  nonisolated static let paws: CGFloat = 4
   static let font = Font.system(size: 13, weight: .medium).monospacedDigit()
   private static let measuringFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
 

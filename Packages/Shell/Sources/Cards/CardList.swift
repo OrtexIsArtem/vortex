@@ -30,7 +30,7 @@ struct CardList: View {
           .padding(.horizontal, CardMetrics.padding)
           .padding(.top, 6)
           // The eyes of the one who waits on a white button stay below it.
-          .padding(.bottom, page.card.buttons.contains { $0.kind == .main } ? 8 : 0)
+          .padding(.bottom, page.card.buttons.contains { $0.kind == .main } ? 4 : 0)
       }
     }
   }
