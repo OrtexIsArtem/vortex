@@ -32,6 +32,7 @@ struct LiveConnection: Sendable {
     }
   }
 
+  /// Takes all of ours away, also what is left of a plugin that was switched off or uninstalled inside Claude Code.
   func disconnect() async -> Bool {
     do {
       let copy = try await copy()
@@ -39,11 +40,18 @@ struct LiveConnection: Sendable {
       // is missing. Erase Data has just deleted it, so an empty one stays.
       let left = pluginFolder.appending(path: ClaudePlugin.name)
       if await files.info(left) == nil { try? await files.write(Data(), left.appending(path: ".keep")) }
+      guard await hasMarketplace(copy) != false else { return true }
       _ = await claude.run(copy, .removeMarketplace(ClaudePlugin.marketplace))
-      return await plugin(in: copy)?.isEmpty == true
+      return await hasMarketplace(copy) == false
     } catch {
       return error != .failed
     }
+  }
+
+  /// Whether `claude` knows our marketplace. It is the first to come and the last to go, and takes all the rest along; nil
+  /// without an answer.
+  private func hasMarketplace(_ copy: URL) async -> Bool? {
+    await claude.answer(of: copy, to: .marketplaces, as: [ListedMarketplace].self)?.contains { $0.name == ClaudePlugin.marketplace }
   }
 
   func isConnected() async -> Bool? {
@@ -99,6 +107,11 @@ struct ListedPlugin: Decodable {
 
   var isOn: Bool { enabled == true && errors?.isEmpty != false }
   var cameAt: Date? { installedAt.flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) } }
+}
+
+/// One marketplace of `claude plugin marketplace list --json`.
+private struct ListedMarketplace: Decodable {
+  var name: String
 }
 
 /// Why there is no `claude` to ask.

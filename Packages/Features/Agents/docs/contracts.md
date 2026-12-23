@@ -16,7 +16,8 @@
 ## Coming to Claude Code and leaving it
 - Vortex writes a plugin of four files into its own folder, DataFolder/Agents/plugin; only `claude` itself changes Claude Code's files.
 - The `claude` that is asked: the person's own command, else the newest copy inside the Claude app, the first of them from 2.1.78 on.
-- Connecting: the files, `plugin marketplace add`, `plugin install`; removing: `plugin marketplace remove`. What `plugin list` shows then has the last word, whatever the commands said.
+- Connecting: the files, `plugin marketplace add`, `plugin install`. What `plugin list` shows then has the last word, whatever the commands said.
+- Removing: `plugin marketplace remove`, judged by `plugin marketplace list`. That list names Vortex's as long as anything of it is there, also when the plugin was switched off or uninstalled inside Claude Code; where it isn't named nothing is removed.
 - In settings.json only `extraKnownMarketplaces.vortex-local` and `enabledPlugins` change, and Claude Code formats the file its own way.
 - Each start of the feature writes the files anew that differ; a chat reads them as it starts.
 - A chat that is open as the plugin comes joins by itself within seconds in a terminal with mods; in an older one and in the Claude app only after a restart.

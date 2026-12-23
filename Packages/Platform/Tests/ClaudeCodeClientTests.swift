@@ -65,12 +65,13 @@ struct ClaudeCodeClientTests {
   }
 
   @Test
-  func onlyTheseSixCommandsAndEveryWordQuoted() async {
+  func onlyTheseSevenCommandsAndEveryWordQuoted() async {
     let me = #"'/Users/it'\''s me/$HOME"#
     let commands: [(ClaudeCommand, String)] = [
       (.version, "'--version'"),
       (.chats, "'agents' '--json'"),
       (.plugins, "'plugin' 'list' '--json'"),
+      (.marketplaces, "'plugin' 'marketplace' 'list' '--json'"),
       (.addMarketplace(URL(fileURLWithPath: "/Users/it's me/$HOME")), "'plugin' 'marketplace' 'add' \(me)'"),
       (.install(plugin: "a@b"), "'plugin' 'install' 'a@b'"),
       (.removeMarketplace("b"), "'plugin' 'marketplace' 'remove' 'b'"),

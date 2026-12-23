@@ -15,19 +15,25 @@ struct LiveConnectionTests {
   /// Every file written and every command run, in order.
   let done = LockIsolated<[String]>([])
   let disk = LockIsolated<[String: Data]>([:])
+  /// What `claude` lists of the marketplaces, nil without an answer. Ours is there whatever became of the plugin.
+  let marketplaces = LockIsolated<String?>(#"[{"name":"other"},{"name":"vortex-local","source":"directory"}]"#)
 
-  /// Copies of `claude` by their versions, nil for one that doesn't answer; what they list at the end; what they say to
-  /// all else.
+  /// Copies of `claude` by their versions, nil for one that doesn't answer; what they list of the plugins at the end; what
+  /// they say to all else, each time refusing it.
   func connection(
     _ copies: [(URL, String?)] = [(own, "2.1.355")], lists list: String?, says words: String = "", folder: URL = folder
   ) -> LiveConnection {
     withDependencies {
       $0.claudeCodeClient.copies = { copies.map(\.0) }
-      $0.claudeCodeClient.run = { [done] claude, command in
+      $0.claudeCodeClient.run = { [done, marketplaces] claude, command in
         done.withValue { $0.append("\(claude == Self.own ? "own" : "app's") \(command)") }
         switch command {
         case .version: return copies.first { $0.0 == claude }?.1.map { .init(exitCode: 0, stdout: Data("\($0) (Claude Code)\n".utf8)) }
         case .plugins: return list.map { .init(exitCode: 0, stdout: Data($0.utf8)) }
+        case .marketplaces: return marketplaces.value.map { .init(exitCode: 0, stdout: Data($0.utf8)) }
+        case .removeMarketplace where words.isEmpty:
+          marketplaces.withValue { if $0 != nil { $0 = "[]" } }
+          return .init(exitCode: 0)
         default: return .init(exitCode: words.isEmpty ? 0 : 1, stderr: Data(words.utf8))
         }
       }
@@ -116,21 +122,35 @@ struct LiveConnectionTests {
     #expect(await connection([(Self.own, nil)], lists: Self.isThere).isConnected() == nil)
   }
 
-  /// A second removal ends with an error of its own, and one that failed may say that all is well.
+  /// Switched off or uninstalled inside Claude Code, the plugin leaves its marketplace: with that all of ours goes.
   @Test
-  func removalIsJudgedByTheList() async {
+  func removalIsJudgedByTheMarketplace() async {
     disk.setValue(["/Users/me/Vortex/Agents/plugin/vortex-notch/hooks/register.js": Data()])
-    #expect(await connection(lists: "[]", says: "✘ Marketplace 'vortex-local' not found").disconnect())
-    #expect(done.value == ["own version", #"own removeMarketplace("vortex-local")"#, "own plugins"])
-    #expect(await !connection(lists: Self.isThere).disconnect())
+    #expect(await !connection(lists: nil, says: "✘ EPERM: operation not permitted").disconnect())
+    done.setValue([])
+    #expect(await connection(lists: nil).disconnect())
+    #expect(done.value == ["own version", "own marketplaces", #"own removeMarketplace("vortex-local")"#, "own marketplaces"])
+    // Without an answer nobody knows.
+    marketplaces.setValue(nil)
     #expect(await !connection(lists: nil).disconnect())
-    #expect(await !connection([(Self.own, nil)], lists: "[]").disconnect())
+    #expect(await !connection([(Self.own, nil)], lists: nil).disconnect())
   }
 
-  /// Erase Data deletes the plugin's files first, and an open chat would show an error at each hook without the folder.
+  /// The feature takes the plugin along without knowing whether there is any.
   @Test
-  func erasedTheFolderThatOpenChatsAskForStaysEmpty() async {
-    #expect(await connection(lists: "[]").disconnect())
+  func whereNothingOfOursIsNothingIsRemoved() async {
+    disk.setValue(["/Users/me/Vortex/Agents/plugin/vortex-notch/hooks/register.js": Data()])
+    marketplaces.setValue(#"[{"name":"other"}]"#)
+    #expect(await connection(lists: nil).disconnect())
+    #expect(done.value == ["own version", "own marketplaces"])
+  }
+
+  /// Erase Data deletes the plugin's files, maybe after the plugin has gone; an open chat would show an error at each hook
+  /// without the folder.
+  @Test(arguments: [true, false])
+  func erasedTheFolderThatOpenChatsAskForStaysEmpty(isThere: Bool) async {
+    if !isThere { marketplaces.setValue("[]") }
+    #expect(await connection(lists: nil).disconnect())
     #expect(disk.value == ["/Users/me/Vortex/Agents/plugin/vortex-notch/.keep": Data()])
   }
 

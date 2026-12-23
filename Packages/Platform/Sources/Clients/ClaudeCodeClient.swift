@@ -2,7 +2,7 @@ import ComposableArchitecture
 import Darwin
 import Foundation
 
-/// Claude Code on this Mac: where its `claude` command is, the six things Vortex asks of it, and the processes its chats
+/// Claude Code on this Mac: where its `claude` command is, the seven things Vortex asks of it, and the processes its chats
 /// run in.
 @DependencyClient
 public struct ClaudeCodeClient: Sendable {
@@ -23,6 +23,8 @@ public enum ClaudeCommand: Equatable, Sendable {
   /// The chats that are open now.
   case chats
   case plugins
+  /// Where its plugins come from.
+  case marketplaces
   case addMarketplace(URL)
   case install(plugin: String)
   case removeMarketplace(String)
@@ -32,6 +34,7 @@ public enum ClaudeCommand: Equatable, Sendable {
     case .version: ["--version"]
     case .chats: ["agents", "--json"]
     case .plugins: ["plugin", "list", "--json"]
+    case .marketplaces: ["plugin", "marketplace", "list", "--json"]
     case let .addMarketplace(folder): ["plugin", "marketplace", "add", folder.path]
     case let .install(plugin): ["plugin", "install", plugin]
     case let .removeMarketplace(name): ["plugin", "marketplace", "remove", name]
