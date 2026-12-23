@@ -23,8 +23,7 @@ public enum AgentsModule: TablessModule {
   /// Whoever has the command works with Claude Code; many have the app only to talk.
   public static let companion: Companion? = Companion(
     app: Chat.claudeAppID,
-    programs: [".local/bin/claude", ".claude/local/claude"].map { URL.homeDirectory.appending(path: $0) }
-      + ["/opt/homebrew/bin/claude", "/usr/local/bin/claude"].map { URL(fileURLWithPath: $0) },
+    programs: ClaudeFinder.claudeCandidates(path: "", home: URL.homeDirectory),
     label: LocalizedStringResource("Claude is on this Mac", bundle: .atURL(Bundle.module.bundleURL))
   )
   public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your settings and the plugin's files; nothing your chats say.", bundle: .atURL(Bundle.module.bundleURL))
