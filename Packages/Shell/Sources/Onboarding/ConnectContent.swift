@@ -30,7 +30,7 @@ struct ConnectContent: View {
             Text("Adds Vortex to \(companion.name)'s settings.", bundle: .module)
             Text("You can do this later in Features.", bundle: .module)
           } else {
-            Text("Open chats join after a restart.", bundle: .module)
+            Text("Open chats join after Claude restarts.", bundle: .module)
           }
         }
       }

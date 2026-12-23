@@ -58,7 +58,7 @@ struct ApprovalCard: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(VortexColor.raised))
       if overflows {
-        Text("Lines: \(approval.lines.count) — scroll to read it all", bundle: .module)
+        Text("Scroll to read it all", bundle: .module)
           .font(.system(size: 11.5))
           .foregroundStyle(VortexColor.tertiaryText)
       }

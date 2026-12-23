@@ -20,7 +20,7 @@
 - A command not found (exit code 127) comes back with a hint for Claude.
 - While a command runs, other programs of the user can see a value: in the tool's arguments (`psql "{{db}}"`) and in the environment of tools not from Apple. The approval stops programs that use the MCP token, not ones watching processes.
 - A name Claude writes that no key has gets an error listing the keys there are.
-- The first use of a key in a Claude session waits for "Allow". A card at the notch asks "Use the key prod-db?", with who asks, the folder it runs in and the whole command in a frame; the shell decides when it comes out (Shell's cards.md). The tab shows the same request word for word, scrolling past a few lines with a fade and the number of lines.
+- The first use of a key in a Claude session waits for "Allow". A card at the notch asks "Use the key prod-db?", with who asks, the folder it runs in and the whole command in a frame; the shell decides when it comes out (Shell's cards.md). The tab shows the same request word for word, scrolling past a few lines with a fade and the words "Scroll to read it all".
 - Once the requests in the tab change, none of them takes a click for half a second: as one goes, the next slides under the pointer, and a click meant for the first would answer it.
 - Only "Allow", pressed on that card or in the tab, lets the key be used, and on the card only once the end of the command was in sight. However else a request ends, nothing runs.
 - What a card can't show whole isn't asked: a command of over 200 lines or 20,000 characters, its folder counted, or with letters written from right to left. Claude hears why. What draws nothing is written out, as `⟨U+202E⟩`.

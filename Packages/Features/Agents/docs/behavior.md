@@ -42,7 +42,7 @@ One checkable rule per line, in plain language. What Claude stands still for is 
 ## Connecting
 - One click adds Vortex's plugin to Claude Code. If that fails the step says why: not installed (with the link), too old, blocked by the organization, or only that it didn't work.
 - Vortex looks whether the plugin is there as it starts and whenever the step or the settings show. Taken away in Claude Code it stays away until the next click.
-- "Hears 1 of 3 open chats": the others were open before the plugin came and join after a restart of their own.
+- "Open chats join after Claude restarts": they were open before the plugin came. Once one of them is heard it says how many are ("Hears 2 of 3 open chats"), and nothing once all are.
 - "Show an example" calls a card with two buttons that answer nobody.
 - Remove takes the cards away at once, then the plugin, also one that was switched off in Claude Code; Undo, or adding it again, brings back one that was connected. If the plugin stays, the feature's page in the catalog shows the command that takes it out.
 - If Vortex can't listen to Claude Code at all, no chat has a card and it isn't connected, whatever `claude` says of the plugin; the step says that it didn't work, and each click tries anew.

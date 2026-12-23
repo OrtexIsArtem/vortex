@@ -27,7 +27,7 @@ public enum AgentsModule: TablessModule {
     programs: ClaudeFinder.claudeCandidates(path: "", home: URL.homeDirectory),
     label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL))
   )
-  public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your settings and the plugin's files; nothing your chats say.", bundle: .atURL(Bundle.module.bundleURL))
+  public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your settings; nothing your chats say.", bundle: .atURL(Bundle.module.bundleURL))
   public static let dataFolder: String? = "Agents"
   public static let hasOnboardingStep = true
   /// The files in Resources/Catalog/, which the build copies to the top of the bundle, without the folder.

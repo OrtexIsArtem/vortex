@@ -534,13 +534,13 @@
         }
       }
     },
-    "Hears %lld of %lld open chats. The rest join after a restart." : {
+    "Hears %lld of %lld open chats. The rest join after Claude restarts." : {
       "comment" : "Under Connected: how many of the open chats already talk to Vortex",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hears %1$lld of %#@chats@. The rest join after a restart."
+            "value" : "Hears %1$lld of %#@chats@. The rest join after Claude restarts."
           },
           "substitutions" : {
             "chats" : {
@@ -568,7 +568,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чути %1$lld з %#@chats@. Решта долучиться після перезапуску."
+            "value" : "Чути %1$lld з %#@chats@. Решта долучиться після перезапуску Claude."
           },
           "substitutions" : {
             "chats" : {
@@ -673,13 +673,13 @@
         }
       }
     },
-    "Open chats join after a restart." : {
-      "comment" : "Under Connected, while it isn't known how many of the open chats talk to Vortex",
+    "Open chats join after Claude restarts." : {
+      "comment" : "Under Connected, while none of the open chats talks to Vortex, or that isn't known",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Відкриті чати долучаться після перезапуску."
+            "value" : "Відкриті чати долучаться після перезапуску Claude."
           }
         }
       }
@@ -1025,13 +1025,13 @@
         }
       }
     },
-    "Your settings and the plugin's files; nothing your chats say." : {
+    "Your settings; nothing your chats say." : {
       "comment" : "What the feature keeps, on its page in the catalog",
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваші параметри й файли плагіна; нічого з ваших чатів."
+            "value" : "Ваші параметри; нічого з ваших чатів."
           }
         }
       }

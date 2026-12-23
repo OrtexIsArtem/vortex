@@ -974,12 +974,12 @@
         }
       }
     },
-    "Open chats join after a restart." : {
+    "Open chats join after Claude restarts." : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Відкриті чати долучаться після перезапуску."
+            "value" : "Відкриті чати долучаться після перезапуску Claude."
           }
         }
       }

@@ -61,14 +61,7 @@ struct ConnectView: View {
   private var connected: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text("Connected ✓", bundle: .module)
-      if let open = store.open {
-        let heard = open.count(where: \.isHeard)
-        if heard < open.count {
-          caption(Text("Hears \(heard) of \(open.count) open chats. The rest join after a restart.", bundle: .module))
-        }
-      } else {
-        caption(Text("Open chats join after a restart.", bundle: .module))
-      }
+      Self.openChats(store.open).map(caption)
     }
     Button {
       store.send(.connection(.exampleTapped))
@@ -76,6 +69,16 @@ struct ConnectView: View {
       Text("Show an example", bundle: .module)
     }
     .buttonStyle(.quietCapsule)
+  }
+
+  /// Why some of the open chats aren't heard yet, nil once all are; and how many are, as soon as it is one.
+  static func openChats(_ open: [OpenChat]?) -> Text? {
+    guard let open, open.isEmpty || open.contains(where: \.isHeard) else {
+      return Text("Open chats join after Claude restarts.", bundle: .module)
+    }
+    let heard = open.count(where: \.isHeard)
+    return heard == open.count
+      ? nil : Text("Hears \(heard) of \(open.count) open chats. The rest join after Claude restarts.", bundle: .module)
   }
 
   private func caption(_ text: Text) -> some View {

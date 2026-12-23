@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import SwiftUI
 import Testing
 import VortexCore
 
@@ -46,6 +47,16 @@ struct ConnectionTests {
     await agents.disconnects(true)
     await store.send(.started)
     #expect(connection.failure == nil)
+  }
+
+  /// "Hears 0 of 2" would say nothing that the sentence without numbers doesn't.
+  @Test
+  func howManyChatsAreHeardIsSaidOnceOneIs() {
+    func chats(_ heard: Bool...) -> [OpenChat] { heard.map { OpenChat(chat: .test("a"), status: .idle, isHeard: $0) } }
+    let unknown = ConnectView.openChats(nil), some = ConnectView.openChats(chats(true, false))
+    #expect(unknown != nil && some != nil && some != unknown)
+    #expect(ConnectView.openChats(chats(false, false)) == unknown)
+    #expect(ConnectView.openChats(chats(true, true)) == nil && ConnectView.openChats([]) == nil)
   }
 
   /// The onboarding's one click for all of Claude's features hears once it is over how it ended.
