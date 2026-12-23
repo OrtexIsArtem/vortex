@@ -29,7 +29,7 @@ One checkable rule per line, in plain language. When and where a card or a line 
 
 ## The chats
 - "Claude's chats" among Home's utilities, or its key, calls the card; the same again takes it away.
-- Who waits for the person, or has a card, stands first, then who works, then the rest, each from the latest event on: "waits 3 min", "works 12 min", "done at 14:05", or "stopped at 14:05" after Esc or an error. Six rows, then "and 3 more".
+- Who waits for the person, or has a card, stands first, then who works, then the rest, each from the latest event on: "waits 3 min", "works 12 min" (under a minute the word alone), "done at 14:05", or "stopped at 14:05" after Esc or an error. Six rows, then "and 3 more".
 - Of a question it says "waits" until the person has seen it, of a blocking one until he has answered; of neither once the chat sleeps.
 - A row whose chat has a card brings that out; any other opens its chat, and is no button where the app isn't known.
 - What Vortex has heard is there at once. A moment later `claude` lists the open chats: those that don't talk to Vortex join, without since when, and an old terminal, which tells neither Esc nor "Yes", is put right. Only once it has answered can the card say "No open chats".

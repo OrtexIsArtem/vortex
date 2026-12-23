@@ -54,13 +54,16 @@ private struct ListedChat {
 private enum Doing {
   case waits(since: Duration?), works(since: Duration?), rests(EndedTurn?)
 
+  /// Under a minute the word alone says enough.
   func note(at now: Moment) -> String? {
-    func age(_ since: Duration) -> String { (now.awake - since).text }
+    func age(_ since: Duration?) -> String? {
+      since.map { now.awake - $0 }.flatMap { $0 < .seconds(60) ? nil : $0.text }
+    }
     switch self {
-    case let .waits(since?): return String(localized: "waits \(age(since))", bundle: .module)
-    case .waits(nil): return String(localized: "waits", bundle: .module)
-    case let .works(since?): return String(localized: "works \(age(since))", bundle: .module)
-    case .works(nil): return String(localized: "works", bundle: .module)
+    case let .waits(since):
+      return age(since).map { String(localized: "waits \($0)", bundle: .module) } ?? String(localized: "waits", bundle: .module)
+    case let .works(since):
+      return age(since).map { String(localized: "works \($0)", bundle: .module) } ?? String(localized: "works", bundle: .module)
     case let .rests(turn?):
       let time = turn.at.formatted(date: .omitted, time: .shortened)
       return turn.isAnswer

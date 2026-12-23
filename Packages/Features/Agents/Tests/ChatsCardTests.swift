@@ -69,6 +69,20 @@ struct ChatsCardTests {
     }
   }
 
+  /// "works", not "works 0 sec".
+  @Test
+  func underAMinuteTheWordIsAlone() async {
+    await agents.hear(.waits(.other), from: .test("waits"))
+    await agents.hear(.began, from: .test("works"))
+    func numbers() -> [String] { rows.map { ($0.note ?? "-").filter { $0.isNumber || $0 == "-" } } }
+    await agents.clock.advance(by: .seconds(59))
+    await call()
+    #expect(numbers() == ["", ""])
+    await agents.clock.advance(by: .seconds(1))
+    await agents.store.send(.timePassed)
+    #expect(numbers() == ["1", "1"])
+  }
+
   /// A click on it brings the card out; what has no card any more leads to the chat.
   @Test
   func aWaitingRowNamesItsCard() async {
