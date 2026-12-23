@@ -89,6 +89,10 @@ export function register(on) {
     tell($, 'state', { status: e.status, waitingFor: e.waitingFor, at: Date.now() })
     return next(e)
   })
+  on('session.measure', ($, e, next) => {
+    tell($, 'measure', { rateLimits: e.rateLimits, context: e.context })
+    return next(e)
+  })
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId === undefined) {

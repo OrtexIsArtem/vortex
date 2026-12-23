@@ -171,12 +171,19 @@ struct PluginRulesTests {
     #expect(mod.value("last('state')") == #"{"session_id":"s","cwd":"/p","status":"waiting","waitingFor":"permission prompt","at":5}"#)
   }
 
+  @Test
+  func theLimitsAreToldAsClaudeCodeMeasuredThem() {
+    mod.run("hooks['session.measure']({ rateLimits: [{ kind: 'five_hour', percentUsed: 72.5 }], context: { percent: 2 }, cost: 1 })")
+    #expect(mod.value("last('measure')")
+      == #"{"session_id":"s","cwd":"/p","rateLimits":[{"kind":"five_hour","percentUsed":72.5}],"context":{"percent":2}}"#)
+  }
+
   /// Each event once, one after another; `results` names those that came back as they were.
   static let everything = """
     const all = {
       'session.start': {}, 'prompt.submit': { origin: { kind: 'composer' } }, 'turn.start': {},
       'tool.call': { tool: 'mcp__ccd_turn__wrap_up', ask: 'Push?', actions: [] }, 'session.state': { status: 'busy' },
-      'turn.complete': { reason: 'answer', answer: 'Ready.' },
+      'session.measure': { rateLimits: [] }, 'turn.complete': { reason: 'answer', answer: 'Ready.' },
     }
     const results = []
     const everything = async () => { for (const name in all) if (await hooks[name](all[name]) === all[name]) results.push(name) }
@@ -187,9 +194,10 @@ struct PluginRulesTests {
   func whatItSeesGoesOnUnchanged() {
     mod.run("passed.length = 0")
     mod.run(Self.everything)
-    #expect(mod.value("Object.keys(hooks).sort().join()") == "prompt.submit,session.start,session.state,tool.call,turn.complete,turn.start")
+    #expect(mod.value("Object.keys(hooks).sort().join()")
+      == "prompt.submit,session.measure,session.start,session.state,tool.call,turn.complete,turn.start")
     #expect(mod.value("results") == mod.value("Object.keys(all)"))
-    #expect(mod.value("passed") == "[true,true,true,true,true,true]")
+    #expect(mod.value("passed") == "[true,true,true,true,true,true,true]")
   }
 
   /// No socket, no helper: the chat goes on as without the plugin, and the helper is tried again at the next turn's end.

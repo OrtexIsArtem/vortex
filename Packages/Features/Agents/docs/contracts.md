@@ -28,6 +28,7 @@
 - If the listener fails, or the file is taken away, alone or with the folder, Vortex writes the plugin's files anew and listens again after 5 s; the lines it holds live on. Only where it can't listen at all does the stream of events end.
 - Seven hooks tell of a chat's start and end, the person's words, a permission, a form, a turn's end and its error. They print nothing, so none can allow or deny; Claude Code waits only for the one at the end, a second at most.
 - The mod, register.js, tells who wrote, when a turn begins and ends, when a wait begins and is over, and Claude's question. Claude Code has mods from 2.1.287 on, in the Claude app from 2.1.286 on.
+- It also tells how much of the 5-hour and the weekly limit is used and how full the chat is, as Claude Code measures it after a turn and as a limit moves by a point: whole percents, rounded down. Either limit may be missing; limits of other kinds are left out.
 - Both tell with the same `curl`, a small program for each message: for a request of the mod's own the chat's next turn would wait.
 - The words go by that program's input, never in its arguments, which anyone on the Mac can read.
 - With Vortex gone or hung a turn takes as long as without the plugin. Closing a chat waits a second for a hung one.

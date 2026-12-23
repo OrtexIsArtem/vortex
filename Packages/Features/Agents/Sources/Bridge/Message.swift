@@ -55,6 +55,7 @@ struct Message: Equatable, Sendable {
     case state(isWaiting: Bool, at: Date)
     case ends(TurnEnd)
     case fails
+    case measured(Measure)
     /// What became of a click.
     case answered(question: Int, isSent: Bool)
   }
@@ -147,6 +148,8 @@ extension Message.Mod {
       // Esc at a prompt ends the turn too, as an answer without a word.
       if turn.question == nil, turn.recap == nil, turn.text.isEmpty { turn.isAnswer = false }
       self = reason == "error" ? .fails : .ends(turn)
+    case "/mod/measure":
+      self = .measured(Measure(body))
     case "/mod/answered":
       guard let question = body["question"] as? Int else { return nil }
       self = .answered(question: question, isSent: body["isSent"] as? Bool == true)
@@ -172,6 +175,26 @@ extension Question {
     guard let number = body["number"] as? Int, let title = body.text("title") else { return nil }
     let answers = (body["answers"] as? [String] ?? []).prefix(2).map { String($0.prefix(200)) }
     self.init(number: number, title: title, answers: answers, isBlocking: body["isBlocking"] as? Bool == true)
+  }
+}
+
+extension Measure {
+  /// Of the limits only the two that Vortex shows.
+  fileprivate init(_ body: [String: Any]) {
+    let limits = body["rateLimits"] as? [[String: Any]] ?? []
+    func limit(_ kind: String) -> Limit? { limits.first { $0.text("kind") == kind }.flatMap(Limit.init) }
+    self.init(
+      fiveHour: limit("five_hour"), week: limit("seven_day"),
+      context: (body["context"] as? [String: Any])?.percent("percent")
+    )
+  }
+}
+
+extension Measure.Limit {
+  fileprivate init?(_ body: [String: Any]) {
+    guard let percent = body.percent("percentUsed") else { return nil }
+    let time = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    self.init(percent: percent, resetsAt: body.text("resetsAt").flatMap { try? time.parse($0) })
   }
 }
 
@@ -219,6 +242,11 @@ extension [String: Any] {
   /// A text of a message's body.
   fileprivate func text(_ key: String, _ length: Int = 2000) -> String? {
     (self[key] as? String).map { String($0.prefix(length)) }
+  }
+
+  /// Rounded down, so it says 100 only once all is used.
+  fileprivate func percent(_ key: String) -> Int? {
+    (self[key] as? Double).map { Int(Swift.min(Swift.max($0, 0), 100)) }
   }
 
   /// The end of an answer: what Claude says last matters most.

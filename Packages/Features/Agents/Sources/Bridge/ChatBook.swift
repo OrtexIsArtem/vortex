@@ -151,6 +151,8 @@ extension ChatBook.Entry {
       if let failure { kinds += [.failed(failure)] }
       hasFailed = failure == nil
       (isWaiting, failure) = (false, nil)
+    case let .mod(.measured(measure)):
+      kinds += [.measured(measure)]
     case .mod(.answered):
       break
     }

@@ -121,6 +121,21 @@ struct ChatBookTests {
     ])
   }
 
+  /// They come after a turn and as one moves by a point, all or only some of them, right before or after the turn's end;
+  /// a used-up one before the error.
+  @Test
+  func recordedTheLimits() throws {
+    let events = try play("measure-355", claudeApps: [78399])
+    let measures = events.compactMap { if case let .measured(measure) = $0.kind { measure } else { nil } }
+    let numbers = measures.map { [$0.fiveHour?.percent, $0.week?.percent] }
+    let changes = numbers.reduce(into: [[Int?]]()) { if $0.last != $1 { $0.append($1) } }
+    #expect(changes == [[72, 91], [73, 91], [84, nil], [90, 20], [100, nil]])
+    #expect(measures.allSatisfy { $0.context == 2 })
+    #expect(measures.first?.week?.resetsAt == Date(timeIntervalSince1970: 1_798_288_622))
+    let last = try #require(events.lastIndex { if case .measured = $0.kind { true } else { false } })
+    #expect(events[last + 1].kind == .failed(.limit))
+  }
+
   static let command1 = Prompt.command("touch a.txt && sleep 1", reason: "Test command")
 
   @Test
@@ -255,6 +270,26 @@ struct ChatBookTests {
     func end(agents: Int) -> Message? { Self.mod("end", ["reason": "answer", "text": "They work on.", "agents": agents]) }
     #expect(hear(asked + [end(agents: 1), Self.state("busy", at: 2)]) == [.began, command, Self.ended(agents: 1), command, .goesOn])
     #expect(hear(asked + [end(agents: 0), Self.state("idle", at: 2)]) == [.began, command, Self.ended()])
+  }
+
+  /// Rounded down, so nothing looks used up before it is. What isn't a number isn't there, and a limit whose reset can't
+  /// be read has none.
+  @Test
+  func strangeNumbersAreCut() {
+    func measure(_ limits: Any, context: Any = 0) -> Measure? {
+      guard case let .measured(measure)? = hear(Self.mod("measure", ["rateLimits": limits, "context": context])).first else { return nil }
+      return measure
+    }
+    func limit(_ percent: Any, resetsAt: Any = "2026-12-23T03:17:02.000Z") -> Measure.Limit? {
+      measure([["kind": "five_hour", "percentUsed": percent, "resetsAt": resetsAt]])?.fiveHour
+    }
+    #expect([-5, 0.9, 72.5, 99.7, 250].map { limit($0)?.percent } == [0, 0, 72, 99, 100])
+    #expect(limit(72)?.resetsAt == Date(timeIntervalSince1970: 1_797_995_822))
+    #expect(limit("72") == nil)
+    for reset in ["soon", 7, NSNull()] as [Any] { #expect(limit(72, resetsAt: reset) == Measure.Limit(percent: 72)) }
+    for limits in ["x", [], [NSNull()], [["kind": "spend_limit", "percentUsed": 5]]] as [Any] { #expect(measure(limits) == Measure()) }
+    #expect(measure([], context: ["percent": 48.9]) == Measure(context: 48))
+    #expect(measure([], context: ["percent": NSNull()]) == Measure())
   }
 
   @Test

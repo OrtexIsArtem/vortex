@@ -8,6 +8,7 @@ What Claude Code sent to Vortex's socket file, one message a line, which the tes
 | `agents-355.jsonl` | the same | a script inside the chat, a question with options, a command refused, a stop |
 | `errors-355.jsonl` | the same | two commands in one answer, then errors 401, 429, 400, 500 and 529 |
 | `flow-355.jsonl` | the same | a workflow in the background |
+| `measure-355.jsonl` | the same | turns while the limits grow, one of them left out, then the 5-hour limit is used up |
 | `own-355.jsonl` | the same | a command, then two in one answer, the first of which the person's own hook allows at once |
 | `bg-354.jsonl` | 2.1.354, as the app runs it | an agent, then a command, in the background; an agent that asks as the turn ends |
 | `term-354.jsonl` | 2.1.354 in a terminal | a command allowed, an overloaded API, `/clear` |
