@@ -109,9 +109,10 @@ enum LocalSocket {
     listener.stateUpdateHandler = { state in
       switch state {
       case .ready:
+        // First of all, or one that ends right now would leave its file.
+        number.setValue(numberThere())
         // Made open to all, which only the folder's mode keeps from the others until now.
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
-        number.setValue(numberThere())
       case let .failed(error):
         logger.error("Listening on a socket file failed: \(error, privacy: .public)")
         continuation.finish()
