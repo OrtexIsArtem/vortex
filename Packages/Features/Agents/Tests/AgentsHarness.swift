@@ -41,8 +41,9 @@ final class AgentsHarness {
       $0.continuousClock = clock
       $0.awakeTime = { clock.now.offset }
       $0.date = DateGenerator { Self.start.addingTimeInterval((clock.now.offset + slept.value) / .seconds(1)) }
-      $0.agentsBridge.answer = { chat, question, index in
-        answers.withValue { $0.append("\(chat) \(question) \(index)") }
+      $0.agentsBridge.answer = { chat, question, decision in
+        let said = switch decision { case let .option(index): "\(index)"; case let .words(text): text; default: "?" }
+        answers.withValue { $0.append("\(chat) \(question) \(said)") }
         return await replies.stream.first { _ in true } ?? false
       }
       $0.agentsBridge.decide = { request, decision in decisions.withValue { $0.append("\(request) \(decision)") } }
@@ -154,6 +155,11 @@ final class AgentsHarness {
     await store.receive(\.connection.disconnected)
   }
 
+  /// He has written an answer of his own.
+  func write(_ text: String, on card: String) async {
+    await store.send(.notch(.wrote(card: card, text: text)))
+  }
+
   /// The chat says whether it has taken the answer.
   func reply(_ isTaken: Bool) async {
     replies.continuation.yield(isTaken)
@@ -185,20 +191,20 @@ extension ChatEvent.Kind {
   /// A turn ends with the box of the Claude app.
   static func asks(
     _ title: String = "Push two commits?", _ answers: [String] = ["Push", "Not yet"], number: Int = 1,
-    recap: String? = "Tests are green.", isBlocking: Bool = false, agents: Int = 0
+    recap: String? = "Tests are green.", isBlocking: Bool = false, agents: Int = 0, takesWords: Bool = false
   ) -> Self {
     .ended(
       TurnEnd(
         isAnswer: true,
         question: Question(number: number, title: title, answers: answers, isBlocking: isBlocking),
-        recap: recap, text: "", runningAgents: agents
+        recap: recap, text: "", runningAgents: agents, number: takesWords ? number : nil
       )
     )
   }
 
   /// A turn ends without the box.
-  static func says(_ text: String = "All done.", recap: String? = nil, agents: Int = 0) -> Self {
-    .ended(TurnEnd(isAnswer: true, question: nil, recap: recap, text: text, runningAgents: agents))
+  static func says(_ text: String = "All done.", recap: String? = nil, agents: Int = 0, number: Int? = nil) -> Self {
+    .ended(TurnEnd(isAnswer: true, question: nil, recap: recap, text: text, runningAgents: agents, number: number))
   }
 
   /// The person stops the turn.

@@ -48,11 +48,12 @@ extension AgentsFeature.State {
         let answers = asked.question.answers.enumerated().map { index, answer in
           NotchCard.Button(id: "\(index)", title: answer.withoutPairsOfMarks, kind: index == 0 ? .main : .other)
         }
-        card.buttons.insert(contentsOf: answers, at: 0)
+        card.buttons = answers + (asked.takesWords ? [ownWords(isAlone: answers.isEmpty)] : []) + card.buttons
       }
     case .notSent:
       card.title = String(localized: "Couldn't send the answer", bundle: .module)
       card.text = title
+      card.draft = asked.words
     }
     return card
   }
@@ -74,6 +75,7 @@ extension AgentsFeature.State {
     case .notSent:
       card.title = String(localized: "Couldn't send the answer", bundle: .module)
       card.text = title
+      card.draft = wait.words
     }
     return card
   }
@@ -84,7 +86,7 @@ extension AgentsFeature.State {
       card.rows = request.options.enumerated().map { index, option in
         NotchCard.Row(id: "\(index)", title: option.title.withoutPairsOfMarks, detail: option.text?.withoutPairsOfMarks)
       }
-      card.buttons = card.buttons.map { NotchCard.Button(id: $0.id, title: String(localized: "Other, in the chat", bundle: .module), kind: $0.kind) }
+      card.buttons.append(ownWords(isAlone: false))
       return
     }
     var box = NotchCard.Box(lines: request.lines)
@@ -128,9 +130,16 @@ extension AgentsFeature.State {
       buttons: [
         NotchCard.Button(id: "0", title: String(localized: "Yes, push", bundle: .module), kind: .main),
         NotchCard.Button(id: "1", title: String(localized: "Not yet", bundle: .module), kind: .other),
+        ownWords(isAlone: false),
       ],
       isCalledFor: true
     )
+  }
+
+  /// The answer in the person's own words: one more beside Claude's, or the only one there is.
+  private func ownWords(isAlone: Bool) -> NotchCard.Button {
+    let title = isAlone ? String(localized: "Answer…", bundle: .module) : String(localized: "Other…", bundle: .module)
+    return NotchCard.Button(id: "write", title: title, kind: .write)
   }
 
   /// A card of this chat with nothing on it but the way there.

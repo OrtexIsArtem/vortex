@@ -225,7 +225,8 @@ struct AgentsFeature: Sendable {
 
   private func reduce(_ answer: NotchCardAnswer, _ state: inout State) -> Effect<Action> {
     switch answer {
-    case .pressed(card: State.exampleCard, _), .ended(card: State.exampleCard), .ended(card: State.chatsCard):
+    case .pressed(card: State.exampleCard, _), .wrote(card: State.exampleCard, _), .ended(card: State.exampleCard),
+      .ended(card: State.chatsCard):
       state.called = nil
       return .none
 
@@ -237,9 +238,8 @@ struct AgentsFeature: Sendable {
     case let .pressed(card, button):
       return press(button, on: card, &state)
 
-    // None of its cards takes any yet.
-    case .wrote:
-      return .none
+    case let .wrote(card, text):
+      return give(.words(text), to: card, &state) ?? .none
 
     case let .ended(card):
       state.chats[id: Chat.id(ofCard: card)]?.end(card)
@@ -284,14 +284,24 @@ struct AgentsFeature: Sendable {
     }
   }
 
-  /// A click on a card that is still at the notch. An answer takes the card back at once; the way to the chat ends one
-  /// that was only to be seen, as it does for the shell.
+  /// A click on a card that is still at the notch. The way to the chat ends one that was only to be seen, as it does for
+  /// the shell.
   private func press(_ button: String, on card: String, _ state: inout State) -> Effect<Action> {
     let id = Chat.id(ofCard: card)
     guard let chat = state.chats[id: id], let shown = state.cards[Self.id]?.cards.first(where: { $0.id == card })
     else { return .none }
-    if let wait = chat.wait, wait.card == card, let request = wait.request, let decision = Decision(button) {
+    if let decision = Decision(button), let giving = give(decision, to: card, &state) { return giving }
+    if shown.life == .untilSeen { state.chats[id: id]?.end(card) }
+    return open(chat.chat)
+  }
+
+  /// An answer takes the card back at once. Nil: the card asks nothing.
+  private func give(_ decision: Decision, to card: String, _ state: inout State) -> Effect<Action>? {
+    let id = Chat.id(ofCard: card)
+    let words: String? = if case let .words(text) = decision { text } else { nil }
+    if let wait = state.chats[id: id]?.wait, wait.card == card, let request = wait.request {
       state.chats[id: id]?.wait?.stage = .answering
+      state.chats[id: id]?.wait?.words = words
       return .run { send in
         await bridge.decide(request.number, decision)
         try await clock.sleep(for: .seconds(2))
@@ -299,13 +309,11 @@ struct AgentsFeature: Sendable {
       }
       .cancellable(id: CancelID.running)
     }
-    guard let index = Int(button), let asked = chat.question, asked.card == card else {
-      if shown.life == .untilSeen { state.chats[id: id]?.end(card) }
-      return open(chat.chat)
-    }
+    guard let asked = state.chats[id: id]?.question, asked.card == card else { return nil }
     state.chats[id: id]?.question?.stage = .answering
+    state.chats[id: id]?.question?.words = words
     return .run { send in
-      await send(.answered(card: card, isTaken: bridge.answer(id, asked.question.number, index)))
+      await send(.answered(card: card, isTaken: bridge.answer(id, asked.question.number, decision)))
     }
     .cancellable(id: CancelID.running)
   }

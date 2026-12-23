@@ -1,4 +1,5 @@
 import Foundation
+import VortexCore
 
 /// What a chat has said that still matters at the notch. How long something lasts is counted while the Mac is awake
 /// (`Moment.awake`); a date is the wall's.
@@ -51,8 +52,9 @@ struct ChatState: Equatable, Sendable, Identifiable {
       // An old terminal doesn't tell that Esc has stopped the last turn.
       if !chat.hasMod { worksSince = nil }
     case .began:
-      // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is.
-      if question?.stage == .answering || question?.stage == .notSent { question = nil }
+      // Our answer has got through, also one that seemed lost. Any other turn leaves the question where it is. Of words he
+      // wrote only the chat's own word counts: a turn that began by itself mustn't take them along.
+      if question?.words == nil, question?.stage == .answering || question?.stage == .notSent { question = nil }
       failure = nil
       worksSince = worksSince ?? time.awake
     case let .ended(turn):
@@ -61,7 +63,10 @@ struct ChatState: Equatable, Sendable, Identifiable {
       if !turn.isAnswer {
         question = nil
       } else if let asked = turn.asked {
-        ask(asked, recap: turn.recap, since: time.awake)
+        let takesWords = turn.number != nil && Ask.isPlain(asked.title, upTo: NotchCard.longestTitle)
+        ask(asked, recap: turn.recap, takesWords: takesWords, since: time.awake)
+      } else if let number = turn.number {
+        question?.question.number = number
       }
       guard turn.runningAgents == 0, let since = worksSince else { return }
       worksSince = nil
@@ -91,7 +96,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
 
   /// The same question again, as after a wake-up, is the same card, with what the box says now and the number the bridge
   /// knows it by now.
-  private mutating func ask(_ question: Question, recap: String?, since time: Duration) {
+  private mutating func ask(_ question: Question, recap: String?, takesWords: Bool, since time: Duration) {
     if self.question?.question.title == question.title, self.question?.question.answers == question.answers {
       self.question?.question = question
       self.question?.recap = recap
@@ -99,6 +104,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
     } else {
       self.question = AskedQuestion(card: newCard("question"), question: question, recap: recap, since: time)
     }
+    self.question?.takesWords = takesWords
   }
 
   /// First the chat may say only that it waits, then what for, and last that it can be answered here: that is one wait.
@@ -187,7 +193,11 @@ struct AskedQuestion: Equatable, Sendable {
   let since: Duration
   /// False once the chat has slept: the question is still in it, but nobody there would hear the answer.
   var isAnswerable = true
+  /// The person's own words can answer it: its chat takes them, and all of it stands on the card.
+  var takesWords = false
   var stage = Stage.asked
+  /// What he has answered in his own words, until the chat has them.
+  var words: String?
 }
 
 /// What a chat stands still for, until the person answers in it or at the notch.
@@ -198,6 +208,7 @@ struct Wait: Equatable, Sendable {
   var request: Request?
   let since: Duration
   var stage = AskedQuestion.Stage.asked
+  var words: String?
 }
 
 /// A site that the Claude app takes long to open: maybe it asks about it.
@@ -236,9 +247,8 @@ struct FinishedWork: Equatable, Sendable {
 }
 
 extension TurnEnd {
-  /// The question it ends with: the box's, or without the box the answer's own last sentence, which only the chat can
-  /// take an answer to.
+  /// The question it ends with: the box's, or without the box the answer's own last sentence, for which nothing is proposed.
   var asked: Question? {
-    question ?? text.askedSentence.map { Question(number: 0, title: $0, answers: [], isBlocking: false) }
+    question ?? text.askedSentence.map { Question(number: number ?? 0, title: $0, answers: [], isBlocking: false) }
   }
 }

@@ -108,7 +108,7 @@ struct PluginRulesTests {
       })()
       """)
     #expect(mod.value("events()") == "wrote,turn,end")
-    #expect(mod.value("last('end')") == #"{"session_id":"s","cwd":"/p","reason":"answer","agents":0,"recap":"Two commits.","text":"Ready.","#
+    #expect(mod.value("last('end')") == #"{"session_id":"s","cwd":"/p","reason":"answer","number":1,"agents":0,"recap":"Two commits.","text":"Ready.","#
       + #""question":{"number":1,"title":"Push?","answers":["Push","Not yet"],"isBlocking":true}}"#)
     #expect(mod.value("said[0].env") == #"{"CLAUDE_PID":"7","CLAUDE_CODE_SESSION_ATTENDED":"1"}"#)
   }
@@ -135,8 +135,11 @@ struct PluginRulesTests {
       })()
       """)
     #expect(mod.value("events()") == "turn,end,turn,end")
-    #expect(mod.value("last('end')") == #"{"session_id":"s","cwd":"/p","reason":"answer","agents":2,"text":"Still there."}"#)
+    #expect(mod.value("last('end')") == #"{"session_id":"s","cwd":"/p","reason":"answer","number":2,"agents":2,"text":"Still there."}"#)
+    // By the number from before Vortex doesn't know of this turn yet: it might have asked something else.
     click(1, 0)
+    #expect(mod.value("sent") == "[]")
+    click(2, 0)
     #expect(mod.value("sent") == #"[{"text":"Push","asUser":true}]"#)
   }
 
@@ -155,6 +158,24 @@ struct PluginRulesTests {
     #expect(mod.value(answered) == "[[9,false],[1,false],[null,false],[1,false],[1,true],[1,false]]")
   }
 
+  /// The person's own words go as they are, whether there was a box or not, and once.
+  @Test
+  func hisWordsAnswerTheLastTurn() {
+    mod.run("hooks['turn.complete']({ reason: 'answer', answer: 'Which colour?' })")
+    #expect(mod.value("last('end').number") == "1")
+    mod.run(#"print('{"chat":"s","question":1,"text":"White,\\n\\"calmer\\" /clear"}\n{"chat":"s","question":1,"text":"White"}\n')"#)
+    #expect(mod.value("sent") == #"[{"text":"White,\n\"calmer\" /clear","asUser":true}]"#)
+    #expect(mod.value("last('answered').isSent") == "false")
+    // Beside the box's own answers, but never after another turn, in another chat or during one.
+    mod.run("ask('Push?', 'Push')")
+    mod.run(#"print('{"chat":"s","question":1,"text":"a"}\n{"chat":"t","question":2,"text":"b"}\n')"#)
+    mod.run("hooks['turn.start']({})")
+    mod.run(#"print('{"chat":"s","question":2,"text":"c"}\n')"#)
+    mod.run("hooks['turn.complete']({ reason: 'aborted' })")
+    mod.run(#"print('{"chat":"s","question":2,"text":"d"}\n')"#)
+    #expect(mod.value("sent.length") == "1")
+  }
+
   /// Claude Code would keep it until the turn ends, whatever the person writes meanwhile, and nothing takes it back then.
   @Test
   func aClickDuringATurnIsRefusedAtOnce() {
@@ -165,7 +186,7 @@ struct PluginRulesTests {
     #expect(mod.value("[sent.length, last('answered').isSent]") == "[0,false]")
     // An agent's own turn holds nothing up.
     mod.run("hooks['turn.complete']({ reason: 'answer', answer: 'Done.' }); hooks['turn.start']({ agentId: 'a' })")
-    click(1, 0)
+    click(2, 0)
     #expect(mod.value("sent") == #"[{"text":"Push","asUser":true}]"#)
   }
 

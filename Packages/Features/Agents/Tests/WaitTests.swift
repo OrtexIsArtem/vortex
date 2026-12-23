@@ -132,7 +132,7 @@ struct WaitTests {
     #expect(Set(titles).count == 3 && titles.allSatisfy { $0.contains("users.txt") })
   }
 
-  /// A click on an option answers; anything else is said in the chat.
+  /// A click on an option answers, and so do his own words.
   @Test
   func aQuestionHasItsOptionsAsRows() async {
     let options = [Request.Option(title: "Blue", text: "Calm"), .init(title: "Red"), .init(title: "Green")]
@@ -143,7 +143,8 @@ struct WaitTests {
     #expect(cards[0].rows == [
       .init(id: "0", title: "Blue", detail: "Calm"), .init(id: "1", title: "Red"), .init(id: "2", title: "Green"),
     ])
-    #expect(cards.map { $0.buttons.map(\.kind) } == [[.open], [.open]] && cards[0].buttons[0].title != cards[1].buttons[0].title)
+    #expect(cards.map { $0.buttons.map(\.kind) } == [[.open, .write], [.open]])
+    #expect(cards[0].buttons[0].title == cards[1].buttons[0].title)
   }
 
   /// The marks round a word are for the eye. In a frame every letter counts.

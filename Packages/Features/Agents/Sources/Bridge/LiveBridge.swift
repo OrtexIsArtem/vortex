@@ -161,12 +161,17 @@ actor LiveBridge {
     tell(events)
   }
 
-  /// Sends a click down its chat's line, and waits for the chat's word on it for 2 s.
-  func answer(_ chat: Chat.ID, _ question: Int, _ index: Int) async -> Bool {
-    guard let pid = book.chat(chat)?.pid, let line = lines[pid] else { return false }
+  /// Sends an answer down its chat's line, and waits for the chat's word on it for 2 s.
+  func answer(_ chat: Chat.ID, _ question: Int, _ decision: Decision) async -> Bool {
+    let said: [String: Any]? = switch decision {
+    case let .option(index): ["answer": index]
+    case let .words(text): ["text": text]
+    case .allow, .deny: nil
+    }
+    guard let said, let pid = book.chat(chat)?.pid, let line = lines[pid] else { return false }
     let (words, word) = AsyncStream.makeStream(of: Bool.self)
     clicks[chat, default: [:]][question] = word
-    line.send(#"{"chat":"\#(chat)","question":\#(question),"answer":\#(index)}"#)
+    line.send(Ask.json(said.merging(["chat": chat, "question": question]) { $1 }))
     let patience = Task {
       try await clock.sleep(for: .seconds(2))
       word.finish()

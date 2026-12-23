@@ -4,8 +4,8 @@ import VortexCore
 import VortexPlatform
 
 // What the feature's two halves say to each other. The bridge (Bridge/) turns Claude Code's messages into events of its
-// chats, and a click back into two numbers; the feature turns events into cards and lines. The bridge knows nothing of
-// cards, the feature nothing of hooks, sockets or commands.
+// chats, and the person's answer back into what a chat takes; the feature turns events into cards and lines. The bridge
+// knows nothing of cards, the feature nothing of hooks, sockets or commands.
 
 /// One session of Claude Code.
 struct Chat: Equatable, Sendable, Identifiable {
@@ -79,6 +79,9 @@ struct TurnEnd: Equatable, Sendable {
   var text: String
   /// They work on in the background and wake the chat.
   var runningAgents: Int
+  /// From now on `answer` names by it what the chat asks, in the box or in its own words, now or before. Nil: nothing can
+  /// be answered, or its mod is an older one, which takes no words.
+  var number: Int?
 }
 
 struct Question: Equatable, Sendable {
@@ -128,6 +131,8 @@ struct Request: Equatable, Sendable {
 
 enum Decision: Equatable, Sendable {
   case allow, deny, option(Int)
+  /// The person's own, as he wrote them.
+  case words(String)
 }
 
 enum Failure: Equatable, Sendable {
@@ -165,7 +170,7 @@ struct AgentsBridge: Sendable {
   /// Listens for as long as the stream is read.
   var events: @Sendable () -> AsyncStream<ChatEvent> = { .finished }
   /// True once the chat has taken the answer; false: refused, out of reach, or silent for 2 s.
-  var answer: @Sendable (_ chat: Chat.ID, _ question: Int, _ index: Int) async -> Bool = { _, _, _ in false }
+  var answer: @Sendable (_ chat: Chat.ID, _ question: Int, _ decision: Decision) async -> Bool = { _, _, _ in false }
   /// Answers a request that still waits; what comes of it the chat's events tell.
   var decide: @Sendable (_ request: Int, _ decision: Decision) async -> Void
   /// Asks `claude agents --json`; nil: no answer.

@@ -1,5 +1,5 @@
 // Vortex's part in a chat of Claude Code: it tells Vortex, on this Mac only, what the chat does, and sends the answer
-// clicked at the notch as the person's own message. It changes nothing Claude reads, permits nothing and holds nothing up.
+// given at the notch as the person's own message. It changes nothing Claude reads, permits nothing and holds nothing up.
 const TELL = '__TELL__'
 const LISTEN = '__LISTEN__'
 const BOX = 'mcp__ccd_turn__wrap_up'
@@ -47,7 +47,7 @@ function site(url) {
 /** The end of a text; half a character at the cut would make the whole message unreadable. */
 const end = text => String(text).slice(-2000).replace(/^[\udc00-\udfff]/, '')
 
-/** Waits for the clicks, in a small program too. */
+/** Waits for the answers, in a small program too. */
 async function listen($) {
   if (isListening) return
   isListening = true
@@ -64,7 +64,10 @@ async function listen($) {
   isListening = false
 }
 
-/** A click names the chat, its question and one of its own answers by their numbers: no words come in from outside. */
+/**
+ * An answer names the chat and its last turn: after a later one Vortex would answer something it hasn't seen. It is one of
+ * Claude's own, by its number, or what the person has written.
+ */
 async function answer($, line) {
   let click
   try { click = JSON.parse(line) } catch { return }
@@ -73,7 +76,7 @@ async function answer($, line) {
     // The person may have cleared the chat. And during a turn Claude Code would say it only at the end, whatever he has
     // written by then.
     const isAsked = click?.chat === await $.session.id() && click.question === question?.number && !isWorking
-    const text = isAsked ? question?.answers[click.answer] : undefined
+    const text = isAsked ? click.text ?? question?.answers[click.answer] : undefined
     if (text !== undefined) {
       question = null
       isSent = (await $.prompt.submit({ text, asUser: true })).drop === undefined
@@ -147,11 +150,12 @@ export function register(on) {
       const answers = (box?.actions ?? []).filter(action => !action.action && action.label).map(action => action.label)
       if (e.reason === 'aborted') question = null
       const isAsked = e.reason === 'answer' && Boolean(box?.ask)
-      if (isAsked) question = { number: ++number, answers }
+      // What was asked before still stands, unless this turn asks something: it goes by the new number too.
+      if (e.reason === 'answer') question = { number: ++number, answers: isAsked ? answers : question?.answers ?? [] }
       let agents = 0
       try { agents = (await $.agent.list()).filter(agent => ['pending', 'running'].includes(agent.status)).length } catch {}
       tell($, 'end', {
-        reason: e.reason, agents, recap: box?.recap, text: end(result?.text ?? e.answer ?? ''),
+        reason: e.reason, number: question?.number, agents, recap: box?.recap, text: end(result?.text ?? e.answer ?? ''),
         question: isAsked ? { number, title: box.ask, answers, isBlocking: box.blocked === true } : undefined,
       })
       listen($)

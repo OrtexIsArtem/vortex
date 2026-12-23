@@ -32,7 +32,16 @@ struct BenchTests {
         case "disconnect": await say(connection.disconnect())
         case "isConnected": await say(connection.isConnected() as Any)
         case "openChats": await say(bridge.openChats() as Any)
-        case "answer": await say(bridge.answer(words[1], Int(words[2]) ?? 0, Int(words[3]) ?? 0))
+        case "answer": await say(bridge.answer(words[1], Int(words[2]) ?? 0, .option(Int(words[3]) ?? 0)))
+        // JSON, as a line's end may be in them.
+        case "words", "decideWords":
+          let text = try JSONDecoder().decode(String.self, from: Data(line.split(separator: " ", maxSplits: words[0] == "words" ? 3 : 2).last!.utf8))
+          if words[0] == "words" {
+            await say(bridge.answer(words[1], Int(words[2]) ?? 0, .words(text)))
+          } else {
+            await bridge.decide(Int(words[1]) ?? 0, .words(text))
+            say("decided")
+          }
         case "decide":
           let decision = ["allow": Decision.allow, "deny": .deny][words[2]] ?? .option(Int(words[2]) ?? 0)
           await bridge.decide(Int(words[1]) ?? 0, decision)

@@ -165,7 +165,8 @@ extension Message.Mod {
       guard let reason = body.text("reason") else { return nil }
       var turn = TurnEnd(
         isAnswer: reason != "aborted", question: (body["question"] as? [String: Any]).flatMap(Question.init),
-        recap: body.text("recap"), text: body.end(of: "text"), runningAgents: body["agents"] as? Int ?? 0
+        recap: body.text("recap"), text: body.end(of: "text"), runningAgents: body["agents"] as? Int ?? 0,
+        number: body["number"] as? Int
       )
       // Esc at a prompt ends the turn too, as an answer without a word.
       if turn.question == nil, turn.recap == nil, turn.text.isEmpty { turn.isAnswer = false }

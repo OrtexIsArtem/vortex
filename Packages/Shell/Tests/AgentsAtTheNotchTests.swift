@@ -85,15 +85,34 @@
       await notch.tell(.pressed(card: "a/wait-2", button: "1"))
       #expect(notch.sent.isEmpty && notch.inSight == "a/question-1")
       await notch.press("1")
-      #expect(notch.sent == ["a 7 1"] && notch.inSight == "a/wait-2" && notch.count == 1)
+      #expect(notch.sent == ["a 7 option(1)"] && notch.inSight == "a/wait-2" && notch.count == 1)
       // The next card has only just come: this click was still meant for the first.
       await notch.press("open")
       #expect(notch.inSight == "a/wait-2")
       await notch.pass(.seconds(1))
       await notch.press("open")
-      #expect(notch.sent == ["a 7 1"] && notch.inSight == nil && notch.mark == 1)
+      #expect(notch.sent == ["a 7 option(1)"] && notch.inSight == nil && notch.mark == 1)
       await notch.hear(.goesOn, from: .claude("a"))
       #expect(notch.mark == nil)
+    }
+
+    /// What he writes reaches the chat it was written for; refused, it comes back to be copied, and lasts until then.
+    @Test(arguments: [true, false])
+    func hisWordsReachTheirChatOrComeBack(isTaken: Bool) async {
+      notch.takesAnswers.setValue(isTaken)
+      await notch.hear(.asks(number: 7), from: .claude("a"))
+      await notch.hear(.asks("Delete the branch?", number: 3), from: .claude("b"))
+      await notch.pass(.seconds(2))
+      await notch.press("write")
+      await notch.pass(.seconds(1))
+      await notch.write("Лише main")
+      #expect(notch.sent == [#"a 7 words("Лише main")"#])
+      await notch.pass(.seconds(2))
+      #expect(notch.inSight == "b/question-1" && notch.count == (isTaken ? 1 : 2))
+      // A turn that began by itself takes no words along.
+      await notch.hear(.began, from: .claude("a"))
+      await notch.pass(.seconds(4 * 3600))
+      #expect(notch.mark == (isTaken ? nil : 1))
     }
 
     /// The word at the threshold passes once, and only then its marker is there; once the limit is used up, one word more.
@@ -232,11 +251,13 @@
     private let frontApp = LockIsolated<String?>(nil)
     private let answers = LockIsolated<[String]>([])
     private let decisions = LockIsolated<[String]>([])
+    /// Whether the chats take what he answers.
+    let takesAnswers = LockIsolated(true)
 
     init() {
       agents = Store(initialState: AgentsFeature.State(isRunning: true)) {
         AgentsFeature()
-      } withDependencies: { [time, frontApp, answers, decisions] in
+      } withDependencies: { [time, frontApp, answers, decisions, takesAnswers] in
         $0.defaultInMemoryStorage = InMemoryStorage()
         $0.defaultFileStorage = .inMemory
         $0.awakeTime = { time.value }
@@ -244,9 +265,9 @@
         $0.date = DateGenerator { Self.start + time.value / .seconds(1) }
         $0.activeAppClient.frontmost = { frontApp.value }
         $0.appsClient.open = { _, _ in }
-        $0.agentsBridge.answer = { chat, question, index in
-          answers.withValue { $0.append("\(chat) \(question) \(index)") }
-          return true
+        $0.agentsBridge.answer = { chat, question, decision in
+          answers.withValue { $0.append("\(chat) \(question) \(decision)") }
+          return takesAnswers.value
         }
         $0.agentsBridge.decide = { request, decision in decisions.withValue { $0.append("\(request) \(decision)") } }
       }
@@ -264,7 +285,7 @@
     var ears: [NotchIndicator.Item] {
       agents.state.indicators[AgentsFeature.id].map { $0.leading + $0.trailing } ?? []
     }
-    /// The answers that went to the chats: "<chat> <question's number> <answer's index>".
+    /// The answers that went to the chats: "<chat> <question's number> <the answer>".
     var sent: [String] { answers.value }
     /// What the hooks that wait got: "<request's number> <decision>".
     var decided: [String] { decisions.value }
@@ -305,6 +326,13 @@
     }
 
     func clickTheMark() async { await take(.markPressed) }
+
+    /// He writes on the line of the card in sight, and presses Return.
+    func write(_ text: String) async {
+      guard let card = shell.open?.inSight else { return }
+      await take(.typed(card, text))
+      await take(.buttonPressed(card, button: "write"))
+    }
 
     /// Nobody touches the Mac, for long enough.
     func goAway() async {
@@ -373,7 +401,7 @@
     /// A turn ends with the box of the Claude app.
     fileprivate static func asks(_ title: String = "Push two commits?", number: Int = 1, isBlocking: Bool = false) -> Self {
       let question = Question(number: number, title: title, answers: ["Push", "Not yet"], isBlocking: isBlocking)
-      return .ended(TurnEnd(isAnswer: true, question: question, text: "", runningAgents: 0))
+      return .ended(TurnEnd(isAnswer: true, question: question, text: "", runningAgents: 0, number: number))
     }
 
     /// Both start over five hours after the clock did, long before the week usually does.

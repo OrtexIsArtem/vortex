@@ -280,13 +280,14 @@ struct ConnectionTests {
     #expect(store.state.open == nil)
   }
 
-  /// A card of two buttons that comes at once; whatever he does with it only puts it away.
-  @Test(arguments: [NotchCardAnswer.pressed(card: "example", button: "0"), .pressed(card: "example", button: "1"), .ended(card: "example")])
+  /// A card with two answers that comes at once; whatever he does with it only puts it away.
+  @Test(arguments: [NotchCardAnswer.pressed(card: "example", button: "0"), .pressed(card: "example", button: "1"),
+    .wrote(card: "example", text: "Yes, but only main"), .ended(card: "example")])
   func theExampleAnswersNobody(answer: NotchCardAnswer) async {
     await store.send(.connection(.exampleTapped))
     let card = agents.cards.first
     #expect(agents.cards.count == 1 && card?.id == "example" && card?.isCalledFor == true)
-    #expect(card?.buttons.map(\.kind) == [.main, .other])
+    #expect(card?.buttons.map(\.kind) == [.main, .other, .write])
     await store.send(.notch(answer))
     await store.finish()
     #expect(agents.cards.isEmpty && agents.answers.value.isEmpty && agents.opened.value.isEmpty)

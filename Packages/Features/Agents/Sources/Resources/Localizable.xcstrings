@@ -180,6 +180,16 @@
         }
       }
     },
+    "Answer…" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відповісти…"
+          }
+        }
+      }
+    },
     "as of %@" : {
       "localizations" : {
         "uk" : {
@@ -694,12 +704,12 @@
         }
       }
     },
-    "Other, in the chat" : {
+    "Other…" : {
       "localizations" : {
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Інше, в чаті"
+            "value" : "Інше…"
           }
         }
       }

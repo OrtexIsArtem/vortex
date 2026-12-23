@@ -352,4 +352,15 @@ struct AskTests {
       + #""hookEventName":"PermissionRequest"}}"#)
     for decision in [Decision.allow, .deny, .option(2), .option(-1)] { #expect(ask.answer(decision) == nil) }
   }
+
+  /// As the app sends what he writes there: in the place of an option's label, and nowhere else.
+  @Test
+  func hisWordsGoBackWithTheQuestion() {
+    let ask = Ask(tool: "AskUserQuestion", input: ["questions": [question()]])
+    #expect(ask.answer(.words("Green, \"darker\"\n/clear")) == #"{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedInput":"#
+      + #"{"answers":{"Which color?":"Green, \"darker\"\n/clear"},"questions":[{"header":"Color","multiSelect":false,"#
+      + #""options":[{"description":"warm","label":"Red"},{"label":"Blue"}],"question":"Which color?"}]}},"#
+      + #""hookEventName":"PermissionRequest"}}"#)
+    #expect(Ask(tool: "Bash", input: ["command": "git push"]).answer(.words("allow")) == nil)
+  }
 }

@@ -11,8 +11,8 @@ struct Ask: Equatable, Sendable {
   var request: Request?
   /// The file it is about, until its hook has said where that really lies.
   private(set) var path: String?
-  /// What the hook prints for each option of a question.
-  private var picks: [String] = []
+  /// What a question was asked with, as JSON: its answer goes back in that.
+  private var input = ""
 
   /// A form, or a page to sign in on.
   init(_ prompt: Prompt) {
@@ -27,8 +27,8 @@ struct Ask: Equatable, Sendable {
       break
     case "AskUserQuestion":
       guard let options = Self.options(of: input) else { break }
-      request = Request(number: 0, prompt: prompt, lines: [], options: options.map(\.option))
-      picks = options.map(\.pick)
+      request = Request(number: 0, prompt: prompt, lines: [], options: options)
+      self.input = Self.json(input)
     default:
       path = Self.files[tool].map { input[$0] as? String ?? "" }
       var input = input
@@ -62,17 +62,27 @@ struct Ask: Equatable, Sendable {
     case .deny where request.options.isEmpty: Self.output([
         "behavior": "deny", "message": "The user refused this. Don't try another way to do it; ask what they want instead.",
       ])
-    case let .option(index) where picks.indices.contains(index): picks[index]
+    case let .option(index) where request.options.indices.contains(index): answer(request.options[index].title)
+    // As the app sends what he writes there: Claude is told to read it with care.
+    case let .words(text) where !request.options.isEmpty: answer(text)
     default: nil
     }
+  }
+
+  private func answer(_ words: String) -> String? {
+    guard case let .question(question, _) = prompt,
+          let input = try? JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any]
+    else { return nil }
+    return Self.output(["behavior": "allow", "updatedInput": input.merging(["answers": [question: words]]) { $1 }])
   }
 
   private static func output(_ decision: [String: Any]) -> String {
     json(["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision]])
   }
 
-  /// Compact, by its sorted keys. A number as it was written: `JSONSerialization` alone makes 19.989999999999998 of 19.99.
-  private static func json(_ value: Any) -> String {
+  /// One line, compact, by its sorted keys. A number as it was written: `JSONSerialization` alone makes 19.989999999999998
+  /// of 19.99.
+  static func json(_ value: Any) -> String {
     switch value {
     case let fields as [String: Any]:
       return "{" + fields.sorted { $0.key < $1.key }.map { "\(json($0.key)):\(json($0.value))" }.joined(separator: ",") + "}"
@@ -89,20 +99,19 @@ struct Ask: Equatable, Sendable {
   // MARK: - A question
 
   /// One question that takes one answer of two to four, without pictures of them, and that the card shows whole: any other
-  /// needs the chat's own window. An answer goes back in the question's own input.
-  private static func options(of input: [String: Any]) -> [(option: Request.Option, pick: String)]? {
+  /// needs the chat's own window.
+  private static func options(of input: [String: Any]) -> [Request.Option]? {
     guard let questions = input["questions"] as? [[String: Any]], questions.count == 1,
           let text = questions[0]["question"] as? String, isPlain(text, upTo: NotchCard.longestTitle),
           questions[0]["multiSelect"] as? Bool != true,
           let options = questions[0]["options"] as? [[String: Any]], (2...4).contains(options.count)
     else { return nil }
-    let read = options.compactMap { option -> (Request.Option, String)? in
+    let read = options.compactMap { option -> Request.Option? in
       let meaning = (option["description"] as? String ?? "").withHiddenWrittenOut
       guard let label = option["label"] as? String, isPlain(label, upTo: NotchCard.longestAnswer), option["preview"] == nil,
             meaning.unicodeScalars.count <= NotchCard.longestTitle, Box.canShow(Box.wordForWord(meaning))
       else { return nil }
-      let answered = input.merging(["answers": [text: label]]) { $1 }
-      return (.init(title: label, text: meaning.isEmpty ? nil : meaning), output(["behavior": "allow", "updatedInput": answered]))
+      return .init(title: label, text: meaning.isEmpty ? nil : meaning)
     }
     return read.count == options.count ? read : nil
   }
