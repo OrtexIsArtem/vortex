@@ -80,8 +80,9 @@ export function register(on) {
     }
     return next(e)
   })
-  on('tool.call', ($, e, next) => {
-    if (e.tool === BOX && e.agentId === undefined) box = { ask: e.ask, recap: e.recap, blocked: e.blocked, actions: e.actions }
+  // This tool alone: a hook on every tool keeps web pages and searches from moving to the background.
+  on('tool.call', { tool: BOX }, ($, e, next) => {
+    if (e.agentId === undefined) box = { ask: e.ask, recap: e.recap, blocked: e.blocked, actions: e.actions }
     return next(e)
   })
   on('session.state', ($, e, next) => {

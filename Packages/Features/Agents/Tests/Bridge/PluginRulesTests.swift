@@ -29,7 +29,7 @@ struct Mod {
 
   /// `said`: what the mod told Vortex. `sent`: what it said in the chat. `print`: a line of the helper.
   static let claudeCode = """
-    const said = [], sent = [], hooks = {}, passed = []
+    const said = [], sent = [], hooks = {}, matchers = {}, passed = []
     let print, helpers = 0, agents = [], refusal, isVortexThere = true
     const needsVortex = () => { if (!isVortexThere) throw new Error('gone') }
     const $ = {
@@ -49,7 +49,10 @@ struct Mod {
       agent: { list: async () => { needsVortex(); return agents } },
       prompt: { submit: async prompt => { sent.push(prompt); return refusal ? { drop: refusal } : prompt } },
     }
-    register((name, hook) => { hooks[name] = event => hook($, event, async seen => { passed.push(seen === event); return seen }) })
+    register((name, matcher, hook = matcher) => {
+      if (hook !== matcher) matchers[name] = matcher
+      hooks[name] = event => hook($, event, async seen => { passed.push(seen === event); return seen })
+    })
 
     const events = () => said.map(message => message.event).join()
     const last = event => said.filter(message => message.event === event).pop()?.body
@@ -153,6 +156,12 @@ struct PluginRulesTests {
     mod.run("hooks['turn.complete']({ reason: 'aborted' })")
     mod.run(#"print('{"question":1,"answer":0}\n')"#)
     #expect(mod.value("sent") == "[]")
+  }
+
+  /// A hook on every tool, though it only passes the calls on, keeps web pages and searches from moving to the background.
+  @Test
+  func ofAllToolsItHooksTheBoxAlone() {
+    #expect(mod.value("matchers") == #"{"tool.call":{"tool":"mcp__ccd_turn__wrap_up"}}"#)
   }
 
   /// Each event once, one after another; `results` names those that came back as they were.
