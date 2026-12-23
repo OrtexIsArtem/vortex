@@ -17,8 +17,6 @@ final class ManualClock: Clock, Sendable {
 
   var now: Instant { state.value.now }
   var minimumResolution: Swift.Duration { .zero }
-  /// How many have gone to sleep since the clock started.
-  let sleeps = LockIsolated(0)
   /// When each sleep under way ends, as time since the clock started, the first one first.
   var deadlines: [Swift.Duration] { state.value.sleepers.values.map(\.deadline.offset).sorted() }
 
@@ -29,7 +27,6 @@ final class ManualClock: Clock, Sendable {
         let isAsleep = state.withValue { state in
           guard !Task.isCancelled, state.now < deadline else { return false }
           state.sleepers[id] = (deadline, wake)
-          sleeps.withValue { $0 += 1 }
           return true
         }
         if !isAsleep { wake.resume() }

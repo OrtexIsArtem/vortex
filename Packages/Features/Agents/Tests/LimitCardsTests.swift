@@ -463,19 +463,12 @@ struct LimitCardsTests {
       return agents.clock.deadlines == moments
     }
     await agents.hear(.asks())
-    #expect(agents.store.state.sleepsUntil == nil)
+    #expect(await sleeps(until: []))
     for percent in 20..<30 {
       await agents.hear(measured(percent, 20))
       await agents.pass(.seconds(1))
     }
     #expect(await sleeps(until: [.seconds(609)]))
-    // What changes nothing about the time leaves it asleep.
-    let begun = agents.clock.sleeps.value
-    await agents.hear(.wrote)
-    await agents.hear(.began)
-    await agents.hear(.asks())
-    await Task.megaYield()
-    #expect(agents.clock.sleeps.value == begun)
     await agents.pass(.seconds(50))
     await agents.hear(measured(72, 20))
     #expect(await sleeps(until: [.seconds(660)]))
@@ -488,7 +481,6 @@ struct LimitCardsTests {
     #expect(await sleeps(until: [.seconds(2 * 3600 + 5)]))
     await agents.hear(measured(nil, nil))
     await agents.pass(.seconds(3 * 86400))
-    #expect(agents.store.state.sleepsUntil == nil)
     #expect(await sleeps(until: []))
   }
 

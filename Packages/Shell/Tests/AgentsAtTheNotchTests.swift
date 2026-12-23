@@ -228,8 +228,9 @@
     func pass(_ duration: Duration) async {
       let end = time.value + duration
       while let next = [shell.nextLook, wakes].compactMap({ $0 }).min(), next <= end {
+        let isForAgents = next == wakes
         time.setValue(max(next, time.value))
-        if next == wakes {
+        if isForAgents {
           await agents.send(.timePassed).finish()
           await take(.cardsChanged(agents.state.cards, stopped: []))
         } else {
@@ -239,9 +240,10 @@
       time.setValue(end)
     }
 
-    /// Until when the feature sleeps.
+    /// When the feature looks at the time again.
     private var wakes: Duration? {
-      agents.state.sleepsUntil.map { .seconds($0.timeIntervalSince(Self.start)) }
+      agents.state.nextChange(after: Self.start + time.value / .seconds(1))
+        .map { .seconds($0.timeIntervalSince(Self.start)) }
     }
 
     fileprivate nonisolated static let start = Date(timeIntervalSince1970: 1_766_400_000)

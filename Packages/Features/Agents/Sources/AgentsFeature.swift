@@ -30,8 +30,6 @@ struct AgentsFeature: Sendable {
     var restsSince: Date? = .distantPast
     /// The limit that is used up, of two the one that is back later.
     var usedUp: LimitWindow?
-    /// Until when the one sleeping effect sleeps: then the notch changes though nothing happens.
-    var sleepsUntil: Date?
     /// Holds the feature exactly while Claude Code is connected: otherwise the catalog's page and the onboarding show how.
     @Shared(.onboardingStepsDone) var stepsDone
     @Shared(.leftovers) var leftovers
@@ -63,7 +61,7 @@ struct AgentsFeature: Sendable {
     case answered(card: String, isTaken: Bool)
     /// The line of an error has passed unopened, and whether the chat's app was in front and showed it itself.
     case errorPassed(card: String, isSeen: Bool)
-    /// The moment has come that the feature slept until.
+    /// The moment has come when the notch changes though nothing happens.
     case timePassed
     case connection(ConnectionAction)
     case finishedTasksChosen(AgentsSettings.FinishedTasks)
@@ -71,10 +69,10 @@ struct AgentsFeature: Sendable {
     case thresholdChosen(LimitWindow, Int)
   }
 
-  enum CancelID: Hashable {
+  enum CancelID {
     /// All that ends with the feature. A command to `claude` doesn't.
     case running
-    case sleep(until: Date)
+    case time
   }
 
   @Dependency(\.activeAppClient) var activeApp
@@ -147,7 +145,6 @@ struct AgentsFeature: Sendable {
 
       case .timePassed:
         // What stands at the notch is made anew after every action. One that woke early goes back to sleep.
-        state.sleepsUntil = nil
         return .none
 
       case let .connection(action):
@@ -180,29 +177,19 @@ struct AgentsFeature: Sendable {
       if state.stepsDone.contains(Self.id) != state.isConnected {
         state.$stepsDone.withLock { $0.formSymmetricDifference([Self.id]) }
       }
-      return sleep(until: state.nextChange(after: moment.date), &state)
+      return lookAgain(at: state.nextChange(after: moment.date))
     }
   }
 
   private var moment: Moment { Moment(date: now, awake: awakeTime()) }
 
-  /// Each moment is an id of its own: an effect takes its id only as its task begins, so of two under one id the older
-  /// could begin last and cancel the newer. One that is missed here wakes for nothing, and that is all.
-  private func sleep(until moment: Date?, _ state: inout State) -> Effect<Action> {
-    let last = state.sleepsUntil
-    guard moment != last else { return .none }
-    state.sleepsUntil = moment
-    let cancelling = last.map { Effect<Action>.cancel(id: CancelID.sleep(until: $0)) } ?? .none
-    guard let moment else { return cancelling }
-    return .merge(
-      cancelling,
-      .run { send in
-        // Else macOS wakes it up to a minute late.
-        try await clock.sleep(for: .seconds(moment.timeIntervalSince(now)), tolerance: .seconds(1))
-        await send(.timePassed)
-      }
-      .cancellable(id: CancelID.sleep(until: moment), cancelInFlight: true)
-    )
+  private func lookAgain(at moment: Date?) -> Effect<Action> {
+    guard let moment else { return .cancel(id: CancelID.time) }
+    return .replacing(CancelID.time) { send in
+      // Else macOS wakes it up to a minute late.
+      try await clock.sleep(for: .seconds(moment.timeIntervalSince(now)), tolerance: .seconds(1))
+      await send(.timePassed)
+    }
   }
 
   // MARK: The chats

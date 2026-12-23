@@ -96,10 +96,10 @@ final class AgentsHarness {
     await hear(ends, from: chat)
   }
 
-  /// Time passes, with a stop at every moment the feature sleeps until.
+  /// Time passes, with a stop at every moment the notch changes at: the feature sleeps until then.
   func pass(_ duration: Duration) async {
     let end = clock.now.offset + duration
-    while let moment = store.state.sleepsUntil, !Task.isCancelled {
+    while let moment = store.state.nextChange(after: store.dependencies.date.now), !Task.isCancelled {
       let wakes = Duration.seconds(moment.timeIntervalSince(Self.start)) - slept.value
       guard wakes <= end else { break }
       await wait { clock.deadlines.contains(wakes) }
