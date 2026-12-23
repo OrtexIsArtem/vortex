@@ -147,7 +147,7 @@
     private static func asks(_ arguments: [String: String]) throws -> ChatEvent.Kind {
       let input = try? JSONSerialization.jsonObject(with: Data((arguments["input"] ?? "").utf8)) as? [String: Any]
       guard let tool = arguments["tool"], let input else { throw QAError("asks takes tool=<name> input=<its input as JSON>") }
-      var ask = Ask(tool: tool, input: input)
+      var ask = Ask(tool: tool, input: input, isTheApps: true)
       if let path = ask.path { ask.lies(at: arguments["lies"] ?? path + "\n") }
       guard var request = ask.request else { return .waits(ask.prompt) }
       request.number = Int(arguments["request"] ?? "") ?? 1

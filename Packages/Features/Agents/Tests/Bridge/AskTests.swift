@@ -48,9 +48,47 @@ struct AskTests {
     #expect(box("Edit", ["file_path": "/a", "old_string": "b", "new_string": "b\n"]) == ["/a", "−b", "+b", "+"])
     #expect(box("NotebookEdit", ["notebook_path": "/a.ipynb", "new_source": "x", "cell_id": "7"]) == ["/a.ipynb", "+x", "cell_id: 7"])
     #expect(box("WebFetch", ["url": "https://example.com/a", "prompt": "Sum up"]) == ["https://example.com/a", "prompt: Sum up"])
+    #expect(box("WebSearch", ["query": "swift 6", "mode": "extended"]) == ["swift 6", "mode: extended"])
     #expect(box("mcp__github__create_issue", ["title": "Bug", "labels": ["a", "b"]])
-      == ["mcp__github__create_issue", #"labels: ["a","b"]"#, "title: Bug"])
+      == ["github: create_issue", #"labels: ["a","b"]"#, "title: Bug"])
+    #expect(box("mcp__x__a__b_c", [:]) == ["x: a__b_c"])
     #expect(box("Skill", [:]) == ["Skill"])
+  }
+
+  /// The Claude app's own tools are called by what they do, and the frame has the rest.
+  @Test
+  func theAppsToolsAreCalledByWhatTheyDo() {
+    func ask(_ tool: String, _ input: [String: Any]) -> Ask { Ask(tool: tool, input: input, isTheApps: true) }
+    let folder = "mcp__ccd_directory__request_directory", session: [String: Any] = ["session_id": "local_1", "reason": "Merged"]
+    #expect(ask(folder, [:]).prompt == .app(.letIntoFolder) && ask(folder, [:]).request?.lines == [])
+    #expect(marked(ask(folder, ["path": "/Users/me/notes", "x": 1])) == ["/Users/me/notes", "x: 1"])
+    // Which chats would be gone only the app's own card says.
+    let delete = ask("mcp__ccd_session_mgmt__delete_session", ["session_ids": ["local_1"]])
+    #expect(delete.prompt == .app(.deleteChats) && delete.request == nil)
+    for (tool, prompt) in [
+      "mcp__ccd_directory__change_directory": Prompt.app(.moveChat), "mcp__ccd_session_mgmt__archive_session": .app(.archiveChat),
+      "mcp__ccd_session_mgmt__stop_session": .app(.stopChat),
+    ] {
+      #expect(ask(tool, session).prompt == prompt && marked(ask(tool, session)) == ["reason: Merged", "session_id: local_1"])
+      // Another server may call itself the same.
+      #expect(Ask(tool: tool, input: session).prompt == .tool(tool.contains("mgmt") ? "ccd session mgmt" : "ccd directory"))
+    }
+    for tool in ["navigate", "preview_start"].map({ "mcp__Claude_Browser__" + $0 }) {
+      #expect(ask(tool, ["url": "https://a.b", "tabId": "1"]).prompt == .page("https://a.b"))
+      #expect(marked(ask(tool, ["url": "https://a.b", "tabId": "1"])) == ["https://a.b", "tabId: 1"])
+      // This one runs a server of the project's.
+      #expect(ask(tool, ["name": "dev"]).prompt == .tool("Claude Browser"))
+    }
+  }
+
+  /// Whose tool it is Claude Code tells: any server can take any name.
+  @Test
+  func onlyTheAppsOwnServerIsTheApp() {
+    func prompt(_ server: String) -> Prompt? { ask(#"{}"#, of: "mcp__ccd_directory__request_directory", more: server)?.prompt }
+    #expect(prompt(#","mcp_server":{"name":"ccd_directory","source":"sdk","built_in":true}"#) == .app(.letIntoFolder))
+    for server in ["", #","mcp_server":{"name":"ccd_directory","source":"project"}"#, #","mcp_server":"sdk""#] {
+      #expect(prompt(server) == .tool("ccd directory"), "\(server)")
+    }
   }
 
   /// One we don't know may be the one that matters.
@@ -63,15 +101,16 @@ struct AskTests {
     #expect(Set(lines).isSuperset(of: ["dangerous: true", #"made_up: {"a":[true,null],"b":1}"#]))
     // The tool's name stands in for what it works on when that isn't a text. Without a path to look at there is no box.
     let isFile = ["Edit", "Write", "NotebookEdit"].contains(tool)
-    #expect(box(tool, [main: 7, "description": "x"]) == (isFile ? nil : [tool] + ["\(main): 7", "description: x"].sorted()))
+    let name = tool == "mcp__x__y" ? "x: y" : tool
+    #expect(box(tool, [main: 7, "description": "x"]) == (isFile ? nil : [name] + ["\(main): 7", "description: x"].sorted()))
   }
 
   /// The next lines of a text can't pass for other fields.
   @Test
   func aFieldLooksLikeOne() {
-    #expect(box("mcp__x__y", ["title": "Bug\nprivate: true"]) == ["mcp__x__y", "title: Bug", "  private: true"])
-    #expect(box("mcp__x__y", ["title": "Bug\r\nprivate: true"]) == ["mcp__x__y", "title: Bug⟨U+000D⟩", "  private: true"])
-    #expect(box("mcp__x__y", ["title\nprivate": true]) == ["mcp__x__y", "title", "  private: true"])
+    #expect(box("mcp__x__y", ["title": "Bug\nprivate: true"]) == ["x: y", "title: Bug", "  private: true"])
+    #expect(box("mcp__x__y", ["title": "Bug\r\nprivate: true"]) == ["x: y", "title: Bug⟨U+000D⟩", "  private: true"])
+    #expect(box("mcp__x__y", ["title\nprivate": true]) == ["x: y", "title", "  private: true"])
   }
 
   /// As Claude wrote it: 19.99 isn't 19.989999999999998.
@@ -243,12 +282,12 @@ struct AskTests {
   }
 
   /// What the hook asks, by its own bytes.
-  func request(_ input: String) -> Request? {
-    let body = #"{"hook_event_name":"PermissionRequest","session_id":"\#(ChatBookTests.id)","cwd":"/a","tool_name":"mcp__x__y","#
-      + #""tool_input":\#(input)}"#
+  func ask(_ input: String, of tool: String = "mcp__x__y", more: String = "") -> Ask? {
+    let body = #"{"hook_event_name":"PermissionRequest","session_id":"\#(ChatBookTests.id)","cwd":"/a","tool_name":"\#(tool)","#
+      + #""tool_input":\#(input)\#(more)}"#
     let request = HTTPRequest(method: "POST", path: "/hook", headers: [:], body: Data(body.utf8))
     guard case let .hook(.asks(ask, _))? = Message(request, from: Speaker([:], program: nil), at: .now)?.event else { return nil }
-    return ask.request
+    return ask
   }
 
   /// Swift takes a `K` and the sign for kelvin for one letter: the box would say nothing of one of the two.
@@ -258,9 +297,9 @@ struct AskTests {
       #"{"issueKey":"PROD-1","issue\#u{212A}ey":"TEST-1"}"#, #"{"issue\u212aey":"TEST-1","issueKey":"PROD-1"}"#,
       #"{"caf\#u{E9}":1,"cafe\#u{301}":2}"#, #"{"a":[1,{"b":{"issueKey":"PROD-1","issue\u212aey":"TEST-1"}}]}"#,
     ] {
-      #expect(request(input) == nil, "\(input)")
+      #expect(ask(input)?.prompt != nil && ask(input)?.request == nil, "\(input)")
     }
-    for input in ["{}", #"{"issue\u212aey":"PROD-1","ключ":[{"café":1},{"café":1}]}"#] { #expect(request(input) != nil, "\(input)") }
+    for input in ["{}", #"{"issue\u212aey":"PROD-1","ключ":[{"café":1},{"café":1}]}"#] { #expect(ask(input)?.request != nil, "\(input)") }
   }
 
   /// A plan and a form have windows of their own.

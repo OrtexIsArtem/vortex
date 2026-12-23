@@ -7,7 +7,8 @@ When Claude stands still for a word of the person, a card says what for. One che
 - The card tells all that Claude Code's own dialog tells. So where a file, read or changed, lies elsewhere than its path says, as by a link, its real place stands first in the frame: `→ /Users/me/Library/LaunchAgents/a.plist`.
 - Allow is for this one call, and works only once all of the frame was in sight (Shell's cards.md). Deny tells Claude that the person refused, not to try another way, and to ask what he wants.
 - The title of a Write says whether it makes a new file or replaces the one that is there, or only that it writes it, where nobody has looked.
-- Another server's tool has the server's name in the title, or its own where the server's is a UUID, as with the connectors of the Claude app; `_` is drawn there as a space. The frame has the raw name.
+- Another server's tool has the server's name in the title, or its own where the server's is a UUID, as with the connectors of the Claude app; `_` is drawn there as a space. The frame has both, `github: create_issue`.
+- The Claude app's own tools are called by what they do: let Claude into a folder, move the chat to another one, archive a chat, stop another chat; a page in its browser is a web page like any other. The frame has the rest of the request. Claude Code says whose tool it is, so a server that only takes such a name is any other server.
 - Another server's tool with a text `command`, as Keys' `run`, asks "Run a command?" as Bash does; its name stands first in the frame.
 - Claude's own question with two to four options has them as rows, each with what it means; a click on one answers it, and "Other…" takes his own words, which Claude reads as it does those from its app. The question and its answers stand there whole, without the marks that behavior.md names.
 - Words under a command's frame warn of `rm`, `sudo`, `--force` (`-f` after `push`), `reset --hard` and of what is downloaded and run. It is a hint, not a guard.
@@ -19,6 +20,7 @@ When Claude stands still for a word of the person, a card says what for. One che
 - That is over 200 lines or 20,000 characters, letters written from right to left, two fields whose names Swift takes for one, a path with `..` and a file that nobody found.
 - It is also over 500 emoji or other letters put together of parts, which are drawn slowly, and over three marks on one letter, which cover the lines around it.
 - A command, too, for which Claude Code suggests to allow a folder but not the command itself: where that leads, as through a link, its own dialog says and a hook isn't told.
+- And to delete chats: only the app's own card says which ones.
 - Of a question: one over 600 letters, an answer over 60, a line break or anything hidden in either, and over 600 letters on what an answer means. So it is too with the two answers that Claude proposes at the end of its own: then the card has neither. Nor does it take his own words where it can't show the question whole.
 - Such a card has only the way there. Under the title stand the reason or else the command, the address, what is searched for, how many questions there are (from two on), the plan's first three lines after the headings it begins with, or the form's words.
 

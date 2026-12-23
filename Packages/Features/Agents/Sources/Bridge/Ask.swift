@@ -19,11 +19,15 @@ struct Ask: Equatable, Sendable {
     self.prompt = prompt
   }
 
-  /// `suggestions`: how Claude Code would allow the like of it from now on, which nobody does here.
-  init(tool: String, input: [String: Any], suggestions: [[String: Any]] = []) {
-    prompt = Prompt(tool: tool, input: input)
+  /// `suggestions`: how Claude Code would allow the like of it from now on, which nobody does here. `isTheApps`: the tool is
+  /// one that the Claude app brings along.
+  init(tool: String, input: [String: Any], suggestions: [[String: Any]] = [], isTheApps: Bool = false) {
+    prompt = Prompt(tool: tool, input: input, isTheApps: isTheApps)
     switch tool {
     case "ExitPlanMode":
+      break
+    // Which chats, only the app's own card says: here they are numbers, and what is deleted is gone.
+    case _ where prompt == .app(.deleteChats):
       break
     case "AskUserQuestion":
       guard let options = Self.options(of: input) else { break }
@@ -33,7 +37,7 @@ struct Ask: Equatable, Sendable {
       path = Self.files[tool].map { input[$0] as? String ?? "" }
       var input = input
       if Self.reasonAbove(prompt) != nil { input["description"] = nil }
-      let lines = Self.lines(of: tool, input)
+      let lines = Self.lines(of: tool, input, for: prompt)
       guard Box.canShow(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions) else { break }
       request = Request(number: 0, prompt: prompt, lines: lines, options: [], isNew: tool == "Write" ? true : nil)
     }
@@ -133,22 +137,24 @@ struct Ask: Equatable, Sendable {
   }
 
   /// What the tool works on first, then every other field of its input, known or not.
-  private static func lines(of tool: String, _ input: [String: Any]) -> [Box.Line] {
+  private static func lines(of tool: String, _ input: [String: Any], for prompt: Prompt) -> [Box.Line] {
     var rest = input
     func take(_ key: String, _ kind: Box.Line.Kind = .plain) -> [Box.Line] {
       guard let text = rest[key] as? String else { return [] }
       rest[key] = nil
       return Box.wordForWord(text, kind)
     }
-    var lines = switch tool {
-    case "Bash": take("command")
-    case "Edit": take("file_path") + take("old_string", .removed) + take("new_string", .added)
-    case "Write": take("file_path") + take("content", .added)
-    case "NotebookEdit": take("notebook_path") + take("new_source", .added)
-    case "WebFetch": take("url")
-    default: Box.wordForWord(tool)
+    var lines = switch (tool, prompt) {
+    case ("Bash", .command): take("command")
+    case ("Edit", .file): take("file_path") + take("old_string", .removed) + take("new_string", .added)
+    case ("Write", .write): take("file_path") + take("content", .added)
+    case ("NotebookEdit", .file): take("notebook_path") + take("new_source", .added)
+    case (_, .page): take("url")
+    case (_, .search): take("query")
+    // The title says what it does.
+    case (_, .app): take("path")
+    default: Box.wordForWord(tool.ofServer.map { "\($0.server): \($0.tool)" } ?? tool)
     }
-    if lines.isEmpty { lines = Box.wordForWord(tool) }
     // What says nothing: the line after a file's last line break, and that a change is made once.
     if tool == "Write", lines.count > 2, lines.last?.text.isEmpty == true { lines.removeLast() }
     if tool == "Edit", rest["replace_all"] as? Bool == false { rest["replace_all"] = nil }
@@ -180,7 +186,7 @@ struct Ask: Equatable, Sendable {
 extension Prompt {
   /// What a tool asks to do; its bare name when its input has another shape than Claude Code's tools have. A file's name can
   /// hide its end as well: `x⟨U+202E⟩fdp.sh` is drawn as "xhs.pdf".
-  fileprivate init(tool: String, input: [String: Any]) {
+  fileprivate init(tool: String, input: [String: Any], isTheApps: Bool) {
     func file(_ key: String) -> String? { input.text(key)?.lastPathComponent.withHiddenWrittenOut }
     let known: Prompt? = switch tool {
     case "Bash": input.text("command").map { .command($0, reason: input.text("description")) }
@@ -196,16 +202,31 @@ extension Prompt {
       (input["questions"] as? [[String: Any]]).flatMap { questions in
         questions.first?.text("question").map { .question($0, count: questions.count) }
       }
+    case let tool where isTheApps && Self.apps[tool] != nil: Self.apps[tool]
+    case "mcp__Claude_Browser__navigate" where isTheApps, "mcp__Claude_Browser__preview_start" where isTheApps:
+      input.text("url").map { .page($0) }
     // As Bash does: Keys' `run`, and any other server's tool that runs what Claude wrote.
-    case let tool where tool.hasPrefix("mcp__"): input.text("command").map { .command($0, reason: input.text("description")) }
+    case let tool where tool.ofServer != nil: input.text("command").map { .command($0, reason: input.text("description")) }
     default: nil
     }
-    // mcp__<server>__<tool>. The Claude app calls a connector by a UUID: there the tool's own name says more.
-    let parts = tool.components(separatedBy: "__")
-    var name = tool
-    if parts.count > 2, parts[0] == "mcp" {
-      name = UUID(uuidString: parts[1]) == nil ? parts[1] : parts[2...].joined(separator: " ")
-    }
-    self = known ?? .tool(name.replacing("_", with: " ").start(200))
+    // The Claude app calls a connector by a UUID: there the tool's own name says more.
+    let name = tool.ofServer.map { UUID(uuidString: $0.server) == nil ? $0.server : $0.tool } ?? tool
+    self = known ?? .tool(name.replacing(/_+/, with: " ").start(200))
+  }
+
+  private static let apps: [String: Prompt] = [
+    "mcp__ccd_directory__request_directory": .app(.letIntoFolder),
+    "mcp__ccd_directory__change_directory": .app(.moveChat),
+    "mcp__ccd_session_mgmt__archive_session": .app(.archiveChat),
+    "mcp__ccd_session_mgmt__delete_session": .app(.deleteChats),
+    "mcp__ccd_session_mgmt__stop_session": .app(.stopChat),
+  ]
+}
+
+extension String {
+  /// Of `mcp__github__create_issue`, the name Claude Code has for another server's tool, the two that say something.
+  fileprivate var ofServer: (server: String, tool: String)? {
+    let parts = components(separatedBy: "__")
+    return parts.count > 2 && parts[0] == "mcp" ? (parts[1], parts[2...].joined(separator: "__")) : nil
   }
 }

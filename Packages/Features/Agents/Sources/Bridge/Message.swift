@@ -117,7 +117,11 @@ extension Message.Hook {
       self = .prompt(isPersons: body.text("prompt")?.hasPrefix("<task-notification>") != true)
     case "PermissionRequest":
       guard let tool = body["tool_name"] as? String, let input = body["tool_input"] as? [String: Any] else { return nil }
-      var ask = Ask(tool: tool, input: input, suggestions: body["permission_suggestions"] as? [[String: Any]] ?? [])
+      var ask = Ask(
+        tool: tool, input: input, suggestions: body["permission_suggestions"] as? [[String: Any]] ?? [],
+        // Only a program that runs Claude Code can bring such a server along, whatever another one calls itself.
+        isTheApps: (body["mcp_server"] as? [String: Any])?.text("source") == "sdk"
+      )
       // A terminal shows what an agent in the background asks only once no hook waits any more.
       if speaker.entry == "cli" && body["agent_id"] != nil || !Self.isWhole(body["tool_input"]) { ask.request = nil }
       self = .asks(ask, at: time)

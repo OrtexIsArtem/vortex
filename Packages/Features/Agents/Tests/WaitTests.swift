@@ -114,6 +114,21 @@ struct WaitTests {
     #expect(cards.allSatisfy { $0.life == .untilAnswered && $0.rows.isEmpty })
   }
 
+  /// The app's own tools ask in words of their own, and what the title says already doesn't stand there again.
+  @Test
+  func theAppsToolsHaveTheirCards() async {
+    let tools: [AppsTool] = [.letIntoFolder, .moveChat, .archiveChat, .deleteChats, .stopChat]
+    for (index, tool) in tools.enumerated() {
+      await agents.hear(.asks(.test(index + 1, .app(tool), lines: ["/Users/me/notes"])), from: .test("\(index)"))
+    }
+    await agents.hear(.asks(.test(6, .app(.letIntoFolder), lines: [])), from: .test("no path"))
+    let cards = agents.cards
+    #expect(Set(cards.map(\.title)).count == tools.count && cards[5].title == cards[0].title)
+    #expect(cards.prefix(5).allSatisfy { $0.text == nil && $0.box?.lines.map(\.text) == ["/Users/me/notes"] })
+    // Which folder he says only once he has allowed it.
+    #expect(cards[5].text != nil && cards[5].box == nil && cards[5].buttons.map(\.id) == ["deny", "allow", "open"])
+  }
+
   /// A new file is made, one that is there is replaced, and any other tool changes it. It is so also once an answer was lost.
   @Test
   func theTitleSaysWhatBecomesOfTheFile() async {

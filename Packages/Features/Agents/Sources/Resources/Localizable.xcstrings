@@ -179,6 +179,17 @@
         }
       }
     },
+    "Archive a chat?" : {
+      "comment" : "A card's title: a chat of the Claude app goes to its archive",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заархівувати чат?"
+          }
+        }
+      }
+    },
     "as of %@" : {
       "localizations" : {
         "uk" : {
@@ -370,6 +381,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Створити %@?"
+          }
+        }
+      }
+    },
+    "Delete chats?" : {
+      "comment" : "A card's title: one chat of the Claude app or several, for good",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видалити чати?"
           }
         }
       }
@@ -591,6 +613,28 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Let Claude into a folder?" : {
+      "comment" : "A card's title: the Claude app's own tool asks for a folder",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дати Claude доступ до папки?"
+          }
+        }
+      }
+    },
+    "Move the chat to another folder?" : {
+      "comment" : "A card's title: from then on this chat works in that folder",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенести чат в іншу папку?"
           }
         }
       }
@@ -857,6 +901,17 @@
         }
       }
     },
+    "Stop another chat?" : {
+      "comment" : "A card's title: what Claude does in another chat is stopped",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зупинити інший чат?"
+          }
+        }
+      }
+    },
     "stopped at %@" : {
       "comment" : "A chat whose last turn the person or an error stopped, and the time of the day",
       "localizations" : {
@@ -1078,6 +1133,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Так, пуш"
+          }
+        }
+      }
+    },
+    "You choose the folder after that." : {
+      "comment" : "Under \"Let Claude into a folder?\": once allowed, the app shows a dialog to pick it",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Папку виберете після цього."
           }
         }
       }

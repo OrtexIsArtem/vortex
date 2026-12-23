@@ -91,11 +91,14 @@ extension AgentsFeature.State {
     }
     var box = NotchCard.Box(lines: request.lines)
     card.text = Ask.reasonAbove(request.prompt)
+    if request.prompt == .app(.letIntoFolder), box.lines.isEmpty {
+      card.text = String(localized: "You choose the folder after that.", bundle: .module)
+    }
     if case .command = request.prompt {
       let hints = CommandHint.all(in: request.lines.map(\.text).joined(separator: "\n"))
       if !hints.isEmpty { box.warning = hints.map(\.title).joined(separator: " · ") }
     }
-    card.box = box
+    card.box = box.lines.isEmpty ? nil : box
     card.buttons = [
       NotchCard.Button(id: "deny", title: String(localized: "Deny", bundle: .module), kind: .other),
       NotchCard.Button(id: "allow", title: String(localized: "Allow", bundle: .module), kind: .main),
@@ -212,6 +215,11 @@ extension Prompt {
     case .page: String(localized: "Open a web page?", bundle: .module)
     case .search: String(localized: "Search the web?", bundle: .module)
     case let .tool(name): String(localized: "Use \(name)?", bundle: .module)
+    case .app(.letIntoFolder): String(localized: "Let Claude into a folder?", bundle: .module)
+    case .app(.moveChat): String(localized: "Move the chat to another folder?", bundle: .module)
+    case .app(.archiveChat): String(localized: "Archive a chat?", bundle: .module)
+    case .app(.deleteChats): String(localized: "Delete chats?", bundle: .module)
+    case .app(.stopChat): String(localized: "Stop another chat?", bundle: .module)
     case .plan: String(localized: "The plan is ready", bundle: .module)
     case let .question(question, _): question.withoutPairsOfMarks
     case let .form(server, _, isSignIn: false): String(localized: "\(server) asks you to fill in a form", bundle: .module)
@@ -228,7 +236,7 @@ extension Prompt {
     case let .plan(plan): plan.firstLines
     case let .question(_, count): count > 1 ? String(localized: "\(count) questions", bundle: .module) : nil
     case let .form(_, message, _): message
-    case .file, .read, .write, .tool, .other: nil
+    case .file, .read, .write, .tool, .app, .other: nil
     }
   }
 }

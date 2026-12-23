@@ -106,11 +106,17 @@ enum Prompt: Equatable, Sendable {
   case page(String)
   case search(String)
   case tool(String)
+  case app(AppsTool)
   case plan(String)
   case question(String, count: Int)
   case form(server: String, message: String?, isSignIn: Bool)
   /// Only that it waits.
   case other
+}
+
+/// What the Claude app's own tools do, which has no name for people.
+enum AppsTool: Equatable, Sendable {
+  case letIntoFolder, moveChat, archiveChat, deleteChats, stopChat
 }
 
 /// Something a chat stands still for that can be answered from here.
