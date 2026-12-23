@@ -25,24 +25,27 @@ struct NotchCardView: View {
           // Its place is always kept, but on a card no other request joins: the text doesn't move as one does.
           if !card.isCalledFor {
             ZStack(alignment: .topTrailing) {
-              Color.clear.frame(width: VortexMetrics.hitTarget * 2, height: VortexMetrics.hitTarget)
+              Color.clear.frame(width: VortexMetrics.hitTarget * 2)
               if page.count > 1 { pager.cardWords("pager", turn: 0, slides: false) }
             }
+            // A box stands right under the words, and the arrows reach over its corner.
+            .frame(height: card.box == nil ? VortexMetrics.hitTarget : 0, alignment: .top)
           }
         }
         .layoutPriority(1)
         if let box = card.box {
           CardBoxView(box: box) { send(.boxRead(page.id, box)) }
             .padding(.horizontal, CardMetrics.padding)
+            .padding(.top, 11)
             // The eyes of the one who waits stay below it.
-            .padding(.vertical, 8)
+            .padding(.bottom, 8)
             .cardWords([page.id.card] + box.words, turn: 1)
         }
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
       VStack(spacing: 0) { answersRow }
-        // Rows begin right under the question, buttons far below a box: neither moves over to the other's place.
-        .id(card.rows.isEmpty)
+        // With rows, with a box or with neither the answers stand too far apart to move over.
+        .id([card.rows.isEmpty, card.box == nil])
         .transition(CardRows())
       CardRow(turn: 3) {
         if !card.meters.isEmpty {

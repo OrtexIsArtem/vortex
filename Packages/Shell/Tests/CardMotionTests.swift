@@ -11,7 +11,7 @@ struct CardMotionTests {
 
   /// No word is ever outside the black, neither as a card comes and goes nor as one way breaks into another: he may turn the
   /// card, hide a request and answer it as soon as it hears him. The samples: 1 with limits, 3 the same and higher, 2 as
-  /// high without them, 4 low, 6 a box that scrolls and 9 options, both the highest there is.
+  /// high without them, 4 low, 6 a box that scrolls and 9 options, both the highest there is, 7 a box that fits.
   @Test
   func noWordLeavesTheBlack() async {
     let deaf = CardRules.deafTime / .seconds(1)
@@ -55,6 +55,7 @@ struct CardMotionTests {
       $0.answer("1")
       $0.goBack()
     }
+    await expectInside("a box, then answers one under another", from: sample(7, of: 2)) { $0.show(sample(3, 2, of: 2)) }
     await expectInside("a box in a line's place", from: line) { $0.show(sample(6)) }
     await expectInside("in a line's place, then a line", from: line) { $0.show(sample(1)); $0.watch(deaf); $0.show(line); $0.watch(0.3); $0.goBack() }
   }

@@ -425,15 +425,19 @@ struct NotchCardLayoutTests {
   }
 
   /// Above a box the text is a part of what is asked, so it isn't cut either. Anywhere else it ends after three lines.
+  /// Without one the box stands as close under the title, and the arrows are as large as anywhere.
   @Test
-  func aboveABoxTheTextIsNeverCut() {
-    func height(_ lines: Int, hasBox: Bool) -> CGFloat {
+  func aBoxStandsRightUnderAllOfTheText() {
+    func height(_ lines: Int, hasBox: Bool = true) -> CGFloat {
       var card = hasBox ? permission(["git push"]) : card()
-      card.text = Array(repeating: "Why", count: lines).joined(separator: "\n")
+      card.text = lines == 0 ? nil : Array(repeating: "Why", count: lines).joined(separator: "\n")
       return content(card).size(at: place).height
     }
-    #expect(height(8, hasBox: true) - height(7, hasBox: true) == height(3, hasBox: false) - height(2, hasBox: false))
-    #expect(height(7, hasBox: true) < height(8, hasBox: true) && height(8, hasBox: false) == height(3, hasBox: false))
+    let line = height(3, hasBox: false) - height(2, hasBox: false)
+    #expect(line > 10 && height(8) - height(7) == line && height(8, hasBox: false) == height(3, hasBox: false))
+    #expect(height(1) - height(0) == 4 + line)
+    let shown = Shown(content(permission((1...60).map { "line \($0)" }), count: 2), at: place)
+    #expect(shown.clicks(down: 420).first { $0.action == .nextPressed }?.points == 44)
   }
 
   /// Until all of it was in sight the main answer takes no click; the others do, and nothing moves as it wakes.
