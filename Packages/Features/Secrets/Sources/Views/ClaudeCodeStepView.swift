@@ -138,7 +138,7 @@ extension SecretsFeature.State {
 }
 
 extension Store where State == SecretsFeature.State, Action == SecretsFeature.Action {
-  /// Keys were added, or "Try again" was clicked on the onboarding's page of Claude, see `OnboardingStep.connect`. Just
+  /// Keys were added, or "Try again" was clicked on the onboarding's page of Claude, see `CompanionModule.connect`. Just
   /// added, the server has only begun to start.
   func connect() async -> String? {
     for await server in publisher.server.values where server != .starting { break }

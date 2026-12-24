@@ -11,7 +11,7 @@ extension Hotkey {
 /// Entry point the app shell reads; registered in Features/Registry. A feature without a tab: it lives at the notch, and
 /// its settings page is where Claude Code is connected.
 @MainActor
-public enum AgentsModule: TablessModule {
+public enum AgentsModule: TablessModule, CompanionModule {
   public static let id: FeatureID = AgentsFeature.id
   public static let title = LocalizedStringResource("Agents", bundle: .atURL(Bundle.module.bundleURL))
   public static let symbol = "ellipsis.bubble"
@@ -21,7 +21,7 @@ public enum AgentsModule: TablessModule {
   /// Claude Code's mods, which bring the questions, are only months old.
   public static let isBeta = true
   /// Whoever has the command works with Claude Code; many have the app only to talk.
-  public static let companion: Companion? = Companion(
+  public static let companion = Companion(
     app: Chat.claudeAppID,
     name: "Claude Code",
     programs: ClaudeFinder.claudeCandidates(path: "", home: URL.homeDirectory),
@@ -58,10 +58,12 @@ public enum AgentsModule: TablessModule {
     ]
   }
 
-  /// Connecting Claude Code, by itself as the feature is added; its catalog page shows it until it is done.
+  /// Connecting Claude Code: its catalog page shows it until it is done.
   public static func makeOnboardingStep() -> OnboardingStep? {
-    OnboardingStep(id: id, title: title, view: ConnectView(store: store)) { await store.connect() }
+    OnboardingStep(id: id, title: title, view: ConnectView(store: store))
   }
+
+  public static func connect() async -> String? { await store.connect() }
 
   /// The plugin comes back with the feature and goes with it.
   public static func setEnabled(_ isEnabled: Bool) {

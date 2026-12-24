@@ -49,7 +49,7 @@ struct OnboardingView: View {
     case let .step(id):
       let family = store.state.family(of: id).compactMap { id in features.first { $0.id == id } }
       if let step = step(id), let feature = family.first {
-        let companion = step.connect == nil ? nil : feature.companion
+        let companion = feature.companion
         PageScaffold(store: store, title: companion.map { Text(verbatim: $0.name) } ?? Text(step.title)) {
           // Each step's own: the film one went without is there on the next.
           StepContent(film: feature) {

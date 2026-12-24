@@ -83,8 +83,6 @@ public protocol FeatureModule {
   /// The country the feature is made for: its code, its time zones and a short label from its own bundle, "For
   /// Ukraine"; see `Country`. Nil for a feature made for everyone.
   static var country: Country? { get }
-  /// The program the feature works with, which this Mac may have; see `Companion`. Nil for one that needs none.
-  static var companion: Companion? { get }
   /// Always added and running, never in the catalog or the onboarding, never stopped after a crash: Home.
   static var isBuiltIn: Bool { get }
   /// Set by the maintainer for a release in which the feature must not run, with the reason the catalog shows.
@@ -127,7 +125,6 @@ extension FeatureModule {
   public static var isRecommended: Bool { false }
   public static var isBeta: Bool { false }
   public static var country: Country? { nil }
-  public static var companion: Companion? { nil }
   public static var isBuiltIn: Bool { false }
   public static var suspension: LocalizedStringResource? { nil }
   public static var keeps: LocalizedStringResource? { nil }
@@ -153,7 +150,7 @@ extension FeatureModule {
       isRecommended: isRecommended,
       isBeta: isBeta,
       country: country,
-      companion: companion,
+      companion: (self as? any CompanionModule.Type)?.companion,
       isBuiltIn: isBuiltIn,
       suspension: suspension,
       keeps: keeps,
@@ -181,6 +178,17 @@ extension TablessModule {
 @MainActor
 public protocol UtilityModule: TablessModule {}
 
+/// A feature that works with somebody else's program, which this Mac may have (`Companion`). The shell brings it into that
+/// program: it calls `connect()` as the feature comes, in the onboarding or by Add.
+@MainActor
+public protocol CompanionModule: FeatureModule {
+  static var companion: Companion { get }
+  /// Connects the feature, as the button on its setup step does, and returns once that is over, with a line that says why it
+  /// couldn't. It is called right after the feature has started. In the onboarding only what couldn't be connected has a
+  /// page, one for all features of that companion in place of their own steps.
+  static func connect() async -> String?
+}
+
 /// Plain description of a feature, safe to keep in reducer state.
 public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
   public var id: FeatureID
@@ -193,7 +201,7 @@ public struct FeatureDescriptor: Equatable, Identifiable, Sendable {
   public var permissionNeeds: [PermissionNeed]
   /// See `FeatureModule.internetAccess`.
   public var internetAccess: InternetAccess?
-  /// The fields below: see the `FeatureModule` requirements of the same names.
+  /// The fields below: see the `FeatureModule` requirements of the same names, and `CompanionModule`.
   public var summary: LocalizedStringResource
   public var details: LocalizedStringResource
   public var author: String

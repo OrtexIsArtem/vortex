@@ -146,7 +146,7 @@ extension AgentsFeature {
 }
 
 extension Store where State == AgentsFeature.State, Action == AgentsFeature.Action {
-  /// The feature was added, or "Try again" was clicked on the onboarding's page of Claude, see `OnboardingStep.connect`.
+  /// The feature was added, or "Try again" was clicked on the onboarding's page of Claude, see `CompanionModule.connect`.
   func connect() async -> String? {
     send(.connection(.connectTapped))
     for await isConnecting in publisher.map(\.connection.isConnecting).values where !isConnecting { break }

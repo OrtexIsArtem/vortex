@@ -1,7 +1,6 @@
 import Foundation
 
-/// Somebody else's program that a feature works with, as it declares it (`FeatureModule.companion`): plain data the
-/// shell reads. As such a feature is added, the shell connects it to the program by itself (`OnboardingStep.connect`).
+/// Somebody else's program that a feature works with, as it declares it (`CompanionModule`): plain data the shell reads.
 /// Features that name the same `app` are one family to the person: the onboarding's Features page shows them together
 /// under `label`, and one page speaks of those it couldn't connect.
 public struct Companion: Equatable, Sendable {

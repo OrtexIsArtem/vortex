@@ -5,7 +5,7 @@ import VortexPlatform
 
 /// Entry point the app shell reads; registered in Features/Registry.
 @MainActor
-public enum SecretsModule: FeatureModule {
+public enum SecretsModule: CompanionModule {
   public static let id: FeatureID = SecretsFeature.id
   public static let title = LocalizedStringResource("Keys", bundle: .atURL(Bundle.module.bundleURL))
   public static let symbol = "key.horizontal"
@@ -21,7 +21,7 @@ public enum SecretsModule: FeatureModule {
     still: Bundle.module.url(forResource: "still", withExtension: "jpg")
   )
   /// Without `programs`: whoever has Claude Code needn't have keys for it, so it is never checked by itself.
-  public static let companion: Companion? = Companion(
+  public static let companion = Companion(
     app: "com.anthropic.claudefordesktop",
     name: "Claude Code",
     label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL))
@@ -42,10 +42,12 @@ public enum SecretsModule: FeatureModule {
     AnyView(SecretsSettingsView(store: store))
   }
 
-  /// Keys in Claude Code: done once Connect worked or Claude Code connected. It is made by itself as Keys are added.
+  /// Keys in Claude Code: done once Connect worked or Claude Code connected.
   public static func makeOnboardingStep() -> OnboardingStep? {
-    OnboardingStep(id: id, title: title, view: ClaudeCodeStepView(store: store)) { await store.connect() }
+    OnboardingStep(id: id, title: title, view: ClaudeCodeStepView(store: store))
   }
+
+  public static func connect() async -> String? { await store.connect() }
 
   /// Erase Data: every key's value and the MCP token leave the keychain, and Claude Code forgets the server. The shell
   /// erases the table, the settings file and the folder itself.

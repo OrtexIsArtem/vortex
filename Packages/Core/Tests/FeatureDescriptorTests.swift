@@ -6,7 +6,7 @@ import Testing
 
 /// A feature that fills in every catalog field.
 @MainActor
-private enum SampleModule: FeatureModule {
+private enum SampleModule: CompanionModule {
   static let id: FeatureID = "sample"
   static let title: LocalizedStringResource = "Sample"
   static let symbol = "square"
@@ -20,7 +20,7 @@ private enum SampleModule: FeatureModule {
   static let dataFolder: String? = "Sample"
   static let hasOnboardingStep = true
   static let country: Country? = Country(code: "UA", timeZones: ["Europe/Kyiv", "Europe/Kiev"], label: "For Ukraine")
-  static let companion: Companion? = Companion(
+  static let companion = Companion(
     app: "com.example.app", name: "Example", programs: [URL(fileURLWithPath: "/usr/local/bin/example")],
     label: "For Example"
   )
@@ -30,6 +30,7 @@ private enum SampleModule: FeatureModule {
   )
 
   static func makeTab() -> AnyView { AnyView(EmptyView()) }
+  static func connect() async -> String? { nil }
 }
 
 /// A feature that declares only what it must.
