@@ -25,8 +25,8 @@ What it writes:
 - `crosswalk.json`:
   - `shapes`: the official region each shape stands for, matched by Ukrainian name within the oblast. A shape the
     official tree has no raion for takes its oblast's region: Crimea's raions and Sevastopol take Crimea, occupied
-    Luhansk's four take Luhansk oblast, the Chornobyl zone takes Kyiv oblast.
-  - `cities`: Kharkiv and Zaporizhzhia, which the official tree keeps apart from their raions, by the shape they lie in.
+    Luhansk's four take Luhansk oblast, the Chornobyl zone takes Kyiv oblast. A city the official tree keeps at the top,
+    as Kharkiv, has none: the app's `RegionTree` tells its raion.
 - `ATTRIBUTION.txt`: the credit the dataset's licence, CC BY 3.0 IGO, asks for.
 
 When the official tree and COD-AB name a raion differently, as after a renaming, add the pair to `RENAMED`.

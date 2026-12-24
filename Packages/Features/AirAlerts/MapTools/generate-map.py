@@ -52,10 +52,11 @@ RENAMED = {
     "Красноградський": "Берестинський",
     "Сєвєродонецький": "Сіверськодонецький",
 }
-# Cities the official tree keeps apart from their raion: the oblast and the raion they lie in.
+# Cities the official tree keeps at the top, beside the oblasts: they have no shape of their own, and the app's RegionTree
+# tells the raion each lies in.
 CITIES = {
-    "м. Харків та Харківська територіальна громада": ("Харківська", "Харківський"),
-    "м. Запоріжжя та Запорізька територіальна громада": ("Запорізька", "Запорізький"),
+    "м. Харків та Харківська територіальна громада",
+    "м. Запоріжжя та Запорізька територіальна громада",
 }
 # Sevastopol has no region in the official tree: Crimea's alerts cover it, as on map.ukrainealarm.com.
 SEVASTOPOL, CRIMEA = "UA85", "Автономна Республіка Крим"
@@ -80,8 +81,7 @@ def plain(name):
 
 
 def crosswalk(features, states):
-    """The official region of each shape (its raion, or its oblast when the tree has no raion for it) and the shape
-    each separate city lies in."""
+    """The official region of each shape: its raion, or its oblast when the tree has no raion for it."""
     oblast_codes = {}
     shape_codes = {}
     for feature in features:
@@ -93,14 +93,10 @@ def crosswalk(features, states):
         code = shape_codes.get((oblast_code, RENAMED.get(raion, raion)))
         return code or fail(f"no shape for {raion} in {oblast_code}")
 
-    shapes, cities, oblast_regions = {}, {}, {}
+    shapes, oblast_regions = {}, {}
     for state in states:
         region, name = state["regionId"], state["regionName"]
-        if region == TEST_REGION:
-            continue
-        if name in CITIES:
-            oblast, raion = CITIES[name]
-            cities[region] = shape(oblast_codes[oblast], raion)
+        if region == TEST_REGION or name in CITIES:
             continue
         oblast_code = oblast_codes.get(plain(name).removeprefix("м. ").removesuffix(" область"))
         if not oblast_code:
@@ -116,7 +112,7 @@ def crosswalk(features, states):
     for feature in features:
         fields = feature["properties"]
         shapes.setdefault(fields["adm2_pcode"], oblast_regions[fields["adm1_pcode"]])
-    return {"shapes": shapes, "cities": cities}
+    return {"shapes": shapes}
 
 
 def capitals(places):

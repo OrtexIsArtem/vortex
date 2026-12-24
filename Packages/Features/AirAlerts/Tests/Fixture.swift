@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 @testable import FeatureAirAlerts
 
@@ -20,10 +21,18 @@ enum Fixture {
     try! Date(text, strategy: .iso8601)
   }
 
-  /// The bundled list of regions as siren.pp.ua might serve it later: with this region under a new number.
-  static func list(renumbering region: (old: RegionID, new: RegionID)) throws -> Data {
-    let list = String(decoding: try PollingTests.bundledRegions(), as: UTF8.self)
-    return Data(list.replacing(#""regionId":"\#(region.old)""#, with: #""regionId":"\#(region.new)""#).utf8)
+  /// The bundled list of regions as siren.pp.ua might serve it later: with this region under a new number, and with this
+  /// hromada out of its raion and at the top, as it moved Mykolaiv's, 926, in December 2026.
+  static func list(renumbering region: (old: RegionID, new: RegionID)? = nil, settingApart city: RegionID? = nil) throws -> Data {
+    var list = String(decoding: try PollingTests.bundledRegions(), as: UTF8.self)
+    if let region { list.replace(#""regionId":"\#(region.old)""#, with: #""regionId":"\#(region.new)""#) }
+    if let city {
+      let entry = try #require(list.firstRange(of: try Regex(#"\{"regionId":"\#(city)"[^}]*\},"#)))
+      let moved = list[entry].replacing("Community", with: "State")
+      list.removeSubrange(entry)
+      list.replace(#"{"states":["#, with: #"{"states":["# + moved)
+    }
+    return Data(list.utf8)
   }
 
   /// siren.pp.ua's answer listing these alerts, each `(region, type, levels, start)`, every one an entry of its own: the

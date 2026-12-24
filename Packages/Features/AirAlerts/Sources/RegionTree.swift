@@ -7,7 +7,8 @@ typealias RegionID = String
 struct Region: Equatable, Sendable, Identifiable {
   /// In the picker's order: oblasts first, then raions, then hromadas.
   enum Kind: Equatable, Sendable, Comparable {
-    /// An oblast, or a place the tree keeps apart at the top: Kyiv, Kharkiv, Zaporizhzhia and Crimea.
+    /// An oblast, or a place the tree keeps apart at the top: Kyiv, Crimea and the cities out of their raions, as Kharkiv
+    /// (`RegionTree.cities`).
     case oblast
     case raion
     case hromada
@@ -27,8 +28,12 @@ struct Region: Equatable, Sendable, Identifiable {
 struct RegionTree: Equatable, Sendable {
   let regions: [RegionID: Region]
   /// The places a person can pick, every one, in the picker's order: the oblasts and the places the tree keeps beside
-  /// them (Kyiv, Kharkiv, Zaporizhzhia and Crimea), then the raions, then the hromadas, each kind in Ukrainian order.
+  /// them (Kyiv, Crimea and the `cities`), then the raions, then the hromadas, each kind in Ukrainian order.
   let places: [Region]
+  /// The cities the list keeps at the top, out of the raion they lie in, each with that raion and its oblast: Kharkiv,
+  /// Zaporizhzhia, and any siren.pp.ua has moved there since the bundled list, as Mykolaiv in December 2026. Such a city
+  /// is under its own alerts only; for its raion and its oblast it is a part.
+  let cities: [RegionID: [RegionID]]
   /// Each place's Ukrainian and English names as the search reads them, in `places`' order: read once, with the tree.
   private let names: [[String]]
   /// The stem of the adjective that names a city's oblast and raion, by the city's name as the search reads a query, in
@@ -38,7 +43,12 @@ struct RegionTree: Equatable, Sendable {
   /// Each oblast's raions and each raion's hromadas.
   private let children: [RegionID: [RegionID]]
 
+  /// The tree of a list siren.pp.ua served; the bundled one, read too, tells where its `cities` lie.
   init(json: Data) throws {
+    try self.init(json: json, bundled: .bundled())
+  }
+
+  private init(json: Data, bundled: RegionTree?) throws {
     var regions: [RegionID: Region] = [:]
     var children: [RegionID: [RegionID]] = [:]
     func add(_ node: Node, parent: RegionID?) throws {
@@ -64,6 +74,10 @@ struct RegionTree: Equatable, Sendable {
     }
     self.regions = regions
     self.children = children
+    // A city at the top lies where the bundled list has it; where that one's own two lie is known by hand.
+    cities = bundled.map { bundled in
+      regions.filter { $0.value.parent == nil }.mapValues { bundled.above($0.id) }.filter { !$0.value.isEmpty }
+    } ?? ["1293": ["124", "22"], "564": ["149", "12"]]
     places = regions.values.sorted { a, b in
       if a.kind != b.kind { return a.kind < b.kind }
       // Hromadas of one name in different oblasts keep one order.
@@ -89,7 +103,7 @@ struct RegionTree: Equatable, Sendable {
     guard let url = Bundle.module.url(forResource: "regions", withExtension: "json") else {
       throw CocoaError(.fileNoSuchFile)
     }
-    return try RegionTree(json: Data(contentsOf: url))
+    return try RegionTree(json: Data(contentsOf: url), bundled: nil)
   }
 
   /// The region and the regions above it: a hromada, its raion and its oblast.
@@ -101,14 +115,19 @@ struct RegionTree: Equatable, Sendable {
     return lineage
   }
 
+  /// The places a place lies in, the nearest first: a hromada's raion and oblast, one of the `cities`' too, a raion's
+  /// oblast; none for an oblast.
+  func above(_ id: RegionID) -> [RegionID] {
+    cities[id] ?? Array(lineage(of: id).dropFirst())
+  }
+
   /// The places inside an area, whose alerts are alerts on a part of it: an oblast's raions and their hromadas, a
-  /// raion's hromadas; and Kharkiv and Zaporizhzhia, which the tree keeps at the top, inside the raion they lie in and
-  /// its oblast, where the map hatches them. A hromada has none.
+  /// raion's hromadas; and the `cities` that lie in it, where the map hatches them. A hromada has none.
   func parts(of area: RegionID) -> Set<RegionID> {
     var parts: Set<RegionID> = []
     var next = [area]
     while let id = next.popLast() {
-      let inside = (children[id] ?? []) + Self.cities.filter { $0.value == id }.map(\.key)
+      let inside = (children[id] ?? []) + cities.filter { $0.value.contains(id) }.map(\.key)
       parts.formUnion(inside)
       next += inside
     }
@@ -152,10 +171,6 @@ struct RegionTree: Equatable, Sendable {
     }
     return startingAWord + startingAStem + inside
   }
-
-  /// Kharkiv and Zaporizhzhia, which the tree keeps at the top, by the raion each lies in: MapTools' CITIES, which the
-  /// map's crosswalk holds too, and a test checks the two agree.
-  static let cities: [RegionID: RegionID] = ["1293": "124", "564": "149"]
 
   /// "Тестовий регіон", which the source lists among the oblasts.
   static let testRegion: RegionID = "0"

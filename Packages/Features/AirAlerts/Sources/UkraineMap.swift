@@ -37,8 +37,6 @@ struct UkraineMap: Equatable, Sendable {
   let shapes: [Shape]
   /// Kyiv, the oblasts' centres, Simferopol and Sevastopol.
   let capitals: [Capital]
-  /// Cities the official tree keeps apart from their raion, Kharkiv and Zaporizhzhia, by the shape they lie in.
-  let cities: [RegionID: String]
   /// Every arc a shape takes, in the file's order.
   let borders: [Border]
   /// Between raions of one oblast.
@@ -99,7 +97,6 @@ struct UkraineMap: Equatable, Sendable {
       return Shape(id: geometry.id, region: region, path: path)
     }
     guard Set(shapes.map(\.id)).count == shapes.count else { throw Self.unexpected("shape listed twice") }
-    cities = regions.cities
     capitals = try topology.objects.capitals.geometries.map { point in
       guard point.coordinates.count == 2 else { throw Self.unexpected("capital \(point.properties.name)") }
       let name = point.properties.name
@@ -138,12 +135,13 @@ struct UkraineMap: Equatable, Sendable {
   }
 
   /// The shapes of the oblast over `place`, by id: an oblast's raions, Kyiv alone, Crimea with Sevastopol, Kyiv oblast
-  /// with the Chornobyl zone, as the crosswalk says. Kharkiv and Zaporizhzhia, which the tree keeps at the top, take the
-  /// oblast they lie in. None for a place the tree doesn't know.
+  /// with the Chornobyl zone, as the crosswalk says. A city the tree keeps at the top, as Kharkiv, takes the oblast it
+  /// lies in. None for a place the tree doesn't know.
   func oblast(of place: RegionID, in tree: RegionTree) -> Set<String> {
-    guard tree.regions[place] != nil, let top = tree.lineage(of: place).last else { return [] }
+    guard tree.regions[place] != nil else { return [] }
+    let top = tree.above(place).last ?? place
     // Widened to their P-codes' oblasts, so a raion renumbered since the map was made still counts.
-    let oblasts = Set(shapes.filter { tree.lineage(of: $0.region).last == top || cities[top] == $0.id }.map { $0.id.prefix(4) })
+    let oblasts = Set(shapes.filter { tree.lineage(of: $0.region).last == top }.map { $0.id.prefix(4) })
     return Set(shapes.filter { oblasts.contains($0.id.prefix(4)) }.map(\.id))
   }
 
@@ -169,19 +167,14 @@ struct UkraineMap: Equatable, Sendable {
     for alert in snapshot?.alerts ?? [] {
       if let level = alert.airLevel(at: now) { levels[alert.region] = max(levels[alert.region] ?? level, level) }
     }
-    var hromadasByRaion: [RegionID: AirLevel] = [:]
-    var citiesByShape: [String: AirLevel] = [:]
-    for (region, level) in levels {
-      if let place = tree.regions[region], place.kind == .hromada, let raion = place.parent {
-        hromadasByRaion[raion] = max(hromadasByRaion[raion] ?? level, level)
-      } else if let shape = cities[region] {
-        citiesByShape[shape] = max(citiesByShape[shape] ?? level, level)
-      }
+    var partsByRaion: [RegionID: AirLevel] = [:]
+    for (region, level) in levels where tree.regions[region]?.kind != .raion {
+      guard let raion = tree.above(region).first else { continue }
+      partsByRaion[raion] = max(partsByRaion[raion] ?? level, level)
     }
     return Dictionary(uniqueKeysWithValues: shapes.map { shape in
       let whole = tree.lineage(of: shape.region).compactMap { levels[$0] }.max()
-      let part = [hromadasByRaion[shape.region], citiesByShape[shape.id]].compactMap { $0 }.max()
-      let state = whole.map(AreaState.alert) ?? part.map(AreaState.partial) ?? .calm
+      let state = whole.map(AreaState.alert) ?? partsByRaion[shape.region].map(AreaState.partial) ?? .calm
       return (shape.id, snapshot == nil || tree.regions[shape.region] == nil ? .unknown : state.read(reading))
     })
   }
@@ -243,6 +236,5 @@ struct UkraineMap: Equatable, Sendable {
 
   private struct Crosswalk: Decodable {
     let shapes: [String: RegionID]
-    let cities: [RegionID: String]
   }
 }

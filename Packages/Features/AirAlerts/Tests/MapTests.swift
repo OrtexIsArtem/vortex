@@ -34,9 +34,6 @@ struct MapTests {
     #expect(map.shapes.filter { $0.region == "16" }.map(\.id).sorted() == ["UA4402", "UA4404", "UA4406", "UA4408"])
     #expect(map.shapes.first { $0.id == "UA3200" }?.region == "14")
     #expect(map.shapes.first { $0.id == "UA8000" }?.region == "31")
-    // The cities apart from their raions lie in a shape each.
-    #expect(map.cities == ["1293": "UA6312", "564": "UA2306"])
-    #expect(map.cities.values.allSatisfy { city in map.shapes.contains { $0.id == city } })
   }
 
   /// The cities the map names: Kyiv, the 23 other oblast centres, Simferopol and Sevastopol, each on land, with the
@@ -148,8 +145,8 @@ struct MapTests {
 
   /// Each city the map names lies in one shape, in the outline of the place it is the centre of: COD-AB's dots against
   /// the official tree's names, so the shapes are where their P-codes say. Kyiv lies in its own shape, Kharkiv and
-  /// Zaporizhzhia in those their entries name, Sevastopol in its own, which Crimea's alerts cover; the cities without a
-  /// place of their name, in their oblasts.
+  /// Zaporizhzhia in those of the raions the tree has them in, Sevastopol in its own, which Crimea's alerts cover; the
+  /// cities without a place of their name, in their oblasts.
   @Test
   func everyCityLiesInTheOutlineOfItsPlace() throws {
     let (map, tree) = (Fixture.map, Fixture.regions)
@@ -160,7 +157,9 @@ struct MapTests {
       shapeOf[capital.name] = holders[0]
     }
     #expect(shapeOf["Київ"] == "UA8000" && shapeOf["Севастополь"] == "UA8500")
-    #expect(map.cities["1293"] == shapeOf["Харків"] && map.cities["564"] == shapeOf["Запоріжжя"])
+    for (id, name) in ["1293": "Харків", "564": "Запоріжжя"] {
+      #expect(map.shapes.first { $0.id == shapeOf[name] }?.region == tree.above(id).first, "\(name)")
+    }
     #expect(map.shapes.first { $0.id == "UA8500" }?.region == "9999")
 
     var places: [(city: String, place: RegionID)] = [
@@ -180,19 +179,44 @@ struct MapTests {
     }
   }
 
-  /// Kharkiv and Zaporizhzhia, which the tree keeps at the top, lie in the raions whose shapes the map hatches for them:
-  /// the tree's table of them agrees with the map's crosswalk, so an alert on either is one on a part of that raion and
-  /// of its oblast.
-  @Test
-  func theCitiesTheTreeKeepsAtTheTopLieInTheRaionsTheMapHatches() {
-    let (map, tree) = (Fixture.map, Fixture.regions)
-    #expect(Set(RegionTree.cities.keys) == Set(map.cities.keys))
-    for (city, raion) in RegionTree.cities {
-      #expect(map.shapes.first { $0.id == map.cities[city] }?.region == raion, "\(city)")
-      #expect(tree.regions[raion]?.kind == .raion && tree.regions[city]?.parent == nil, "\(city)")
-      let oblast = tree.lineage(of: raion).last ?? raion
-      #expect(tree.parts(of: raion).contains(city) && tree.parts(of: oblast).contains(city), "\(city)")
+  /// siren.pp.ua keeps some cities out of their raion, at the top of its list: Kharkiv and Zaporizhzhia, since December
+  /// 2026 Mykolaiv, and any it may move there next, here Poltava. Each is under its own alerts only. For its raion and its
+  /// oblast, which the bundled list tells, it is a part: they read an alert on it alone, and hear it start and end; the map
+  /// hatches the raion; and the city is outlined in its oblast and named with both, as while it was inside them.
+  @Test(arguments: [("1293", "124", "22"), ("564", "149", "12"), ("926", "98", "17"), ("1060", "109", "19")])
+  func aCityAtTheTopIsAPartOfItsRaionAndOblast(city: RegionID, raion: RegionID, oblast: RegionID) throws {
+    let map = Fixture.map
+    // The bundled list has the first two at the top already.
+    let moved = Fixture.regions.regions[city]?.parent == nil ? nil : city
+    let tree = try RegionTree(json: Fixture.list(settingApart: moved))
+    #expect(tree.regions[city]?.parent == nil && tree.places.count == Fixture.regions.places.count)
+    #expect(tree.regions[raion]?.kind == .raion && tree.regions[raion]?.parent == oblast)
+
+    func air(_ region: RegionID) -> Snapshot {
+      Snapshot(alerts: [Alert(region: region, kind: .air, level: .red, since: Fixture.date("2026-12-02T10:15:00Z"))])
     }
+    func status(_ place: RegionID, _ snapshot: Snapshot) -> AreaState {
+      snapshot.status(of: place, in: tree, reading: .live, at: Fixture.now).air
+    }
+    #expect(status(city, air(city)) == .alert(.red) && status(city, air(raion)) == .calm && status(city, air(oblast)) == .calm)
+    for area in [raion, oblast] {
+      #expect(status(area, air(city)) == .partial(.red), "\(area)")
+      var news = News()
+      let told = [Snapshot(alerts: []), air(city), Snapshot(alerts: [])].map {
+        news.read($0, reading: .live, place: area, in: tree, at: Fixture.now)
+      }
+      #expect(told == [nil, .start(air(city).alerts, alarms: true), .end], "\(area)")
+    }
+
+    let shape = try #require(map.shapes.first { $0.region == raion })
+    let areas = map.areas(air(city), tree: tree, reading: .live, at: Fixture.now)
+    #expect(areas.filter { $0.value != .calm } == [shape.id: .partial(.red)])
+    #expect(map.oblast(of: city, in: tree) == map.oblast(of: oblast, in: tree) && !map.oblast(of: oblast, in: tree).isEmpty)
+    #expect(tree.shownParents(of: city) == [raion, oblast].compactMap { tree.regions[$0]?.shownName }.joined(separator: ", "))
+
+    // Its raion renumbered too: the oblast still has it.
+    let later = try RegionTree(json: Fixture.list(renumbering: (raion, "90\(raion)"), settingApart: moved))
+    #expect(air(city).status(of: oblast, in: later, reading: .live, at: Fixture.now).air == .partial(.red))
   }
 
   /// The owner chose «Київська територіальна громада» and saw Chernihiv oblast outlined. The tree has no place of that

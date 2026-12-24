@@ -6,8 +6,8 @@
 - From 24 h on an alert is of a day, in a darker red.
 - Other kinds (artillery, street fighting, chemical, radiation, and "Other alert" for any other type) are badges and list items: never a fill, never yellow.
 - An area's badges are the other kinds on it or on a region above it, never those inside it.
-- The person's area, an oblast, a raion or a hromada, is under alert while an air alert is on it, on a region above it, or on each of its raions or hromadas, which leaves Kyiv, Kharkiv, Zaporizhzhia and Crimea under their own only.
-- An oblast or a raion is partly under alert while only places inside it are, Kharkiv and Zaporizhzhia in their raions.
+- The person's area, an oblast, a raion or a hromada, is under alert while an air alert is on it, on a region above it, or on each of its raions or hromadas, which leaves Kyiv, Crimea and the cities the list keeps at its top, out of their raions, under their own only.
+- An oblast or a raion is partly under alert while only places inside it are, such a city too: Kharkiv, Zaporizhzhia, since December 2026 Mykolaiv, and the next one siren.pp.ua moves there.
 - An area reads the strongest level on it or inside it, red over yellow over one of a day, since the earliest alert at that level.
 - While an area has fresh alerts, they alone tell all of it from a part.
 - Alerts of a day inside an area count only while they cover all of it: one on a part is background, on the map and in the list only.
@@ -32,7 +32,7 @@
 - An answer with a missing or malformed field, or of the wrong shape, is an error.
 
 ## The map, the tab and the widgets
-- A raion is filled with the strongest air alert on it or its oblast, and hatched with a hromada's, Kharkiv's or Zaporizhzhia's inside it.
+- A raion is filled with the strongest air alert on it or its oblast, and hatched with a hromada's or such a city's inside it.
 - The area's oblast is outlined in white, an oblast itself, as `UkraineMap.oblast(of:in:)` tells.
 - No map zooms or pans.
 - The tab: the map; the area with the places above it, and its status: "Alert in part of the oblast" (or raion) while partly, level, duration and badges.

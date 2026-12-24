@@ -63,11 +63,10 @@ extension Region.Kind {
 
 extension RegionTree {
   /// The places above a place, as the picker writes them under its name and the tab under the person's: a hromada's
-  /// raion and oblast, "Chernihivskyi raion, Chernihivska oblast", a raion's oblast, and Kharkiv's and Zaporizhzhia's,
-  /// which the tree keeps at the top, the raion and oblast they lie in (`cities`); nil for an oblast.
+  /// raion and oblast, "Chernihivskyi raion, Chernihivska oblast", as a city's that the tree keeps at the top, and a
+  /// raion's oblast; nil for an oblast.
   func shownParents(of place: RegionID) -> String? {
-    let above = Self.cities[place].map { lineage(of: $0) } ?? Array(lineage(of: place).dropFirst())
-    let parents = above.compactMap { regions[$0]?.shownName }
+    let parents = above(place).compactMap { regions[$0]?.shownName }
     return parents.isEmpty ? nil : parents.joined(separator: ", ")
   }
 }
