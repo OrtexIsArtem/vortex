@@ -23,6 +23,15 @@ extension NotchCard.Box {
   ]
 }
 
+extension NotchCard {
+  /// One line that hides nothing and is no longer than so many letters, as `longestTitle`: what a click says or answers
+  /// stands on the card as it is, or nothing can be clicked.
+  public static func canShow(_ text: String, upTo length: Int) -> Bool {
+    let lines = Box.wordForWord(text)
+    return lines.map(\.text) == [text] && Box.canShow(lines) && text.unicodeScalars.count <= length && !text.allSatisfy(\.isWhitespace)
+  }
+}
+
 extension String {
   /// What draws nothing but a line's end or a gap would hide what is really asked: `⟨U+202E⟩`.
   public var withHiddenWrittenOut: String {

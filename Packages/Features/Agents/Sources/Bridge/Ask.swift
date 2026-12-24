@@ -32,7 +32,7 @@ struct Ask: Equatable, Sendable {
     request = Request(number: 0, prompt: prompt, lines: nil, questions: [])
     let path = Self.files[tool].map { input[$0] as? String ?? "" }
     var input = input
-    if Self.reasonAbove(prompt) != nil { input["description"] = nil }
+    if prompt.reasonAbove != nil { input["description"] = nil }
     let lines = Self.lines(of: tool, input, for: prompt)
     guard isWhole, Box.canShow(lines), path.map(Self.isWhole) ?? !Self.leadsElsewhere(tool, suggestions),
           // How to go on after a plan only the chat asks.
@@ -133,7 +133,7 @@ struct Ask: Equatable, Sendable {
   }
 
   private static func question(_ question: [String: Any]) -> Request.Question? {
-    guard let text = question["question"] as? String, isPlain(text, upTo: NotchCard.longestTitle),
+    guard let text = question["question"] as? String, NotchCard.canShow(text, upTo: NotchCard.longestTitle),
           let options = question["options"] as? [[String: Any]], (2...4).contains(options.count)
     else { return nil }
     let read = options.compactMap(option)
@@ -143,27 +143,13 @@ struct Ask: Equatable, Sendable {
   private static func option(_ option: [String: Any]) -> Request.Question.Option? {
     let meaning = (option["description"] as? String ?? "").withHiddenWrittenOut
     let preview = option["preview"] as? String ?? "", sample = preview.isEmpty ? [] : Box.wordForWord(preview)
-    guard let label = option["label"] as? String, isPlain(label, upTo: NotchCard.longestAnswer), Box.canShow(sample),
+    guard let label = option["label"] as? String, NotchCard.canShow(label, upTo: NotchCard.longestAnswer), Box.canShow(sample),
           meaning.unicodeScalars.count <= NotchCard.longestTitle, Box.canShow(Box.wordForWord(meaning))
     else { return nil }
     return .init(title: label, text: meaning.isEmpty ? nil : meaning, sample: sample.map(\.text))
   }
 
-  /// One line that hides nothing and is no longer than so many letters: what a click says or answers stands on the card as it
-  /// is, or nothing can be clicked.
-  static func isPlain(_ text: String, upTo length: Int) -> Bool {
-    let lines = Box.wordForWord(text)
-    return lines.map(\.text) == [text] && Box.canShow(lines) && text.unicodeScalars.count <= length && !text.allSatisfy(\.isWhitespace)
-  }
-
   // MARK: - A permission, word for word
-
-  /// Why a command runs, if the card can say it above the box: in a short line that hides nothing. Any other stands in the
-  /// box with all the rest.
-  static func reasonAbove(_ prompt: Prompt) -> String? {
-    guard case let .command(_, reason?) = prompt, isPlain(reason, upTo: 100) else { return nil }
-    return reason
-  }
 
   /// What the tool works on first, then every other field of its input, known or not.
   private static func lines(of tool: String, _ input: [String: Any], for prompt: Prompt) -> [Box.Line] {

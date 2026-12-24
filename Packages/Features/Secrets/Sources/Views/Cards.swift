@@ -136,7 +136,7 @@ struct ConnectCard: View {
 }
 
 /// Why Claude can't reach the keys, and what to do: the port the server couldn't listen on and why, or the token the
-/// keychain didn't give. The Keys tab's card and the onboarding's Claude Code step show the same text.
+/// keychain didn't give. The Keys tab's card and the step on their catalog page show the same text.
 struct ServerFailureMessage: View {
   let failure: SecretsFeature.ServerFailure
 

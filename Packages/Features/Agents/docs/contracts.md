@@ -12,7 +12,7 @@
 
 ## Inside
 - Sources/AgentsBridge.swift is what its two halves say to each other: `ChatEvent`s of chats one way, an `Answer` to a chat's question or a `Decision` on a request, each by its number, the other.
-- The bridge, Sources/Bridge, knows nothing of cards; the feature knows nothing of hooks, sockets or commands.
+- The bridge, Sources/Bridge, knows of cards only what one can show whole (Core's WordForWord.swift), as what can't stand there can't be answered there; the feature knows nothing of hooks, sockets or commands.
 
 ## Coming to Claude Code and leaving it
 - Vortex writes a plugin of four files into its own folder, DataFolder/Agents/plugin; only `claude` itself changes Claude Code's files.

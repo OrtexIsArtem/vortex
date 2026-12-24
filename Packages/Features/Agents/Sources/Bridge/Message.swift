@@ -211,7 +211,7 @@ extension Question {
     guard let number = body["number"] as? Int, let title = body.text("title") else { return nil }
     let answers = (body["answers"] as? [String] ?? []).prefix(2)
     // A click answers by an answer's place among them: all or none.
-    let isWhole = Ask.isPlain(title, upTo: NotchCard.longestTitle) && answers.allSatisfy { Ask.isPlain($0, upTo: NotchCard.longestAnswer) }
+    let isWhole = NotchCard.canShow(title, upTo: NotchCard.longestTitle) && answers.allSatisfy { NotchCard.canShow($0, upTo: NotchCard.longestAnswer) }
     self.init(number: number, title: title, answers: isWhole ? Array(answers) : [], isBlocking: body["isBlocking"] as? Bool == true)
   }
 }

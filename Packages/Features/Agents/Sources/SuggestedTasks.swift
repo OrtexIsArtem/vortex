@@ -32,7 +32,7 @@ struct OfferedTask: Equatable, Sendable {
       card.title = task.title
       card.text = task.prompt.isEmpty ? nil : task.prompt.firstLines
       // What a click says stands on the card as it is.
-      if isAnswerable, Ask.isPlain(task.title, upTo: NotchCard.longestTitle) {
+      if isAnswerable, NotchCard.canShow(task.title, upTo: NotchCard.longestTitle) {
         card.buttons += [
           NotchCard.Button(id: "0", title: String(localized: "Start session", bundle: .module), kind: .main),
           NotchCard.Button(id: "1", title: String(localized: "Do it here", bundle: .module), kind: .other),

@@ -133,7 +133,7 @@ extension AgentsFeature.State {
       return
     }
     var box = NotchCard.Box(lines: lines)
-    card.text = Ask.reasonAbove(request.prompt)
+    card.text = request.prompt.reasonAbove
     if request.prompt == .app(.letIntoFolder), lines.isEmpty {
       card.text = String(localized: "You choose the folder after that.", bundle: .module)
     }

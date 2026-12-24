@@ -68,7 +68,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
       if !turn.isAnswer {
         question = nil
       } else if let asked = turn.asked {
-        let takesWords = turn.number != nil && Ask.isPlain(asked.title, upTo: NotchCard.longestTitle)
+        let takesWords = turn.number != nil && NotchCard.canShow(asked.title, upTo: NotchCard.longestTitle)
         ask(asked, recap: turn.recap, takesWords: takesWords, since: time.awake)
       } else if let number = turn.number {
         question?.question.number = number

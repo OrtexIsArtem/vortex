@@ -782,7 +782,7 @@ struct SecretsFeature: Sendable {
   private func ask(_ call: MCPCall, names: [String], command: String, _ state: inout State) -> Effect<Action> {
     let approval = Approval(id: uuid(), call: call, names: names, command: command)
     // Nothing is allowed that wasn't shown whole.
-    guard let box = approval.card.box, NotchCard.Box.canShow(box.lines), approval.card.title.count <= NotchCard.longestTitle
+    guard NotchCard.Box.canShow(approval.lines), NotchCard.canShow(approval.card.title, upTo: NotchCard.longestTitle)
     else { return reply(call, Self.cannotShow, isError: true) }
     state.approvals.append(approval)
     return .run { [id = approval.id] send in

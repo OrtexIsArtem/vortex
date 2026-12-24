@@ -280,12 +280,12 @@ struct AskTests {
   func aReasonStandsAboveOrInTheBox() {
     func ask(_ reason: String) -> Ask { Ask(tool: "Bash", input: ["command": "ls", "description": reason]) }
     let short = String(repeating: "a", count: 100)
-    #expect(Ask.reasonAbove(ask(short).prompt) == short && marked(ask(short)) == ["ls"])
+    #expect(ask(short).prompt.reasonAbove == short && marked(ask(short)) == ["ls"])
     for (reason, shown) in [
       (short + "a", ["description: " + short + "a"]), ("one\ntwo", ["description: one", "  two"]),
       ("a\u{200B}b", ["description: a⟨U+200B⟩b"]), (String(repeating: "e\u{301}", count: 51), ["description: " + String(repeating: "e\u{301}", count: 51)]),
     ] {
-      #expect(Ask.reasonAbove(ask(reason).prompt) == nil && marked(ask(reason)) == ["ls"] + shown)
+      #expect(ask(reason).prompt.reasonAbove == nil && marked(ask(reason)) == ["ls"] + shown)
     }
   }
 

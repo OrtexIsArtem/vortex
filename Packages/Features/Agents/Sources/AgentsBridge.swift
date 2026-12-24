@@ -5,7 +5,8 @@ import VortexPlatform
 
 // What the feature's two halves say to each other. The bridge (Bridge/) turns Claude Code's messages into events of its
 // chats, and the person's answer back into what a chat takes; the feature turns events into cards and lines. The bridge
-// knows nothing of cards, the feature nothing of hooks, sockets or commands.
+// knows of cards only what one can show whole (Core's WordForWord.swift), the feature nothing of hooks, sockets or
+// commands.
 
 /// One session of Claude Code.
 struct Chat: Equatable, Sendable, Identifiable {
@@ -123,6 +124,13 @@ enum Prompt: Equatable, Sendable {
   case form(server: String, message: String?, isSignIn: Bool)
   /// Only that it waits.
   case other
+
+  /// Why a command runs, if the card can say it above the box: in a short line that hides nothing. Any other stands in the
+  /// box with all the rest.
+  var reasonAbove: String? {
+    guard case let .command(_, reason?) = self, NotchCard.canShow(reason, upTo: 100) else { return nil }
+    return reason
+  }
 }
 
 /// What the Claude app asks and tells nobody.
