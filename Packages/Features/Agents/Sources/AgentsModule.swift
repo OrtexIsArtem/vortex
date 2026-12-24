@@ -66,7 +66,7 @@ public enum AgentsModule: TablessModule, CompanionModule {
 
   public static func connect() async -> String? { await store.connect() }
 
-  /// The plugin comes back with the feature and goes with it.
+  /// The plugin goes with the feature, and the shell brings it in again (`connect`).
   public static func setEnabled(_ isEnabled: Bool) {
     #if DEBUG
       // A QA run takes commands only on its own channel (VortexPlatform's `QA`): AgentsQA.swift.

@@ -91,8 +91,12 @@ struct ConnectionTests {
     // Added again, by Undo or a year later, the shell connects it, just before or after it listens: one command after the other.
     for isBefore in [true, false] {
       agents.commands.setValue([])
-      if isBefore { await store.send(.connection(.connectTapped)) }
+      // It listens once it has written the plugin's files.
+      let (writes, isWritten) = AsyncStream.makeStream(of: Never.self)
+      store.dependencies.claudeConnection.refresh = { for await _ in writes {} }
       await store.send(.started)
+      if isBefore { await store.send(.connection(.connectTapped)) }
+      isWritten.finish()
       await store.receive(\.connection.begun)
       if !isBefore {
         await store.send(.connection(.connectTapped))
@@ -179,11 +183,27 @@ struct ConnectionTests {
     await agents.finds(true)
     #expect(connection.running == .disconnect)
     await agents.disconnects(true)
+    // Added once more, and removed as `claude` finds that it can't be connected.
+    await store.send(.started)
+    await store.receive(\.connection.begun)
+    await agents.finds(false)
     await store.send(.connection(.connectTapped))
     await store.send(.stopped)
     await agents.connects(.notInstalled)
     await agents.disconnects(true)
     #expect(connection.running == nil && store.state.leftovers.isEmpty)
+  }
+
+  /// The shell connects one feature after the other, and this one was removed before its turn: nothing would take its plugin
+  /// out again. Asked while the last one is still being taken away, and later.
+  @Test
+  func removedBeforeItsTurnItStaysOut() async {
+    await store.send(.stopped)
+    await store.send(.connection(.connectTapped))
+    #expect(!connection.isConnecting)
+    await agents.disconnects(true)
+    await store.send(.connection(.connectTapped))
+    #expect(connection.running == nil && agents.commands.value == ["disconnect"])
   }
 
   /// The plugin may be there also when it was last seen gone, as one that is switched off in Claude Code; where there is

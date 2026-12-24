@@ -59,6 +59,8 @@ extension AgentsFeature {
       return .none
 
     case .connectTapped:
+      // The shell connects one feature after the other: one that was removed before its turn stays out.
+      guard state.isRunning else { return .none }
       let listening = state.connection.isDeaf ? listen(&state) : .none
       state.connection.refusal = nil
       return .merge(listening, run(.connect, &state))
