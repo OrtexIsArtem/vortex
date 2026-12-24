@@ -53,7 +53,10 @@ For daily use, run `make install` instead of a debug session. A debug session en
 | FeatureKeyboardCleaning | Packages/Features/KeyboardCleaning | a utility: every key locked while the keyboard is wiped, its lock screen over the window |
 | FeatureScreenText | Packages/Features/ScreenText | a utility: text off the screen, a frame on the frozen screen, its text or QR code copied |
 | FeatureKeepAwake | Packages/Features/KeepAwake | a utility: one button cycles how the Mac sleeps, as macOS decides, awake while the lid is open, or awake with the lid closed |
+| FeatureAgents | Packages/Features/Agents | Claude Code's chats at the notch: what they ask, answered with a click, when they are done, and the limits |
 | FeatureSecrets | Packages/Features/Secrets | keys Claude uses by name, through a local MCP server |
+| FeatureAirAlerts | Packages/Features/AirAlerts | air-raid alerts across Ukraine: a map and the person's own place |
+| FeatureOutages | Packages/Features/Outages | the day's power outages for the person's queue in Ukraine |
 | FeatureTemplate | Packages/Features/_Template | the template for a new feature |
 | FeatureUtilityTemplate | Packages/Features/_UtilityTemplate | the template for a new utility |
 | Tools | Tools/ | the `vortex` CLI |
