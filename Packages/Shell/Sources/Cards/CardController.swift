@@ -34,8 +34,12 @@ final class CardController {
   private var closing: Task<Void, Never>?
   /// The last size of what waits to come out: it stands as long as that says the same at the same place.
   private var nextSize: (content: CardContent, place: CardPlace, size: CGSize)?
+  /// Where the pointer lay as something came out by itself: it isn't on that until it moves, clicks or scrolls. Nil: it has.
+  private var restingPointer: CGPoint?
   #if DEBUG
     private var qaIsPointerInPlace = false
+    /// Another one each time the pretended pointer moves.
+    private var qaPointer = CGPoint.zero
   #endif
   private let findPlace: @MainActor () -> (place: CardPlace, ears: NSWindow?)?
   private let pointer: @MainActor () -> CGPoint
@@ -75,6 +79,7 @@ final class CardController {
     guard let store, let shown = store.shown, let content = CardContent(store.state), let (place, ears) = findPlace()
     else { return }
     let isCalled = store.open?.isCalled ?? false
+    if isCalled { restingPointer = nil } else if out == nil { restingPointer = pointerNow }
     if let out, !isCalled || out.isCard, hangs(content, at: place, where: out.panel) {
       self.out = Out(shown: shown, panel: out.panel, model: out.model, ears: ears)
       redraw()
@@ -99,7 +104,7 @@ final class CardController {
     let model = CardPanelModel(content: content, place: place)
     let panel = Self.makePanel(
       model: model, send: { [weak self] in self?.send($0) }, onSwipe: { [weak self] in self?.send($0, isSwipe: true) },
-      onPointer: { [weak self] in self?.pointerMoved() }
+      onPointer: { [weak self] in self?.pointerMoved(isUsed: $0) }
     )
     let out = Out(shown: shown, panel: panel, model: model, ears: ears)
     self.out = out
@@ -210,8 +215,10 @@ final class CardController {
   /// have had it by then, the panel hears of it later.
   func send(_ action: NotchCardsFeature.Action, isSwipe: Bool = false) {
     guard let store else { return }
-    let last = store.open?.inSight
+    let last = store.open?.inSight, isDeaf = store.isDeaf
     store.send(action)
+    // That a box was read the view says by itself, and a click too soon was meant for what is under the card.
+    if case .boxRead = action {} else if !isDeaf { pointerMoved(isUsed: true) }
     guard store.open?.inSight != last, let model = out?.model else { return }
     if case let .buttonPressed(id, button) = action { model.take(button, of: id) }
     if isSwipe { model.ticks += 1 }
@@ -270,10 +277,12 @@ final class CardController {
   }
 
   /// The pointer came to the panel or left it, or may have. Its place decides, not who saw it: the notch and its ears
-  /// have a panel of their own over the card, and the pointer there is on the card too.
-  func pointerMoved() {
+  /// have a panel of their own over the card, and the pointer there is on the card too. `isUsed`: he clicks or scrolls with
+  /// it, also where it lay; over a line that is meant for what is under it.
+  func pointerMoved(isUsed: Bool = false) {
     guard let store, let out else { return }
-    let isInside = isPointer(in: out.panel.frame)
+    if pointerNow != restingPointer || isUsed && out.isCard { restingPointer = nil }
+    let isInside = restingPointer == nil && isPointer(in: out.panel.frame)
     if isInside != store.isPointerInside { store.send(.pointerChanged(isInside: isInside)) }
   }
 
@@ -289,6 +298,13 @@ final class CardController {
     return nextSize.map { isPointer(in: place.frame(for: $0.size)) } ?? false
   }
 
+  private var pointerNow: CGPoint {
+    #if DEBUG
+      if QA.isActive { return qaPointer }
+    #endif
+    return pointer()
+  }
+
   private func isPointer(in frame: CGRect) -> Bool {
     #if DEBUG
       if QA.isActive { return qaIsPointerInPlace }
@@ -302,16 +318,20 @@ final class CardController {
   /// It takes the keyboard only while the person writes, and the first click wherever it lands.
   static func makePanel(
     model: CardPanelModel, send: @escaping (NotchCardsFeature.Action) -> Void,
-    onSwipe: ((NotchCardsFeature.Action) -> Void)? = nil, onPointer: @escaping () -> Void
+    onSwipe: ((NotchCardsFeature.Action) -> Void)? = nil, onPointer: @escaping (_ isUsed: Bool) -> Void
   ) -> VortexPanel {
     let root = CardRootView()
-    root.onHoverChanged = { _ in onPointer() }
-    root.onPointerMoved = { [weak root] point in model.movePointer(to: point, in: root?.bounds.width ?? 0) }
+    root.onHoverChanged = { _ in onPointer(false) }
+    root.onPointerMoved = { [weak root] point in
+      model.movePointer(to: point, in: root?.bounds.width ?? 0)
+      onPointer(false)
+    }
     let panel = VortexPanel(
       acceptsKey: false, takesFirstClick: true, root: root, content: CardPanelView(model: model, send: send)
     )
     var swipe = Swipe()
     panel.onScroll = { [unowned root] event in
+      onPointer(true)
       guard !root.scrollsSideways(at: event.locationInWindow) else { return }
       let step = swipe.step(event.phase, by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
       if let step { (onSwipe ?? send)(step < 0 ? .previousPressed : .nextPressed) }
@@ -385,6 +405,7 @@ struct Swipe {
     /// Where the pretended pointer is: on what is out, or where the next would stand, or away from both.
     func qaMovePointer(isInPlace: Bool) {
       qaIsPointerInPlace = isInPlace
+      qaPointer.x += 1
       pointerMoved()
     }
 

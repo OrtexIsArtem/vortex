@@ -72,10 +72,10 @@ struct NotchCardsShellTests {
   }
 
   /// So much later the rules look again, and the person sits at the Mac with his hands off it.
-  func look(after duration: Duration) {
+  func look(after duration: Duration, _ person: Person = Person()) {
     time.withValue { $0 += duration }
     store.send(.cards(.timePassed))
-    store.send(.cards(.personRead(Person())))
+    store.send(.cards(.personRead(person)))
   }
 
   /// A request of claude's on the card, which came by itself.
@@ -137,6 +137,21 @@ struct NotchCardsShellTests {
     look(after: .milliseconds(1))
     click(on: "timer")
     #expect(store.isOpen && store.selectedTab == .feature("timer"))
+  }
+
+  /// He has the pointer on the mark, and just as he clicks its card comes out by itself.
+  @Test
+  func aClickOnTheMarkAsItsCardComesByItselfOpensNothing() {
+    ask(.question("push"))
+    look(after: .seconds(1), Person(isPointerThere: true))
+    look(after: .milliseconds(999))
+    click(on: nil)
+    #expect(inSight == "push" && !store.isOpen)
+    // Later the pointer comes anew, and the click is meant for the notch.
+    look(after: .milliseconds(1))
+    store.send(.cards(.pointerChanged(isInside: true)))
+    click(on: nil)
+    #expect(store.isOpen)
   }
 
   @Test

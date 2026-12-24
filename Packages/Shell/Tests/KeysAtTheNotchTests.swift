@@ -20,7 +20,7 @@
     ).card
 
     /// Claude Code asks whether to run a command, and then Keys whether it may have the key. The second card comes once the
-    /// pointer has left the place of the first, and hears nothing for its first 0.5 s.
+    /// pointer rests, also where it has just clicked, and there it hears nothing for its first second.
     @Test
     func twoInARowTakeTwoClicks() async {
       let tool = NotchCard.permission("tool", "mcp__vortex__run", "command: psql \"{{prod-db}}\"")
@@ -33,13 +33,13 @@
       await notch.ask(card, from: "secrets")
       await notch.pass(.seconds(10))
       #expect(notch.inSight == nil && notch.state.inMark.count == 1)
-      notch.isPlaceTaken = false
-      await notch.pass(.milliseconds(300))
+      notch.restPointer()
+      await notch.pass(.milliseconds(1_250))
       #expect(notch.inSight == card.id)
       await notch.read(card, from: "secrets")
       await notch.press("allow", from: "secrets")
       #expect(await notch.answers(1) == ["agents": [.pressed(card: "tool", button: "allow")]])
-      await notch.pass(.milliseconds(500))
+      await notch.pass(.milliseconds(750))
       await notch.press("allow", from: "secrets")
       #expect(await notch.answers(2)["secrets"] == [.pressed(card: card.id, button: "allow")])
     }

@@ -10,7 +10,9 @@ public struct InputActivityClient: Sendable {
   public var sinceLastKey: @Sendable () -> Duration = { .zero }
   /// Since the last input of any kind: a key, a click, a scroll or a move of the pointer.
   public var sinceLastInput: @Sendable () -> Duration = { .zero }
-  /// The main mouse button is down, as while something is dragged.
+  /// Since the pointer last moved, clicked or scrolled. A finger that only rests on the trackpad is input, but none of these.
+  public var sinceLastPointing: @Sendable () -> Duration = { .zero }
+  /// A mouse button is down, as while something is dragged.
   public var isMouseButtonDown: @Sendable () -> Bool = { false }
 }
 
@@ -19,8 +21,13 @@ extension InputActivityClient: DependencyKey {
     sinceLastKey: { since(.keyDown) },
     // `kCGAnyInputEventType`, a macro Swift doesn't import.
     sinceLastInput: { since(CGEventType(rawValue: ~0)!) },
-    isMouseButtonDown: { CGEventSource.buttonState(.combinedSessionState, button: .left) }
+    sinceLastPointing: { pointing.map(since).min() ?? .zero },
+    isMouseButtonDown: { [.left, .right, .center].contains { CGEventSource.buttonState(.combinedSessionState, button: $0) } }
   )
+
+  private static let pointing: [CGEventType] = [
+    .mouseMoved, .scrollWheel, .leftMouseUp, .rightMouseUp, .otherMouseUp, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+  ]
 
   public static let testValue = InputActivityClient()
 

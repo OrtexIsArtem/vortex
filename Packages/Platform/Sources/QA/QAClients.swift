@@ -242,6 +242,7 @@
       var client = InputActivityClient()
       client.sinceLastKey = { simulation.typing ? .zero : .seconds(3600) }
       client.sinceLastInput = { .seconds(simulation.away) }
+      client.sinceLastPointing = client.sinceLastInput
       client.isMouseButtonDown = { simulation.mouseDown }
       return client
     }()

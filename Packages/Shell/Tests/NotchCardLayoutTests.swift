@@ -57,7 +57,7 @@ struct NotchCardLayoutTests {
       self.model = model
       let sent = LockIsolated<[Action]>([])
       self.sent = sent
-      panel = CardController.makePanel(model: model, send: { action in sent.withValue { $0.append(action) } }, onPointer: {})
+      panel = CardController.makePanel(model: model, send: { action in sent.withValue { $0.append(action) } }, onPointer: { _ in })
       panel.setFrame(place.frame(for: size).offsetBy(dx: -20_000, dy: -20_000), display: true)
       panel.orderFrontRegardless()
       panel.contentView?.layoutSubtreeIfNeeded()

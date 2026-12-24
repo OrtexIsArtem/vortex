@@ -12,7 +12,8 @@ struct Surroundings: Equatable, Sendable {
   var isAlarmUnseen = false
   var isAway = false
   var isTyping = false
-  /// The pointer is where the card would stand, or a mouse button is down.
+  /// He works where the card would stand: the pointer is there and has only just moved, clicked or scrolled, or a mouse
+  /// button is down.
   var isPlaceTaken = false
 
   /// A line of news waits for less than a request: it asks nothing of someone who types, and its own app ends it.
@@ -27,8 +28,8 @@ enum Hold: String, CaseIterable, Sendable {
   var timeToMark: Duration {
     switch self {
     case .itsApp: .seconds(30)
-    case .typing: .seconds(5)
-    case .vortexOpen, .alarm, .away, .placeTaken: .zero
+    case .typing, .placeTaken: .seconds(5)
+    case .vortexOpen, .alarm, .away: .zero
     }
   }
 
@@ -37,7 +38,7 @@ enum Hold: String, CaseIterable, Sendable {
 }
 
 enum CardRules {
-  /// For this long after a request has come into sight an answer and Hide do nothing.
+  /// For this long after a request has come into sight an answer and Hide do nothing (`OpenCard.deafTime`).
   static let deafTime = Duration.milliseconds(500)
 
   /// What holds the card back now; nil lets it out.
@@ -68,6 +69,8 @@ struct Person: Equatable, Sendable {
 
   var presence = Presence.here
   var isTyping = false
+  /// The pointer is where the card would stand.
+  var isPointerThere = false
   var isPlaceTaken = false
 }
 
@@ -129,7 +132,7 @@ extension NotchCardsFeature.State {
   }
 
   private mutating func settle(_ look: inout Look) {
-    isDeaf = !look.hasPassed(CardRules.deafTime, since: open?.inSightSince)
+    isDeaf = !look.hasPassed(open?.deafTime ?? .zero, since: open?.inSightSince)
       || !look.hasPassed(.milliseconds(300), since: open?.stay.pointerInsideSince)
     for request in requests where request.phase == .new && look.hasPassed(.seconds(1), since: request.cameAt) {
       requests[id: request.id]?.phase = .waiting
@@ -284,7 +287,11 @@ extension NotchCardsFeature.State {
     for var request in requests where request.phase == .waiting {
       let hold = CardRules.hold(on: request.card, in: surroundings)
       let itsAppShowedIt = request.held?.by == .itsApp
-      if hold != request.held?.by { request.held = hold.map { .init(by: $0, since: look.time) } }
+      if hold != request.held?.by {
+        // From the keys to the pointer and back it is one while.
+        let since = hold?.timeToMark == request.held?.by.timeToMark ? request.held?.since : nil
+        request.held = hold.map { .init(by: $0, since: since ?? look.time) }
+      }
       let isLong = request.held.map { look.hasPassed($0.by.timeToMark, since: $0.since) } ?? false
       if hold == .itsApp ? isLong : itsAppShowedIt || request.card.startsInMark {
         // It doesn't come out by itself: its app showed it, or it was meant for the mark alone.
@@ -340,7 +347,7 @@ extension NotchCardsFeature.State {
   /// A line makes way for a card at once.
   private mutating func openCard(on id: Request.ID, isCalled: Bool, at time: Duration) {
     if let openLine { end(openLine.id) }
-    open = .init(on: id, isCalled: isCalled, at: time)
+    open = .init(on: id, isCalled: isCalled, isOverPointer: !isCalled && person.isPointerThere, at: time)
   }
 
   /// The card goes, and what is left on it into `phase`.

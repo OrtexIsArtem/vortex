@@ -52,6 +52,69 @@ struct CardControllerTests {
     await wait { cards.inSight == "merge" && !cards.state.isPointerInside }
   }
 
+  /// His hand rests where a line, and then a card, comes out by itself: under a pointer that only lies there both go as
+  /// they do anywhere. Once it has moved it is on the card.
+  @Test
+  func aPointerThatWasThereFirstIsOnItOnlyOnceItHasMoved() async throws {
+    pointer.setValue(CGPoint(x: -19_900, y: -20_010))
+    await cards.tell(.news("done"))
+    let line = try await out(after: .seconds(1))
+    defer { controller.qaPanel?.close() }
+    // Two fingers there are meant for what is under the line.
+    try scroll(on: line)
+    #expect(cards.line == "done" && !cards.state.isPointerInside)
+    await cards.pass(.seconds(2))
+    #expect(cards.line == nil)
+    await wait { controller.qaPanel == nil }
+    await cards.ask(.question("push"))
+    _ = try await out()
+    #expect(cards.inSight == "push" && !cards.state.isPointerInside)
+    pointer.setValue(CGPoint(x: -19_899, y: -20_010))
+    controller.pointerMoved()
+    #expect(cards.state.isPointerInside)
+    // Back to the very same point it still is.
+    pointer.setValue(CGPoint(x: -19_900, y: -20_010))
+    controller.pointerMoved()
+    #expect(cards.state.isPointerInside)
+  }
+
+  /// He reads a long command with two fingers, or answers the first of two questions, and the pointer stays where it was:
+  /// he is at it all the same. That a box was read the view says by itself, and a click that comes too soon was meant for
+  /// what is under the card, as its other half may be.
+  @Test(arguments: ["scrolls", "answers", "clicks too soon", "reads"])
+  func whoeverScrollsOrClicksWithoutAMoveIsAtIt(how: String) async throws {
+    pointer.setValue(CGPoint(x: -19_900, y: -20_010))
+    cards.isPlaceTaken = true
+    cards.restPointer()
+    let push = NotchCard.permission("push", "a")
+    await cards.ask(push, .question("merge"))
+    let panel = try await out(after: .seconds(how == "clicks too soon" ? 1.6 : 2))
+    defer { panel.close() }
+    #expect(cards.inSight == "push" && !cards.state.isPointerInside)
+    switch how {
+    case "scrolls": try scroll(on: panel)
+    case "reads": controller.send(.boxRead(.init(feature: "claude", card: "push"), try #require(push.box)))
+    default: controller.send(.buttonPressed(.init(feature: "claude", card: "push"), button: "deny"))
+    }
+    #expect(cards.inSight == (how == "answers" ? "merge" : "push"))
+    #expect(cards.state.isPointerInside == ["scrolls", "answers"].contains(how))
+  }
+
+  private func scroll(on panel: NSWindow) throws {
+    let scroll = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -5, wheel2: 0, wheel3: 0)
+    panel.sendEvent(try #require(scroll.flatMap(NSEvent.init(cgEvent:))))
+  }
+
+  /// He calls the card with the pointer: it is on it from the first moment on.
+  @Test
+  func aPointerThatCalledTheCardIsOnIt() async throws {
+    pointer.setValue(CGPoint(x: -19_900, y: -20_010))
+    await cards.ask(.chats())
+    _ = try await out(after: .zero)
+    defer { controller.qaPanel?.close() }
+    await wait { cards.state.isPointerInside }
+  }
+
   /// The black of a line that is out becomes the card's, in one panel; at another notch it is a new one.
   @Test
   func aCardTakesOverTheBlackOfTheLineBeforeIt() async throws {

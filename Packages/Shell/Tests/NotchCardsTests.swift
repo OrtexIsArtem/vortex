@@ -121,6 +121,27 @@ struct NotchCardsTests {
     #expect(await cards.answers(1) == ["claude": [.pressed(card: "merge", button: "yes")]])
   }
 
+  /// It comes out over a pointer at rest, which may be clicking there again and again: it is deaf for twice as long, but
+  /// only until the pointer has moved on it.
+  @Test(arguments: [false, true])
+  func aCardOverThePointerIsDeafForLonger(moves: Bool) async {
+    cards.isPlaceTaken = true
+    cards.restPointer()
+    await cards.ask(.question("push"), .question("merge"))
+    await cards.pass(.seconds(1.25))
+    #expect(cards.inSight == "push")
+    if moves { await cards.pointer(isInside: true) }
+    await cards.pass(.milliseconds(moves ? 249 : 749))
+    await cards.press("yes")
+    #expect(cards.inSight == "push" && cards.state.isDeaf)
+    await cards.pass(.milliseconds(51))
+    #expect(!cards.state.isDeaf)
+    // The next one comes as he is at it.
+    await cards.press("yes")
+    await cards.pass(.milliseconds(620))
+    #expect(cards.inSight == "merge" && !cards.state.isDeaf)
+  }
+
   /// The card is a moment behind: it still draws a request that is answered or taken back.
   @Test
   func aClickOnARequestThatIsGoneDoesNothing() async {
@@ -736,9 +757,10 @@ struct NotchCardsTests {
     #expect(cards.inSight == "push" && cards.flashes == 0)
   }
 
-  /// He sees an alarm by pointing at the notch, and the card would stand right there. The last reading was before that.
+  /// He sees an alarm by pointing at the notch, and the card would stand right there. The last reading was before that. As
+  /// long as the pointer moves there no card comes out under it.
   @Test
-  func pointingAtTheNotchToSeeAnAlarmBringsNoCardOutUnderThePointer() async {
+  func pointingAtTheNotchToSeeAnAlarmBringsNoCardOutUnderAPointerThatMoves() async {
     await bringOut(.question("push"))
     await cards.send(.alarmChanged(isUnseen: true))
     await cards.pass(.milliseconds(5_100))
@@ -791,12 +813,15 @@ struct NotchCardsTests {
     #expect(cards.position == "1 of 2")
   }
 
-  /// The pointer where the card would stand, or a mouse button held down, as while something is dragged.
+  /// The pointer moves where the card would stand, or a mouse button is held down, also at rest, as while something is dragged.
   @Test(arguments: [false, true])
-  func aPointerInItsPlaceHoldsIt(isDragging: Bool) async {
+  func aPointerAtWorkInItsPlaceHoldsIt(isDragging: Bool) async {
     if isDragging { cards.isMouseDown = true } else { cards.isPlaceTaken = true }
+    if isDragging { cards.restPointer() }
     await cards.ask(.question("push"))
-    await cards.pass(.seconds(1))
+    await cards.pass(.milliseconds(5_999))
+    #expect(cards.inSight == nil && cards.state.mark == nil)
+    await cards.pass(.milliseconds(1))
     #expect(cards.inSight == nil && cards.state.mark?.count == 1)
     await cards.pass(.seconds(150))
     #expect(cards.inSight == nil && cards.flashes == 0)
@@ -808,6 +833,46 @@ struct NotchCardsTests {
     await cards.ask(.question("merge"))
     await cards.pass(.seconds(1))
     #expect(cards.position == "1 of 2")
+  }
+
+  /// He has answered, and his hand rests: the pointer is still where he clicked, and the next one comes out under it.
+  @Test
+  func aPointerAtRestInItsPlaceHoldsNothing() async {
+    await bringOut(.question("push"))
+    cards.isPlaceTaken = true
+    await cards.press("yes")
+    cards.restPointer()
+    await cards.pass(.seconds(3))
+    await cards.ask(.question("merge"))
+    await cards.pass(.seconds(1))
+    #expect(cards.inSight == "merge" && cards.position == "1 of 1")
+  }
+
+  /// It moves on for a while: the card comes in its first pause, seen a quarter of a second later at most.
+  @Test
+  func aPauseOfThePointerLetsItOut() async {
+    cards.isPlaceTaken = true
+    await cards.ask(.question("push"))
+    await cards.pass(.seconds(3))
+    cards.restPointer()
+    await cards.pass(.milliseconds(999))
+    #expect(cards.inSight == nil && cards.state.mark == nil)
+    await cards.pass(.milliseconds(251))
+    #expect(cards.inSight == "push")
+  }
+
+  /// He types, then points where the card would stand, and types on: he is busy all the time, so the mark shows after 5 s.
+  @Test
+  func typingAndPointingInTurnIsOneWhile() async {
+    cards.isPlaceTaken = true
+    await cards.ask(.question("push"))
+    for _ in 1...2 {
+      cards.startTyping()
+      await cards.pass(.seconds(1.5))
+      cards.stopTyping()
+      await cards.pass(.seconds(1.5))
+    }
+    #expect(cards.inSight == nil && cards.state.mark?.count == 1)
   }
 
   /// With only the mark he is read once a minute: a new request waits until he is read again.

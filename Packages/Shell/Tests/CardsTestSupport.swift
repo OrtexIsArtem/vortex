@@ -27,6 +27,7 @@ final class CardsHarness {
     var isTyping = false
     var lastKeyAt: Duration?
     var isPlaceTaken = false
+    var pointedAt: Duration?
     var isMouseDown = false
     var readings = 0
   }
@@ -59,6 +60,7 @@ final class CardsHarness {
       $0.inputActivityClient.sinceLastKey = { [doing] in
         doing.value.isTyping ? .zero : doing.value.lastKeyAt.map { clock.now.offset - $0 } ?? .seconds(3600)
       }
+      $0.inputActivityClient.sinceLastPointing = { doing.value.pointedAt.map { clock.now.offset - $0 } ?? .zero }
       $0.inputActivityClient.isMouseButtonDown = { doing.value.isMouseDown }
       $0.cardPanel.isPlaceTaken = { doing.value.isPlaceTaken }
       $0.windowClient.flash = { _ in flashed.withValue { $0 += 1 } }
@@ -137,6 +139,10 @@ final class CardsHarness {
     }
   }
 
+  /// The pointer stays where it is from now on; until then it moves all the time.
+  func restPointer() { doing.withValue { $0.pointedAt = clock.now.offset } }
+
+  /// The pointer is where the next card would stand.
   var isPlaceTaken: Bool {
     get { doing.value.isPlaceTaken }
     set { doing.withValue { $0.isPlaceTaken = newValue } }

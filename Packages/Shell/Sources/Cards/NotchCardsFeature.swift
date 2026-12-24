@@ -114,13 +114,20 @@ struct NotchCardsFeature {
     /// hold it.
     var isTouched = false
 
+    /// It came by itself right over a pointer at rest.
+    let isOverPointer: Bool
+    /// For so long after a request has come into sight it hears no answer: twice as long over a pointer that hasn't moved
+    /// since, as he may be clicking again and again at what lies there.
+    var deafTime: Duration { isOverPointer && !isTouched && inSight == first ? CardRules.deafTime * 2 : CardRules.deafTime }
+
     private static let length = Duration.seconds(20)
 
-    init(on id: Request.ID, isCalled: Bool, at time: Duration) {
+    init(on id: Request.ID, isCalled: Bool, isOverPointer: Bool = false, at time: Duration) {
       first = id
       inSight = id
       inSightSince = time
       self.isCalled = isCalled
+      self.isOverPointer = isOverPointer
       stay = Stay(Self.length, rest: isCalled ? .only(.seconds(3)) : .atLeast(.seconds(3)), at: time)
     }
 
@@ -383,11 +390,13 @@ struct NotchCardsFeature {
     return .replacing(CancelID.person) { send in
       var last: Person?
       while !Task.isCancelled {
-        let isPlaceTaken = await panel.isPlaceTaken()
+        let isPointerThere = await panel.isPlaceTaken()
         let person = Person(
           presence: .init(sinceLastInput: inputActivity.sinceLastInput()),
           isTyping: inputActivity.sinceLastKey() < .seconds(1),
-          isPlaceTaken: isPlaceTaken || inputActivity.isMouseButtonDown()
+          isPointerThere: isPointerThere,
+          // One at rest holds nothing back: it stays where he has just answered.
+          isPlaceTaken: isPointerThere && inputActivity.sinceLastPointing() < .seconds(1) || inputActivity.isMouseButtonDown()
         )
         if person != last { await send(.personRead(person)) }
         last = person

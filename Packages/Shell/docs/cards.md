@@ -12,7 +12,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 | An alarm flashes at the notch, unseen | at once | – | 1 s after it is seen, 60 s at most |
 | Nobody has touched the Mac for 60 s | at once | once, if it was never out | 1 s after the person is back |
 | A key went down less than 1 s ago | after 5 s | – | a pause of 1 s |
-| The pointer is where the card would stand, or a mouse button is down | at once | – | the place is free |
+| The pointer moved, clicked or scrolled less than 1 s ago where the card would stand, or a mouse button is down | after 5 s, typing before it included | – | a pause of 1 s, or the place is free |
 
 - One with `startsInMark` goes straight into the mark and never comes out by itself; while its app is in front it is silent as any other.
 - One the person called for (`isCalledFor`) waits for none of this and comes out at once (cards-inside.md).
@@ -23,9 +23,9 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - It hangs from the notch of the display with the pointer, or drops under the menu bar icon on a display without one; 440 pt wide, more on a wide notch or beside wide ears, and at most 380 high; one with a question, 560, or what the display has. New displays place it anew. It takes the keyboard only while the person writes an answer of his own: own-words.md, also where that bends a rule here.
 - Where a click answers it, the question is never cut: up to three lines of 15 pt, more of them in 13 pt. An answer takes a second line rather than lose its end. That is so up to 600 letters and 60 (`NotchCard.longestTitle`, `longestAnswer`); longer ones, and the question of a card that nothing answers, are cut.
 - The folded requests come out with a new one, beside it in the order they came; the hidden stay in the mark. A request that comes while a card is out joins its end, and only the count changes.
-- After 20 s all of it folds. The pointer on it stops the time; once it has left, the rest goes on, at least 3 s, or exactly 3 s on a card called back. The 20 s start over as a request joins or another comes into sight.
+- After 20 s all of it folds. The pointer on it stops the time, but one at rest over which it came out by itself only once it moves, clicks or scrolls; once it has left, the rest goes on, at least 3 s, or exactly 3 s on a card called back. The 20 s start over as a request joins or another comes into sight.
 - A card that came by itself may be read though nobody has touched it since what is in sight came: no pointer on it, no tick, no own words. After its 20 s the one who waits closes such a card (cards-inside.md), which takes 3.9 s; until then it can be read and its buttons work. The pointer stops that, and so does what starts the 20 s over. A touched card, one called back and one called for fold at once, and nothing that puts a card away waits for it.
-- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title, another box, other rows (not only another `note`) or other buttons, and for 0.3 s after the pointer comes in. A turn does nothing for the first 0.25 s of the 0.5, while the last one still slides.
+- An answer, `open` and Hide do nothing for 0.5 s after the card comes out, another request comes into sight or the one there gets another title, another box, other rows (not only another `note`) or other buttons, and for 0.3 s after the pointer comes in; for 1 s where the card came out by itself over a pointer that hasn't moved since, as he may be clicking there. A turn does nothing for the first 0.25 s of the 0.5, while the last one still slides.
 - For its first 0.5 s what came by itself lets clicks through to what is under it, and a card that goes does so until it has gone. An answer just given takes the second of two quick clicks too, as long as it stays (cards-inside.md).
 - Without a main answer `open` is the white button at the right, as on a plan that can only be rejected here; under rows it stays a bare word at the left.
 - An answer ends the request, and the next one's 0.5 s begin as that comes. `open` puts the whole card away: a request that waits `untilAnswered` is hidden, one `untilSeen` is over, the others fold.
@@ -41,14 +41,14 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 - The one who waits with the person looks out of it: awake, asleep once nothing in the mark has changed for 2 min, worried when one of them is a problem (`isProblem`). In the indicator a symbol stands for each mood.
 - Its paws hang over the notch's lower edge: the pointer under that edge isn't at the notch, and a click beside the paws reaches what lies there.
 - It stands in the ears instead of the entry of the feature whose request is the oldest in it (`NotchIndicator.insteadOf`), whose flashes and alarms go on; on displays without a notch it is a word beside the menu bar icon.
-- A click on it, or hovering it while "Open on hover" is on, calls all of them back whatever holds them, the oldest in sight; an open window closes first. As long as a card called back doesn't hear its answers yet, a click on the notch does nothing either: it was meant for the mark, which hovering has just taken away.
+- A click on it, or hovering it while "Open on hover" is on, calls all of them back whatever holds them, the oldest in sight; an open window closes first. As long as a card called back, or one that came out by itself over the pointer, doesn't hear its answers yet, a click on the notch does nothing either: it was meant for the mark, which has just made way for the card.
 - Requests that folded by themselves come out once more, once, when the person comes back after 5 min or more. One called back counts as hidden by hand from then on.
 - A request `untilSeen` ends after an hour at the Mac, one that is out only as the card folds.
 
 ## Lines
 - One at a time, never beside a card, which takes its place at once: the highest `priority` first, then the oldest.
-- A line waits while Vortex is open, an alarm is unseen, nobody is at the Mac or the pointer is in its place, but only for 2 min at the Mac; while its `app` is in front it ends without coming out, and the feature hears that it was seen there (`isSeen`).
-- It stays for `staysFor`; the pointer on it stops the time and leaves at least 1 s. A click opens it. Vortex opening or an alarm ends it.
+- A line waits while Vortex is open, an alarm is unseen, nobody is at the Mac or the pointer is at work in its place, but only for 2 min at the Mac; while its `app` is in front it ends without coming out, and the feature hears that it was seen there (`isSeen`).
+- It stays for `staysFor`; the pointer on it stops the time, one that was there first only once it moves, and leaves at least 1 s. A click opens it. Vortex opening or an alarm ends it.
 - Rewritten under its id it shows the new text and its time starts over; one that has ended comes again only with another text.
 - Every line at a place is as wide as the others, so one rewritten while it is out keeps its outline: 400 pt, more on a wide notch or beside wide ears. Longer words end in "…".
 

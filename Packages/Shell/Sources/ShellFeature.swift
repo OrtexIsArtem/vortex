@@ -1614,8 +1614,9 @@ struct ShellFeature {
       return .none
 
     case let .notchClicked(feature):
-      // Hovering the mark has only just called the card: the click was meant for the mark, whatever is there now.
-      if state.cards.open?.isCalled == true, state.cards.isDeaf { return .none }
+      // The mark under the pointer has only just made way for the card, called by hovering or out by itself: the click was
+      // meant for the mark, whatever is there now.
+      if let card = state.cards.open, card.isCalled || card.isOverPointer && !card.isTouched, state.cards.isDeaf { return .none }
       if let calling = callCard(fromEarOf: feature, &state) { return calling }
       switch state.openReason {
       case nil:
