@@ -68,7 +68,6 @@ final class VortexPanel: NSPanel {
     let panel = VortexPanel(acceptsKey: acceptsKey, root: root)
     panel.onEscape = onEscape
     panel.onAttachedWindowsChanged = onAttachedWindowsChanged
-    panel.onScroll = onScroll
     panel.ignoresMouseEvents = ignoresMouseEvents
     panel.hasShadow = hasShadow
     panel.setFrame(frame, display: false)

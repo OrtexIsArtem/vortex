@@ -56,6 +56,16 @@
         }
       }
     },
+    "Copied" : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопійовано"
+          }
+        }
+      }
+    },
     "Needs a permission" : {
       "comment" : "VoiceOver label of the yellow warning on a control or a feature whose permission is off",
       "localizations" : {

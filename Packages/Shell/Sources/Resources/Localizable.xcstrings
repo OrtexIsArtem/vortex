@@ -432,17 +432,6 @@
         }
       }
     },
-    "Copied" : {
-      "comment" : "The Copy button for a moment after a click",
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скопійовано"
-          }
-        }
-      }
-    },
     "Copy" : {
       "comment" : "The Edit menu, which never shows: macOS's own name",
       "localizations" : {

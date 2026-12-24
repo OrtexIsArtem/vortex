@@ -131,7 +131,7 @@ struct FeaturePageView: View {
           .task(id: feature.id) { store.send(.setupShown(feature.id)) }
       }
 
-      if let leftover = store.state.leftover(feature.id) {
+      if let leftover = store.leftovers[feature.id] {
         LeftoverView(leftover: leftover) { store.send(.leftoverCommandCopied(feature.id)) }
       }
 
@@ -366,9 +366,6 @@ private struct NoRoomOnHome: View {
 private struct LeftoverView: View {
   let leftover: Leftover
   let copy: () -> Void
-  /// How often it was copied: the button says so for a moment.
-  @State private var copies = 0
-  @State private var isCopied = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -381,21 +378,9 @@ private struct LeftoverView: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(VortexColor.raised))
-      Button {
-        copy()
-        copies += 1
-      } label: {
-        isCopied ? Text("Copied", bundle: .module) : Text("Copy", bundle: .module)
-      }
-      .buttonStyle(.quietCapsule)
+      CopyButton(Text("Copy", bundle: .module), style: .quietCapsule, action: copy)
     }
     .fixedSize(horizontal: false, vertical: true)
-    .task(id: copies) {
-      guard copies > 0 else { return }
-      isCopied = true
-      try? await Task.sleep(for: .seconds(1.5))
-      if !Task.isCancelled { isCopied = false }
-    }
   }
 }
 

@@ -6,8 +6,8 @@ import Foundation
 /// in.
 @DependencyClient
 public struct ClaudeCodeClient: Sendable {
-  /// The user's own `claude`, found as Keys finds it, then the newest copy that the Claude app keeps for itself; without
-  /// those that aren't there.
+  /// The user's own `claude`, then the newest copy that the Claude app keeps for itself (`ClaudeFinder`); without those that
+  /// aren't there.
   public var copies: @Sendable () async -> [URL] = { [] }
   /// Runs `command` in the home folder, for 20 s at most. Nil when it couldn't run or had to be stopped. One that changes
   /// Claude Code's own files waits its turn, and once begun runs to its end, whoever still waits for that.
@@ -147,7 +147,7 @@ extension DependencyValues {
   }
 }
 
-/// Where `claude` is, for Keys and for `ClaudeCodeClient`.
+/// Where `claude` is, and what the Claude app is called.
 public enum ClaudeFinder {
   /// The line around the PATH in the check's output: whatever a startup file prints comes before it and is never read.
   public static let pathMarker = "__vortex_claude_path__"

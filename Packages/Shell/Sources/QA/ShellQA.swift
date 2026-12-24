@@ -116,7 +116,7 @@
         guard case .added = page, store.state.hasSettingsPage(id) else { throw QAError("\(id)'s page has no Settings") }
         store.send(.featureSettingsTapped(id))
       } else if arguments["copy"] != nil {
-        guard store.state.leftover(id) != nil else { throw QAError("\(id)'s page has no command to copy") }
+        guard store.leftovers[id] != nil else { throw QAError("\(id)'s page has no command to copy") }
         store.send(.leftoverCommandCopied(id))
       } else {
         throw QAError("feature takes add, remove, erase, home, settings or copy, with id=<feature id>")

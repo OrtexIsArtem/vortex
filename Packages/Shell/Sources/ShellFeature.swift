@@ -85,7 +85,8 @@ struct ShellFeature {
     let appVersion: AppVersion
     /// What macOS says about each permission, as last read; empty until the first read. Only the shell writes it.
     @Shared(.permissionStatuses) var permissionStatuses
-    /// What removed features couldn't take back outside Vortex. Only they write it.
+    /// What removed features couldn't take back outside Vortex, for their pages. Only they write it, and take it back as they
+    /// start again.
     @SharedReader(.leftovers) var leftovers
     /// A required permission that something enabled needs reads `notGranted`; follows `isBlocked`.
     @Shared(.appBlocked) var appBlocked
@@ -457,14 +458,6 @@ struct ShellFeature {
             && !running.contains(feature.id)
           return isStopped || waitsInSafeMode
         }
-    }
-
-    /// What the feature left outside Vortex as it was removed, for its page; nothing once it is added again.
-    func leftover(_ id: FeatureID) -> Leftover? {
-      switch pageState(id) {
-      case .available, .removed: leftovers[id]
-      default: nil
-      }
     }
 
     /// What a feature's page shows; nil for a built-in feature, which has none.
@@ -1181,7 +1174,7 @@ struct ShellFeature {
           return .none
 
         case let .leftoverCommandCopied(id):
-          guard let command = state.leftover(id)?.command else { return .none }
+          guard let command = state.leftovers[id]?.command else { return .none }
           return .run { _ in await pasteboard.copy(.text(command), false, nil) }
 
         case let .eraseTapped(id):

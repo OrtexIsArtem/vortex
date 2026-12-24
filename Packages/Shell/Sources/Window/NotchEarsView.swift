@@ -77,7 +77,7 @@ private struct EarItems: View {
       ForEach(Array(items.enumerated()), id: \.offset) { _, item in
         switch item {
         case let .symbol(name):
-          if let home, let mood = NotchBuddyView.Mood(symbol: name) {
+          if let home, let mood = NotchBuddyView.Mood(rawValue: name) {
             NotchBuddyView(cue: .init(mood: mood), home: CGSize(width: home, height: 0))
               .frame(width: EarsMetrics.iconWidth)
               .frame(maxHeight: .infinity, alignment: .bottom)

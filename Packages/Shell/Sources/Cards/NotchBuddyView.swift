@@ -10,8 +10,9 @@ import VortexPlatform
 /// It costs nothing while it is still. Waiting it stirs every few seconds, in one short movement; asleep, worried, on a
 /// display that is off and with Reduce Motion it doesn't.
 struct NotchBuddyView: View {
-  enum Mood: CaseIterable, Sendable {
-    case waiting, asleep, worried
+  /// By the symbol that stands for it in the mark's indicator, whose items are symbols and texts: the ears draw it instead.
+  enum Mood: String, CaseIterable, Sendable {
+    case waiting = "ellipsis.bubble", asleep = "moon.zzz", worried = "exclamationmark.bubble"
   }
 
   /// All that can move it. However much of it changes at once, one movement plays.
@@ -74,21 +75,5 @@ extension CGVector {
     let way = CGVector(dx: point.x - eyes.x, dy: point.y - eyes.y)
     let far = hypot(way.dx, way.dy) + 60
     self.init(dx: way.dx / far, dy: way.dy / far)
-  }
-}
-
-extension NotchBuddyView.Mood {
-  /// What stands for it in the mark's indicator, whose items are symbols and texts: the ears draw it instead.
-  var symbol: String {
-    switch self {
-    case .waiting: "ellipsis.bubble"
-    case .worried: "exclamationmark.bubble"
-    case .asleep: "moon.zzz"
-    }
-  }
-
-  init?(symbol: String) {
-    guard let mood = Self.allCases.first(where: { $0.symbol == symbol }) else { return nil }
-    self = mood
   }
 }

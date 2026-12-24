@@ -382,39 +382,19 @@ struct CatalogTests {
     await store.skipInFlightEffects(strict: false)
   }
 
-  /// What a removed feature couldn't take back outside Vortex stands on its page, with a command to copy, until the
-  /// feature is added again.
+  /// What a removed feature couldn't take back outside Vortex stands on its page, with a command to copy, until the feature
+  /// takes it back as it starts again.
   @Test
-  func aLeftoverStaysOnThePageUntilTheFeatureIsAddedAgain() async {
-    let store = shell.makeStore {
-      $0.addedFeatures = ["timer", "tasks"]
-      $0.seenFeatures = ["timer", "shelf", "tasks"]
-    }
+  func aLeftoversCommandIsCopied() async {
+    let store = shell.makeStore { $0.addedFeatures = ["timer"] }
     let copied = LockIsolated<[PasteboardContent]>([])
     store.dependencies.pasteboardClient.copy = { content, _, _ in copied.withValue { $0.append(content) } }
-    #expect(store.state.leftover("shelf") == nil)
     @Shared(.leftovers) var leftovers
-    let leftover = Leftover(text: "Run this in Terminal:", command: "rm it")
-    $leftovers.withLock { $0 = ["shelf": leftover, "tasks": leftover] }
-    #expect(store.state.leftover("shelf") == leftover && store.state.leftover("timer") == nil)
+    $leftovers.withLock { $0 = ["shelf": Leftover(text: "Run this in Terminal:", command: "rm it")] }
     await store.send(.leftoverCommandCopied("shelf"))
+    await store.send(.leftoverCommandCopied("tasks"))
     await store.finish()
     #expect(copied.value == [.text("rm it")])
-
-    #expect(store.state.leftover("tasks") == nil)
-    await store.send(.featureRemoved("tasks")) {
-      $0.settings.addedFeatures = ["timer"]
-      $0.removedForUndo = "tasks"
-    }
-    #expect(store.state.leftover("tasks") == leftover)
-    await store.send(.undoRemoveTapped) {
-      $0.settings.addedFeatures = ["timer", "tasks"]
-      $0.settings.lastTab = "feature:tasks"
-      $0.removedForUndo = nil
-    }
-    #expect(store.state.leftover("tasks") == nil)
-    await shell.clock.advance(by: .milliseconds(400))
-    await store.finish()
   }
 
   /// A feature's page shows its permissions as its settings page does once it is added: one that is off has the yellow

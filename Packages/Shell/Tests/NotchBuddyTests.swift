@@ -22,15 +22,6 @@ struct NotchBuddyTests {
     }
   }
 
-  /// The ears draw it in place of the mark's symbol.
-  @Test
-  func theMarksSymbolTellsItsMood() {
-    for mood in Mood.allCases {
-      #expect(Mood(symbol: mood.symbol) == mood)
-    }
-    #expect(Mood(symbol: "timer") == nil)
-  }
-
   @Test
   func itLooksAtThePointer() {
     let eyes = CGPoint(x: 380, y: 80)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A button that copies and then says «Copied» for a moment; pressed again, the moment starts over.
-struct CopyButton<Style: ButtonStyle>: View {
+public struct CopyButton<Style: ButtonStyle>: View {
   private let title: Text
   private let style: Style
   private let minWidth: CGFloat?
@@ -9,14 +9,14 @@ struct CopyButton<Style: ButtonStyle>: View {
   @State private var copied = false
   @State private var reset: Task<Void, Never>?
 
-  init(_ title: Text, style: Style, minWidth: CGFloat? = nil, action: @escaping () -> Void) {
+  public init(_ title: Text, style: Style, minWidth: CGFloat? = nil, action: @escaping () -> Void) {
     self.title = title
     self.style = style
     self.minWidth = minWidth
     self.action = action
   }
 
-  var body: some View {
+  public var body: some View {
     Button {
       action()
       copied = true

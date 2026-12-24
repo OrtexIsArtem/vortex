@@ -293,7 +293,7 @@ struct NotchCardsFeature {
       if let open { return NotchIndicator(leading: [], trailing: [], insteadOf: open.inSight.feature) }
       guard let mark else { return nil }
       return NotchIndicator(
-        leading: [.symbol(mark.mood.symbol)] + (mark.count > 1 ? [.text("\(mark.count)")] : []),
+        leading: [.symbol(mark.mood.rawValue)] + (mark.count > 1 ? [.text("\(mark.count)")] : []),
         trailing: [],
         priority: 18,
         word: String(localized: "Waiting", bundle: .module),
