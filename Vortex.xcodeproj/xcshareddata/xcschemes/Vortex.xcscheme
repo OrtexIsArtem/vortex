@@ -99,6 +99,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "FeatureAgentsTests"
+               BuildableName = "FeatureAgentsTests"
+               BlueprintName = "FeatureAgentsTests"
+               ReferencedContainer = "container:Packages">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "FeatureAirAlertsTests"
                BuildableName = "FeatureAirAlertsTests"
                BlueprintName = "FeatureAirAlertsTests"

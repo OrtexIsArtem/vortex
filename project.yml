@@ -82,6 +82,7 @@ targets:
         - package: VortexKit/VortexShellTests
         - package: VortexKit/FeatureTemplateTests
         - package: VortexKit/FeatureUtilityTemplateTests
+        - package: VortexKit/FeatureAgentsTests
         - package: VortexKit/FeatureAirAlertsTests
         - package: VortexKit/FeatureClipboardTests
         - package: VortexKit/FeatureHomeTests
