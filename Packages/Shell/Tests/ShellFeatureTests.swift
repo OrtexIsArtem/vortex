@@ -887,6 +887,37 @@ struct ShellFeatureTests {
     #expect(saved.value.map(\.hoverDelay) == [1.2])
   }
 
+  /// Settings changed one right after another, in one turn of the main thread: only the last are saved, whichever of their
+  /// effects begins first.
+  @Test(.timeLimit(.minutes(10)))
+  func ofSettingsChangedInOneTurnTheLastAreSaved() async {
+    let clock = ManualClock()
+    let store = Store(initialState: ShellFeature.State(onboarding: .finished)) {
+      ShellFeature()
+    } withDependencies: {
+      $0.continuousClock = clock
+      $0.settingsClient.save = { [saved] settings in saved.withValue { $0.append(settings) } }
+    }
+    let ended = LockIsolated(0)
+    // The test stores of other tests have every task in the process run in turn on the main thread, which hides it: not
+    // while these begin, between these two tasks.
+    let isInTurn = uncheckedUseMainSerialExecutor
+    Task { uncheckedUseMainSerialExecutor = false }
+    for delay in 1...100 {
+      let change = store.send(.binding(.set(\.settings.hoverDelay, Double(delay))))
+      Task {
+        await change.finish()
+        ended.withValue { $0 += 1 }
+      }
+    }
+    Task { uncheckedUseMainSerialExecutor = isInTurn }
+    // The others have given way to one, which waits for the pause to pass.
+    while ended.value < 99 || clock.deadlines.isEmpty, !Task.isCancelled { await Task.yield() }
+    clock.move(to: .milliseconds(400))
+    while ended.value < 100, !Task.isCancelled { await Task.yield() }
+    #expect(saved.value.map(\.hoverDelay) == [100])
+  }
+
   @Test
   func menuBarIconStaysOnWhileADisplayHasNoNotch() async {
     let store = makeStore { $0.showMenuBarIcon = false }

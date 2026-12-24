@@ -1356,11 +1356,10 @@ struct ShellFeature {
     }
     .onChange(of: \.settings) { _, settings in
       Reduce { _, _ in
-        .run { _ in
+        .replacing(CancelID.saveSettings) { _ in
           try await clock.sleep(for: .milliseconds(400))
           try settingsClient.save(settings)
         }
-        .cancellable(id: CancelID.saveSettings, cancelInFlight: true)
       }
     }
     .onChange(of: \.settings.theme) { _, theme in
