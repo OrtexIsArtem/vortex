@@ -449,6 +449,19 @@ struct WaitTests {
     #expect(agents.cards.map(\.id) == ["d/wait-1"])
   }
 
+  /// It has asked since `claude` was asked for the list, which is older.
+  @Test
+  func anOlderListTakesNoCardAway() async {
+    let old = Chat.test("a", home: .app(.iTerm), hasMod: false)
+    await agents.hear(.waits(.tool("github")), from: old)
+    await agents.store.send(.openChatsFound([OpenChat(chat: old, status: nil, isHeard: true)]))
+    await agents.settle()
+    #expect(agents.cards.map(\.id) == ["a/wait-1"])
+    // A list asked for later knows that "Yes" was pressed.
+    await agents.store.send(.openChatsFound([OpenChat(chat: old, status: .working, isHeard: true)]))
+    #expect(agents.cards.isEmpty)
+  }
+
   /// He has started Vortex with the prompt before his eyes.
   @Test
   func whatWaitedInFrontOfHimIsOverAtOnce() async {

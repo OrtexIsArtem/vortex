@@ -570,7 +570,10 @@ struct ChatBookTests {
     var book = ChatBook()
     _ = Self.hook("SessionStart", pid: 7, headers: app, program: Self.claudeApp).map { book.hear($0) }
     _ = Self.hook("SessionStart", id: "0a1b2c3d-0000-4000-8000-00000000000b", pid: 8).map { book.hear($0) }
+    let words = book.words
     #expect(book.processEnded(7).map(\.kind) == [.asleep])
+    // Its end is news as well, for a list from before it.
+    #expect(book.hasSpoken(Self.id, since: words) && !book.hasSpoken(Self.id, since: book.words))
     #expect(book.processEnded(7) == [])
     #expect(book.processEnded(8).map(\.kind) == [.closed])
     #expect(Self.mod("end", ["reason": "answer"], pid: 7, program: Self.claudeApp).map { book.hear($0) } == [])

@@ -134,8 +134,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
 
   /// An old terminal tells neither that Esc has stopped a turn nor that "Yes" was pressed: `claude`, asked which chats
   /// are open, knows both.
-  mutating func putRight(_ status: OpenChat.Status) {
-    guard !chat.hasMod else { return }
+  mutating func putRight(_ status: OpenChat.Status?) {
+    guard let status, !chat.hasMod else { return }
     if status != .waiting { wait = nil }
     if status == .idle { worksSince = nil }
   }

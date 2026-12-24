@@ -186,12 +186,16 @@ actor LiveBridge {
   // MARK: - What `claude` lists
 
   func openChats() async -> [OpenChat]? {
+    let words = book.words
     guard let (copy, chats) = await listed() else { return nil }
     let cameAt = await connection.plugin(in: copy)?.first?.cameAt ?? .distantFuture
     return chats.compactMap { listed in
       guard listed.kind != "background", let pid = listed.pid, !book.scripts.contains(pid), let id = Chat.id(listed.sessionId)
       else { return nil }
       let spoke = book.chat(id)?.chat
+      // Its own word since then is newer than the list. One that has ended isn't open any more.
+      let isOld = book.hasSpoken(id, since: words)
+      guard spoke != nil || !isOld else { return nil }
       var chat = spoke ?? Chat(
         id: id, folder: Chat.folder(of: listed.cwd),
         home: Speaker.isTheClaudeApps(claude.program(pid)) ? .claudeApp : .app(apps.hosting(pid)), hasMod: book.mods.contains(pid)
@@ -200,7 +204,7 @@ actor LiveBridge {
       // One that came with the plugin and before this Vortex is only silent so far.
       let startedAt = Date(timeIntervalSince1970: listed.startedAt / 1000)
       let isHeard = spoke != nil || chat.hasMod || cameAt < startedAt && startedAt < began
-      let status = OpenChat.Status(listed.status, waitingFor: listed.waitingFor)
+      let status = isOld ? nil : OpenChat.Status(listed.status, waitingFor: listed.waitingFor)
       if isHeard, status == .waiting { book.waitsAlready(chat, pid: pid) }
       return OpenChat(chat: chat, status: status, isHeard: isHeard)
     }

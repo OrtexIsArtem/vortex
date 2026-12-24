@@ -22,6 +22,8 @@ struct ChatBook {
     var chat: Chat
     var pid: Int32
     var life = Life.open
+    /// Which of all words was its last.
+    var lastWord = 0
     var isWaiting = false
     // With the mod its word says when, and a hook's, a moment before or after it, what.
     /// The oldest first, twenty at most.
@@ -41,6 +43,8 @@ struct ChatBook {
   /// The processes with the mod, and those that are scripts.
   private(set) var mods: Set<Int32> = []
   private(set) var scripts: Set<Int32> = []
+  /// How many words have come: what `claude` lists may be older than a chat's last one.
+  private(set) var words = 0
 
   /// What a message means, nothing when nobody sits there; and the number of what it asks, if that can be answered here.
   /// `app`: the one it speaks from, if that runs now.
@@ -58,6 +62,8 @@ struct ChatBook {
     var kinds = entry.pid == speaker.pid ? [] : entry.stopWaiting()
     entry.pid = speaker.pid
     entry.life = .open
+    words += 1
+    entry.lastWord = words
     entry.chat.hasMod = mods.contains(speaker.pid)
     // A hook's folder may be one that Claude went into.
     if isMod { entry.chat.folder = message.folder }
@@ -156,6 +162,11 @@ struct ChatBook {
     entries.first { $0.chat.id == id && $0.life == .open }.map { ($0.chat, $0.pid) }
   }
 
+  /// Whether a chat has said something, or has ended, after that many words.
+  func hasSpoken(_ id: Chat.ID, since words: Int) -> Bool {
+    entries.contains { $0.chat.id == id && $0.lastWord > words }
+  }
+
   /// One that has waited since before Vortex came: it says no more of that than when it is over.
   mutating func waitsAlready(_ chat: Chat, pid: Int32) {
     guard self.chat(chat.id) == nil else { return }
@@ -167,8 +178,10 @@ struct ChatBook {
   mutating func processEnded(_ pid: Int32) -> [ChatEvent] {
     mods.remove(pid)
     scripts.remove(pid)
+    words += 1
     return entries.indices.filter { entries[$0].pid == pid && entries[$0].life == .open }.flatMap { index in
-      entries[index].hear(.hook(.ends(isOther: true))).map { ChatEvent(chat: entries[index].chat, kind: $0) }
+      entries[index].lastWord = words
+      return entries[index].hear(.hook(.ends(isOther: true))).map { ChatEvent(chat: entries[index].chat, kind: $0) }
     }
   }
 

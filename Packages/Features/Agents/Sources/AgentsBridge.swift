@@ -215,7 +215,8 @@ struct OpenChat: Equatable, Sendable {
   }
 
   var chat: Chat
-  var status: Status
+  /// Nil: the chat has said something since `claude` was asked, which is newer.
+  var status: Status?
   var isHeard: Bool
 }
 

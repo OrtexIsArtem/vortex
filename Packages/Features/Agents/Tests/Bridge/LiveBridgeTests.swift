@@ -17,9 +17,11 @@ struct LiveBridgeTests {
   let seven = AsyncStream.makeStream(of: Never.self)
   let runs = LockIsolated<[ClaudeCommand]>([])
 
-  /// `lists` is what `claude` says of the chats, `plugins` of the plugins; `sockets` are listened at one after another.
+  /// `lists` is what `claude` says of the chats, `plugins` of the plugins; `meanwhile` happens while it runs a command;
+  /// `sockets` are listened at one after another.
   func makeBridge(
-    lists chats: String? = nil, plugins: String? = nil, clock: any Clock<Duration> = TestClock(), sockets: (@Sendable () throws -> AsyncStream<LocalCall>)? = nil
+    lists chats: String? = nil, plugins: String? = nil, meanwhile: @escaping @Sendable (ClaudeCommand) async -> Void = { _ in },
+    clock: any Clock<Duration> = TestClock(), sockets: (@Sendable () throws -> AsyncStream<LocalCall>)? = nil
   ) -> LiveBridge {
     withDependencies {
       $0.localSocketClient.calls = { [socket] _ in try sockets?() ?? socket.stream }
@@ -29,6 +31,7 @@ struct LiveBridgeTests {
       $0.claudeCodeClient.copies = { [URL(fileURLWithPath: "/opt/homebrew/bin/claude")] }
       $0.claudeCodeClient.run = { [runs] _, command in
         runs.withValue { $0.append(command) }
+        await meanwhile(command)
         let answer = command == .version ? "2.1.355 (Claude Code)" : command == .chats ? chats : plugins
         return answer.map { .init(exitCode: 0, stdout: Data($0.utf8)) }
       }
@@ -467,6 +470,31 @@ struct LiveBridgeTests {
     // With the mod its state says so, in an old terminal the next word.
     await say(path, ["status": "busy", "at": 1_000_000, "hook_event_name": "UserPromptSubmit"])
     #expect(await events.next()?.kind == .goesOn)
+  }
+
+  /// A chat's own word while `claude` is still at work is newer than its list: one goes on, one asks in an old terminal, one
+  /// has ended. One that is silent waits as the list says.
+  @Test
+  func whatAChatSaysMeanwhileBeatsTheList() async {
+    let id = "0a1b2c3d-0000-4000-8000-000000000", ended = id + "003", silent = id + "004"
+    let listed = [(1, Self.a, "waiting"), (2, Self.b, "busy"), (3, ended, "waiting"), (4, silent, "waiting")].map { pid, id, status in
+      #"{"cwd":"/Users/me/proj","pid":\#(pid),"sessionId":"\#(id)","status":"\#(status)","waitingFor":"permission prompt","startedAt":500001}"#
+    }
+    let plugins = #"[{"id":"vortex-notch@vortex-local","enabled":true,"installedAt":"1970-01-01T00:08:20.000Z"}]"#
+    let isFirst = LockIsolated(true)
+    let bridge = makeBridge(lists: "[\(listed.joined(separator: ","))]", plugins: plugins, meanwhile: { command in
+      // The list has been read by now.
+      guard command == .plugins, isFirst.withValue({ defer { $0 = false }; return $0 }) else { return }
+      await say("/mod/state", ["status": "busy", "at": 1_000_000])
+      await say("/hook", ["hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": ["command": "ls"]], chat: Self.b, pid: 2)
+      await say("/hook", ["hook_event_name": "SessionEnd", "reason": "other"], chat: ended, pid: 3)
+    })
+    let events = bridge.listen()
+    let open = await bridge.openChats()
+    #expect(open?.map(\.chat.id) == [Self.a, Self.b, silent] && open?.map(\.status) == [nil, nil, .waiting])
+    // The next list is asked for after those words.
+    #expect(await bridge.openChats()?.prefix(2).map(\.status) == [.waiting, .working])
+    _ = events
   }
 
   /// Spoke; started before the plugin came; after it and before this Vortex; after Vortex, and silent; started before the

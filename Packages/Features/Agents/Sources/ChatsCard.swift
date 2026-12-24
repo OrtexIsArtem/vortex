@@ -90,7 +90,7 @@ extension OpenChat {
     switch status {
     case .waiting: .waits(since: nil)
     case .working: .works(since: nil)
-    case .idle: .rests(nil)
+    case .idle, nil: .rests(nil)
     }
   }
 }
