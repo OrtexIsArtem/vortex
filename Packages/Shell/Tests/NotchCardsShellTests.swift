@@ -33,7 +33,7 @@ struct NotchCardsShellTests {
       $0.permissionsClient.updates = { .finished }
       // No time passes by itself: `look` says how late it is.
       $0.continuousClock = ManualClock()
-      $0.elapsedTime = { time.value }
+      $0.awakeTime = { time.value }
       $0.inputActivityClient.sinceLastInput = { .zero }
       $0.inputActivityClient.sinceLastKey = { .seconds(60) }
       $0.inputActivityClient.isMouseButtonDown = { false }

@@ -3,6 +3,7 @@ import ComposableArchitecture
 import SwiftUI
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import VortexShell
 

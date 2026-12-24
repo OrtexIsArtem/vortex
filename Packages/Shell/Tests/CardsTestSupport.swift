@@ -2,6 +2,7 @@ import ComposableArchitecture
 import Foundation
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import VortexShell
 
@@ -48,7 +49,7 @@ final class CardsHarness {
       }
     } withDependencies: { [clock, answers, panel, flashed, doing, onPasteboard] in
       $0.continuousClock = clock
-      $0.elapsedTime = { clock.now.offset }
+      $0.awakeTime = { clock.now.offset }
       $0.inputActivityClient.sinceLastInput = {
         doing.withValue { $0.readings += 1 }
         return doing.value.leftAt.map { clock.now.offset - $0 } ?? .zero
@@ -236,55 +237,6 @@ final class CardsHarness {
       }
       await Task.yield()
     }
-  }
-}
-
-/// A clock that moves only when the test moves it, as in Platform's PermissionFeedTests. TestClock's `advance` waits out
-/// `Task.megaYield` at every sleep it wakes, and an hour of the cards' rules has hundreds: minutes on a busy machine.
-final class ManualClock: Clock, Sendable {
-  struct Instant: InstantProtocol {
-    var offset: Swift.Duration
-    func advanced(by duration: Swift.Duration) -> Self { Self(offset: offset + duration) }
-    func duration(to other: Self) -> Swift.Duration { other.offset - offset }
-    static func < (lhs: Self, rhs: Self) -> Bool { lhs.offset < rhs.offset }
-  }
-
-  private let state = LockIsolated(
-    (now: Instant(offset: .zero), sleepers: [UUID: (deadline: Instant, wake: CheckedContinuation<Void, any Error>)]())
-  )
-
-  var now: Instant { state.value.now }
-  var minimumResolution: Swift.Duration { .zero }
-  /// When each sleep under way ends, as time since the clock started, the first one first.
-  var deadlines: [Swift.Duration] { state.value.sleepers.values.map(\.deadline.offset).sorted() }
-
-  func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws {
-    let id = UUID()
-    try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation { wake in
-        let isAsleep = state.withValue { state in
-          guard !Task.isCancelled, state.now < deadline else { return false }
-          state.sleepers[id] = (deadline, wake)
-          return true
-        }
-        if !isAsleep { wake.resume() }
-      }
-    } onCancel: {
-      state.withValue { $0.sleepers.removeValue(forKey: id) }?.wake.resume(throwing: CancellationError())
-    }
-    try Task.checkCancellation()
-  }
-
-  /// Moves the clock on and wakes every sleep that is due.
-  func move(to offset: Swift.Duration) {
-    let due = state.withValue { state in
-      state.now = Instant(offset: offset)
-      let now = state.now
-      let due = state.sleepers.filter { $0.value.deadline <= now }
-      for id in due.keys { state.sleepers[id] = nil }
-      return due.values.map(\.wake)
-    }
-    for wake in due { wake.resume() }
   }
 }
 

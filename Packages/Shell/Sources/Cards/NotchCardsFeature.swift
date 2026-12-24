@@ -338,9 +338,9 @@ struct NotchCardsFeature {
 
   private enum CancelID { case panel, person, time }
 
+  @Dependency(\.awakeTime) var awakeTime
   @Dependency(\.cardPanel) var panel
   @Dependency(\.continuousClock) var clock
-  @Dependency(\.elapsedTime) var elapsedTime
   @Dependency(\.inputActivityClient) var inputActivity
   @Dependency(\.notchCardClient) var notchCards
   @Dependency(\.pasteboardClient) var pasteboard
@@ -353,7 +353,7 @@ struct NotchCardsFeature {
       case .screensChanged: return show(state)
       default: break
       }
-      let time = elapsedTime()
+      let time = awakeTime()
       let before = state
       state.take(action, at: time)
       state.settle(at: time)
@@ -421,7 +421,7 @@ struct NotchCardsFeature {
   private func lookAgain(at moment: Duration?) -> Effect<Action> {
     guard let moment else { return .cancel(id: CancelID.time) }
     return .replacing(CancelID.time) { send in
-      try await clock.sleep(for: moment - elapsedTime())
+      try await clock.sleep(for: moment - awakeTime())
       await send(.timePassed)
     }
   }

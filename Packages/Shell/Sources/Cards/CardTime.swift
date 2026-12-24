@@ -1,5 +1,3 @@
-import ComposableArchitecture
-
 /// Time that counts only while it runs, as a card's 20 seconds, which stand still under the pointer.
 struct Stopwatch: Equatable, Sendable {
   private var counted = Duration.zero
@@ -103,22 +101,4 @@ struct Look {
     next = min(next ?? moment, moment)
     return false
   }
-}
-
-extension DependencyValues {
-  /// The time the cards' rules count in, from a start of its own. It stands still while the Mac sleeps: a card that was
-  /// out as the lid closed has the rest of its time when it opens. A test gives its own clock's.
-  var elapsedTime: @Sendable () -> Duration {
-    get { self[ElapsedTimeKey.self] }
-    set { self[ElapsedTimeKey.self] = newValue }
-  }
-}
-
-private enum ElapsedTimeKey: DependencyKey {
-  static let liveValue: @Sendable () -> Duration = {
-    let start = SuspendingClock.now
-    return { start.duration(to: .now) }
-  }()
-
-  static let testValue: @Sendable () -> Duration = unimplemented("elapsedTime", placeholder: .zero)
 }
