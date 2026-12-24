@@ -133,12 +133,13 @@ extension AgentsFeature.State {
   }
 
   /// When any of it changes next although nothing happens: a limit starts over, a number gets old, the markers have stood
-  /// for long enough.
+  /// for long enough, or the chats' card is out, which says how long each has waited or worked.
   func nextChange(after now: Date) -> Date? {
     guard isRunning else { return nil }
     let known = LimitWindow.allCases.map { settings[$0] }.filter { $0.known(at: now) != nil }
     let moments = known.map(\.resetsAt) + known.map { $0.readAt?.addingTimeInterval(Self.oldAge) }
       + [markers(at: now) == nil ? nil : restsSince?.addingTimeInterval(Self.markersStay)]
+      + [called == .chats ? now.addingTimeInterval(60) : nil]
     return moments.compactMap { $0 }.filter { $0 > now }.min()
   }
 }

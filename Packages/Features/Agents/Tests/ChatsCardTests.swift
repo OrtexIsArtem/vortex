@@ -248,6 +248,20 @@ struct ChatsCardTests {
     #expect(rows.map(\.id) == ["a"])
   }
 
+  /// The card is out for minutes, and nothing happens in any chat.
+  @Test
+  func theirAgesGoOnWhileTheCardIsOut() async {
+    await agents.hear(.waits(.other), from: .test("waits"))
+    await agents.clock.advance(by: .seconds(180))
+    await call()
+    #expect(row("waits")?.note?.contains("3") == true)
+    await agents.pass(.seconds(300))
+    #expect(row("waits")?.note?.contains("8") == true)
+    // Put away, it wakes nobody any more.
+    await agents.store.send(.chatsTapped)
+    #expect(agents.store.state.nextChange(after: agents.store.dependencies.date.now) == nil)
+  }
+
   @Test
   func theLineOfSeveralLeadsToThem() async {
     for chat in ["a", "b"] { await agents.works(.seconds(300), chat: .test(chat)) }
