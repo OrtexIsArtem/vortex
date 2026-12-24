@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import os
 import VortexPlatform
 
 /// What a capture becomes once the user saves it: the frozen screen, the framed part and the fields.
@@ -12,7 +13,7 @@ public struct TaskDraft: Equatable, Sendable {
   public var number: Int
   public var title: String
   public var priority: TaskItem.Priority
-  /// Text already recognized in the frame, so it is not read twice.
+  /// Text already recognized in the frame, so it is not read twice; nil when it wasn't read, or couldn't be.
   public var frameText: String?
 }
 
@@ -107,8 +108,10 @@ public struct CaptureFeature: Sendable {
         state.isFramed = true
         guard let part = state.screenshot.image.cropped(to: frame) else { return .none }
         return .run { send in
-          // Without text the title just has no suggestion.
-          await send(.frameTextRecognized((try? await textRecognition.recognize(part)) ?? ""))
+          await send(.frameTextRecognized(try await textRecognition.recognize(part)))
+        } catch: { error, _ in
+          // The title just has no suggestion, and saving the task reads the part again.
+          logger.error("Reading the text of a frame failed: \(error, privacy: .public)")
         }
         .cancellable(id: CancelID.recognition, cancelInFlight: true)
 
@@ -158,3 +161,5 @@ public struct CaptureFeature: Sendable {
     }
   }
 }
+
+private let logger = Logger(subsystem: "io.github.ortexisartem.vortex", category: "tasks")

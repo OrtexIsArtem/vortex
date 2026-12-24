@@ -200,6 +200,63 @@ struct TasksFeatureTests {
     await store.send(.stop)
   }
 
+  /// A picture Vision fails to read, as with a nearly full disk, isn't one without text. The task stays unread, also once it
+  /// was deleted and taken back, and the next launch reads both its pictures again. The part is 40 pixels wide, the whole
+  /// screen 80.
+  @Test(arguments: [[80], [40], [40, 80]] as [Set<Int>])
+  func aPictureThatCouldNotBeReadIsReadAtTheNextLaunch(failing: Set<Int>) async throws {
+    func recognize(failing: Set<Int>) -> @Sendable (ScreenImage) async throws -> String {
+      { image in
+        guard !failing.contains(image.cgImage.width) else { throw CocoaError(.fileWriteOutOfSpace) }
+        return image.cgImage.width == 40 ? "pay button" : "whole screen"
+      }
+    }
+    let store = makeStore()
+    store.dependencies.textRecognitionClient.recognize = recognize(failing: failing)
+    await store.send(.start)
+    await store.receive(\.loaded)
+    shortcut.continuation.yield()
+    await store.receive(\.captureTaken)
+    await store.send(.capture(.frameEnded(CGRect(x: 2, y: 2, width: 20, height: 10)))).finish(timeout: .seconds(60))
+    await store.send(.capture(.saveTapped)).finish(timeout: .seconds(60))
+    await store.receive(\.taskSaved)
+    let task = try #require(store.state.tasks.first)
+    await store.send(.deleteTapped(task.id))
+    await store.send(.undoTapped).finish(timeout: .seconds(60))
+    #expect(try await database.read { db in try TaskItem.fetchAllReadable(db) }.map(\.text) == [nil])
+    await store.send(.stop)
+
+    let relaunched = makeStore()
+    relaunched.dependencies.textRecognitionClient.recognize = recognize(failing: [])
+    await relaunched.send(.start)
+    await relaunched.receive(\.textRecognized, timeout: .seconds(60))
+    #expect(relaunched.state.tasks.map(\.text) == ["pay button\nwhole screen"])
+    #expect(try await database.read { db in try TaskItem.fetchAllReadable(db) } == relaunched.state.tasks.elements)
+    await relaunched.send(.stop)
+  }
+
+  /// A frame that couldn't be read as it was drawn is read again as the task is saved.
+  @Test
+  func aFrameThatCouldNotBeReadIsReadAgainAsTheTaskIsSaved() async throws {
+    let isFailing = LockIsolated(true)
+    let store = makeStore()
+    store.dependencies.textRecognitionClient.recognize = { image in
+      guard !isFailing.value else { throw CocoaError(.fileWriteOutOfSpace) }
+      return image.size.width < 40 ? "pay button" : "whole screen"
+    }
+    await store.send(.start)
+    await store.receive(\.loaded)
+    shortcut.continuation.yield()
+    await store.receive(\.captureTaken)
+    await store.send(.capture(.frameEnded(CGRect(x: 2, y: 2, width: 20, height: 10)))).finish(timeout: .seconds(60))
+    isFailing.setValue(false)
+    await store.send(.capture(.saveTapped))
+    #expect(store.state.capture?.suggestion == nil)
+    await store.receive(\.textRecognized, timeout: .seconds(60))
+    #expect(store.state.tasks.map(\.text) == ["pay button\nwhole screen"])
+    await store.send(.stop)
+  }
+
   @Test
   func theSuggestionBecomesTheTitleAndAnEmptyTitleIsTheDefault() async throws {
     let store = makeStore()

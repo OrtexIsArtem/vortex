@@ -236,9 +236,8 @@ public struct TasksFeature: Sendable {
         state.tasks = IdentifiedArray(tasks, uniquingIDsWith: { first, _ in first })
         state.lastNumber = lastNumber
         state.isLoaded = true
-        // Pictures whose text was not read before Vortex quit.
-        let unread = tasks.filter { $0.text == nil }.map(recognizeSaved)
-        return .merge([purgeOld(&state)] + unread)
+        // Then the pictures whose text was not read before Vortex quit, or couldn't be read.
+        return .merge(purgeOld(&state), recognizeSaved(state.tasks.filter { $0.text == nil }))
 
       case .loadFailed:
         state.isLoaded = true
@@ -415,8 +414,7 @@ public struct TasksFeature: Sendable {
         state.screen = TaskScreen(taskID: id)
         return .run { send in
           // Read and decoded here, off the main thread, so it shows at once and whole.
-          let data = try? await files.read(task.screenURL)
-          await send(.screenLoaded(id, data.flatMap { ScreenImage(decoding: $0) }))
+          await send(.screenLoaded(id, await picture(task.screenURL)))
         }
         .cancellable(id: CancelID.screen, cancelInFlight: true)
 
@@ -538,39 +536,42 @@ public struct TasksFeature: Sendable {
       try await files.write(screenData, new.screenURL)
       let task = try await database.write { db in try TaskItem.insertNew(new, db) }
       await send(.taskSaved(task))
-      let text = await recognizedText(part: part, screen: draft.screenshot.image, partText: draft.frameText)
-      try await database.write { db in try Self.setText(text, of: id, db) }
-      await send(.textRecognized(id, text))
+      await recognizeText(of: id, part: part, screen: draft.screenshot.image, partText: draft.frameText, send)
     } catch: { error, _ in
       logger.error("Saving a task failed: \(error, privacy: .public)")
     }
   }
 
-  /// Text of a task saved before its recognition finished.
-  private func recognizeSaved(_ task: TaskItem) -> Effect<Action> {
+  /// Text of tasks saved without it, one after the other, as each takes the memory of a whole screen meanwhile.
+  private func recognizeSaved(_ tasks: [TaskItem]) -> Effect<Action> {
     .run { send in
-      let part = ScreenImage(contentsOf: task.cropURL)
-      let screen = ScreenImage(contentsOf: task.screenURL)
-      let text = await recognizedText(part: part, screen: screen, partText: nil)
-      try await database.write { db in try Self.setText(text, of: task.id, db) }
-      await send(.textRecognized(task.id, text))
-    } catch: { error, _ in
-      logger.error("Recognizing the text of a task failed: \(error, privacy: .public)")
+      for task in tasks {
+        let (part, screen) = (await picture(task.cropURL), await picture(task.screenURL))
+        await recognizeText(of: task.id, part: part, screen: screen, partText: nil, send)
+      }
     }
   }
 
-  /// The part's text, then the whole screen's; a picture that fails to read adds nothing.
-  private func recognizedText(part: ScreenImage?, screen: ScreenImage?, partText: String?) async -> String {
-    var texts: [String] = []
-    if let partText {
-      texts.append(partText)
-    } else if let part {
-      texts.append((try? await textRecognition.recognize(part)) ?? "")
+  /// A saved picture, decoded on the calling thread; nil when it can't be read.
+  private func picture(_ url: URL) async -> ScreenImage? {
+    guard let data = try? await files.read(url) else { return nil }
+    return ScreenImage(decoding: data)
+  }
+
+  /// The part's text, then the whole screen's, kept with the task once both are read. A picture that can't be read, as
+  /// while the disk is nearly full, isn't one without text: then nothing is written, and the next launch reads both again.
+  private func recognizeText(
+    of id: TaskItem.ID, part: ScreenImage?, screen: ScreenImage?, partText: String?, _ send: Send<Action>
+  ) async {
+    do {
+      guard let part, let screen else { throw CocoaError(.fileReadUnknown) }
+      let partText = if let partText { partText } else { try await textRecognition.recognize(part) }
+      let text = [partText, try await textRecognition.recognize(screen)].filter { !$0.isEmpty }.joined(separator: "\n")
+      try await database.write { db in try Self.setText(text, of: id, db) }
+      await send(.textRecognized(id, text))
+    } catch {
+      logger.error("Reading the text of a task failed: \(error, privacy: .public)")
     }
-    if let screen {
-      texts.append((try? await textRecognition.recognize(screen)) ?? "")
-    }
-    return texts.filter { !$0.isEmpty }.joined(separator: "\n")
   }
 
   private static func setText(_ text: String, of id: TaskItem.ID, _ db: Database) throws {

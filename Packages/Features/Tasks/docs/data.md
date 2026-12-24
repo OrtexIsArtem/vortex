@@ -16,7 +16,7 @@ Tables are created by the feature's migrator (`tasks.v1`, `tasks.v2`, `tasks.v3`
 - The pictures are written before the row, so a row always has them; at launch, picture folders without a row are deleted, unless the database is only in memory because its file didn't open.
 - A deleted task's row goes at once, its pictures once the deletion can't be taken back (5 s, or the next change that can be); taken back, the row is written again as it was. If Vortex quits meanwhile, the deletion stands.
 - Rows this version can't read (written by a newer Vortex) are skipped and kept.
-- Recognized text is empty until recognition has run; empty text means none was found.
+- Recognized text is NULL until both pictures were read; empty text means none was found. A read that fails, as with a nearly full disk, writes nothing, and the next launch reads both pictures again.
 - The part's place and the screen's size are in points; tasks saved before `tasks.v2` have none, and the whole screen shows them undimmed.
 - The whole screen is saved as taken; the dimming around the part is only drawn when it is shown.
 - A change in the card writes only its own column (title, priority, done), never the whole row.

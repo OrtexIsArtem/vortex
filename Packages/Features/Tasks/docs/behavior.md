@@ -16,7 +16,7 @@
 
 ## After saving
 - The framed part and the whole screen are saved; the text on both is recognized in the background (Ukrainian, Russian, English).
-- Text not recognized before Vortex quit is recognized at the next launch.
+- Text not recognized before Vortex quit, or that couldn't be read, is recognized at the next launch.
 
 ## The list
 - Filters: Active or Done; every priority or one; today, yesterday, the last 7 days or all.

@@ -32,7 +32,7 @@ public struct TaskItem: Identifiable, Equatable, Sendable {
   public var cropY: Double?
   public var screenWidth: Double?
   public var screenHeight: Double?
-  /// The text recognized on both pictures, for search; nil until recognition has run.
+  /// The text recognized on both pictures, for search; nil until both were read, empty when they hold none.
   public var text: String?
 
   public var isDone: Bool { completedAt != nil }
