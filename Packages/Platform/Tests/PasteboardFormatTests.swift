@@ -1,4 +1,5 @@
 import AppKit
+import ComposableArchitecture
 import Testing
 
 @testable import VortexPlatform
@@ -172,5 +173,122 @@ struct PasteboardFormatTests {
     var iterator = copies.makeAsyncIterator()
     let copy = await iterator.next()
     #expect(copy?.content == .text("after"))
+  }
+
+  // MARK: - The apps a copy may come from
+
+  /// An app visited long ago, where nothing was copied, has no part in the next copy.
+  @Test
+  func anAppLeftBeforeThePreviousCheckHasNoPartInACopy() {
+    let watching = Watching(pasteboard)
+    watching.comesForward("passwords")
+    watching.comesForward("browser")
+    watching.check()
+    watching.copies("link")
+    watching.check()
+    #expect(watching.wereIn("browser") == [true] && watching.wereIn("passwords") == [false])
+  }
+
+  /// He copies twice in one app and leaves it right after the second copy, before the next check.
+  @Test
+  func anAppLeftSinceThePreviousCheckHas() {
+    let watching = Watching(pasteboard)
+    watching.comesForward("passwords")
+    watching.copies("name")
+    watching.check()
+    watching.copies("password")
+    watching.comesForward("browser")
+    watching.check()
+    #expect(watching.wereIn("passwords") == [true, true])
+  }
+
+  /// An app clears the pasteboard and writes some checks later, when he has long gone to another.
+  @Test
+  func anAppThatClearsThePasteboardAndWritesLaterHas() {
+    let watching = Watching(pasteboard)
+    watching.comesForward("passwords")
+    watching.check()
+    pasteboard.clearContents()
+    watching.check()
+    watching.comesForward("browser")
+    watching.check()
+    watching.check()
+    pasteboard.setString("password", forType: .string)
+    watching.check()
+    #expect(watching.wereIn("passwords") == [true])
+  }
+
+  /// A password manager clears the pasteboard a while after a copy and writes nothing: the next copy is another app's own.
+  @Test
+  func anAppVisitedWhileThePasteboardIsEmptyHasNoPartInTheNextCopy() {
+    let watching = Watching(pasteboard)
+    watching.comesForward("browser")
+    pasteboard.clearContents()
+    watching.check()
+    watching.comesForward("passwords")
+    watching.check()
+    watching.comesForward("browser")
+    watching.check()
+    watching.check()
+    watching.copies("link")
+    watching.check()
+    #expect(watching.wereIn("browser") == [true] && watching.wereIn("passwords") == [false])
+  }
+
+  /// He leaves an app and macOS doesn't tell: that costs one copy at most.
+  @Test
+  func anActivationThatNeverCameCostsOneCopy() {
+    let watching = Watching(pasteboard)
+    watching.comesForward("passwords")
+    watching.check()
+    watching.comesForward("browser", isHeard: false)
+    for text in ["one", "two", "three"] {
+      watching.copies(text)
+      watching.check()
+    }
+    #expect(watching.wereIn("passwords") == [true, false, false])
+  }
+
+  /// A watcher that checks only when told, and what he does meanwhile. Only this process hears which app comes forward.
+  private final class Watching {
+    private final class App: NSRunningApplication, @unchecked Sendable {
+      private let id: String
+      init(_ id: String) { self.id = id }
+      override var bundleIdentifier: String? { id }
+    }
+
+    private let pasteboard: NSPasteboard
+    private let watcher: PasteboardWatcher
+    private let copies = LockIsolated<[PasteboardCopy]>([])
+    private let front = LockIsolated<String?>(nil)
+
+    init(_ pasteboard: NSPasteboard) {
+      self.pasteboard = pasteboard
+      watcher = PasteboardWatcher(pasteboard: pasteboard, front: { [front] in front.value }) { [copies] copy in
+        copies.withValue { $0.append(copy) }
+      }
+      watcher.begin()
+    }
+
+    deinit { watcher.stop() }
+
+    func check() { watcher.check() }
+
+    func copies(_ text: String) {
+      pasteboard.clearContents()
+      pasteboard.setString(text, forType: .string)
+    }
+
+    func comesForward(_ id: String, isHeard: Bool = true) {
+      front.setValue(id)
+      guard isHeard else { return }
+      NSWorkspace.shared.notificationCenter.post(
+        name: NSWorkspace.didActivateApplicationNotification, object: nil,
+        userInfo: [NSWorkspace.applicationUserInfoKey: App(id)]
+      )
+    }
+
+    /// Of each copy, whether the app is among those it may come from.
+    func wereIn(_ id: String) -> [Bool] { copies.value.map { $0.frontApps.contains(id) } }
   }
 }

@@ -91,37 +91,52 @@ final class PasteboardWatcher: @unchecked Sendable {
   private let queue = DispatchQueue(label: "io.github.ortexisartem.vortex.pasteboard", qos: .utility)
   private let pasteboard: NSPasteboard
   private let onCopy: @Sendable (PasteboardCopy) -> Void
-  /// Apps activated since the previous check; filled on the main thread, read on `queue`.
-  private let activatedApps = LockIsolated<Set<String>>([])
+  /// macOS's word for the app in front.
+  private let front: @Sendable () -> String?
+  /// The app in front at the previous check and those that came forward since, the last of them in front now; filled on
+  /// the main thread, read on `queue`. Asking macOS for the app in front at every check would take 0.15 ms each time.
+  private let frontApps = LockIsolated<[String?]>([])
   // Touched only on `queue`.
   private var timer: DispatchSourceTimer?
   private var activationObserver: (any NSObjectProtocol)?
   private var changeCount = 0
+  /// The pasteboard as an app has cleared it without writing yet, and the apps in front since: that one is among them.
+  private var cleared: (changeCount: Int, apps: Set<String>)?
 
-  init(pasteboard: NSPasteboard, onCopy: @escaping @Sendable (PasteboardCopy) -> Void) {
+  init(
+    pasteboard: NSPasteboard,
+    front: @escaping @Sendable () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
+    onCopy: @escaping @Sendable (PasteboardCopy) -> Void
+  ) {
     self.pasteboard = pasteboard
+    self.front = front
     self.onCopy = onCopy
   }
 
   func start() {
     queue.async { [self] in
-      changeCount = pasteboard.changeCount
-      activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
-        forName: NSWorkspace.didActivateApplicationNotification,
-        object: nil,
-        queue: nil
-      ) { [activatedApps] notification in
-        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-        if let id = app?.bundleIdentifier {
-          activatedApps.withValue { _ = $0.insert(id) }
-        }
-      }
+      begin()
       let timer = DispatchSource.makeTimerSource(queue: queue)
       timer.schedule(deadline: .now() + .milliseconds(500), repeating: .milliseconds(500), leeway: .milliseconds(100))
       timer.setEventHandler { [weak self] in self?.check() }
       timer.resume()
       self.timer = timer
     }
+  }
+
+  /// From now on, without the timer: a test checks by itself.
+  func begin() {
+    changeCount = pasteboard.changeCount
+    activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didActivateApplicationNotification,
+      object: nil,
+      queue: nil
+    ) { [frontApps] notification in
+      let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+      frontApps.withValue { $0.append(app?.bundleIdentifier) }
+    }
+    let front = front()
+    frontApps.withValue { $0.insert(front, at: 0) }
   }
 
   func stop() {
@@ -135,24 +150,31 @@ final class PasteboardWatcher: @unchecked Sendable {
     }
   }
 
-  private func check() {
+  func check() {
+    // Taken at every check, whether something was copied or not: an app left before the last one has no part in a copy.
+    var apps = frontApps.withValue { apps in
+      defer { apps = apps.suffix(1) }
+      return Set(apps.compactMap(\.self))
+    }
     let count = pasteboard.changeCount
     guard count != changeCount else { return }
     if PasteboardFormat.isOwnWrite(pasteboard, changeCount: count) {
       changeCount = count
       return
     }
-    // An app clears the pasteboard, then writes: until it has written, look again next time.
-    guard pasteboard.types?.isEmpty == false else { return }
+    if let cleared, cleared.changeCount == count { apps.formUnion(cleared.apps) }
+    // An app clears the pasteboard, then writes, which leaves the count as it is: until it has written, look again next
+    // time.
+    guard pasteboard.types?.isEmpty == false else {
+      cleared = (count, apps)
+      return
+    }
     changeCount = count
-    var frontApps = activatedApps.withValue { apps in
-      defer { apps = [] }
-      return apps
-    }
-    if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier {
-      frontApps.insert(front)
-    }
-    if let copy = PasteboardFormat.read(pasteboard, frontApps: frontApps) {
+    // It stands for the next check too: an activation that never came costs this copy, not every one after it.
+    let front = front()
+    frontApps.withValue { $0[0] = front }
+    if let front { apps.insert(front) }
+    if let copy = PasteboardFormat.read(pasteboard, frontApps: apps) {
       onCopy(copy)
     }
   }

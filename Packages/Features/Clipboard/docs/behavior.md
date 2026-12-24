@@ -8,7 +8,7 @@ How long items stay, Clear with Undo, and search are in history.md.
 - Files win over the icon and name Finder copies with them.
 - An image copied in a browser stays an image.
 - Copying something already in the history moves that item to the top instead of adding it again.
-- Copies made while an ignored app was in front (since the previous check) are not recorded.
+- Copies made while an ignored app was in front, at the previous check (half a second ago) or since, are not recorded; one left before that has no part in the next copy.
 - What was recorded before an app was ignored stays.
 - Copies apps mark as transient or auto-generated (nspasteboard.org, text expanders) are not recorded.
 - What Vortex copies itself is not recorded again; a copy it makes for the user (`PasteboardClient.copy`, as Screen Text's text) is, like any copy, from the app it names, by the rules above.
