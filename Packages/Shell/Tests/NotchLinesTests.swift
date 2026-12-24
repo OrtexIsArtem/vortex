@@ -151,13 +151,13 @@ struct NotchLinesTests {
     await cards.send(.frontAppChanged("claude"))
     await cards.tell(.news("done", app: "claude"))
     #expect(cards.line == nil)
-    #expect(await cards.answers(1) == ["claude": [.lineEnded("done")]])
+    #expect(await cards.answers(1) == ["claude": [.lineEnded("done", isSeen: true)]])
     // One of another app shows, until that app comes forward.
     await cards.tell(.news("built", app: "xcode"))
     #expect(cards.line == "built")
     await cards.send(.frontAppChanged("xcode"))
     #expect(cards.line == nil)
-    #expect(await cards.answers(2) == ["claude": [.lineEnded("done"), .lineEnded("built")]])
+    #expect(await cards.answers(2) == ["claude": [.lineEnded("done", isSeen: true), .lineEnded("built", isSeen: true)]])
   }
 
   /// Vortex's window or an alarm takes the notch: the line was out, so it has been.

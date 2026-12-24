@@ -131,10 +131,9 @@ final class AgentsHarness {
     await store.skipReceivedActions(strict: false)
   }
 
-  /// A line of an error passes unopened.
-  func passes(_ line: String) async {
-    await store.send(.notch(.lineEnded(line)))
-    await store.receive(\.errorPassed)
+  /// A line passes unopened, or its app shows the same.
+  func passes(_ line: String, isSeen: Bool = false) async {
+    await store.send(.notch(.lineEnded(line, isSeen: isSeen)))
   }
 
   /// A click on the card's button, as the shell tells of it.

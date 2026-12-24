@@ -193,10 +193,10 @@ struct DoneTests {
     #expect(agents.lines.isEmpty && agents.cards.isEmpty)
 
     // Claude is in front, and shows the chat he wrote to last.
-    agents.frontApp.setValue(ClaudeFinder.appID)
     await agents.hear(.wrote, from: .test("b"))
     await agents.hear(.failed(.overloaded), from: .test("b"))
-    await agents.passes("b/failed-2")
+    #expect(agents.lines.first?.app == ClaudeFinder.appID)
+    await agents.passes("b/failed-2", isSeen: true)
     #expect(agents.lines.isEmpty && agents.cards.isEmpty)
     await agents.hear(.failed(.overloaded), from: .test("c"))
     await agents.passes("c/failed-1")

@@ -67,7 +67,7 @@ A feature asks the person with a card (`NotchCard`) and tells news with a line (
 
 ## Lines
 - One at a time, never beside a card, which takes its place at once: the highest `priority` first, then the oldest.
-- A line waits while Vortex is open, an alarm is unseen, nobody is at the Mac or the pointer is in its place, but only for 2 min at the Mac; while its `app` is in front it ends unseen.
+- A line waits while Vortex is open, an alarm is unseen, nobody is at the Mac or the pointer is in its place, but only for 2 min at the Mac; while its `app` is in front it ends without coming out, and the feature hears that it was seen there (`isSeen`).
 - It stays for `staysFor`; the pointer on it stops the time and leaves at least 1 s. A click opens it. Vortex opening or an alarm ends it.
 - Rewritten under its id it shows the new text and its time starts over; one that has ended comes again only with another text.
 - Every line at a place is as wide as the others, so one rewritten while it is out keeps its outline: 400 pt, more on a wide notch or beside wide ears. Longer words end in "…".

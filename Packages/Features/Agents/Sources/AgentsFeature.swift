@@ -66,8 +66,6 @@ struct AgentsFeature: Sendable {
     case answered(card: String, isTaken: Bool)
     /// By now the chat would have gone on with the answer that was given on this card.
     case waitTimedOut(card: String)
-    /// The line of an error has passed unopened, and whether the chat's app was in front and showed it itself.
-    case errorPassed(card: String, isSeen: Bool)
     /// The moment has come when the notch changes though nothing happens.
     case timePassed
     case connection(ConnectionAction)
@@ -148,10 +146,6 @@ struct AgentsFeature: Sendable {
 
       case let .waitTimedOut(card):
         state.chats[id: Chat.id(ofCard: card)]?.waitTimedOut(card)
-        return .none
-
-      case let .errorPassed(card, isSeen):
-        state.chats[id: Chat.id(ofCard: card)]?.errorPassed(card, isSeen: isSeen)
         return .none
 
       case .timePassed:
@@ -256,20 +250,20 @@ struct AgentsFeature: Sendable {
     case .lineOpened(State.doneLine):
       return open(state.chats.filter { $0.finished != nil }, &state)
 
-    case .lineEnded(State.doneLine):
+    case .lineEnded(State.doneLine, _):
       for id in state.chats.ids { state.chats[id: id]?.finished = nil }
       return .none
 
     case .lineOpened(State.usedUpLine):
       return open(state.stopped, &state)
 
-    case .lineEnded(State.usedUpLine):
+    case .lineEnded(State.usedUpLine, _):
       state.forgetStopped()
       state.usedUpTold = now
       state.tellLimits(at: now)
       return .none
 
-    case .lineEnded(State.limitLine):
+    case .lineEnded(State.limitLine, _):
       state.tellLimits(at: now)
       return .none
 
@@ -282,13 +276,9 @@ struct AgentsFeature: Sendable {
       state.chats[id: id]?.end(line)
       return open(chat.chat)
 
-    case let .lineEnded(line):
-      let app = state.cards[Self.id]?.lines.first { $0.id == line }?.app
-      return .run { send in
-        let isSeen = if let app { await activeApp.frontmost() == app } else { false }
-        await send(.errorPassed(card: line, isSeen: isSeen))
-      }
-      .cancellable(id: CancelID.running)
+    case let .lineEnded(line, isSeen):
+      state.chats[id: Chat.id(ofCard: line)]?.errorPassed(line, isSeen: isSeen)
+      return .none
     }
   }
 

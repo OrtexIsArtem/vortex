@@ -260,8 +260,8 @@ public enum NotchCardAnswer: Equatable, Sendable {
   case ended(card: String)
   /// A click on a line.
   case lineOpened(String)
-  /// The line went: it was shown, or got too old to show.
-  case lineEnded(String)
+  /// The line went: it was shown, or got too old to show; or it `isSeen`, as its own app was in front.
+  case lineEnded(String, isSeen: Bool = false)
   /// The person pointed at the feature's ear or clicked it. Only a feature without a tab hears of it: any other ear opens
   /// its tab.
   case earPressed

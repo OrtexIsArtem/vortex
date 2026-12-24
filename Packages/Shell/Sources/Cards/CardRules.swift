@@ -517,7 +517,7 @@ extension NotchCardsFeature.State {
     for waiting in waitingNews where look.hasPassed(waiting.cameAtTheMac + .seconds(120), on: atTheMac) {
       end(waiting.id)
     }
-    for news in news where !news.isOver && news.line.app != nil && news.line.app == frontApp { end(news.id) }
+    for news in news where !news.isOver && news.line.app != nil && news.line.app == frontApp { end(news.id, isSeen: true) }
   }
 
   private mutating func letLineOut(_ look: inout Look) {
@@ -532,9 +532,9 @@ extension NotchCardsFeature.State {
     end(id)
   }
 
-  private mutating func end(_ id: News.ID) {
+  private mutating func end(_ id: News.ID, isSeen: Bool = false) {
     news[id: id]?.isOver = true
     if openLine?.id == id { openLine = nil }
-    answers.append(.init(feature: id.feature, answer: .lineEnded(id.line)))
+    answers.append(.init(feature: id.feature, answer: .lineEnded(id.line, isSeen: isSeen)))
   }
 }
