@@ -138,6 +138,35 @@ struct ConnectionTests {
     #expect(agents.commands.value.filter { $0 == "connect" }.count == 1)
   }
 
+  /// Taken away right after it was added, in one turn of the main thread, it hears nobody: a `run` takes the id by which it
+  /// is cancelled only as its task begins.
+  @Test(.timeLimit(.minutes(1)))
+  func removedAsItIsAddedItHearsNobody() async {
+    let heard = LockIsolated(Set<String>())
+    @Sendable func listen<Word: Sendable>(_ name: String) -> AsyncStream<Word> {
+      _ = heard.withValue { $0.insert(name) }
+      let (words, word) = AsyncStream.makeStream(of: Word.self)
+      word.onTermination = { _ in _ = heard.withValue { $0.remove(name) } }
+      return words
+    }
+    let store = Store(initialState: AgentsFeature.State()) {
+      AgentsFeature()
+    } withDependencies: {
+      $0.defaultInMemoryStorage = InMemoryStorage()
+      $0.defaultFileStorage = .inMemory
+      $0.awakeTime = { .zero }
+      $0.date = .constant(AgentsHarness.start)
+      $0.agentsBridge.events = { listen("the chats") }
+      $0.notchCardClient.answers = { _ in listen("the person") }
+      $0.claudeConnection.refresh = {}
+      $0.claudeConnection.disconnect = { true }
+    }
+    let started = store.send(.started)
+    store.send(.stopped)
+    await started.finish()
+    #expect(heard.value.isEmpty && !store.state.isRunning)
+  }
+
   /// Removed while a command runs, that has the last word on whether there is a plugin to take along.
   @Test
   func removedWhileItConnectsItGoes() async {

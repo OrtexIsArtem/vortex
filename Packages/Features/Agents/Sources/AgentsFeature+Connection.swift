@@ -108,14 +108,13 @@ extension AgentsFeature {
   func listen(_ state: inout State) -> Effect<Action> {
     state.connection.isDeaf = false
     state.connection.refusal = nil
-    return .run { send in
+    return .replacing(CancelID.listening) { send in
       await claude.refresh()
       let events = bridge.events()
       await send(.connection(.begun))
       for await event in events { await send(.heard(event)) }
       await send(.connection(.listeningEnded))
     }
-    .cancellable(id: CancelID.running)
   }
 
   func run(_ command: Connection.Command, _ state: inout State) -> Effect<Action> {

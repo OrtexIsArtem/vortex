@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import Foundation
 import Testing
 
 @testable import VortexCore
@@ -37,6 +38,37 @@ private struct Waiting: Reducer {
   }
 }
 
+/// Says which language it was given, and fails.
+private struct Telling: Reducer {
+  struct State: Equatable {
+    var told: String?
+  }
+
+  enum Action {
+    case tell
+    case told(String)
+  }
+
+  struct Failure: Error {}
+
+  @Dependency(\.locale) var locale
+
+  var body: some Reducer<State, Action> {
+    Reduce { state, action in
+      switch action {
+      case .tell:
+        return .replacing("tell") { send in
+          await send(.told(locale.identifier))
+          throw Failure()
+        }
+      case let .told(text):
+        state.told = text
+        return .none
+      }
+    }
+  }
+}
+
 @MainActor
 struct EffectsTests {
   private let ended = LockIsolated<[Int]>([])
@@ -56,6 +88,18 @@ struct EffectsTests {
     store.send(.stop)
     await wait { ended.value.count == 1000 }
     #expect(ended.value.last == 1000)
+  }
+
+  /// As any other effect it is given what its reducer was, and doesn't pass over an error in silence.
+  @Test
+  func itHasItsReducersDependenciesAndReportsItsErrors() async {
+    let store = Store(initialState: Telling.State()) { Telling().dependency(\.locale, Locale(identifier: "uk_UA")) }
+    await withKnownIssue {
+      await store.send(.tell).finish()
+    } matching: {
+      $0.comments.contains { $0.rawValue.contains("Failure") } || "\($0)".contains("Failure")
+    }
+    #expect(store.withState(\.told) == "uk_UA")
   }
 
   /// A test past its time limit is cancelled, and nothing else would end the wait.

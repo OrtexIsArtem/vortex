@@ -77,6 +77,8 @@ struct AgentsFeature: Sendable {
   enum CancelID {
     /// All that ends with the feature. A command to `claude` doesn't.
     case running
+    /// So do the ways it hears the chats and the person, also if it is stopped right after it has started.
+    case listening, answers
     case time
   }
 
@@ -99,10 +101,9 @@ struct AgentsFeature: Sendable {
         state.$leftovers.withLock { $0[Self.id] = nil }
         return .merge(
           listen(&state),
-          .run { send in
+          .replacing(CancelID.answers) { send in
             for await answer in notchCards.answers(Self.id) { await send(.notch(answer)) }
           }
-          .cancellable(id: CancelID.running)
         )
 
       case .stopped:
@@ -112,7 +113,9 @@ struct AgentsFeature: Sendable {
         state.called = nil
         state.restsSince = .distantPast
         // Whatever was seen of the plugin last: one that is switched off goes too, and without any the bridge does nothing.
-        return .merge(.cancel(id: CancelID.running), run(.disconnect, &state))
+        return .merge(
+          .cancel(id: CancelID.running), .cancel(id: CancelID.listening), .cancel(id: CancelID.answers), run(.disconnect, &state)
+        )
 
       case let .heard(event):
         return state.isRunning ? hear(event, &state) : .none

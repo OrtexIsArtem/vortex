@@ -8,14 +8,18 @@ extension Effect {
   public static func replacing(
     _ id: some Hashable & Sendable, _ operation: @escaping @Sendable (_ send: Send<Action>) async throws -> Void
   ) -> Self {
-    .publisher {
-      Deferred {
-        let actions = UncheckedSendable(PassthroughSubject<Action, Never>())
-        let task = Task { @MainActor in
-          try? await operation(Send { actions.value.send($0) })
-          actions.value.send(completion: .finished)
+    withEscapedDependencies { escaped in
+      Self.publisher {
+        Deferred {
+          let actions = UncheckedSendable(PassthroughSubject<Action, Never>())
+          let task = Task { @MainActor in
+            await escaped.yield {
+              do { try await operation(Send { actions.value.send($0) }) } catch is CancellationError {} catch { reportIssue(error) }
+            }
+            actions.value.send(completion: .finished)
+          }
+          return actions.value.handleEvents(receiveCancel: task.cancel)
         }
-        return actions.value.handleEvents(receiveCancel: task.cancel)
       }
     }
     .cancellable(id: id, cancelInFlight: true)
