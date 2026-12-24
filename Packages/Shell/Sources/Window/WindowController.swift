@@ -132,6 +132,9 @@ final class WindowController: NSObject {
   private var screenObserver: NSObjectProtocol?
   /// Incremented on every present and dismiss, so a finished animation never acts on a newer one.
   private var generation = 0
+  /// What the shell wants of the window now. Its orders come by effects, which nothing keeps in order: each looks here as
+  /// it lands, and one that the state has overtaken does nothing.
+  private var wanted: () -> (isOpen: Bool, size: WindowSize) = { (false, .regular) }
   private var emit: (WindowEvent) -> Void = { _ in }
   private var finishEvents: () -> Void = {}
   /// QA mode (VortexPlatform's `QA`): nothing on screen. No ears, no menu bar icon, no monitors; the window opens off
@@ -157,12 +160,13 @@ final class WindowController: NSObject {
   /// QA: the width the run pretends the notch has (`screens notch=`); nil for this Mac's, or a MacBook Pro's.
   var qaNotchWidth: CGFloat?
 
-  override private init() {
+  /// A test has a window of its own, which shows as little as a QA run's.
+  init(isQA: Bool = false) {
     #if DEBUG
-      isQA = QA.isActive
+      self.isQA = isQA || QA.isActive
       isQAVisible = QA.isVisible
     #else
-      isQA = false
+      self.isQA = false
       isQAVisible = false
     #endif
     super.init()
@@ -171,7 +175,8 @@ final class WindowController: NSObject {
   // MARK: - Setup
 
   /// Puts the notch on screen and builds the window, so the first open does not wait for it. Call once at launch.
-  func install(content: some View, menu: NSMenu) {
+  func install(content: some View, menu: NSMenu, wanted: @escaping () -> (isOpen: Bool, size: WindowSize)) {
+    self.wanted = wanted
     menuBarMenu = menu
     presentation.notch = isOffscreenQA
       ? qaPlacement(for: .click).notch
@@ -235,7 +240,7 @@ final class WindowController: NSObject {
   // MARK: - Window
 
   func present(_ reason: OpenReason) {
-    guard let shown = mainPanel, let placement = placement(for: reason) else { return }
+    guard wanted().isOpen, let shown = mainPanel, let placement = placement(for: reason) else { return }
     seeAlarms()
     generation += 1
     let current = generation
@@ -273,6 +278,7 @@ final class WindowController: NSObject {
   }
 
   func dismiss() {
+    guard !wanted().isOpen else { return }
     removeOutsideClickMonitor()
     guard let panel = mainPanel, panel.isVisible else { return }
     generation += 1
@@ -298,7 +304,7 @@ final class WindowController: NSObject {
   /// once, and the window's outline follows with the opening's spring, or at once with Reduce Motion. A closed window
   /// takes the size at its next open. Sizes are in points on the notch the window grows out of.
   func setSize(_ size: WindowSize) {
-    guard size != presentation.size else { return }
+    guard size == wanted().size, size != presentation.size else { return }
     let width = size.size(notchWidth: presentation.notch?.width).width + presentation.sidebarExtra
     let grows = width > presentation.contentSize.width
     guard let panel = mainPanel, panel.isVisible else {

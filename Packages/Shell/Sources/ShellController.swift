@@ -82,7 +82,9 @@ public final class ShellController: NSObject {
     #endif
     // Never shown, but its Edit menu gives the editing shortcuts to windows Vortex doesn't make, such as Quick Look's.
     NSApp.mainMenu = MainMenu()
-    WindowController.shared.install(content: ShellWindowView(store: store), menu: makeMenu())
+    WindowController.shared.install(content: ShellWindowView(store: store), menu: makeMenu()) { [store] in
+      (store.isOpen, store.windowSize)
+    }
     CardController.shared.install(store: store.scope(state: \.cards, action: \.cards))
     installOnboarding()
     store.send(.task)
