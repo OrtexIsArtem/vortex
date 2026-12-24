@@ -34,7 +34,7 @@
 - Space shows the selection in Quick Look and hides it again; ⌫ takes the selection off the shelf; ⌘A selects all.
 - Right click: Quick Look, Show in Finder, Pin, Remove from the shelf. × on hover removes.
 - Clear takes everything off except pinned items. Taking something off never touches the user's files.
-- When the tab is shown, missing files are marked "Not found" and can't be dragged or previewed.
+- When the tab is shown, missing files are marked "Not found" and can't be dragged or previewed; one that lands again under its name, as a build, is found at once.
 
 ## Expiry and the notch
 - Unpinned items leave the shelf 24 hours after they were added, checked every 10 minutes and at start.

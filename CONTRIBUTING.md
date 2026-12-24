@@ -213,6 +213,7 @@ Add a line about the widget to two of the feature's docs:
 ## Code
 - Swift 6 language mode, strict concurrency. Declare public reducers `Sendable` explicitly.
 - Wrap `.onChange` and `BindingReducer` together in `CombineReducers`.
+- Where the last of several effects must win, a save above all, return Core's `Effect.replacing`. Of two `.run` effects with `.cancellable(cancelInFlight: true)` right after one another the older may begin last, and it cancels the newer.
 - Keep heavy work off the main thread: OCR, the database and previews.
 - Code, comments and docs are in English.
 - UI strings are in English and Ukrainian: `Text("…", bundle: .module)` with a `uk` translation in the module's `Resources/Localizable.xcstrings`. `scripts/strings.py` adds keys with their translations. `swift test` doesn't compile String Catalogs, so tests never assert translated text.

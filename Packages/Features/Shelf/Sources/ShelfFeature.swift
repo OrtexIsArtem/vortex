@@ -482,7 +482,7 @@ public struct ShelfFeature: Sendable {
     }
     state.items = IdentifiedArray(front + state.items.elements, uniquingIDsWith: { first, _ in first })
     if isFresh { arrived(added.map(\.id) + moved, &state) }
-    return .merge([loadInfo(for: added), save(state)] + copies)
+    return .merge([loadInfo(for: front), save(state)] + copies)
   }
 
   /// Marks things that came by themselves and flashes the notch once, in the color for the number of new files.
@@ -636,17 +636,18 @@ public struct ShelfFeature: Sendable {
     }
   }
 
-  /// Writes the whole shelf; a newer save cancels an older one that has not finished. Never before the saved shelf
-  /// has been read, which would overwrite it.
+  /// Writes the whole shelf; a newer save cancels an older one that has not finished, never the other way round. Never
+  /// before the saved shelf has been read, which would overwrite it.
   private func save(_ state: State) -> Effect<Action> {
     guard state.isLoaded, state.savesToDisk else { return .none }
     let items = state.items.elements
-    return .run { _ in
-      try await database.write { db in try ShelfItem.save(items, in: db) }
-    } catch: { error, _ in
-      logger.error("Saving the shelf failed: \(error, privacy: .public)")
+    return .replacing(CancelID.save) { _ in
+      do {
+        try await database.write { db in try ShelfItem.save(items, in: db) }
+      } catch where !(error is CancellationError) {
+        logger.error("Saving the shelf failed: \(error, privacy: .public)")
+      }
     }
-    .cancellable(id: CancelID.save, cancelInFlight: true)
   }
 
   /// "Image 2026-10-04 at 14.03.12.png": the name an image dropped without a file gets, in the words macOS gives such an

@@ -27,21 +27,25 @@ struct ShelfFeatureTests {
     let store = TestStore(initialState: ShelfFeature.State()) {
       ShelfFeature()
     } withDependencies: {
-      $0.continuousClock = clock
-      $0.database = database
-      $0.date = DateGenerator { [now] in now.value }
-      $0.uuid = .incrementing
-      $0.fileClient.info = { [missing] url in missing.value.contains(url) ? nil : FileInfo(size: 1_000, isDirectory: false) }
-      $0.fileClient.contents = { _ in [] }
-      $0.fileClient.write = { [written] _, url in written.withValue { $0.append(url) } }
-      $0.fileClient.copy = { [copied] _, url in copied.withValue { $0.append(url) } }
-      $0.fileClient.remove = { [removed] url in removed.withValue { $0.append(url) } }
-      $0.fileClient.open = { [opened] url in opened.withValue { $0.append(url) } }
-      $0.quickLookClient.toggle = { [quickLooked] urls in quickLooked.withValue { $0.append(urls) } }
-      $0.quickLookClient.close = {}
+      prepare(&$0)
     }
     store.exhaustivity = .off
     return store
+  }
+
+  func prepare(_ values: inout DependencyValues) {
+    values.continuousClock = clock
+    values.database = database
+    values.date = DateGenerator { [now] in now.value }
+    values.uuid = .incrementing
+    values.fileClient.info = { [missing] url in missing.value.contains(url) ? nil : FileInfo(size: 1_000, isDirectory: false) }
+    values.fileClient.contents = { _ in [] }
+    values.fileClient.write = { [written] _, url in written.withValue { $0.append(url) } }
+    values.fileClient.copy = { [copied] _, url in copied.withValue { $0.append(url) } }
+    values.fileClient.remove = { [removed] url in removed.withValue { $0.append(url) } }
+    values.fileClient.open = { [opened] url in opened.withValue { $0.append(url) } }
+    values.quickLookClient.toggle = { [quickLooked] urls in quickLooked.withValue { $0.append(urls) } }
+    values.quickLookClient.close = {}
   }
 
   func start(_ store: TestStoreOf<ShelfFeature>) async {
@@ -531,6 +535,24 @@ struct ShelfFeatureTests {
     await store.send(.stop)
   }
 
+  /// A build made again under its name, while the shelf shows the last one as gone: it is there again as it lands, not only
+  /// once the tab shows anew.
+  @Test
+  func aFileMadeAgainUnderItsNameIsFoundAgain() async {
+    missing.setValue([Self.apk])
+    let store = makeStore()
+    await start(store)
+    await store.send(.watchedFileWritten(Self.apk))
+    await store.receive(\.infoLoaded)
+    #expect(store.state.unavailable == [uuid(0)] && store.state.dragItems(startingAt: uuid(0)).isEmpty)
+    missing.setValue([])
+    await store.send(.watchedFileWritten(Self.apk))
+    await store.receive(\.infoLoaded)
+    #expect(store.state.unavailable.isEmpty && store.state.info[uuid(0)]?.size == 1_000)
+    #expect(store.state.dragItems(startingAt: uuid(0)) == [.file(Self.apk)])
+    await store.send(.stop)
+  }
+
   @Test
   func removingTakesTheSelectionOffAndClearKeepsPinned() async {
     let store = makeStore()
@@ -564,6 +586,35 @@ struct ShelfFeatureTests {
     #expect(contents(relaunched) == [.file(Self.notes), .file(Self.ipa), .file(Self.apk)])
     #expect(relaunched.state.items[id: uuid(1)]?.isPinned == true)
     await relaunched.send(.stop)
+  }
+
+  /// Pictures dropped together land one by one, as the copy of each is written, and each time the whole shelf is saved: of
+  /// saves right after one another the last must stay, or the next launch takes the copies of the others for leftovers. On
+  /// a real store and a database in a file, as in the app, where the effects begin in any order.
+  @Test(.timeLimit(.minutes(1)))
+  func whatLandsTogetherIsSavedTogether() async throws {
+    let folder = URL.temporaryDirectory.appending(path: "vortex-shelf-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let database = try VortexDatabase.open(at: folder.appending(path: "vortex.sqlite"))
+    let store = Store(initialState: ShelfFeature.State()) {
+      ShelfFeature()
+    } withDependencies: {
+      prepare(&$0)
+      $0.database = database
+    }
+    store.send(.start)
+    while !store.isLoaded, !Task.isCancelled { await Task.yield() }
+    for _ in 0..<10 {
+      // The test stores of other tests have every task in the process run in turn on the main thread, which hides it.
+      let isInTurn = uncheckedUseMainSerialExecutor
+      uncheckedUseMainSerialExecutor = false
+      await store.send(.dropped((1...5).map { .image(Data([$0]), fileExtension: "png") })).finish()
+      uncheckedUseMainSerialExecutor = isInTurn
+      #expect(store.items.count == 5)
+      #expect(try await database.read(ShelfItem.savedIDs) == Set(store.items.ids.map(\.uuidString)))
+      await store.send(.clearTapped).finish()
+    }
+    await store.send(.stop).finish()
   }
 
   // MARK: - Watched folder
