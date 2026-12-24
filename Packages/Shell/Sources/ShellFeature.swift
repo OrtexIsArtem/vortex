@@ -1529,7 +1529,6 @@ struct ShellFeature {
         if let waitingFiles {
           await features.receiveFiles(waitingFiles.id, waitingFiles.urls)
         }
-        // One after another: each writes into the program's own files.
         for id in connecting { await send(.onboarding(.connectEnded(id, features.connect(id)))) }
       }
     )

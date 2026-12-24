@@ -65,7 +65,7 @@ struct ClaudeCodeClientTests {
   }
 
   @Test
-  func onlyTheseSevenCommandsAndEveryWordQuoted() async {
+  func onlyTheseCommandsAndEveryWordQuoted() async {
     let me = #"'/Users/it'\''s me/$HOME"#
     let commands: [(ClaudeCommand, String)] = [
       (.version, "'--version'"),
@@ -75,9 +75,58 @@ struct ClaudeCodeClientTests {
       (.addMarketplace(URL(fileURLWithPath: "/Users/it's me/$HOME")), "'plugin' 'marketplace' 'add' \(me)'"),
       (.install(plugin: "a@b"), "'plugin' 'install' 'a@b'"),
       (.removeMarketplace("b"), "'plugin' 'marketplace' 'remove' 'b'"),
+      (.addServer("c", at: "http://d", token: "t0k3n"), "'mcp' 'add' '--transport' 'http' '--scope' 'user' 'c' 'http://d'"
+        + #" --header "Authorization: Bearer $VORTEX_MCP_TOKEN" >/dev/null 2>&1"#),
+      (.removeServer("c"), "'mcp' 'remove' '--scope' 'user' 'c'"),
     ]
     for (command, words) in commands {
       #expect(await run(command).given?.command == "\(me)/claude' \(words)")
+    }
+  }
+
+  /// Whatever writes a command into a log says nothing of it.
+  @Test
+  func aServersTokenIsOnlyInTheEnvironment() async {
+    let command = ClaudeCommand.addServer("c", at: "http://d", token: "t0k3n"), given = await run(command).given
+    #expect(given?.environment[ClaudeCommand.tokenVariable] == "t0k3n" && given?.command.contains("t0k3n") == false)
+    #expect(!"\(command)".contains("t0k3n") && !String(reflecting: command).contains("t0k3n"))
+  }
+
+  /// Two features at once: both say that they worked, and in an older `claude` one's change would be lost.
+  @Test(.timeLimit(.minutes(1)))
+  func thoseThatChangeItsFilesTakeTurns() async {
+    let begun = LockIsolated<[String]>([]), wasCut = LockIsolated(false)
+    let (works, ends) = AsyncStream.makeStream(of: Never.self)
+    await withDependencies {
+      $0.commandClient.run = { command, _, _, _ in
+        begun.withValue { $0.append(command.components(separatedBy: "claude' ")[1]) }
+        if command.contains("install") { await Task { for await _ in works {} }.value }
+        if Task.isCancelled { wasCut.setValue(true) }
+        return .init(exitCode: 0)
+      }
+    } operation: {
+      @Sendable func run(_ command: ClaudeCommand) async -> CommandClient.Output? {
+        await ClaudeCodeClient.liveValue.run(URL(fileURLWithPath: "/claude"), command)
+      }
+      let install = Task { await run(.install(plugin: "a")) }
+      while begun.value.isEmpty { await Task.yield() }
+      let remove = Task { await run(.removeServer("b")) }
+      for _ in 0..<1000 { await Task.yield() }
+      // Who only asks waits for nobody.
+      #expect(await run(.version) != nil)
+      #expect(begun.value == ["'plugin' 'install' 'a'", "'--version'"])
+      // Whoever wanted it no longer waits: it goes on, and holds its place. One that hasn't begun by then never does.
+      install.cancel()
+      let late = Task {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return await run(.removeMarketplace("c"))
+      }
+      #expect(await late.value == nil)
+      for _ in 0..<1000 { await Task.yield() }
+      #expect(begun.value.count == 2)
+      ends.finish()
+      #expect(await remove.value != nil && begun.value.last == "'mcp' 'remove' '--scope' 'user' 'b'" && begun.value.count == 3)
+      #expect(!wasCut.value)
     }
   }
 

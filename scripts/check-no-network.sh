@@ -3,7 +3,7 @@
 # Platform's InternetClient, which lets a running feature reach the hosts it declares and nothing else. Vortex listens in
 # two places, both only on this Mac: Keys' MCP server with its token, and the socket file of Agents, which only this
 # user's programs can open (Platform's LocalSocketClient). Commands, which can reach the network too, run only in Keys,
-# but for the seven of `claude` that Platform's ClaudeCodeClient knows.
+# but for the few of `claude` that Platform's ClaudeCodeClient knows.
 #
 # A grep reads names, not values: it can't tell a web address held in a variable from a file's, as in
 # `Data(contentsOf: url)` or `url.lines`. Review covers those.

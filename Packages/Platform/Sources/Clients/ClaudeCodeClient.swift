@@ -2,14 +2,15 @@ import ComposableArchitecture
 import Darwin
 import Foundation
 
-/// Claude Code on this Mac: where its `claude` command is, the seven things Vortex asks of it, and the processes its chats
-/// run in.
+/// Claude Code on this Mac: where its `claude` command is, the few things Vortex asks of it, and the processes its chats run
+/// in.
 @DependencyClient
 public struct ClaudeCodeClient: Sendable {
   /// The user's own `claude`, found as Keys finds it, then the newest copy that the Claude app keeps for itself; without
   /// those that aren't there.
   public var copies: @Sendable () async -> [URL] = { [] }
-  /// Runs `command` in the home folder, for 20 s at most. Nil when it couldn't run or had to be stopped.
+  /// Runs `command` in the home folder, for 20 s at most. Nil when it couldn't run or had to be stopped. One that changes
+  /// Claude Code's own files waits its turn, and once begun runs to its end, whoever still waits for that.
   public var run: @Sendable (_ claude: URL, _ command: ClaudeCommand) async -> CommandClient.Output?
   /// The program a process runs; nil when there is no such process, or it is another user's.
   public var program: @Sendable (_ pid: Int32) -> URL? = { _ in nil }
@@ -18,7 +19,7 @@ public struct ClaudeCodeClient: Sendable {
 }
 
 /// All that Vortex ever runs of Claude Code.
-public enum ClaudeCommand: Equatable, Sendable {
+public enum ClaudeCommand: Equatable, Sendable, CustomStringConvertible {
   case version
   /// The chats that are open now.
   case chats
@@ -28,6 +29,15 @@ public enum ClaudeCommand: Equatable, Sendable {
   case addMarketplace(URL)
   case install(plugin: String)
   case removeMarketplace(String)
+  /// An MCP server for every project. A name that `claude` has it refuses.
+  case addServer(String, at: String, token: String)
+  case removeServer(String)
+
+  /// The environment variable that holds a server's token, and nothing else does.
+  public static let tokenVariable = "VORTEX_MCP_TOKEN"
+
+  /// Never the token.
+  public var description: String { words.joined(separator: " ") }
 
   var words: [String] {
     switch self {
@@ -38,7 +48,52 @@ public enum ClaudeCommand: Equatable, Sendable {
     case let .addMarketplace(folder): ["plugin", "marketplace", "add", folder.path]
     case let .install(plugin): ["plugin", "install", plugin]
     case let .removeMarketplace(name): ["plugin", "marketplace", "remove", name]
+    case let .addServer(name, address, _): ["mcp", "add", "--transport", "http", "--scope", "user", name, address]
+    case let .removeServer(name): ["mcp", "remove", "--scope", "user", name]
     }
+  }
+
+  /// As the shell gets it: every word quoted, but for the one that it takes from the environment.
+  func line(_ claude: URL) -> String {
+    let line = ([claude.path] + words).map(ClaudeFinder.shellQuoted).joined(separator: " ")
+    guard case .addServer = self else { return line }
+    // What this one prints has the token in it.
+    return line + " --header \"Authorization: Bearer $\(Self.tokenVariable)\" >/dev/null 2>&1"
+  }
+
+  var environment: [String: String] {
+    // Nothing here needs the network, so `claude` leaves it alone: no reports, no update of itself.
+    var environment = ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"]
+    if case let .addServer(_, _, token) = self { environment[Self.tokenVariable] = token }
+    return environment
+  }
+
+  /// Whether it changes Claude Code's own files.
+  var isChange: Bool {
+    switch self {
+    case .version, .chats, .plugins, .marketplaces: false
+    case .addMarketplace, .install, .removeMarketplace, .addServer, .removeServer: true
+    }
+  }
+}
+
+/// Those that change Claude Code's own files go one after another, whichever feature asks. Older ones (2.1.220) don't lock
+/// them: of two at once one's change can be lost, though both say that it worked.
+private final class Turns: DependencyKey, Sendable {
+  static let liveValue = Turns()
+  static var testValue: Turns { Turns() }
+
+  private let last = LockIsolated<Task<Void, Never>?>(nil)
+
+  func take<Value: Sendable>(_ work: @escaping @Sendable () async -> Value) async -> Value {
+    await last.withValue { last in
+      let turn = Task { [last] in
+        await last?.value
+        return await work()
+      }
+      last = Task { _ = await turn.value }
+      return turn
+    }.value
   }
 }
 
@@ -52,11 +107,14 @@ extension ClaudeCodeClient: DependencyKey {
     },
     run: { claude, command in
       @Dependency(\.commandClient) var commands
-      let line = ([claude.path] + command.words).map(ClaudeFinder.shellQuoted).joined(separator: " ")
-      // Nothing here needs the network, so `claude` leaves it alone: no reports, no update of itself.
-      let quiet = ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"]
-      guard let output = try? await commands.run(line, nil, quiet, .seconds(20)), !output.timedOut else { return nil }
-      return output
+      @Dependency(Turns.self) var turns
+      let run = { @Sendable () async -> CommandClient.Output? in
+        let output = try? await commands.run(command.line(claude), nil, command.environment, .seconds(20))
+        return output?.timedOut == true ? nil : output
+      }
+      guard command.isChange else { return await run() }
+      // Who has given up by now begins nothing more.
+      return Task.isCancelled ? nil : await turns.take(run)
     },
     program: { pid in
       var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))

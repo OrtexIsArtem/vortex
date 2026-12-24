@@ -657,7 +657,7 @@ struct OnboardingFeature {
       case .connectTapped:
         guard state.isFlow, state.connecting.isEmpty, case let .step(id) = state.page else { return .none }
         state.connecting = state.family(of: id).filter { !state.stepsDone.contains($0) }
-        // One after another: each writes into the program's own files. Leaving the page stops none of them.
+        // Leaving the page stops none of them.
         return .run { [connecting = state.connecting] send in
           for id in connecting { await send(.connectEnded(id, features.connect(id))) }
         }

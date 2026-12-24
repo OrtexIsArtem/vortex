@@ -14,7 +14,8 @@ struct ClaudeCodeStepTests {
   let runs = LockIsolated<[(command: String, environment: [String: String], timeout: Duration)]>([])
   let opened = LockIsolated<[URL]>([])
 
-  /// The server listens and the token is ready; `answers` answer the runs in order.
+  /// The server listens and the token is ready; `answers` answer the look for `claude` and `mcp add` in order, and there is
+  /// no earlier entry for `mcp remove`.
   func makeStore(_ answers: [CommandClient.Output], server: SecretsFeature.ServerStatus = .listening(port: 47823)) -> TestStoreOf<SecretsFeature> {
     var state = SecretsFeature.State()
     state.server = server
@@ -25,6 +26,7 @@ struct ClaudeCodeStepTests {
     } withDependencies: {
       $0.commandClient.run = { [runs] command, _, environment, timeout in
         runs.withValue { $0.append((command, environment, timeout)) }
+        if command.contains("'mcp' 'remove'") { return CommandClient.Output(exitCode: 1) }
         return answers.withValue { $0.isEmpty ? CommandClient.Output(exitCode: 0) : $0.removeFirst() }
       }
       $0.fileClient.open = { [opened] url in opened.withValue { $0.append(url) } }
@@ -55,11 +57,11 @@ struct ClaudeCodeStepTests {
 
   /// 30 s on the clock end the step, however long the runs' own limits are: the shell's first start counts too.
   @Test
-  func thirtySecondsOnTheClockEndConnectAsAFailureAndStopTheRun() async {
+  func thirtySecondsOnTheClockEndConnectAsAFailureAndStopTheLook() async {
     let stopped = LockIsolated(false)
     let store = makeStore([])
     store.dependencies.commandClient.run = { [stopped] _, _, _, _ in
-      // A shell that never answers: only cancelling stops it, as CommandClient then stops what it started.
+      // A shell that never tells its PATH: only cancelling stops it, as CommandClient then stops what it started.
       do {
         try await Task.sleep(for: .seconds(3600))
       } catch {
@@ -78,6 +80,30 @@ struct ClaudeCodeStepTests {
     }
     #expect(stopped.value)
     #expect(!store.state.settings.addedToClaudeCode)
+  }
+
+  /// What `claude` is just at then goes on: it writes into its own files. Nothing more begins, and no more is heard of it.
+  @Test
+  func whatClaudeIsAtIsNeverCutShort() async {
+    installClaude(at: "/opt/homebrew/bin/claude")
+    let store = makeStore([]), path = Self.shellPATH("/opt/homebrew/bin")
+    let (works, ends) = AsyncStream.makeStream(of: Never.self)
+    let wasCut = LockIsolated<Bool?>(nil)
+    store.dependencies.commandClient.run = { [runs, wasCut] command, _, environment, timeout in
+      runs.withValue { $0.append((command, environment, timeout)) }
+      guard command != ClaudeFinder.pathCommand else { return path }
+      await Task { for await _ in works {} }.value
+      wasCut.setValue(Task.isCancelled)
+      return CommandClient.Output(exitCode: 0)
+    }
+    await store.send(.connectTapped)
+    while runs.value.count < 2 { await Task.yield() }
+    await clock.advance(by: SecretsFeature.connectLimit)
+    await store.receive(\.connectTimeLimitReached) { $0.connect = .failed(exitCode: 143) }
+    ends.finish()
+    await store.finish()
+    #expect(wasCut.value == false && runs.value.count == 2)
+    #expect(store.state.connect == .failed(exitCode: 143) && !store.state.settings.addedToClaudeCode)
   }
 
   /// A run that ends in time stops the limit: nothing changes 30 s later.
@@ -100,10 +126,9 @@ struct ClaudeCodeStepTests {
     let store = makeStore([check, CommandClient.Output(exitCode: 0)])
     await store.send(.connectTapped)
     await store.receive(\.connectFinished) { $0.connect = .added }
-    #expect(runs.value.count == 2)
-    #expect(runs.value[1].command.hasPrefix("'/opt/homebrew/bin/claude' mcp remove --scope user vortex"))
-    #expect(!runs.value[1].command.contains("evil"))
-    #expect(!runs.value[1].command.contains("Welcome"))
+    #expect(runs.value.count == 3)
+    #expect(runs.value.dropFirst().allSatisfy { $0.command.hasPrefix("'/opt/homebrew/bin/claude' 'mcp' ") })
+    #expect(runs.value.allSatisfy { !$0.command.contains("evil") && !$0.command.contains("Welcome") })
   }
 
   /// A `claude` that isn't an executable file is skipped; with none left, Claude Code isn't installed and nothing runs.
@@ -128,10 +153,8 @@ struct ClaudeCodeStepTests {
     let store = makeStore([Self.shellPATH("/usr/bin:/bin"), CommandClient.Output(exitCode: 0)])
     await store.send(.connectTapped)
     await store.receive(\.connectFinished) { $0.connect = .added }
-    #expect(runs.value.count == 2)
-    #expect(runs.value[1].command.hasPrefix("\(ClaudeFinder.shellQuoted(local)) mcp remove --scope user vortex"))
-    #expect(runs.value[1].environment == [SecretsFeature.tokenVariable: Self.token])
-    #expect(!runs.value[1].command.contains(Self.token))
+    #expect(runs.value.count == 3)
+    #expect(runs.value.dropFirst().allSatisfy { $0.command.hasPrefix("\(ClaudeFinder.shellQuoted(local)) 'mcp' ") })
   }
 
   /// A check that prints no marked PATH still looks at the installers' places; with nothing there, not installed.
@@ -154,15 +177,13 @@ struct ClaudeCodeStepTests {
     let store = makeStore([Self.shellPATH("/usr/bin:/opt/homebrew/bin"), CommandClient.Output(exitCode: 0)])
     await store.send(.connectTapped) { $0.connect = .running }
     await store.receive(\.connectFinished) { $0.connect = .added }
-    #expect(runs.value.count == 2)
+    #expect(runs.value.count == 3)
     #expect(runs.value[0].command == ClaudeFinder.pathCommand)
-    #expect(runs.value[0].environment.isEmpty)
-    #expect(runs.value[1].command.contains("'/opt/homebrew/bin/claude' mcp add --transport http --scope user vortex http://127.0.0.1:47823/mcp"))
-    // The token is in the environment only: never in the command, which logs and QA show.
+    #expect(runs.value[1].command == "'/opt/homebrew/bin/claude' 'mcp' 'remove' '--scope' 'user' 'vortex'")
+    #expect(runs.value[2].command.hasPrefix("'/opt/homebrew/bin/claude' 'mcp' 'add' '--transport' 'http' '--scope' 'user' 'vortex' 'http://127.0.0.1:47823/mcp' "))
+    // The token is in that one's environment only: never in a command, which logs and QA show.
     #expect(runs.value.allSatisfy { !$0.command.contains(Self.token) })
-    #expect(runs.value[1].environment == [SecretsFeature.tokenVariable: Self.token])
-    // At most 30 s in all.
-    #expect(runs.value.map(\.timeout).reduce(.zero, +) <= .seconds(30))
+    #expect(runs.value.map { $0.environment[ClaudeCommand.tokenVariable] } == [nil, nil, Self.token])
     #expect(store.state.settings.addedToClaudeCode)
     #expect(isStepDone)
   }
@@ -191,14 +212,13 @@ struct ClaudeCodeStepTests {
     #expect(!isStepDone)
   }
 
-  /// The 30 s limit ends as any other failure.
+  /// Its own time limit ends as any other failure.
   @Test
-  func reachingTheTimeLimitIsAFailure() async {
+  func aCommandThatHadToBeStoppedIsAFailure() async {
     installClaude(at: "/opt/homebrew/bin/claude")
     let store = makeStore([Self.shellPATH("/usr/bin:/opt/homebrew/bin"), CommandClient.Output(exitCode: 143, timedOut: true)])
     await store.send(.connectTapped)
     await store.receive(\.connectFinished) { $0.connect = .failed(exitCode: 143) }
-    #expect(runs.value.last?.timeout == SecretsFeature.connectTime)
     #expect(!isStepDone)
   }
 

@@ -59,21 +59,22 @@ struct LiveConnectionTests {
   func theFilesAreThereBeforeAnythingIsInstalled() async {
     #expect(await connection(lists: Self.isThere).connect() == .connected)
     let done = done.value
-    #expect(done.first == "own version")
+    #expect(done.first == "own --version")
     #expect(Set(done.dropFirst().prefix(4)) == [
       "write .claude-plugin/marketplace.json", "write vortex-notch/.claude-plugin/plugin.json",
       "write vortex-notch/hooks/hooks.json", "write vortex-notch/hooks/register.js",
     ])
     #expect(Array(done.dropFirst(5)) == [
-      "own addMarketplace(\(Self.folder.appending(path: "plugin")))", #"own install(plugin: "vortex-notch@vortex-local")"#, "own plugins",
+      "own plugin marketplace add \(Self.folder.appending(path: "plugin").path)", "own plugin install vortex-notch@vortex-local",
+      "own plugin list --json",
     ])
   }
 
   @Test
   func anOldCommandGivesWayToTheAppsCopy() async {
     #expect(await connection([(Self.own, "2.1.77"), (Self.apps, "2.1.355")], lists: Self.isThere).connect() == .connected)
-    #expect(done.value.filter { $0.hasPrefix("own") } == ["own version"])
-    #expect(done.value.last == "app's plugins")
+    #expect(done.value.filter { $0.hasPrefix("own") } == ["own --version"])
+    #expect(done.value.last == "app's plugin list --json")
   }
 
   @Test
@@ -81,7 +82,7 @@ struct LiveConnectionTests {
     let connection = connection([(Self.own, "2.1.9"), (Self.apps, "2.1.77")], lists: Self.isThere)
     #expect(await connection.connect() == .tooOld)
     #expect(await connection.isConnected() == false)
-    #expect(Set(done.value) == ["own version", "app's version"])
+    #expect(Set(done.value) == ["own --version", "app's --version"])
   }
 
   @Test
@@ -106,11 +107,11 @@ struct LiveConnectionTests {
   @Test
   func aFailedConnectionTakesBackWhatItsCommandsDid() async {
     #expect(await connection(lists: "[]").connect() == .failed)
-    #expect(done.value.suffix(2) == ["own plugins", #"own removeMarketplace("vortex-local")"#])
+    #expect(done.value.suffix(2) == ["own plugin list --json", "own plugin marketplace remove vortex-local"])
     // Nor does it wait for more of a `claude` that hangs.
     done.setValue([])
     #expect(await connection(lists: Self.isThere, hangsAt: .install(plugin: "vortex-notch@vortex-local")).connect() == .failed)
-    #expect(done.value.suffix(2) == [#"own install(plugin: "vortex-notch@vortex-local")"#, #"own removeMarketplace("vortex-local")"#])
+    #expect(done.value.suffix(2) == ["own plugin install vortex-notch@vortex-local", "own plugin marketplace remove vortex-local"])
   }
 
   /// No socket can have a path of more than 103 bytes.
@@ -118,7 +119,7 @@ struct LiveConnectionTests {
   func aHomeFolderWithALongNameCantConnect() async {
     let folder = URL(fileURLWithPath: "/Users/\(String(repeating: "x", count: 90))/Agents")
     #expect(await connection(lists: Self.isThere, folder: folder).connect() == .failed)
-    #expect(done.value == ["own version"])
+    #expect(done.value == ["own --version"])
   }
 
   @Test
@@ -142,7 +143,9 @@ struct LiveConnectionTests {
     #expect(await !connection(lists: nil, says: "✘ EPERM: operation not permitted").disconnect())
     done.setValue([])
     #expect(await connection(lists: nil).disconnect())
-    #expect(done.value == ["own version", "own marketplaces", #"own removeMarketplace("vortex-local")"#, "own marketplaces"])
+    #expect(done.value == [
+      "own --version", "own plugin marketplace list --json", "own plugin marketplace remove vortex-local", "own plugin marketplace list --json",
+    ])
     // Without an answer nobody knows.
     marketplaces.setValue(nil)
     #expect(await !connection(lists: nil).disconnect())
@@ -155,7 +158,7 @@ struct LiveConnectionTests {
     disk.setValue(["/Users/me/Vortex/Agents/plugin/vortex-notch/hooks/register.js": Data()])
     marketplaces.setValue(#"[{"name":"other"}]"#)
     #expect(await connection(lists: nil).disconnect())
-    #expect(done.value == ["own version", "own marketplaces"])
+    #expect(done.value == ["own --version", "own plugin marketplace list --json"])
   }
 
   /// Erase Data deletes the plugin's files, maybe after the plugin has gone; an open chat would show an error at each hook

@@ -81,12 +81,8 @@ struct SecretsFeature: Sendable {
     case failed(exitCode: Int32)
   }
 
-  /// Connect's wall-clock limit: reached, the run stops and the step shows the failure line.
+  /// Connect's wall-clock limit: reached, nothing more is run and the step shows the failure line.
   static let connectLimit: Duration = .seconds(30)
-  /// The command's own limit inside it, after looking for `claude`.
-  static let connectTime: Duration = .seconds(25)
-  /// The environment variable the connect command reads the token from.
-  static let tokenVariable = "VORTEX_MCP_TOKEN"
 
   /// In a QA run, the user's Vortex owns the default port, so the run treats it as taken.
   static var qaTakenPorts: Set<Int> {
@@ -147,17 +143,7 @@ struct SecretsFeature: Sendable {
       settings.addedToClaudeCode || settings.hasConnected || !sessions.isEmpty
     }
 
-    /// The connect command as Vortex runs it itself, with the absolute path of the `claude` it found: the token comes
-    /// from `tokenVariable`, so the command itself never holds it, and nothing the shell prints shows.
-    func connectRunCommand(claude: String) -> String {
-      let claude = ClaudeFinder.shellQuoted(claude)
-      return "\(claude) mcp remove --scope user vortex >/dev/null 2>&1; "
-        + "\(claude) mcp add --transport http --scope user vortex http://127.0.0.1:\(settings.port)/mcp "
-        + "--header \"Authorization: Bearer $\(SecretsFeature.tokenVariable)\" >/dev/null 2>&1"
-    }
-
-    /// What connects Claude Code once, for every project; an earlier connection, such as to another port, goes first,
-    /// as `claude mcp add` refuses a name it has.
+    /// What connects Claude Code by hand, as `connect` does.
     var connectCommand: String? {
       token.map { token in
         "claude mcp remove --scope user vortex >/dev/null 2>&1; "
@@ -462,13 +448,8 @@ struct SecretsFeature: Sendable {
         guard case .listening = state.server, let token = state.token, state.connect != .running else { return .none }
         state.connect = .running
         return .merge(
-          .run { [state] send in
-            await send(.connectFinished(try await connect(state, token: token)))
-          } catch: { error, send in
-            logger.error("Connecting Claude Code failed: \(error, privacy: .public)")
-            await send(.connectFinished(.failed(exitCode: -1)))
-          }
-          .cancellable(id: CancelID.connect, cancelInFlight: true),
+          .run { [port = state.settings.port] send in await send(.connectFinished(connect(port: port, token: token))) }
+            .cancellable(id: CancelID.connect, cancelInFlight: true),
           // One wall-clock limit for the whole step: the shell's first start, the check and the connect.
           .run { send in
             try await clock.sleep(for: Self.connectLimit)
@@ -486,8 +467,8 @@ struct SecretsFeature: Sendable {
         return .cancel(id: CancelID.connectLimit)
 
       case .connectTimeLimitReached:
-        // The whole step, the shell's first start included, never waits longer: the run is stopped, which
-        // stops everything it started, and it ends as any other failure.
+        // The whole step, the shell's first start included, never waits longer: it ends as any other failure, and only what
+        // `claude` is just at goes on to its end.
         guard state.connect == .running else { return .none }
         state.connect = .failed(exitCode: 143)
         return .cancel(id: CancelID.connect)
@@ -517,14 +498,15 @@ struct SecretsFeature: Sendable {
     $done.withLock { $0 = isDone ? $0.union([Self.id]) : $0.subtracting([Self.id]) }
   }
 
-  /// Runs the connect command with the `claude` that Agents would use too (`ClaudeCodeClient.copies`), in the user's
-  /// shell with the terminal's environment, as Keys runs Claude's commands, and the token only in the environment. It runs
-  /// non-interactive (`shell -c`), so it doesn't land in the shell's history; its output is never kept, as it could echo
-  /// the token.
-  private func connect(_ state: State, token: String) async throws -> ConnectStatus {
+  /// Adds the server to Claude Code once, for every project, with the `claude` that Agents would use too. An earlier one, such
+  /// as at another port, goes first: `claude` refuses a name it has. Of a failure only the exit code is kept.
+  private func connect(port: Int, token: String) async -> ConnectStatus {
     guard let claude = await claudeCode.copies().first else { return .notInstalled }
-    let output = try await commands.run(state.connectRunCommand(claude: claude.path), nil, [Self.tokenVariable: token], Self.connectTime)
-    return output.exitCode == 0 && !output.timedOut ? .added : .failed(exitCode: output.exitCode)
+    _ = await claudeCode.run(claude, .removeServer(MCPProtocol.serverName))
+    let added = await claudeCode.run(claude, .addServer(MCPProtocol.serverName, at: "http://127.0.0.1:\(port)/mcp", token: token))
+    // One that had to be stopped ends as the shell ends such a command.
+    let exitCode = added?.exitCode ?? 143
+    return exitCode == 0 ? .added : .failed(exitCode: exitCode)
   }
 
   private static func byName(_ lhs: SecretKey, _ rhs: SecretKey) -> Bool {

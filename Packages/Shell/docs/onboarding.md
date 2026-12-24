@@ -29,7 +29,7 @@
 - Next works only when every permission on the page is on; Skip shows only while one is off and none of those is required.
 - A required permission that is off shows "Required": no Skip, Next disabled, and Done's final button disabled. One that can be skipped shows "Optional" while it is off, with Skip beside the disabled Next.
 - A step shows the feature's film from the catalog (catalog.md), as wide as the words, above its setup; once both don't fit, as with an error, the film is gone until the next page. It has Skip until the feature marks it done, then only Next.
-- What works with a program (`companion`) is connected to it by itself as it starts, so once the Features page is left: one after another, as each writes into the program's own files, while the person goes on. Nothing waits for it, and nothing stops it. While that goes on, or once it is done, it has no page.
+- What works with a program (`companion`) is connected to it by itself as it starts, so once the Features page is left: one after another, while the person goes on; who writes into the program's own files at the same time takes turns (Platform's ClaudeCodeClient). Nothing waits for it, and nothing stops it. While that goes on, or once it is done, it has no page.
 - One that couldn't be connected by then brings a page for all of that program, in the place of the first of them, named as the program is and with that one's film; so does one of which nobody knows after a relaunch. Beside each stands its line from the catalog, a spinner while it connects, ✓ once it is, or why it couldn't, until the next try is over. "Try again" connects those that aren't yet. The page and Skip stay until all are connected, then Next.
 - Navigation buttons ignore clicks for 300 ms after each page change.
 

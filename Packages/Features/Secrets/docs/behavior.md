@@ -40,9 +40,9 @@
 - Connect runs the user's own `claude`, else the newest copy that the Claude app keeps for itself, as Agents do (`ClaudeCodeClient.copies`): the app's chats read the same settings. None found reads as not installed.
 - For the user's own the shell (zsh, bash or fish) is asked only for its PATH, between two `__vortex_claude_path__` lines (5 s): what startup files print is never read. Vortex looks in each absolute directory of it, then in ~/.local/bin, ~/.claude/local (an old install .zshrc reaches by an alias), /opt/homebrew/bin and /usr/local/bin.
 - It runs only an absolute path to an existing executable file, checked before the run.
-- The connect command then runs with that path (25 s), through CommandClient, as Keys' `run`, non-interactive (`shell -c`), so nothing lands in shell history.
-- The whole step stops 30 s after it began on the clock, the shell's first start included: the run is stopped and the failure line shows exit code 143.
-- In QA `claude` is where `sim set claude=command|app|none` says, and `sim shell match="mcp add" exit=0` answers for it.
+- With that path run `claude mcp remove`, as a name that is there is refused, and `claude mcp add`, both by Platform's `ClaudeCodeClient`: 20 s each at most, non-interactive (`shell -c`), so nothing lands in shell history, and never while another command changes Claude Code's files, such as Agents' own.
+- The whole step ends 30 s after it began on the clock, the shell's first start included: the failure line shows exit code 143. Only what `claude` is just at goes on to its end, as it writes its own files.
+- In QA `claude` is where `sim set claude=command|app|none` says, and `sim shell match="'mcp' 'add'" exit=0` answers for it.
 - The token goes in the environment (`VORTEX_MCP_TOKEN`), never into the command Vortex builds, the screen, the logs, QA's state or snapshots; output is never kept.
 - That guards Vortex's own outputs only: while it runs, the user's other programs can see the token in the shell's environment and in `claude`'s arguments, and Claude Code then keeps it in ~/.claude.json.
 - Success: "Connected ✓", saved as `addedToClaudeCode`, and until a session is live "Open chats join after Claude restarts."

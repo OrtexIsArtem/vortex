@@ -35,7 +35,7 @@ struct SecretsEraseTests {
       "\(SecretsFeature.serverService)/\(SecretsFeature.tokenAccount)",
     ])
     #expect(commands.value.count == 2)
-    #expect(commands.value.last == "'/opt/tools/claude' mcp remove --scope user vortex")
+    #expect(commands.value.last == "'/opt/tools/claude' 'mcp' 'remove' '--scope' 'user' 'vortex'")
   }
 
   /// Without Claude Code there is nothing to tell; the keychain is cleared all the same.

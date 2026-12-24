@@ -184,7 +184,8 @@ public protocol UtilityModule: TablessModule {}
 public protocol CompanionModule: FeatureModule {
   static var companion: Companion { get }
   /// Connects the feature, as the button on its setup step does, and returns once that is over, with a line that says why it
-  /// couldn't. It is called right after the feature has started. In the onboarding only what couldn't be connected has a
+  /// couldn't. It is called right after the feature has started. Others may be at the same program just then: who writes into
+  /// its files takes turns, as Platform's ClaudeCodeClient sees to. In the onboarding only what couldn't be connected has a
   /// page, one for all features of that companion in place of their own steps.
   static func connect() async -> String?
 }
