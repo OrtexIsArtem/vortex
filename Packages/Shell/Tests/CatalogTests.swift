@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FeatureRegistry
 import Foundation
 import Testing
 import VortexCore
@@ -541,15 +542,16 @@ struct CatalogTests {
 
   /// A feature may leave its folder behind on purpose, with nothing in it, as Agents does for Claude's open chats.
   @Test
-  func anEmptyFolderIsNothingToErase() async {
+  func anEmptyFolderIsNothingToErase() async throws {
+    let id = try #require(FeatureRegistry.all.first { $0.dataFolder != nil }).id
     let bytes = LockIsolated<Int64>(0)
     await withDependencies {
       $0.fileClient.info = { $0.pathExtension == "json" ? nil : FileInfo(size: nil, isDirectory: true) }
       $0.fileClient.folderSize = { _ in bytes.value }
     } operation: {
-      #expect(await FeaturesClient.liveValue.dataSize("agents") == nil)
+      #expect(await FeaturesClient.liveValue.dataSize(id) == nil)
       bytes.setValue(2_048)
-      #expect(await FeaturesClient.liveValue.dataSize("agents") == 2_048)
+      #expect(await FeaturesClient.liveValue.dataSize(id) == 2_048)
     }
   }
 

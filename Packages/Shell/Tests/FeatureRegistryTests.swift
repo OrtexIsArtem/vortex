@@ -121,11 +121,11 @@ struct FeatureRegistryTests {
   }
 
   /// The utilities, which have no tab, come in the catalog's order: keyboard cleaning, Screen Text, then Stay Awake. The
-  /// one feature without a tab is Agents.
+  /// one feature without a tab is Agents, in a build that has it.
   @Test
   func theUtilitiesAreKeyboardCleaningScreenTextAndStayAwake() {
     #expect(FeatureRegistry.all.filter { $0.kind == .utility }.map { $0.id } == ["keyboard", "screentext", "keepawake"])
-    #expect(FeatureRegistry.all.filter { $0.kind == .tabless }.map { $0.id } == ["agents"])
+    #expect(Set(FeatureRegistry.all.filter { $0.kind == .tabless }.map { $0.id }).isSubset(of: ["agents"]))
   }
 
   /// Erase Data can reach every shipped feature's settings file and folder, and nothing of another feature's: each
