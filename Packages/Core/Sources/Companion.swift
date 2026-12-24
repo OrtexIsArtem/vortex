@@ -13,11 +13,14 @@ public struct Companion: Equatable, Sendable {
   public var programs: [URL]
   /// A short label from the feature's own bundle: "For Claude".
   public var label: LocalizedStringResource
+  /// What to know once it is connected, from there too: "Open chats join after Claude restarts."
+  public var note: LocalizedStringResource?
 
-  public init(app: String, name: String, programs: [URL] = [], label: LocalizedStringResource) {
+  public init(app: String, name: String, programs: [URL] = [], label: LocalizedStringResource, note: LocalizedStringResource? = nil) {
     self.app = app
     self.name = name
     self.programs = programs
     self.label = label
+    self.note = note
   }
 }

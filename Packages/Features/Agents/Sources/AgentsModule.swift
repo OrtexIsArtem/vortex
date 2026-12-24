@@ -22,10 +22,11 @@ public enum AgentsModule: TablessModule, CompanionModule {
   public static let isBeta = true
   /// Whoever has the command works with Claude Code; many have the app only to talk.
   public static let companion = Companion(
-    app: Chat.claudeAppID,
+    app: ClaudeFinder.appID,
     name: "Claude Code",
     programs: ClaudeFinder.claudeCandidates(path: "", home: URL.homeDirectory),
-    label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL))
+    label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL)),
+    note: LocalizedStringResource("Open chats join after Claude restarts.", bundle: .atURL(Bundle.module.bundleURL))
   )
   public static let keeps: LocalizedStringResource? = LocalizedStringResource("Your settings; nothing your chats say.", bundle: .atURL(Bundle.module.bundleURL))
   public static let dataFolder: String? = "Agents"

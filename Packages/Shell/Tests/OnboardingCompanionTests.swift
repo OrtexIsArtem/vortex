@@ -18,7 +18,7 @@ struct OnboardingCompanionTests {
     var agents = FeatureDescriptor.agents
     agents.companion = Companion(
       app: "com.anthropic.claudefordesktop", name: "Claude Code",
-      programs: [URL(fileURLWithPath: "/usr/local/bin/claude"), command], label: "For Claude"
+      programs: [URL(fileURLWithPath: "/usr/local/bin/claude"), command], label: "For Claude", note: "Open chats join later."
     )
     return agents
   }()
@@ -65,7 +65,7 @@ struct OnboardingCompanionTests {
     await store.receive(\.companionsFound)
     await store.send(.onboarding(.getStartedTapped))
     #expect(store.state.onboarding.companions.isEmpty && store.state.onboarding.chosen == ["timer"])
-    #expect(store.state.onboarding.companionFeatures.map(\.id) == ["agents"])
+    #expect(store.state.onboarding.companionGroups(isFound: false).map { $0.map(\.id) } == [["agents"]])
   }
 
   /// The person's word holds: whatever is found later, no row he has before him checks itself.
@@ -198,7 +198,7 @@ struct OnboardingCompanionTests {
   @Test
   func itsEndTellsWhatIsConnected() async {
     let lines = await linesAtTheEnd(chosen: ["agents", "secrets"])
-    #expect(lines.count == 1 && lines.first?.title.contains("Claude Code") == true && lines.first?.text != nil)
+    #expect(lines.count == 1 && lines.first?.title.contains("Claude Code") == true && lines.first?.text == "Open chats join later.")
   }
 
   /// "Restart and start" ends it with the next launch, before the features have started and say so.
@@ -244,16 +244,29 @@ struct OnboardingCompanionTests {
     return cards.values.flatMap(\.lines)
   }
 
+  /// Another program's features stand under its own label, before the others only where this Mac has that one.
+  @Test
+  func eachProgramHasAGroupOfItsOwn() {
+    var editor = FeatureDescriptor(id: "editor", title: "Editor", symbol: "star")
+    editor.companion = Companion(app: "com.example.editor", name: "Editor", label: "For Editor")
+    var state = OnboardingFeature.State()
+    state.choosable = [Self.agents, editor, Self.keys]
+    #expect(state.companionGroups(isFound: false).map { $0.map(\.id) } == [["agents", "secrets"], ["editor"]])
+    state.companions = ["secrets": .app]
+    #expect(state.companionGroups(isFound: true).map { $0.map(\.id) } == [["agents", "secrets"]])
+    #expect(state.companionGroups(isFound: false).map { $0.map(\.id) } == [["editor"]])
+  }
+
   /// Under "For Claude" stand both, wherever that group is; whoever has the command needn't have keys for it.
   @Test
   func theyAreAGroupOfTheirOwn() {
     var state = OnboardingFeature.State()
     state.choosable = [.timer, Self.agents, Self.keys, .alerts]
-    #expect(state.companionFeatures.map(\.id) == ["agents", "secrets"])
+    #expect(state.companionGroups(isFound: false).map { $0.map(\.id) } == [["agents", "secrets"]])
     #expect(state.choosableFeatures.map(\.id) == ["timer", FeatureDescriptor.alerts.id])
     // The country has the first say.
     state.macCountry = FeatureDescriptor.alerts.country
     state.choosable[1].country = FeatureDescriptor.alerts.country
-    #expect(state.countryFeatures.map(\.id) == ["agents", FeatureDescriptor.alerts.id] && state.companionFeatures.map(\.id) == ["secrets"])
+    #expect(state.countryFeatures.map(\.id) == ["agents", FeatureDescriptor.alerts.id] && state.companionGroups(isFound: false).map { $0.map(\.id) } == [["secrets"]])
   }
 }

@@ -25,7 +25,7 @@ struct FeatureRegistryTests {
   func featuresOfOneProgramSayTheSameOfIt() {
     let families = Dictionary(grouping: FeatureRegistry.all.compactMap { $0.descriptor.companion }, by: \.app)
     for family in families.values {
-      let said = family.map { [$0.name, $0.label.key] }
+      let said = family.map { [$0.name, $0.label.key, $0.note?.key] }
       #expect(Set(said).count == 1, "\(said)")
     }
   }

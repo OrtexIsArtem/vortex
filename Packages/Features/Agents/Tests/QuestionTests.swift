@@ -209,7 +209,7 @@ struct QuestionTests {
   /// The app in front shows one chat, most likely the one he wrote to last: only that one's question is before his eyes.
   @Test
   func onlyTheChatWrittenToLastCarriesItsApp() async {
-    let claude = Chat.claudeAppID
+    let claude = ClaudeFinder.appID
     await agents.hear(.asks(), from: .test("a"))
     // Alone there, it is the one.
     #expect(agents.cards.map(\.app) == [claude])
@@ -243,7 +243,7 @@ struct QuestionTests {
     await agents.hear(.asks("Delete the branch?"), from: .test("b", home: .app(.iTerm)))
     await agents.press("open", on: "b/question-2")
     await agents.store.finish()
-    #expect(agents.opened.value == ["\(Chat.claudeAppID) claude://resume?session=a", AppInfo.iTerm.bundleID])
+    #expect(agents.opened.value == ["\(ClaudeFinder.appID) claude://resume?session=a", AppInfo.iTerm.bundleID])
     // What becomes of their cards the shell decides.
     #expect(agents.cards.map(\.id) == ["a/question-1", "b/question-2", "c/question-1"])
   }

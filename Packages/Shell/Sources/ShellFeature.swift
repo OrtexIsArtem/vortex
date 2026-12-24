@@ -1542,11 +1542,11 @@ struct ShellFeature {
     let connected = companions.first { feature in
       companions.allSatisfy { $0.companion?.app != feature.companion?.app || state.onboarding.stepsDone.contains($0.id) }
     }
-    guard let program = connected?.companion?.name else { return }
+    guard let program = connected?.companion else { return }
     @Shared(.notchCards) var cards
     let line = NotchLine(
-      id: "connected", title: String(localized: "\(program) is connected", bundle: .module),
-      text: String(localized: "Open chats join after Claude restarts.", bundle: .module), staysFor: .seconds(6)
+      id: "connected", title: String(localized: "\(program.name) is connected", bundle: .module),
+      text: program.note.map { String(localized: $0) }, staysFor: .seconds(6)
     )
     $cards.withLock { $0["onboarding"] = NotchCards(lines: [line]) }
   }

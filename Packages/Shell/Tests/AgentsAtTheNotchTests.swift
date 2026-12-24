@@ -63,14 +63,14 @@
       await notch.hear(.asks("Delete the branch?"), from: .claude("b"))
       await notch.pass(.seconds(2))
       #expect(notch.inSight == "a/question-1" && notch.count == 2)
-      await notch.bring(forward: Chat.claudeAppID)
+      await notch.bring(forward: ClaudeFinder.appID)
       await notch.pass(.seconds(2))
       #expect(notch.inSight == "a/question-1" && notch.count == 2)
       await notch.hear(.wrote, from: .claude("a"))
       #expect(notch.inSight == "b/question-1" && notch.count == 1)
       // From now on the app shows the chat he wrote to: the other's still waits.
       await notch.bring(forward: "com.apple.Safari")
-      await notch.bring(forward: Chat.claudeAppID)
+      await notch.bring(forward: ClaudeFinder.appID)
       #expect(notch.inSight == "b/question-1")
     }
 

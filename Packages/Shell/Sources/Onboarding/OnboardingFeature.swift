@@ -50,8 +50,19 @@ struct OnboardingFeature {
     /// The Features page's first group, on a Mac in a country some of its features are made for: those features, under
     /// the country's label.
     var countryFeatures: [FeatureDescriptor] { choosable.filter { $0.isMade(for: macCountry) } }
-    /// Those for a program they work with, as Claude, under its label: before the others where this Mac has it, else after.
-    var companionFeatures: [FeatureDescriptor] { choosable.filter { $0.companion != nil && !$0.isMade(for: macCountry) } }
+    /// Those for a program they work with, as Claude, each program's under its label: before the others where this Mac has
+    /// it, else after.
+    func companionGroups(isFound: Bool) -> [[FeatureDescriptor]] {
+      var groups: [[FeatureDescriptor]] = []
+      for feature in choosable where feature.companion != nil && !feature.isMade(for: macCountry) {
+        if let index = groups.firstIndex(where: { $0[0].companion?.app == feature.companion?.app }) {
+          groups[index].append(feature)
+        } else {
+          groups.append([feature])
+        }
+      }
+      return groups.filter { $0.contains { companions[$0.id] != nil } == isFound }
+    }
     /// The other features, under "For everyone".
     var choosableFeatures: [FeatureDescriptor] {
       choosable.filter { $0.kind != .utility && $0.companion == nil && !$0.isMade(for: macCountry) }

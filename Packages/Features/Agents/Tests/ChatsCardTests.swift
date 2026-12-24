@@ -144,7 +144,7 @@ struct ChatsCardTests {
     await agents.press("b", on: "chats")
     await agents.store.finish()
     #expect(agents.cards.isEmpty)
-    #expect(agents.opened.value == ["\(Chat.claudeAppID) claude://resume?session=a", AppInfo.iTerm.bundleID])
+    #expect(agents.opened.value == ["\(ClaudeFinder.appID) claude://resume?session=a", AppInfo.iTerm.bundleID])
   }
 
   @Test

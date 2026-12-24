@@ -365,7 +365,7 @@ struct AgentsFeature: Sendable {
     .run { _ in
       switch chat.home {
       case .claudeApp:
-        await apps.open(Chat.claudeAppID, URL(string: "claude://resume?session=\(chat.id)"))
+        await apps.open(ClaudeFinder.appID, URL(string: "claude://resume?session=\(chat.id)"))
       case let .app(app?):
         guard await apps.running().contains(where: { $0.bundleID == app.bundleID }) else { return }
         await apps.open(app.bundleID, nil)

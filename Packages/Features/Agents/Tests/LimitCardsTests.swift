@@ -2,6 +2,7 @@ import ComposableArchitecture
 import Foundation
 import Testing
 import VortexCore
+import VortexPlatform
 
 @testable import FeatureAgents
 
@@ -453,7 +454,7 @@ struct LimitCardsTests {
     await agents.hear(.failed(.limit), from: .test("a", name: "Fix the login tests"))
     let alone = agents.lines
     #expect(alone.map(\.id) == ["limit-out"] && alone.first?.text == "Fix the login tests")
-    #expect(alone.first?.app == Chat.claudeAppID)
+    #expect(alone.first?.app == ClaudeFinder.appID)
     await agents.hear(measured(72, 20))
     // At its threshold the other one waits for its turn.
     #expect(agents.lines == alone)
@@ -474,7 +475,7 @@ struct LimitCardsTests {
     await agents.store.send(.notch(.lineOpened("limit-out")))
     await passes("limit-out")
     await agents.wait { !agents.opened.value.isEmpty }
-    #expect(agents.opened.value == ["\(Chat.claudeAppID) claude://resume?session=b"] && agents.cards.isEmpty)
+    #expect(agents.opened.value == ["\(ClaudeFinder.appID) claude://resume?session=b"] && agents.cards.isEmpty)
     await agents.hear(.failed(.limit), from: .test("c"))
     await agents.hear(.failed(.limit), from: .test("d"))
     await agents.store.send(.notch(.lineOpened("limit-out")))

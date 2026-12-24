@@ -22,9 +22,10 @@ public enum SecretsModule: CompanionModule {
   )
   /// Without `programs`: whoever has Claude Code needn't have keys for it, so it is never checked by itself.
   public static let companion = Companion(
-    app: "com.anthropic.claudefordesktop",
+    app: ClaudeFinder.appID,
     name: "Claude Code",
-    label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL))
+    label: LocalizedStringResource("For Claude", bundle: .atURL(Bundle.module.bundleURL)),
+    note: LocalizedStringResource("Open chats join after Claude restarts.", bundle: .atURL(Bundle.module.bundleURL))
   )
 
   /// One store for the life of the app: Claude reaches the keys while the window is closed.

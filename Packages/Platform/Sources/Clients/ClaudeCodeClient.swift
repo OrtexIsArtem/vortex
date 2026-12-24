@@ -132,6 +132,9 @@ public enum ClaudeFinder {
     return nil
   }
 
+  /// The Claude app's bundle id.
+  public static let appID = "com.anthropic.claudefordesktop"
+
   /// The Claude app's own folder. The programs of its chats lie in it too, not only the copies `appsClaude` looks at.
   public static let appFolder = URL.homeDirectory.appending(path: "Library/Application Support/Claude")
 

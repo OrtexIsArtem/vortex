@@ -21,11 +21,10 @@ struct FeaturesPage: View {
             .foregroundStyle(VortexColor.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 6)
-          let hasCompanion = !store.companions.isEmpty
           if let country = store.macCountry { group(Text(country.label), store.countryFeatures) }
-          if hasCompanion { companionGroup }
+          companionGroups(isFound: true)
           group(Text("For everyone", bundle: .module), store.choosableFeatures)
-          if !hasCompanion { companionGroup }
+          companionGroups(isFound: false)
           group(Text("Utilities", bundle: .module), store.choosableUtilities)
         }
       }
@@ -36,9 +35,10 @@ struct FeaturesPage: View {
     .padding(.horizontal, 40)
   }
 
-  @ViewBuilder
-  private var companionGroup: some View {
-    if let companion = store.companionFeatures.first?.companion { group(Text(companion.label), store.companionFeatures) }
+  private func companionGroups(isFound: Bool) -> some View {
+    ForEach(store.state.companionGroups(isFound: isFound), id: \.first?.id) { features in
+      if let companion = features.first?.companion { group(Text(companion.label), features) }
+    }
   }
 
   /// A group's header and its rows; nothing without any.

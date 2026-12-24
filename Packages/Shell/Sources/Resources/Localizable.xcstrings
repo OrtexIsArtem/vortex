@@ -1023,16 +1023,6 @@
         }
       }
     },
-    "Open chats join after Claude restarts." : {
-      "localizations" : {
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Відкриті чати долучаться після перезапуску Claude."
-          }
-        }
-      }
-    },
     "Open on click" : {
       "localizations" : {
         "uk" : {

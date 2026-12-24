@@ -356,7 +356,7 @@ struct WaitTests {
     await agents.hear(.mayAsk(question), from: .test("a"))
     let card = agents.cards.first
     #expect(agents.cards.count == 1 && card?.id == "a/guess-1" && card?.text?.contains("example.com") == true)
-    #expect(card?.life == .untilSeen && card?.app == Chat.claudeAppID && card?.buttons.map(\.id) == ["open"])
+    #expect(card?.life == .untilSeen && card?.app == ClaudeFinder.appID && card?.buttons.map(\.id) == ["open"])
     await agents.hear(.mayAsk(nil), from: .test("a"))
     #expect(agents.cards.isEmpty)
     // Another one is another card.
@@ -441,7 +441,7 @@ struct WaitTests {
     await agents.settle()
     #expect(agents.cards.map(\.id) == ["a/wait-1", "d/wait-1"])
     #expect(agents.cards.map(\.life) == [.untilSeen, .untilSeen])
-    #expect(agents.cards.map(\.app) == [Chat.claudeAppID, AppInfo.iTerm.bundleID])
+    #expect(agents.cards.map(\.app) == [ClaudeFinder.appID, AppInfo.iTerm.bundleID])
     // Once it is over the next look doesn't bring it back.
     await agents.store.send(.notch(.ended(card: "a/wait-1")))
     await agents.store.send(.openChatsFound(chats))
@@ -452,7 +452,7 @@ struct WaitTests {
   /// He has started Vortex with the prompt before his eyes.
   @Test
   func whatWaitedInFrontOfHimIsOverAtOnce() async {
-    agents.frontApp.setValue(Chat.claudeAppID)
+    agents.frontApp.setValue(ClaudeFinder.appID)
     await agents.store.send(.openChatsFound([OpenChat(chat: .test("a", hasMod: false), status: .waiting, isHeard: true)]))
     await agents.settle()
     #expect(agents.cards.isEmpty)

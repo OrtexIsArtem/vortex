@@ -1,5 +1,6 @@
 import Foundation
 import VortexCore
+import VortexPlatform
 
 extension AgentsFeature.State {
   /// The line of finished tasks, one for all chats.
@@ -153,7 +154,7 @@ extension AgentsFeature.State {
     case let .folder(name): String(localized: "A new chat in the folder \(name)", bundle: .module)
     case let .task(title): title
     }
-    card.app = Chat.claudeAppID
+    card.app = ClaudeFinder.appID
     return card
   }
 
@@ -312,15 +313,13 @@ extension Duration {
 }
 
 extension Chat {
-  static let claudeAppID = "com.anthropic.claudefordesktop"
-
   /// What one calls it: its name, or its folder as long as it has none.
   var title: String { name ?? folder }
 
   /// The bundle id of the app it is in.
   var app: String? {
     switch home {
-    case .claudeApp: Self.claudeAppID
+    case .claudeApp: ClaudeFinder.appID
     case let .app(app): app?.bundleID
     }
   }

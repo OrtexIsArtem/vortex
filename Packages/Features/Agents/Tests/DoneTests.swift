@@ -155,7 +155,7 @@ struct DoneTests {
     await agents.store.send(.notch(.lineOpened("done")))
     await agents.store.send(.notch(.lineEnded("done")))
     await agents.store.finish()
-    #expect(agents.opened.value == ["\(Chat.claudeAppID) claude://resume?session=b"] && agents.lines.isEmpty)
+    #expect(agents.opened.value == ["\(ClaudeFinder.appID) claude://resume?session=b"] && agents.lines.isEmpty)
   }
 
   // MARK: Errors
@@ -193,7 +193,7 @@ struct DoneTests {
     #expect(agents.lines.isEmpty && agents.cards.isEmpty)
 
     // Claude is in front, and shows the chat he wrote to last.
-    agents.frontApp.setValue(Chat.claudeAppID)
+    agents.frontApp.setValue(ClaudeFinder.appID)
     await agents.hear(.wrote, from: .test("b"))
     await agents.hear(.failed(.overloaded), from: .test("b"))
     await agents.passes("b/failed-2")
