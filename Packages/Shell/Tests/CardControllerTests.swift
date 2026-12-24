@@ -40,35 +40,30 @@ struct CardControllerTests {
   func aPanelThatShrinksFromUnderThePointerSaysThatItHasLeft() async throws {
     let text = String(repeating: "Independent tests take longer. ", count: 4)
     await cards.ask(.question("push", title: text, text: text), .question("merge"))
-    await cards.pass(.seconds(1.5))
-    var events = controller.events().makeAsyncIterator()
-    controller.present(isCalled: false)
+    let panel = try await out(), height = try #require(height)
     defer { controller.qaPanel?.close() }
-    #expect(await events.next() == .pointerChanged(isInside: false))
-    let frame = try #require(controller.qaPanel?.frame)
-    pointer.setValue(CGPoint(x: frame.midX, y: frame.minY + 10))
+    await wait { panel.frame.height == height }
+    pointer.setValue(CGPoint(x: panel.frame.midX, y: panel.frame.minY + 10))
     controller.pointerMoved()
-    #expect(await events.next() == .pointerChanged(isInside: true))
+    #expect(cards.state.isPointerInside)
+    await cards.send()
+    await cards.pass(.seconds(1))
     await cards.press("yes")
-    #expect(await events.next() == .pointerChanged(isInside: false))
+    await wait { cards.inSight == "merge" && !cards.state.isPointerInside }
   }
 
   /// The black of a line that is out becomes the card's, in one panel; at another notch it is a new one.
   @Test
   func aCardTakesOverTheBlackOfTheLineBeforeIt() async throws {
     await cards.tell(.news("done"))
-    await cards.pass(.seconds(1))
-    controller.present(isCalled: false)
-    let panel = try #require(controller.qaPanel)
+    let panel = try await out()
     defer { controller.qaPanel?.close() }
     #expect(cards.line == "done")
     await cards.ask(.question("push"))
-    await cards.pass(.seconds(1.5))
-    controller.present(isCalled: false)
-    #expect(cards.inSight == "push" && controller.qaPanel === panel)
+    #expect(try await out() === panel && cards.inSight == "push")
     place.setValue(Self.notch(x: -25_000))
-    controller.present(isCalled: false)
-    #expect(controller.qaPanel !== panel)
+    controller.present()
+    #expect(controller.qaPanel != nil && controller.qaPanel !== panel)
   }
 
   /// What the person calls for comes out where he is. There it takes over the black of a card; a line's panel is never
@@ -76,30 +71,72 @@ struct CardControllerTests {
   @Test
   func aCardCalledForTakesOverTheBlackOfACardAndNotOfALine() async throws {
     await cards.tell(.news("done"))
-    await cards.pass(.seconds(1))
-    controller.present(isCalled: false)
     defer { controller.qaPanel?.close() }
-    let line = try #require(controller.qaPanel)
+    let line = try await out()
     await cards.ask(.chats())
-    controller.present(isCalled: true)
-    let chats = try #require(controller.qaPanel)
-    #expect(chats !== line)
+    #expect(try await out(after: .zero) !== line)
     await cards.takeBack("chats")
-    await bringOut("push")
-    controller.present(isCalled: false)
-    let push = try #require(controller.qaPanel)
+    await cards.ask(.question("push"))
+    let push = try await out()
     await cards.ask(.chats("again"))
-    controller.present(isCalled: true)
-    #expect(cards.inSight == "again" && controller.qaPanel === push)
+    #expect(try await out(after: .zero) === push && cards.inSight == "again")
     place.setValue(Self.notch(x: -25_000))
-    controller.present(isCalled: true)
+    controller.present()
     #expect(controller.qaPanel !== push)
   }
 
-  private func bringOut(_ card: String) async {
-    await cards.ask(.question(card))
+  /// No display for a moment, as with the lid closed: what has come meanwhile is out once one is back.
+  @Test
+  func whatCameWithoutADisplayComesOutOnTheNextOne() async {
+    let display = LockIsolated<CardPlace?>(nil)
+    let controller = CardController(place: { display.value.map { ($0, nil) } }, pointer: { .zero }, clock: clock)
+    controller.install(store: cards.store)
+    await cards.ask(.question("push"))
     await cards.pass(.seconds(1.5))
+    for _ in 0..<500 { await Task.yield() }
+    #expect(cards.inSight == "push" && controller.qaPanel == nil)
+    display.setValue(place.value)
+    controller.present()
+    #expect(controller.qaPanel != nil)
+    controller.qaPanel?.close()
   }
+
+  /// It rests right below the card, where the panel has room for what moves: that isn't on the card, neither as a request
+  /// joins nor as the one who waits comes to close it, whom that would stop.
+  @Test(arguments: [false, true])
+  func aPointerRightBelowTheCardIsNotOnIt(aRequestJoins: Bool) async throws {
+    await cards.ask(.question("push"))
+    let panel = try await out()
+    defer { panel.close() }
+    let height = try #require(height)
+    await wait { panel.frame.height == height }
+    pointer.setValue(CGPoint(x: panel.frame.midX, y: panel.frame.minY - 8))
+    controller.pointerMoved()
+    if aRequestJoins {
+      await cards.ask(.question("merge"))
+      _ = try await out(after: .seconds(1))
+      #expect(cards.position == "1 of 2")
+    } else {
+      await cards.pass(.seconds(20))
+    }
+    for _ in 0..<2_000 { await Task.yield() }
+    #expect(cards.state.open?.isTouched == false && cards.state.isClosing == !aRequestJoins)
+    #expect((controller.qaClosing == .comes) == !aRequestJoins)
+  }
+
+  /// The panel once it shows what the state says, so much later.
+  private func out(after time: Duration = .seconds(1.5)) async throws -> NSWindow {
+    await cards.pass(time)
+    await wait { CardContent(cards.state).map { $0 == model?.content } ?? false }
+    return try #require(controller.qaPanel)
+  }
+
+  private var model: CardPanelModel? {
+    (controller.qaPanel?.contentView?.subviews.first as? NSHostingView<CardPanelView>)?.rootView.model
+  }
+
+  /// Of what is out, once it is still.
+  private var height: CGFloat? { CardContent(cards.state)?.size(at: place.value).height }
 
   /// Effects and animations take their own time; a test past its limit is cancelled.
   private func wait(until condition: () -> Bool) async {
@@ -107,31 +144,36 @@ struct CardControllerTests {
     #expect(condition())
   }
 
+  /// Hidden and called back from the mark.
+  private func callBack(_ card: NotchCard) async throws -> NSWindow {
+    await cards.ask(card)
+    await cards.pass(.seconds(1.5))
+    await cards.hide()
+    await wait { controller.qaPanel == nil }
+    await cards.send(.markPressed)
+    return try await out(after: .zero)
+  }
+
   /// A panel that has ever let clicks through takes those beside its outline from then on, so a called one never does.
   @Test
-  func onlyACardThatComesByItselfLetsClicksThroughAtFirst() async {
-    await cards.ask(.question("push"))
-    await cards.pass(.seconds(1.5))
+  func onlyACardThatComesByItselfLetsClicksThroughAtFirst() async throws {
     defer { controller.qaPanel?.close() }
-    controller.present(isCalled: true)
-    #expect(controller.qaPanel?.ignoresMouseEvents == false)
-    controller.present(isCalled: false)
-    #expect(controller.qaPanel?.ignoresMouseEvents == true)
+    await cards.ask(.question("push"))
+    #expect(try await out().ignoresMouseEvents)
+    await cards.takeBack("push")
+    #expect(try await !callBack(.question("merge")).ignoresMouseEvents)
   }
 
   /// A line has been out for a moment as a card takes its place: that lets clicks through for a half second of its own.
   @Test
   func aCardInALinesPlaceLetsClicksThroughAsLongAsAnyOther() async throws {
     await cards.tell(.news("done"))
-    await cards.pass(.seconds(1))
-    controller.present(isCalled: false)
+    let panel = try await out(after: .zero)
     defer { controller.qaPanel?.close() }
-    let panel = try #require(controller.qaPanel)
     await wait { clock.deadlines == [.milliseconds(500)] }
     clock.move(to: .milliseconds(300))
-    await bringOut("push")
-    controller.present(isCalled: false)
-    #expect(controller.qaPanel === panel)
+    await cards.ask(.question("push"))
+    #expect(try await out() === panel)
     await wait { clock.deadlines == [.milliseconds(800)] }
     #expect(panel.ignoresMouseEvents)
     clock.move(to: .milliseconds(800))
@@ -142,16 +184,13 @@ struct CardControllerTests {
   /// go through it only as its black goes back, or once a line comes there.
   @Test(arguments: [false, true])
   func aSecondClickOnTheLastAnswerStaysOnTheCard(aLineFollows: Bool) async throws {
-    await bringOut("push")
-    controller.present(isCalled: true)
-    let panel = try #require(controller.qaPanel)
+    let panel = try await callBack(.question("push"))
     defer { panel.close() }
     if aLineFollows { await cards.tell(.news("done")) }
     await cards.pass(.seconds(1))
     controller.send(.buttonPressed(.init(feature: "claude", card: "push"), button: "yes"))
     await cards.pass(.zero)
     #expect(cards.inSight == nil && cards.line == (aLineFollows ? "done" : nil))
-    if aLineFollows { controller.present(isCalled: false) } else { controller.dismiss() }
     let seen = Duration.seconds(aLineFollows ? CardMotion.hold : CardMotion.joy)
     await wait { clock.deadlines.first == seen }
     #expect(!panel.ignoresMouseEvents)
@@ -163,64 +202,58 @@ struct CardControllerTests {
   /// stopped it, and it is back on its button.
   @Test
   func thePanelHasRoomForTheOneWhoClosesTheCard() async throws {
-    await bringOut("push")
-    controller.present(isCalled: true)
-    let panel = try #require(controller.qaPanel)
+    await cards.ask(.question("push"))
+    let panel = try await out()
     defer { panel.close() }
-    let height = try #require(CardContent(cards.state)).size(at: place.value).height
-    await wait { panel.frame.height == height }
+    let height = try #require(height)
+    await wait { panel.frame.height == height && clock.deadlines == [.milliseconds(500)] }
+    clock.move(to: .milliseconds(500))
     await cards.pass(.seconds(20))
     await wait { controller.qaClosing == .comes }
     #expect(panel.frame.height > height)
-    await wait { clock.deadlines == [.seconds(CardMotion.arrival)] }
-    clock.move(to: .seconds(1))
-    await wait { controller.qaClosing == .pulls }
-    await cards.pointer(isInside: true)
-    await wait { controller.qaClosing == .caught && !clock.deadlines.isEmpty }
+    await wait { clock.deadlines == [.milliseconds(500) + .seconds(CardMotion.arrival)] }
     clock.move(to: .seconds(2))
+    await wait { controller.qaClosing == .pulls }
+    pointer.setValue(CGPoint(x: panel.frame.midX, y: panel.frame.midY))
+    controller.pointerMoved()
+    await wait { controller.qaClosing == .caught && !clock.deadlines.isEmpty }
+    clock.move(to: .seconds(3))
     await wait { controller.qaClosing == nil && panel.frame.height == height }
   }
 
   /// A line that has waited for the card to go takes its black over: the one who waits is done, not caught.
   @Test
   func theOneWhoClosesTheCardGoesWithItAsALineComes() async throws {
-    await bringOut("push")
-    controller.present(isCalled: true)
-    let panel = try #require(controller.qaPanel)
+    await cards.ask(.question("push"))
+    let panel = try await out()
     defer { panel.close() }
+    await wait { clock.deadlines == [.milliseconds(500)] }
+    clock.move(to: .milliseconds(500))
     await cards.tell(.news("done"))
     await cards.pass(.seconds(20))
     await wait { controller.qaClosing == .comes && !clock.deadlines.isEmpty }
-    clock.move(to: .seconds(1))
+    clock.move(to: .seconds(2))
     await wait { controller.qaClosing == .pulls }
-    await cards.pass(.seconds(CardMotion.closing))
-    #expect(cards.inSight == nil && cards.line == "done")
-    controller.present(isCalled: false)
-    #expect(controller.qaPanel === panel && controller.qaClosing == .folds)
+    #expect(try await out(after: .seconds(CardMotion.closing)) === panel)
+    #expect(cards.inSight == nil && cards.line == "done" && controller.qaClosing == .folds)
   }
 
-  /// The order to go may come late, as something else is out by then: that stays.
+  /// It goes, and what comes next has a panel of its own.
   @Test
-  func whatHasComeOutSinceStays() async throws {
-    await bringOut("push")
-    controller.present(isCalled: false)
-    let panel = try #require(controller.qaPanel)
+  func whatIsOverGoes() async throws {
+    await cards.ask(.question("push"))
+    let panel = try await out()
     defer { panel.close() }
-    controller.dismiss()
-    #expect(controller.qaPanel === panel)
     await cards.takeBack("push")
-    controller.dismiss()
-    #expect(controller.qaPanel == nil && panel.ignoresMouseEvents)
+    await wait { controller.qaPanel == nil && panel.ignoresMouseEvents }
   }
 
   /// It gives the keyboard back as soon as he has done, also when the keyboard went by itself.
   @Test(arguments: [false, true])
   func aCardMayTakeTheKeyboardOnlyWhileHeWrites(itGoesByItself: Bool) async throws {
     await cards.ask(.words("push"))
-    await cards.pass(.seconds(1.5))
-    controller.present(isCalled: false)
+    let panel = try #require(try await out() as? VortexPanel)
     defer { controller.qaPanel?.close() }
-    let panel = try #require(controller.qaPanel as? VortexPanel)
     #expect(!panel.canBecomeKey)
     cards.store.send(.buttonPressed(.init(feature: "claude", card: "push"), button: "write"))
     await wait { panel.canBecomeKey && panel.firstResponder is CardTextView.Line }
@@ -237,9 +270,7 @@ struct CardControllerTests {
     ears.orderFrontRegardless()
     self.ears.window = ears
     await cards.ask(.words("push"))
-    await cards.pass(.seconds(1.5))
-    controller.present(isCalled: false)
-    let panel = try #require(controller.qaPanel as? VortexPanel)
+    let panel = try #require(try await out() as? VortexPanel)
     defer { [ears, panel].forEach { $0.close() } }
     cards.store.send(.buttonPressed(.init(feature: "claude", card: "push"), button: "write"))
     await wait { panel.canBecomeKey }
@@ -258,11 +289,10 @@ struct CardControllerTests {
     place.setValue(.menuBar(icon: icon, visibleFrame: CGRect(x: -20_000, y: -20_900, width: 1_512, height: 900)))
     let text = String(repeating: "Independent tests take longer. ", count: 4)
     await cards.ask(.question("push"), .question("merge", title: text, text: text), .question("tests"))
-    await cards.pass(.seconds(1.5))
-    controller.present(isCalled: false)
-    let panel = try #require(controller.qaPanel)
+    let panel = try await out()
     defer { panel.close() }
     // It is soon back, once the card is still.
+    await wait { panel.hasShadow }
     let hasLostIt = LockIsolated(false)
     let shadow = panel.observe(\.hasShadow, options: .new) { if $1.newValue == false { hasLostIt.setValue(true) } }
     defer { shadow.invalidate() }
@@ -283,17 +313,14 @@ struct CardControllerTests {
     var push = NotchCard.permission("push")
     push.box = box
     await cards.ask(.question("merge"), push)
-    await cards.pass(.seconds(1.5))
-    controller.present(isCalled: false)
-    let panel = try #require(controller.qaPanel)
+    let panel = try await out()
     defer { panel.close() }
     let resized = NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: panel).first().sink { _ in
       if lines == 60 { controller.send(.boxRead(.init(feature: "claude", card: "push"), box)) }
     }
     defer { resized.cancel() }
     await cards.send(.nextPressed)
-    let view = panel.contentView?.subviews.first as? NSHostingView<CardPanelView>
-    let model = try #require(view?.rootView.model)
+    let model = try #require(model)
     await wait { cards.state.pressable.contains("allow") && model.content == CardContent(cards.state) }
   }
 

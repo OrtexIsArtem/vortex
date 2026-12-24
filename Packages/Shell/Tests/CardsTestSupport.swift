@@ -12,11 +12,11 @@ final class CardsHarness {
   let store: StoreOf<NotchCardsFeature>
   private let clock = ManualClock()
   private let answers = LockIsolated<[FeatureID: [NotchCardAnswer]]>([:])
-  private let panel = LockIsolated<[String]>([])
+  private let shown = LockIsolated<[String]>([])
   private let flashed = LockIsolated(0)
   private let said = LockIsolated(0)
   private let onPasteboard = LockIsolated<[String]>([])
-  /// How many answers, orders to the panel and flashes the actions so far bring.
+  /// How many answers and flashes the actions so far bring.
   private let due = LockIsolated(0)
   private let doing = LockIsolated(Doing())
   private var asked: [FeatureID: NotchCards] = [:]
@@ -32,14 +32,16 @@ final class CardsHarness {
   }
 
   init() {
-    store = Store(initialState: NotchCardsFeature.State()) { [clock, said, due] in
+    store = Store(initialState: NotchCardsFeature.State()) { [clock, said, due, shown] in
       // The rules are pure, so this is known before the effects begin.
       Reduce { state, action in
         var next = state
         next.take(action, at: clock.now.offset)
         next.settle(at: clock.now.offset)
-        let new = next.answers.count + (next.shown == state.shown ? 0 : 1) + (next.flashes == state.flashes ? 0 : 1)
+        let new = next.answers.count + (next.flashes == state.flashes ? 0 : 1)
         due.withValue { $0 += new }
+        let news = next.shown == nil ? "dismiss" : next.open?.isCalled == true ? "present called" : "present"
+        if next.shown != state.shown { shown.withValue { $0.append(news) } }
         return .none
       }
       NotchCardsFeature()
@@ -47,7 +49,7 @@ final class CardsHarness {
         if case .personRead = action { said.withValue { $0 += 1 } }
         return .none
       }
-    } withDependencies: { [clock, answers, panel, flashed, doing, onPasteboard] in
+    } withDependencies: { [clock, answers, flashed, doing, onPasteboard] in
       $0.continuousClock = clock
       $0.awakeTime = { clock.now.offset }
       $0.inputActivityClient.sinceLastInput = {
@@ -64,8 +66,6 @@ final class CardsHarness {
         if case let .text(text) = content { onPasteboard.withValue { $0.append(text) } }
       }
       $0.notchCardClient.send = { answer, feature in answers.withValue { $0[feature, default: []].append(answer) } }
-      $0.cardPanel.present = { isCalled in panel.withValue { $0.append(isCalled ? "present called" : "present") } }
-      $0.cardPanel.dismiss = { panel.withValue { $0.append("dismiss") } }
     }
   }
 
@@ -173,7 +173,7 @@ final class CardsHarness {
   }
 
   func pointer(isInside: Bool) async {
-    await send(.panel(.pointerChanged(isInside: isInside)))
+    await send(.pointerChanged(isInside: isInside))
   }
 
   /// The pointer passes over the card, which folds after its 20 s then, without the one who waits (CardClosingTests).
@@ -182,11 +182,8 @@ final class CardsHarness {
     await pointer(isInside: false)
   }
 
-  /// What the panel was told, once it was told as much as the test expects.
-  func panel(_ count: Int) async -> [String] {
-    await wait { panel.value.count >= count }
-    return panel.value
-  }
+  /// What the panel had to follow: something came out, or nothing is out any more.
+  var panel: [String] { shown.value }
 
   /// How often the notch has flashed; and the same once it has as often as the test expects.
   var flashes: Int { flashed.value }
@@ -222,7 +219,7 @@ final class CardsHarness {
       let isReading = state.pace != nil
       return clock.deadlines.count == looks.count + (isReading ? 1 : 0)
         && looks.allSatisfy(clock.deadlines.contains) && state.isPersonRead == isReading
-        && answers.value.values.joined().count + panel.value.count + flashed.value == due.value
+        && answers.value.values.joined().count + flashed.value == due.value
     }
   }
 

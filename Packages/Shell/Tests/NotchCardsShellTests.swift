@@ -12,7 +12,6 @@ import VortexPlatform
 struct NotchCardsShellTests {
   let store: StoreOf<ShellFeature>
   let answers = CallLog()
-  let panel = CallLog()
   private let time = LockIsolated(Duration.zero)
   @Shared(.notchIndicators) var indicators
 
@@ -24,7 +23,7 @@ struct NotchCardsShellTests {
     )
     store = Store(initialState: state) {
       ShellFeature()
-    } withDependencies: { [answers, panel, time] in
+    } withDependencies: { [answers, time] in
       $0.activeAppClient.activations = { .finished }
       $0.activeAppClient.terminations = { .finished }
       $0.activeAppClient.frontmost = { "app" }
@@ -37,9 +36,6 @@ struct NotchCardsShellTests {
       $0.inputActivityClient.sinceLastInput = { .zero }
       $0.inputActivityClient.sinceLastKey = { .seconds(60) }
       $0.inputActivityClient.isMouseButtonDown = { false }
-      $0.cardPanel.events = { .finished }
-      $0.cardPanel.present = { _ in panel.record("present") }
-      $0.cardPanel.dismiss = { panel.record("dismiss") }
       $0.cardPanel.isPlaceTaken = { false }
       $0.notchCardClient.send = { answer, feature in answers.record("\(feature): \(answer)") }
       $0.featuresClient.setEnabled = { _, _ in }
@@ -409,7 +405,7 @@ struct NotchCardsShellTests {
     look(after: .milliseconds(250))
     store.send(.cards(.nextPressed))
     #expect(inSight == "push")
-    store.send(.cards(.panel(.pointerChanged(isInside: true))))
+    store.send(.cards(.pointerChanged(isInside: true)))
     store.send(.featureRemoved("claude"))
     #expect(inSight == "stop" && store.cards.position?.count == 1)
     #expect(store.cards.news.isEmpty)
@@ -432,17 +428,6 @@ struct NotchCardsShellTests {
     store.send(.window(.alarmChanged(isUnseen: false)))
     look(after: .seconds(1))
     #expect(inSight == "push")
-  }
-
-  /// Another display comes or goes: what is out is placed anew, on the display with the pointer.
-  @Test
-  func newDisplaysPlaceTheCardAnew() async {
-    store.send(.window(.screensChanged(everyScreenHasNotch: false)))
-    bringOut()
-    #expect(await panel.next() == "present")
-    store.send(.window(.screensChanged(everyScreenHasNotch: true)))
-    #expect(await panel.next() == "present")
-    #expect(panel.all == ["present", "present"] && inSight == "push")
   }
 
   /// From the launch on the shell hears what features ask, also before that, and knows the app in front.

@@ -99,7 +99,6 @@ struct InternetAccessTests {
       $0.settings.pendingErase = []
       $0.isErasing = true
     }
-    await store.receive(\.cards.task)
     await store.send(.featureRemoved("outages")) {
       $0.settings.addedFeatures = ["home"]
       $0.removedForUndo = "outages"

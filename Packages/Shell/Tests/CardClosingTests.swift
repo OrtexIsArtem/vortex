@@ -29,7 +29,7 @@ struct CardClosingTests {
     #expect(cards.state.isClosing && cards.inSight == "push" && cards.state.mark == nil)
     await cards.pass(.milliseconds(1))
     #expect(!cards.state.isClosing && cards.inSight == nil && cards.state.mark?.count == 1)
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
   }
 
   /// The pointer stops it, however far it is. From then on the person knows how to hold the card: once the pointer has left,

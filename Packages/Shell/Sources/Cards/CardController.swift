@@ -32,15 +32,11 @@ final class CardController {
   private var untilClicks: Task<Void, Never>?
   /// The one who waits closes the card, or is on its way back.
   private var closing: Task<Void, Never>?
-  /// Whether the pointer is on the panel, as the feature last heard; nil: it hasn't heard of this panel yet.
-  private var isPointerInside: Bool?
   /// The last size of what waits to come out: it stands as long as that says the same at the same place.
   private var nextSize: (content: CardContent, place: CardPlace, size: CGSize)?
   #if DEBUG
     private var qaIsPointerInPlace = false
   #endif
-  private var emit: (CardPanelEvent) -> Void = { _ in }
-  private var finishEvents: () -> Void = {}
   private let findPlace: @MainActor () -> (place: CardPlace, ears: NSWindow?)?
   private let pointer: @MainActor () -> CGPoint
   private let clock: any Clock<Duration>
@@ -62,27 +58,23 @@ final class CardController {
     changes = observe { [weak self] in
       _ = (store.shown, CardContent(store.state), store.isClosing)
       // Not in here, where no change is heard: a view that is laid out by it may say that its box was read.
-      Task { self?.redraw() }
+      Task { self?.follow() }
     }
   }
 
-  /// Events for the feature. A new stream ends the previous one.
-  func events() -> AsyncStream<CardPanelEvent> {
-    let (stream, continuation) = AsyncStream.makeStream(of: CardPanelEvent.self)
-    finishEvents()
-    emit = { continuation.yield($0) }
-    finishEvents = { continuation.finish() }
-    return stream
+  /// Brings the panel in line with the state, whatever has changed since the last time.
+  private func follow() {
+    if store?.shown == nil { dismiss() } else if store?.shown == out?.shown { redraw() } else { present() }
   }
 
   // MARK: - Coming and going
 
-  /// Brings out what the state shows now, whenever it was asked to: a newer change may have been heard before.
-  func present(isCalled: Bool) {
-    guard let store, let shown = store.shown, let content = CardContent(store.state),
-      let (place, ears) = findPlace()
+  /// Brings out what the state shows, on the display with the pointer; as displays come and go it is placed anew, also what
+  /// came while there was none. One that the person called takes a click at once.
+  func present() {
+    guard let store, let shown = store.shown, let content = CardContent(store.state), let (place, ears) = findPlace()
     else { return }
-    isPointerInside = nil
+    let isCalled = store.open?.isCalled ?? false
     if let out, !isCalled || out.isCard, hangs(content, at: place, where: out.panel) {
       self.out = Out(shown: shown, panel: out.panel, model: out.model, ears: ears)
       redraw()
@@ -91,6 +83,8 @@ final class CardController {
     }
     // Once a panel has let clicks through, macOS gives it also those beside its outline: one that was called never does.
     if !isCalled || WindowController.shared.isQAVisible { takeClicks(after: CardRules.deafTime) }
+    // What has just come out doesn't know of the pointer that rests there. As it changes later the panel is taller than the
+    // card for a moment, and a pointer right below isn't on it: `fit` asks again once it is still.
     pointerMoved()
   }
 
@@ -155,9 +149,8 @@ final class CardController {
     pointerMoved()
   }
 
-  func dismiss() {
-    // Something else has come out since: its panel takes this one's place.
-    guard let out, store?.shown == nil else { return }
+  private func dismiss() {
+    guard let out else { return }
     self.out = nil
     // The pointer may rest on the notch: that opens nothing by itself. The ears are those the card goes back into by then.
     WindowController.shared.resetNotchHover()
@@ -179,7 +172,7 @@ final class CardController {
   /// What is out changed: the next request slides in, or a card comes in a line's place, and the outline follows, its top
   /// edge in place. The panel has room for both while they move, and no shadow around one that gets lower.
   private func redraw() {
-    guard let store, let content = CardContent(store.state), let out, out.shown == store.shown else { return }
+    guard let store, let content = CardContent(store.state), let out else { return }
     let (panel, model) = (out.panel, out.model)
     letBeClosed(out, store.isClosing, by: content)
     guard content != model.content else { return }
@@ -279,11 +272,9 @@ final class CardController {
   /// The pointer came to the panel or left it, or may have. Its place decides, not who saw it: the notch and its ears
   /// have a panel of their own over the card, and the pointer there is on the card too.
   func pointerMoved() {
-    guard let out else { return }
+    guard let store, let out else { return }
     let isInside = isPointer(in: out.panel.frame)
-    guard isInside != isPointerInside else { return }
-    isPointerInside = isInside
-    emit(.pointerChanged(isInside: isInside))
+    if isInside != store.isPointerInside { store.send(.pointerChanged(isInside: isInside)) }
   }
 
   /// Whether the pointer is where the next card or line would stand. Asked four times a second while one waits, so it is

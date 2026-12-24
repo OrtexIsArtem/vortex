@@ -843,6 +843,7 @@ final class WindowController: NSObject {
     rebuildEars()
     // An alarm that waited for a notch flashes on the one that came back.
     startAlarmIfUnseen()
+    CardController.shared.present()
     emit(.screensChanged(everyScreenHasNotch: everyScreenHasNotch, anyScreenHasNotch: anyScreenHasNotch))
   }
 
@@ -1006,6 +1007,7 @@ final class WindowController: NSObject {
 
     /// The pretended displays changed, as when one is connected or disconnected.
     func qaScreensChanged() {
+      CardController.shared.present()
       emit(.screensChanged(everyScreenHasNotch: everyScreenHasNotch, anyScreenHasNotch: anyScreenHasNotch))
     }
   }

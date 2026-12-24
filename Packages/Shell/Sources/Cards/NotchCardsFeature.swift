@@ -172,7 +172,7 @@ struct NotchCardsFeature {
     var stay: Stay
   }
 
-  /// What is out at the notch: the panel is told of each.
+  /// What is out at the notch: the panel follows it.
   enum Shown: Equatable, Sendable {
     /// By the request it came out on.
     case card(Request.ID)
@@ -250,6 +250,8 @@ struct NotchCardsFeature {
     @Shared(.notchIndicators) var indicators
 
     var inSight: NotchCard? { open.flatMap { requests[id: $0.inSight]?.card } }
+    /// The pointer is on what is out.
+    var isPointerInside: Bool { (open?.stay ?? openLine?.stay)?.pointerInsideSince != nil }
     /// The request in sight needs no answer any more: its buttons are off.
     var isOver: Bool { open.flatMap { requests[id: $0.inSight]?.isTakenBack } ?? false }
     /// The person called for the card that is out: it stays alone.
@@ -301,8 +303,6 @@ struct NotchCardsFeature {
   }
 
   enum Action: Equatable {
-    /// From launch on: hears the panel.
-    case task
     /// What features ask and tell changed, or which of them have stopped: those lose all of it.
     case cardsChanged([FeatureID: NotchCards], stopped: Set<FeatureID>)
     /// The app in front, by its bundle id.
@@ -311,10 +311,9 @@ struct NotchCardsFeature {
     /// something is asked (`State.isIdle`).
     case vortexOpenChanged(Bool)
     case alarmChanged(isUnseen: Bool)
-    /// Displays came or went while something is out: it is placed anew.
-    case screensChanged
     case personRead(Person)
-    case panel(CardPanelEvent)
+    /// The pointer came to what is out, or left it.
+    case pointerChanged(isInside: Bool)
     /// A press on a button, or on Hide: each names the request it was drawn for.
     case buttonPressed(Request.ID, button: String)
     /// What the person has written so far.
@@ -336,7 +335,7 @@ struct NotchCardsFeature {
     case timePassed
   }
 
-  private enum CancelID { case panel, person, time }
+  private enum CancelID { case person, time }
 
   @Dependency(\.awakeTime) var awakeTime
   @Dependency(\.cardPanel) var panel
@@ -348,11 +347,6 @@ struct NotchCardsFeature {
 
   var body: some ReducerOf<Self> {
     Reduce { state, action in
-      switch action {
-      case .task: return hearPanel()
-      case .screensChanged: return show(state)
-      default: break
-      }
       let time = awakeTime()
       let before = state
       state.take(action, at: time)
@@ -366,21 +360,11 @@ struct NotchCardsFeature {
       return .merge(
         send(answers),
         copied.map { text in .run { _ in await pasteboard.copy(.text(text), false, nil) } } ?? .none,
-        before.shown == state.shown ? .none : show(state),
         before.flashes == state.flashes ? .none : .run { _ in await window.flash(.white) },
         before.pace == state.pace ? .none : readPerson(every: state.pace),
         lookAgain(at: state.nextLook)
       )
     }
-  }
-
-  private func hearPanel() -> Effect<Action> {
-    .run { send in
-      for await event in await panel.events() {
-        await send(.panel(event))
-      }
-    }
-    .cancellable(id: CancelID.panel, cancelInFlight: true)
   }
 
   private func send(_ answers: [Answer]) -> Effect<Action> {
@@ -389,12 +373,6 @@ struct NotchCardsFeature {
       for answer in answers {
         await notchCards.send(answer.answer, answer.feature)
       }
-    }
-  }
-
-  private func show(_ state: State) -> Effect<Action> {
-    .run { [isOut = state.shown != nil, isCalled = state.open?.isCalled ?? false] _ in
-      if isOut { await panel.present(isCalled) } else { await panel.dismiss() }
     }
   }
 

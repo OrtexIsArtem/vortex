@@ -26,7 +26,7 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.mark == nil)
     await cards.pass(.milliseconds(1))
     #expect(cards.inSight == "push" && cards.position == "1 of 1")
-    #expect(await cards.panel(1) == ["present"])
+    #expect(cards.panel == ["present"])
   }
 
   @Test
@@ -38,7 +38,7 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.requests.isEmpty)
     // The panel hears only of the next one.
     await bringOut(.question("merge"))
-    #expect(await cards.panel(1) == ["present"])
+    #expect(cards.panel == ["present"])
   }
 
   // MARK: Answers
@@ -74,7 +74,7 @@ struct NotchCardsTests {
     await bringOut(.question("push"))
     await cards.press("yes")
     #expect(cards.inSight == nil && cards.state.mark == nil)
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
     // Its feature hasn't taken it back yet: it stays silent.
     await cards.pass(.seconds(60))
     #expect(cards.inSight == nil && cards.state.mark == nil)
@@ -143,7 +143,7 @@ struct NotchCardsTests {
     await cards.press("open")
     let ends: [NotchCardAnswer] = life == .untilSeen ? [.ended(card: "push")] : []
     #expect(await cards.answers(1 + ends.count) == ["claude": [.pressed(card: "push", button: "open")] + ends])
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
     #expect(cards.state.mark?.count == (life == .untilAnswered ? 2 : 1))
     // The rest folded by itself and comes along with a new one; the one they went to doesn't.
     await bringOut(.question("tests"))
@@ -159,7 +159,7 @@ struct NotchCardsTests {
     await cards.pass(.seconds(1))
     #expect(cards.inSight == "push" && cards.position == "1 of 2")
     #expect(!cards.state.isDeaf)
-    #expect(await cards.panel(1) == ["present"])
+    #expect(cards.panel == ["present"])
   }
 
   @Test
@@ -203,7 +203,7 @@ struct NotchCardsTests {
     await cards.pass(.milliseconds(100))
     #expect(cards.inSight == nil)
     #expect(cards.state.mark == .init(owner: "claude", count: 2, isProblem: false))
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
   }
 
   @Test
@@ -298,7 +298,7 @@ struct NotchCardsTests {
   func quickActionsLookAgainAtTheLastOnesMoment() async {
     await bringOut(.question("push"), .question("merge"))
     for _ in 1...40 {
-      await cards.send(.panel(.pointerChanged(isInside: true)), .panel(.pointerChanged(isInside: false)), .nextPressed)
+      await cards.send(.pointerChanged(isInside: true), .pointerChanged(isInside: false), .nextPressed)
       #expect(cards.state.isDeaf)
       await cards.pass(.milliseconds(500))
       #expect(!cards.state.isDeaf)
@@ -317,7 +317,7 @@ struct NotchCardsTests {
     await cards.pass(.seconds(1))
     await cards.hide()
     #expect(cards.inSight == nil && cards.state.mark?.count == 2)
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
     #expect(await cards.answers(0).isEmpty)
   }
 
@@ -382,7 +382,7 @@ struct NotchCardsTests {
     await cards.send(.markPressed)
     #expect(cards.inSight == "push" && cards.position == "1 of 3")
     #expect(cards.state.mark == nil)
-    #expect(await cards.panel(3) == ["present", "dismiss", "present called"])
+    #expect(cards.panel == ["present", "dismiss", "present called"])
   }
 
   @Test
@@ -422,7 +422,7 @@ struct NotchCardsTests {
     #expect(cards.inSight == "merge" && cards.position == "1 of 1")
     await cards.takeBack("merge")
     #expect(cards.inSight == nil && cards.state.requests.isEmpty)
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
   }
 
   @Test
@@ -854,7 +854,7 @@ struct NotchCardsTests {
     #expect(cards.inSight == nil && cards.state.requests.first?.held?.by == hold)
     await cards.ask(.chats(app: "claude"))
     #expect(cards.inSight == "chats" && cards.position == "1 of 1")
-    #expect(await cards.panel(1) == ["present called"])
+    #expect(cards.panel == ["present called"])
   }
 
   /// It stays alone: what was out waits in the mark, and what comes meanwhile until it has gone.
@@ -868,7 +868,7 @@ struct NotchCardsTests {
     #expect(cards.inSight == "chats" && cards.position == "1 of 1")
     await cards.pass(.milliseconds(1))
     #expect(cards.inSight == "tests" && cards.position == "3 of 3")
-    #expect(await cards.panel(3) == ["present", "present called", "present"])
+    #expect(cards.panel == ["present", "present called", "present"])
   }
 
   enum End: CaseIterable { case time, pointerLeft, hide, vortexOpen, alarm, another }
@@ -1053,7 +1053,7 @@ struct NotchCardsTests {
     await cards.pass(.milliseconds(500))
     await cards.hide()
     #expect(cards.inSight == nil && cards.state.mark == nil)
-    #expect(await cards.panel(4) == ["present", "present called", "present called", "dismiss"])
+    #expect(cards.panel == ["present", "present called", "present called", "dismiss"])
   }
 
   /// The panel hears of each card that takes another's place: only it knows that the pointer is on it already.
@@ -1068,7 +1068,7 @@ struct NotchCardsTests {
     await cards.pass(.milliseconds(500))
     await cards.press("a")
     #expect(cards.inSight == "push")
-    #expect(await cards.panel(4) == ["present", "dismiss", "present", "present called"])
+    #expect(cards.panel == ["present", "dismiss", "present", "present called"])
   }
 
   /// It has been answered a moment ago, or was never there.

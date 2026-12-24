@@ -161,7 +161,6 @@ struct ShellPermissionsTests {
     store.dependencies.activeAppClient.activations = { .finished }
     store.dependencies.activeAppClient.terminations = { .finished }
     store.dependencies.activeAppClient.frontmost = { nil }
-    store.dependencies.cardPanel.events = { .finished }
     store.dependencies.launchAtLoginClient.status = { .disabled }
     store.dependencies.systemSettingsNamesClient.names = { SystemSettingsNames() }
   }

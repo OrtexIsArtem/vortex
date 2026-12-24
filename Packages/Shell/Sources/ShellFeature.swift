@@ -848,7 +848,6 @@ struct ShellFeature {
           state.isErasing = true
           let tabbed = state.runningFeatures.filter(\.hasTab).map(\.id)
           return .merge(
-            .send(.cards(.task)),
             .run { [
               isVisible = state.isMenuBarIconVisible,
               acceptsFiles = state.fileFeature != nil,
@@ -1748,9 +1747,7 @@ struct ShellFeature {
     case let .screensChanged(everyScreenHasNotch, anyScreenHasNotch):
       state.everyScreenHasNotch = everyScreenHasNotch
       state.hasNotchScreen = anyScreenHasNotch
-      guard let reason = state.openReason else {
-        return state.cards.shown == nil ? .none : .send(.cards(.screensChanged))
-      }
+      guard let reason = state.openReason else { return .none }
       // A window kept open under a utility's cover moves to the new screens; any other was placed for the old ones.
       return state.windowCover != nil ? .run { _ in await window.present(reason) } : close(&state)
 

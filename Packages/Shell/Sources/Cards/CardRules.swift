@@ -93,7 +93,7 @@ extension NotchCardsFeature.State {
 
   mutating func take(_ action: NotchCardsFeature.Action, at time: Duration) {
     switch action {
-    case .task, .screensChanged, .timePassed: break
+    case .timePassed: break
     case let .cardsChanged(features, stopped):
       let running = features.filter { !stopped.contains($0.key) }
       takeRequests(from: running, stopped: stopped, at: time)
@@ -102,7 +102,7 @@ extension NotchCardsFeature.State {
     case let .vortexOpenChanged(isOpen): vortexOpenChanged(isOpen, at: time)
     case let .alarmChanged(isUnseen): alarmChanged(isUnseen: isUnseen, at: time)
     case let .personRead(person): personRead(person, at: time)
-    case let .panel(.pointerChanged(isInside)): pointerChanged(isInside: isInside, at: time)
+    case let .pointerChanged(isInside): pointerChanged(isInside: isInside, at: time)
     case let .buttonPressed(id, button): press(button, of: id, at: time)
     case let .typed(id, text): type(text, for: id)
     case .writingEnded: if isWriting { open?.write(false, at: time) }

@@ -21,12 +21,12 @@ struct NotchLinesTests {
     await cards.pass(.milliseconds(1))
     #expect(cards.line == nil)
     #expect(await cards.answers(1) == ["claude": [.lineEnded("done")]])
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
     // The same words never come twice, though its feature still has it.
     await cards.tell(.news("done", staysFor: .seconds(3)))
     await cards.pass(.seconds(60))
     #expect(cards.line == nil)
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
   }
 
   @Test
@@ -70,7 +70,7 @@ struct NotchLinesTests {
     await cards.pass(.milliseconds(1))
     #expect(cards.line == nil && cards.inSight == "push")
     #expect(await cards.answers(1) == ["claude": [.lineEnded("done")]])
-    #expect(await cards.panel(2) == ["present", "present"])
+    #expect(cards.panel == ["present", "present"])
     // One that comes meanwhile waits until the card has gone.
     await cards.touch()
     await cards.tell(.news("limit"))
@@ -99,7 +99,7 @@ struct NotchLinesTests {
     }
     #expect(seen == ["limit", "done", "tests", "threshold"])
     // The panel is told of each.
-    #expect(await cards.panel(4) == ["present", "present", "present", "present"])
+    #expect(cards.panel == ["present", "present", "present", "present"])
   }
 
   @Test
@@ -119,7 +119,7 @@ struct NotchLinesTests {
     cards.isPlaceTaken = false
     await cards.pass(.seconds(10))
     #expect(cards.line == nil)
-    #expect(await cards.panel(0).isEmpty)
+    #expect(cards.panel.isEmpty)
   }
 
   /// Everything a card waits for but typing, as a line asks for nothing.
@@ -188,7 +188,7 @@ struct NotchLinesTests {
     #expect(cards.state.line?.title == "Done: 3 chats")
     await cards.pass(.milliseconds(100))
     #expect(cards.line == nil)
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
     #expect(await cards.answers(1) == ["claude": [.lineEnded("done")]])
   }
 
@@ -221,7 +221,7 @@ struct NotchLinesTests {
     #expect(cards.line == "limit")
     await cards.takeBackLine("limit")
     #expect(cards.line == nil)
-    #expect(await cards.panel(2) == ["present", "dismiss"])
+    #expect(cards.panel == ["present", "dismiss"])
     #expect(await cards.answers(0).isEmpty)
     // Nothing is read any more.
     let readings = cards.readings
