@@ -10,7 +10,7 @@ struct CardList: View {
 
   let page: CardPage
   let send: (NotchCardsFeature.Action) -> Void
-  /// The row the pointer has last rested on.
+  /// The row the pointer has last meant.
   @State private var pointed: String?
 
   var body: some View {
@@ -178,7 +178,7 @@ private struct CardListRow: View {
   /// Its sample stands in the frame.
   let isShown: Bool
   let press: () -> Void
-  /// The pointer rests on it; on its way to another row, or to the frame below them, it doesn't. Nil: nobody asks.
+  /// The pointer means it, and isn't only on its way to another row or to the frame below them. Nil: nobody asks.
   let point: (() -> Void)?
   @Environment(CardPanelModel.self) private var panel: CardPanelModel?
   @Environment(\.cardStage) private var stage
@@ -233,7 +233,8 @@ private struct CardListRow: View {
   private var fill: some View {
     GeometryReader { row in
       let isTaken = stage.answer(to: request) == self.row.id
-      let isUnderPointer = panel?.pointer.map { row.frame(in: CardList.space).contains($0) } ?? false
+      let place = row.frame(in: CardList.space)
+      let isUnderPointer = panel?.pointer.map(place.contains) ?? false
       RoundedRectangle(cornerRadius: 10, style: .continuous)
         .fill(isTaken ? VortexColor.track : VortexColor.raised)
         .opacity(isTaken || isUnderPointer || isShown ? 1 : 0)
@@ -241,7 +242,9 @@ private struct CardListRow: View {
         // Off the lines between the rows.
         .padding(.vertical, 2)
         .task(id: point != nil && isUnderPointer ? panel?.pointer : nil) {
-          guard let point, isUnderPointer, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+          guard let point, isUnderPointer else { return }
+          // On its way to another row or to the frame it doesn't rest.
+          if panel?.means(place) != true, (try? await Task.sleep(for: .milliseconds(100))) == nil { return }
           point()
         }
     }

@@ -117,6 +117,9 @@ final class CardPanelModel {
   private(set) var stage: CardStage
   /// Where the pointer is, from the content's top left corner below the notch; nil off the panel.
   private(set) var pointer: CGPoint?
+  /// It hardly goes up or down.
+  @ObservationIgnored private var isPointerSlow = false
+  @ObservationIgnored private var pointerMovedAt: TimeInterval = 0
   /// Grows as two fingers turn the card: the trackpad ticks.
   var ticks = 0
   private(set) var place: CardPlace
@@ -183,10 +186,18 @@ final class CardPanelModel {
     if !isAnswered { stage.taken = nil }
   }
 
-  /// `point` is in the panel, `width` wide, from its top left corner.
-  func movePointer(to point: CGPoint?, in width: CGFloat) {
-    let shoulder = (width - stage.size.width) / 2
+  /// `point` is in the panel, `width` wide, from its top left corner; `time` in seconds.
+  func movePointer(to point: CGPoint?, in width: CGFloat, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    let shoulder = (width - stage.size.width) / 2, last = pointer
     pointer = point.map { CGPoint(x: $0.x - shoulder, y: $0.y - place.notchHeight) }
+    // In points a second. How long it rested before says nothing of its way.
+    isPointerSlow = if let last, let pointer { abs(pointer.y - last.y) < 100 * min(time - pointerMovedAt, 0.05) } else { false }
+    pointerMovedAt = time
+  }
+
+  /// Whether the pointer slows down on this row, and isn't only on its way over it, which begins slowly too.
+  func means(_ row: CGRect) -> Bool {
+    isPointerSlow && pointer.map(row.insetBy(dx: 0, dy: 8).contains) ?? false
   }
 }
 

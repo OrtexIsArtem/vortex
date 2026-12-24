@@ -587,9 +587,10 @@ struct NotchCardLayoutTests {
     }
   }
 
-  /// The first one's shows until the pointer rests on another row, and stays there as it goes on to the frame.
+  /// The first one's shows until the pointer comes to another row, also if it moves on there, and stays as it goes on to the
+  /// frame.
   @Test(.timeLimit(.minutes(10)))
-  func theFrameShowsTheRowThePointerRestsOn() async throws {
+  func theFrameShowsTheRowThePointerHasComeTo() async throws {
     let shown = Shown(content(samples(2, 30, 4)), at: place)
     /// Of the sample, not of its frame.
     func height() -> CGFloat? {
@@ -597,13 +598,37 @@ struct NotchCardLayoutTests {
       return shown.scrolls.first?.documentView?.frame.height
     }
     let first = try #require(height()), long: CGFloat = 30 * 14 + 14, rows: CGFloat = 32 + 40 + 44 + 8
-    shown.point(100, rows + 44 + 20)
-    while height() != long { try await Task.sleep(for: .milliseconds(10)) }
+    var x: CGFloat = 100
+    while height() != long {
+      x = x == 100 ? 101 : 100
+      shown.point(x, rows + 44 + 20)
+      try await Task.sleep(for: .milliseconds(10))
+    }
     shown.point(100, shown.size.height - 34 - 44 - 30)
     try await Task.sleep(for: .milliseconds(200))
     #expect(height() == long)
     shown.point(100, rows + 20)
     while height() != first { try await Task.sleep(for: .milliseconds(10)) }
+  }
+
+  /// On its way to the frame it crosses the rows quickly, but for the first points of the way, and on the one it means it
+  /// slows down, however it goes sideways.
+  @Test
+  func thePointerMeansARowOnceItIsSlowWellInsideIt() {
+    let model = CardPanelModel(content: content(samples(1, 1)), place: place)
+    let row = CGRect(x: 0, y: 100, width: 440, height: 44)
+    func means(_ x: CGFloat, _ y: CGFloat, at time: TimeInterval) -> Bool {
+      model.movePointer(to: CGPoint(x: x, y: 32 + y), in: 440, at: time)
+      return model.means(row)
+    }
+    #expect(!means(100, 120, at: 1) && !means(100, 122, at: 1.01))
+    #expect(means(100, 122.5, at: 1.02) && means(200, 122.5, at: 1.03))
+    // It has only just come over the edge.
+    #expect(!means(200, 107, at: 1.5) && !means(200, 107.5, at: 1.51) && means(200, 108, at: 1.52))
+    // After a rest the first step says nothing of its speed.
+    #expect(!means(200, 114, at: 9))
+    model.movePointer(to: nil, in: 440, at: 9.01)
+    #expect(!means(200, 120, at: 9.02))
   }
 
   /// So one sees whose sample that is: its row stays lit, also as the pointer goes on to the frame. Without samples none is.
@@ -620,7 +645,11 @@ struct NotchCardLayoutTests {
     #expect(lit(film) == [true, false, false])
     film.model.movePointer(to: CGPoint(x: 100, y: 124 + 44 + 20), in: 440)
     while lit(film) != [false, true, false] { try await Task.sleep(for: .milliseconds(10)) }
-    film.model.movePointer(to: CGPoint(x: 100, y: 124 + 3 * 44 + 40), in: 440)
+    // Over the third one on the way there, without a stop.
+    for y in [124 + 2 * 44 + 20, 124 + 3 * 44 + 40] {
+      film.model.movePointer(to: CGPoint(x: 100, y: y), in: 440)
+      film.run(0.02)
+    }
     try await Task.sleep(for: .milliseconds(200))
     #expect(lit(film) == [false, true, false])
     let bare = CardFilm(content(question("Which?", ["a", "b", "c"])), at: place)
