@@ -76,8 +76,7 @@ struct ChatBookTests {
     }
     return events.compactMap { event in
       switch event.kind {
-      case let .waits(prompt): "waits \(title(prompt))"
-      case let .asks(request): "asks \(title(request.prompt))"
+      case let .waits(prompt, request): "\(request == nil ? "waits" : "asks") \(title(prompt))"
       case .goesOn: "goes on"
       default: nil
       }
@@ -219,7 +218,7 @@ struct ChatBookTests {
   @Test
   func recordedThirtyOneRequests() throws {
     let events = try play("order-355", claudeApps: [77768])
-    let requests = events.compactMap { if case let .asks(request) = $0.kind { request } else { nil } }
+    let requests = events.compactMap { if case let .waits(_, request?) = $0.kind { request } else { nil } }
     #expect(requests.count == 31 && Set(requests.map(\.number)).count == 31)
     #expect(Set(requests.map { $0.lines?.map(\.text) }).count == 31)
     #expect(waits(events).filter { $0 == "goes on" }.count == 31)

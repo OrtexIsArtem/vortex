@@ -159,7 +159,7 @@
       if let path = ask.path { ask.lies(at: arguments["lies"] ?? path + "\n") }
       guard var request = ask.request else { return .waits(ask.prompt) }
       request.number = Int(arguments["request"] ?? "") ?? 1
-      return .asks(request)
+      return .waits(ask.prompt, request)
     }
 
     private static func prompt(_ arguments: [String: String]) throws -> Prompt {

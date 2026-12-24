@@ -80,10 +80,8 @@ struct ChatState: Equatable, Sendable, Identifiable {
       if turn.isAnswer, turn.asked == nil, turn.tasks.isEmpty, tells.includes(duration) {
         finished = FinishedWork(duration: duration, recap: turn.recap)
       }
-    case let .waits(prompt):
-      wait(for: prompt, since: time.awake)
-    case let .asks(request):
-      wait(for: request.prompt, request, since: time.awake)
+    case let .waits(prompt, request):
+      wait(for: prompt, request, since: time.awake)
     case .goesOn:
       wait = nil
     case let .mayAsk(question):
@@ -116,7 +114,7 @@ struct ChatState: Equatable, Sendable, Identifiable {
 
   /// First the chat may say only that it waits, then what for, and last that it can be answered here: that is one wait.
   /// Another prompt is another one, and so is another request, whatever it says: a click on a card answers what it shows.
-  private mutating func wait(for prompt: Prompt, _ request: Request? = nil, since time: Duration) {
+  private mutating func wait(for prompt: Prompt, _ request: Request?, since time: Duration) {
     let isSame = wait.map { known in
       known.request.map { $0.number == request?.number }
         ?? (known.prompt == .other || prompt == .other || known.prompt == prompt)

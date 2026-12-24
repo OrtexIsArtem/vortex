@@ -215,7 +215,7 @@ struct LiveBridgeTests {
     let line = await openLine("/wait/\(answer)", pid: pid)
     await say("/mod/state", ["status": "waiting", "at": 0], chat: chat, pid: pid)
     while let event = await events.next() {
-      if case let .asks(request) = event.kind {
+      if case let .waits(_, request?) = event.kind {
         #expect(event.chat.id == chat && request.lines?.map(\.text) == [command] && "\(request.number)" == answer)
         return (line, request.number)
       }
@@ -259,7 +259,7 @@ struct LiveBridgeTests {
     let number = try #require(answer.first.flatMap { Int($0) })
     let line = await openLine("/wait/\(number)")
     await say("/place/\(number)", text: "/c\n/$(x) b")
-    guard case let .asks(request)? = await events.next()?.kind else {
+    guard case let .waits(_, request?)? = await events.next()?.kind else {
       Issue.record("Not asked")
       return
     }
@@ -455,6 +455,21 @@ struct LiveBridgeTests {
     await say("/mod/end", ["reason": "answer"])
     #expect(await events.next()?.chat.name == "Fix the login")
     #expect(runs.value == [.version, .chats])
+  }
+
+  /// So it does as the chat stands still, also for what can be answered here, whose first word is that request.
+  @Test(arguments: [true, false])
+  func theNameComesAsTheChatWaits(canBeAnswered: Bool) async throws {
+    let list = #"[{"pid":1,"sessionId":"\#(Self.a)","cwd":"/Users/me/proj","name":"Fix the login","startedAt":1}]"#
+    let bridge = makeBridge(lists: list)
+    var events = bridge.listen().makeAsyncIterator()
+    if canBeAnswered {
+      _ = try await ask("ls", &events)
+    } else {
+      await say("/mod/state", ["status": "waiting", "at": 0])
+      #expect(await events.next()?.kind == .waits(.other))
+    }
+    #expect(await events.next()?.chat.name == "Fix the login")
   }
 
   /// The list tells that it waits, and from then on the bridge knows: the chat tells the end of it as of any other wait.

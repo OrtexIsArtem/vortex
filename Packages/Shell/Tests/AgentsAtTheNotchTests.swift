@@ -268,7 +268,7 @@
       var decided: [String] = []
       for number in [41, 42] {
         request.number = number
-        await notch.hear(.asks(request), from: .claude("a"))
+        await notch.hear(.waits(request.prompt, request), from: .claude("a"))
         await notch.pass(.seconds(2))
         let card = notch.inSight
         await notch.press("allow")
@@ -290,7 +290,7 @@
       }
       var request = try #require(Ask(tool: "AskUserQuestion", input: ["questions": questions]).request)
       request.number = 41
-      await notch.hear(.asks(request), from: .claude("a"))
+      await notch.hear(.waits(request.prompt, request), from: .claude("a"))
       await notch.pass(.seconds(2))
       #expect(notch.inSight == "a/wait-1" && notch.count == 3)
       await notch.press("1")

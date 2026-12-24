@@ -41,7 +41,7 @@ struct RequestTests {
     #expect(events == [] && book.held == [])
     #expect(Self.state("waiting", at: 1).map { book.hear($0) }?.map(\.kind) == [.waits(.command("git push", reason: nil))])
     let (isHeld, then) = try book.hold(#require(number))
-    guard case let .asks(request)? = then.first?.kind else {
+    guard case let .waits(_, request?)? = then.first?.kind else {
       Issue.record("\(then)")
       return
     }
@@ -116,7 +116,7 @@ struct RequestTests {
     #expect(Self.state("waiting", at: 1).map { book.hear($0) }?.map(\.kind) == [.waits(.write("b"))])
     let steps = [{ book.hold(number).events }, { book.lies(number, at: "/c\n/b") }]
     #expect((isLookFirst ? steps[1] : steps[0])() == [])
-    guard case let .asks(request)? = (isLookFirst ? steps[0] : steps[1])().first?.kind else {
+    guard case let .waits(_, request?)? = (isLookFirst ? steps[0] : steps[1])().first?.kind else {
       Issue.record("Not asked")
       return
     }
@@ -133,7 +133,7 @@ struct RequestTests {
     let number = try #require(Self.ask(&book, more: ["tool_name": "Edit", "tool_input": ["file_path": "/a/b"]]).number)
     _ = (book.hold(number), Self.state("waiting", at: 1).map { book.hear($0) })
     #expect(book.held == [number] && book.decide(number, .allow) == nil)
-    #expect(book.lies(number, at: "").map(\.kind) == [.asks(Request(number: number, prompt: .file("b"), lines: nil, questions: []))])
+    #expect(book.lies(number, at: "").map(\.kind) == [.waits(Request(number: number, prompt: .file("b"), lines: nil, questions: []))])
     #expect(book.decide(number, .allow) == nil && book.decide(number, .deny) != nil)
   }
 
@@ -176,7 +176,7 @@ struct RequestTests {
         case let .begins(time): events = Self.state("waiting", at: time).map { book.hear($0) } ?? []
         case let .ends(time): events = Self.state("busy", at: time).map { book.hear($0) } ?? []
         }
-        if isAnsweredHere, case let .asks(request)? = events.last?.kind, request.number == numbers["one"] {
+        if isAnsweredHere, case let .waits(_, request?)? = events.last?.kind, request.number == numbers["one"] {
           let decided = book.decide(request.number, .allow)
           #expect(decided?.answer.contains("allow") == true)
           events += decided?.events ?? []

@@ -35,8 +35,8 @@ struct Chat: Equatable, Sendable, Identifiable {
 ///   before `answer` returns.
 /// - A question is alive until `wrote`, an `ended` that isn't an answer, or an `ended` with another question. `asleep`
 ///   leaves it, but it can't be answered any more.
-/// - A wait ends with `goesOn`, `asleep` or `closed` and with nothing else; another `asks` or `waits` takes its place.
-///   Without the mod it may end with nothing at all.
+/// - A wait ends with `goesOn`, `asleep` or `closed` and with nothing else; another one takes its place. Without the mod it
+///   may end with nothing at all.
 struct ChatEvent: Equatable, Sendable {
   enum Kind: Equatable, Sendable {
     /// It starts, or is back after it slept.
@@ -50,10 +50,9 @@ struct ChatEvent: Equatable, Sendable {
     /// What `answer` had given up on has reached it after all, by its number.
     case took(Int)
     case ended(TurnEnd)
-    /// It stands still until the person answers in the chat; again: now more is known.
-    case waits(Prompt)
-    /// It stands still for this, and `decide` can answer it from here.
-    case asks(Request)
+    /// It stands still until the person answers, in the chat or, with a request, from here (`decide`); again: now more is
+    /// known.
+    case waits(Prompt, Request? = nil)
     /// That wait is over.
     case goesOn
     /// The turn ended with an error.

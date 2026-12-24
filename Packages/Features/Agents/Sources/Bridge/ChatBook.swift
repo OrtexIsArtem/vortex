@@ -190,7 +190,7 @@ extension ChatBook.Entry {
   /// The wait, unless it was told as it is.
   mutating func news() -> [ChatEvent.Kind] {
     guard isWaiting else { return [] }
-    let wait = shown.map(ChatEvent.Kind.asks) ?? .waits(asked.first?.ask.prompt ?? .other)
+    let wait = ChatEvent.Kind.waits(asked.first?.ask.prompt ?? .other, shown)
     defer { told = wait }
     return wait == told ? [] : [wait]
   }

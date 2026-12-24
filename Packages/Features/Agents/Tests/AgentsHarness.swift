@@ -213,6 +213,9 @@ extension AppInfo {
 }
 
 extension ChatEvent.Kind {
+  /// It stands still for what can be answered here.
+  static func waits(_ request: Request) -> Self { .waits(request.prompt, request) }
+
   /// A turn ends with the box of the Claude app.
   static func asks(
     _ title: String = "Push two commits?", _ answers: [String] = ["Push", "Not yet"], number: Int = 1,

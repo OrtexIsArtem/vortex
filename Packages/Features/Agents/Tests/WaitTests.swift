@@ -64,7 +64,7 @@ struct WaitTests {
   /// An agent in the background waits on, whatever happens in the chat itself.
   @Test(arguments: [ChatEvent.Kind.wrote, .began, .stopped, .says(), .says(agents: 1), .asks(), .failed(.overloaded)])
   func anAgentsRequestOutlivesTheTurn(event: ChatEvent.Kind) async {
-    await agents.hear(.asks(.test(1)))
+    await agents.hear(.waits(.test(1)))
     await agents.hear(event)
     #expect(agents.cards.contains { $0.id == "a/wait-1" })
     await agents.press("allow", on: "a/wait-1")
@@ -100,7 +100,7 @@ struct WaitTests {
       .command("git push", reason: "Publish the fix"), .command("ls", reason: nil), .file("Login.swift"), .page("https://x.y"), .tool("github"),
     ]
     for (index, prompt) in prompts.enumerated() {
-      await agents.hear(.asks(.test(index + 1, prompt, lines: ["line \(index)"])), from: .test("\(index)"))
+      await agents.hear(.waits(.test(index + 1, prompt, lines: ["line \(index)"])), from: .test("\(index)"))
       await agents.hear(.waits(prompt), from: .test("the same \(index)"))
     }
     let cards = agents.cards.filter { !$0.id.hasPrefix("the same") }
@@ -116,9 +116,9 @@ struct WaitTests {
   func theAppsToolsHaveTheirCards() async {
     let tools: [AppsTool] = [.letIntoFolder, .moveChat, .archiveChat, .deleteChats, .stopChat]
     for (index, tool) in tools.enumerated() {
-      await agents.hear(.asks(.test(index + 1, .app(tool), lines: ["/Users/me/notes"])), from: .test("\(index)"))
+      await agents.hear(.waits(.test(index + 1, .app(tool), lines: ["/Users/me/notes"])), from: .test("\(index)"))
     }
-    await agents.hear(.asks(.test(6, .app(.letIntoFolder), lines: [])), from: .test("no path"))
+    await agents.hear(.waits(.test(6, .app(.letIntoFolder), lines: [])), from: .test("no path"))
     let cards = agents.cards
     #expect(Set(cards.map(\.title)).count == tools.count && cards[5].title == cards[0].title)
     #expect(cards.prefix(5).allSatisfy { $0.text == nil && $0.box?.lines.map(\.text) == ["/Users/me/notes"] })
@@ -133,7 +133,7 @@ struct WaitTests {
     for isNew in [nil, true, false] {
       var request = Request.test(1, .write("users.txt"))
       request.isNew = isNew
-      await agents.hear(.asks(request))
+      await agents.hear(.waits(request))
       titles.append(agents.cards[0].title)
       await agents.press("allow", on: agents.cards[0].id)
       await agents.clock.advance(by: .seconds(2))
@@ -149,7 +149,7 @@ struct WaitTests {
   func aQuestionHasItsOptionsAsRows() async {
     var question = Request.Question.test("Which color?", "Blue", "Red", "Green")
     (question.options[0].text, question.options[1].sample) = ("Calm", ["+--+", "|  |"])
-    await agents.hear(.asks(.asks(1, question)))
+    await agents.hear(.waits(.asks(1, question)))
     await agents.hear(.waits(.question("Which color?", count: 1)), from: .test("b"))
     let cards = agents.cards
     #expect(cards[0].title == "Which color?" && cards[0].text == nil && cards[0].box == nil)
@@ -169,7 +169,7 @@ struct WaitTests {
     let request = Request.asks(
       7, .test("Which size?", "S", "M"), .test("Which colors?", "Red", "Blue", "Green", takesSeveral: true), .test("Which shape?", "Round", "Flat")
     )
-    for _ in 1...2 { await agents.hear(.asks(request)) }
+    for _ in 1...2 { await agents.hear(.waits(request)) }
     #expect(agents.cards.map(\.id) == ["a/wait-1", "a/wait-2", "a/wait-3"] && agents.cards.map(\.title) == request.questions.map(\.title))
     #expect(agents.cards.map(\.takesSeveral) == [false, true, false] && agents.cards.allSatisfy { $0.life == .untilAnswered && $0.text == nil })
     #expect(agents.cards.map { $0.buttons.map(\.kind) } == [[.open, .write], [.open, .write, .main], [.open, .write]])
@@ -181,7 +181,7 @@ struct WaitTests {
     await agents.write("Oval", on: "a/wait-3")
     #expect(agents.cards.map(\.id) == ["a/wait-2"] && agents.decisions.value == [])
     // What the others know by now stays, also when the chat says once more that it waits.
-    await agents.hear(.asks(request))
+    await agents.hear(.waits(request))
     #expect(agents.cards.map(\.id) == ["a/wait-2"])
     await agents.choose(["0", "2"], "and gold", on: "a/wait-2")
     #expect(agents.cards.isEmpty && agents.decisions.value == ["7 1|0,2+and gold|Oval"])
@@ -190,12 +190,12 @@ struct WaitTests {
   /// Answered in the chat, or put away for good here: Claude takes no half of the answers.
   @Test(arguments: [false, true])
   func theyGoTogether(isAnsweredThere: Bool) async {
-    await agents.hear(.asks(.asks(7, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"))))
+    await agents.hear(.waits(.asks(7, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"))))
     await agents.press("1", on: "a/wait-1")
     if isAnsweredThere { await agents.hear(.goesOn) } else { await agents.store.send(.notch(.ended(card: "a/wait-2"))) }
     #expect(agents.cards.isEmpty && agents.decisions.value == [])
     // The next ones are other cards, and nothing of the old answers is in theirs.
-    await agents.hear(.asks(.asks(8, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"))))
+    await agents.hear(.waits(.asks(8, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"))))
     #expect(agents.cards.map(\.id) == ["a/wait-3", "a/wait-4"])
     await agents.press("0", on: "a/wait-4")
     #expect(agents.cards.map(\.id) == ["a/wait-3"] && agents.decisions.value == [])
@@ -204,7 +204,7 @@ struct WaitTests {
   /// Once for all of them, with all that he has written.
   @Test
   func lostAnswersAreSaidOnce() async {
-    await agents.hear(.asks(.asks(7, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"), .test("Which shape?", "Round", "Flat"))))
+    await agents.hear(.waits(.asks(7, .test("Which size?", "S", "M"), .test("Which color?", "Red", "Blue"), .test("Which shape?", "Round", "Flat"))))
     await agents.write("Oval", on: "a/wait-3")
     await agents.press("1", on: "a/wait-1")
     await agents.write("Gold", on: "a/wait-2")
@@ -220,9 +220,9 @@ struct WaitTests {
     let question = Prompt.question("Where is `agents.json`?", count: 1)
     var asked = Request.Question.test("Where is `agents.json`?", "In `DataFolder`", "Nowhere")
     (asked.options[0].text, asked.options[0].sample) = ("With the **others**\nAs `src/**/x/**`", ["`a`"])
-    await agents.hear(.asks(.asks(1, asked)), from: .test("a"))
+    await agents.hear(.waits(.asks(1, asked)), from: .test("a"))
     await agents.hear(.waits(question), from: .test("b"))
-    await agents.hear(.asks(.test(2, .command("echo `a`", reason: nil), lines: ["echo `a`"])), from: .test("c"))
+    await agents.hear(.waits(.test(2, .command("echo `a`", reason: nil), lines: ["echo `a`"])), from: .test("c"))
     let cards = agents.cards
     #expect(cards.prefix(2).map(\.title) == ["Where is agents.json?", "Where is agents.json?"])
     #expect(cards[0].rows == [
@@ -235,7 +235,7 @@ struct WaitTests {
   @Test
   func whatTheCardCantShowCanBeRefused() async {
     let long = Request.test(1, .command("ls", reason: "Look around"), lines: nil), plan = Request.test(2, .plan("# Fix it"), lines: nil)
-    for (chat, request) in [("a", long), ("b", plan)] { await agents.hear(.asks(request), from: .test(chat)) }
+    for (chat, request) in [("a", long), ("b", plan)] { await agents.hear(.waits(request), from: .test(chat)) }
     let cards = agents.cards
     #expect(cards.allSatisfy { $0.buttons.map(\.id) == ["deny", "open"] && $0.buttons.map(\.kind) == [.other, .open] && $0.box == nil })
     #expect(cards.map(\.text) == ["Look around", "Fix it"] && cards[0].buttons[0].title != cards[1].buttons[0].title)
@@ -245,11 +245,11 @@ struct WaitTests {
 
   @Test
   func aDangerousCommandHasItsWarning() async {
-    await agents.hear(.asks(.test(1, .command("sudo rm -rf x", reason: nil), lines: ["sudo rm -rf x"])))
+    await agents.hear(.waits(.test(1, .command("sudo rm -rf x", reason: nil), lines: ["sudo rm -rf x"])))
     let words = agents.cards.first?.box?.warning ?? ""
     #expect(CommandHint.all(in: "sudo rm -rf x").map(\.title).allSatisfy(words.contains))
     // What stands in a file is no command.
-    await agents.hear(.asks(.test(2, .file("clean.sh"), lines: ["sudo rm -rf x"])))
+    await agents.hear(.waits(.test(2, .file("clean.sh"), lines: ["sudo rm -rf x"])))
     #expect(agents.cards.count == 1 && agents.cards.first?.box?.warning == nil)
   }
 
@@ -259,17 +259,17 @@ struct WaitTests {
     let command = Prompt.command("git push", reason: nil)
     await agents.hear(.waits(.other))
     await agents.hear(.waits(command))
-    await agents.hear(.asks(.test(1, command)))
+    await agents.hear(.waits(.test(1, command)))
     #expect(agents.cards.map(\.id) == ["a/wait-1"] && agents.cards.first?.buttons.count == 3)
-    await agents.hear(.asks(.test(1, command)))
+    await agents.hear(.waits(.test(1, command)))
     #expect(agents.cards.map(\.id) == ["a/wait-1"])
   }
 
   /// Whatever it says: a click on the first card can never answer the second request.
   @Test
   func anotherNumberIsAnotherCard() async {
-    await agents.hear(.asks(.test(1)))
-    await agents.hear(.asks(.test(2)))
+    await agents.hear(.waits(.test(1)))
+    await agents.hear(.waits(.test(2)))
     #expect(agents.cards.map(\.id) == ["a/wait-2"])
     await agents.press("allow", on: "a/wait-1")
     #expect(agents.decisions.value == [])
@@ -280,9 +280,9 @@ struct WaitTests {
 
   @Test
   func eachAnswerNamesItsRequest() async {
-    await agents.hear(.asks(.test(1)), from: .test("a"))
-    await agents.hear(.asks(.test(2)), from: .test("b"))
-    await agents.hear(.asks(.asks(3, .test("Which?", "One", "Two"))), from: .test("c"))
+    await agents.hear(.waits(.test(1)), from: .test("a"))
+    await agents.hear(.waits(.test(2)), from: .test("b"))
+    await agents.hear(.waits(.asks(3, .test("Which?", "One", "Two"))), from: .test("c"))
     await agents.press("deny", on: "b/wait-1")
     // It goes at once, whatever comes of it.
     #expect(agents.cards.map(\.id) == ["a/wait-1", "c/wait-1"])
@@ -291,7 +291,7 @@ struct WaitTests {
     #expect(agents.cards.isEmpty)
     #expect(agents.decisions.value == ["2 deny", "1 allow", "3 1"])
     // The way to the chat decides nothing, and leaves the card to the shell.
-    await agents.hear(.asks(.test(4)))
+    await agents.hear(.waits(.test(4)))
     await agents.press("open", on: "a/wait-2")
     #expect(agents.decisions.value.count == 3 && agents.cards.map(\.id) == ["a/wait-2"])
   }
@@ -301,7 +301,7 @@ struct WaitTests {
   @Test
   func aClickMeansTheCardItIsOn() async {
     await agents.hear(.asks())
-    await agents.hear(.asks(.asks(7, .test("Which color?", "Red", "Blue"))))
+    await agents.hear(.waits(.asks(7, .test("Which color?", "Red", "Blue"))))
     #expect(agents.cards.map(\.id) == ["a/question-1", "a/wait-2"])
     await agents.press("0", on: "a/question-1")
     await agents.reply(true)
@@ -310,7 +310,7 @@ struct WaitTests {
     await agents.press("0", on: "a/wait-2")
     #expect(agents.answers.value == ["a 1 0"] && agents.decisions.value == ["7 1"])
     // Nor does one that asks for a permission take an option, whatever comes from its card.
-    await agents.hear(.asks(.test(8)))
+    await agents.hear(.waits(.test(8)))
     await agents.press("0", on: "a/wait-3")
     await agents.write("Yes", on: "a/wait-3")
     await agents.choose(["0"], on: "a/wait-3")
@@ -320,7 +320,7 @@ struct WaitTests {
   /// Nobody says that an answer got through; that the chat waits on shows that it didn't.
   @Test
   func stillWaitingAfterTwoSecondsItSaysSo() async {
-    await agents.hear(.asks(.test(1)))
+    await agents.hear(.waits(.test(1)))
     let title = agents.cards.first?.title
     await agents.press("allow", on: "a/wait-1")
     await agents.clock.advance(by: .seconds(1.99))
@@ -335,9 +335,9 @@ struct WaitTests {
     #expect(agents.cards.isEmpty)
   }
 
-  @Test(arguments: [ChatEvent.Kind.goesOn, .asks(.test(2)), .closed])
+  @Test(arguments: [ChatEvent.Kind.goesOn, .waits(.test(2)), .closed])
   func onceTheChatHasGoneOnNothingIsMissing(event: ChatEvent.Kind) async {
-    await agents.hear(.asks(.test(1)))
+    await agents.hear(.waits(.test(1)))
     await agents.press("allow", on: "a/wait-1")
     await agents.clock.advance(by: .seconds(1))
     await agents.hear(event)
@@ -378,7 +378,7 @@ struct WaitTests {
   /// It is a guess, and the other is sure: the chat's row leads to that.
   @Test
   func besideAPermissionItIsASecondCard() async {
-    await agents.hear(.asks(.test(1)))
+    await agents.hear(.waits(.test(1)))
     await agents.hear(.mayAsk(.site("example.com")))
     #expect(agents.cards.map(\.id) == ["a/guess-2", "a/wait-1"])
     await agents.store.send(.chatsTapped)
