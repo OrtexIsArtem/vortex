@@ -306,13 +306,6 @@ public final class ShellController: NSObject {
             : nil
         }
       }
-      center.addObserver(
-        forName: Notification.Name("io.github.ortexisartem.vortex.debug.card"),
-        object: nil,
-        queue: .main
-      ) { _ in
-        MainActor.assumeIsolated { CardSamples.showNext() }
-      }
     }
   #endif
 }

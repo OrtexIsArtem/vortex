@@ -4,8 +4,8 @@
   import VortexCore
   import VortexPlatform
 
-  /// Cards and lines of news at the closed notch in a QA run: the samples stand for a feature that asks and tells, the
-  /// `card` command for it and for the person. Their panel opens off the displays without animation, as the window does.
+  /// Cards and lines of news at the closed notch in a QA run: a feature's own command brings them, as `agents heard=`, and
+  /// `card` stands for the person. Their panel opens off the displays without animation, as the window does.
   @MainActor
   enum CardsQA {
     static func install(store: StoreOf<NotchCardsFeature>) {
@@ -14,37 +14,15 @@
       }
       QA.registerState(section: "cards") { State(store.state) }
       QA.register(command: "card") { arguments in try perform(arguments, store: store) }
-      // What a feature hears of its cards and lines goes to the run's log.
-      @Dependency(\.notchCardClient) var notchCards
-      let answers = notchCards.answers(CardSamples.feature)
-      Task {
-        for await answer in answers {
-          // The person's own words stay out of every log.
-          switch answer {
-          case let .wrote(card, text): QA.log("cards", "wrote \(text.count) letters on \(card)")
-          case let .chose(card, rows, text): QA.log("cards", "chose \(rows) and \(text?.count ?? 0) letters on \(card)")
-          default: QA.log("cards", "\(answer)")
-          }
-        }
-      }
     }
 
-    /// `card sample=<1–12>`, `card line=a|b`: a sample comes, anew if it is there; `card remove=<1–12>|a|b`: its feature
-    /// takes it back; `card press=<button or row id>|hide|previous|next|line`: a click on what shows, a line being one
-    /// button; `card press=read`: a box that scrolls was read to its end; `card write=<text>`: typed into the line that
-    /// `press=write` has opened and then sends, `press=back` leaves it, and `press=copy` takes words that nobody takes any more;
-    /// `card pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both; `card
+    /// `card press=<button or row id>|hide|previous|next|line`: a click on what shows, a line being one button; `card
+    /// press=read`: a box that scrolls was read to its end; `card write=<text>`: typed into the line that `press=write` has
+    /// opened and then sends, `press=back` leaves it, and `press=copy` takes words that nobody takes any more; `card
+    /// pointer=in|out`: the pointer is on what is out, or where the next would stand, or away from both; `card
     /// point=<x>,<y>`: it rests there, from the card's top left corner, as on a row whose sample is to show.
     static func perform(_ arguments: [String: String], store: StoreOf<NotchCardsFeature>) throws {
-      let cards = CardSamples.cards.map(\.id)
-      let lines = CardSamples.lines.map(\.id)
-      if let id = arguments["sample"], cards.contains(id) {
-        CardSamples.show(id)
-      } else if let id = arguments["line"], lines.contains(id) {
-        CardSamples.show(id)
-      } else if let id = arguments["remove"], (cards + lines).contains(id) {
-        CardSamples.takeBack(id)
-      } else if let control = arguments["press"] {
+      if let control = arguments["press"] {
         store.send(try press(control, in: store.state))
       } else if let text = arguments["write"] {
         guard let line = CardController.shared.qaPanel?.firstResponder as? CardTextView.Line, store.isWriting else {
@@ -57,7 +35,7 @@
         CardController.shared.qaPoint(at: CGPoint(x: place[0], y: place[1]))
       } else {
         throw QAError(
-          "card takes sample=<1–12>, line=a|b, remove=<1–12>|a|b, press=<button or row id>|hide|previous|next|line|read|back|copy, write=<text>, pointer=in|out or point=<x>,<y>"
+          "card takes press=<button or row id>|hide|previous|next|line|read|back|copy, write=<text>, pointer=in|out or point=<x>,<y>"
         )
       }
     }
