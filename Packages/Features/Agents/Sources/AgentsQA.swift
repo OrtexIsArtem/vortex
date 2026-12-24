@@ -183,8 +183,6 @@
       /// Each chat, in the order they were first heard.
       var chats: [Chat]
       var isConnected: Bool
-      /// Vortex took the plugin away itself, with the feature.
-      var isTakenAway: Bool
       /// The command to `claude` under way, and the one that waits for it.
       var command: String?
       var nextCommand: String?
@@ -215,7 +213,6 @@
           )
         }
         isConnected = state.isConnected
-        isTakenAway = state.settings.isTakenAway
         command = state.connection.running.map { "\($0)" }
         nextCommand = state.connection.next.map { "\($0)" }
         failure = state.connection.failure.map { "\($0)" }

@@ -324,8 +324,8 @@ struct CatalogTests {
     #expect(!store.state.showsSetup("secrets"))
   }
 
-  /// Add connects what works with a program to it, once it runs, and its page says so until one leaves it. Undo leaves that
-  /// to the feature, and what is connected already is left alone.
+  /// Add connects what works with a program to it, once it runs, and its page says so until one leaves it. So does Undo, and
+  /// what is connected already is left alone.
   @Test
   func addConnectsAtOnce() async {
     let keys = OnboardingCompanionTests.keys, calls = CallLog(), ends = AsyncStream.makeStream(of: String?.self)
@@ -357,11 +357,12 @@ struct CatalogTests {
     $stepsDone.withLock { $0 = [] }
     await store.send(.featureRemoved("secrets"))
     await store.send(.undoRemoveTapped)
-    #expect(store.state.onboarding.connecting.isEmpty)
+    #expect(store.state.onboarding.connecting == ["secrets"])
+    ends.continuation.yield(nil)
     // The settings are saved, the last thing that waits.
     await shell.clock.advance(by: .seconds(1))
     await store.finish()
-    #expect(calls.all.filter { $0.hasPrefix("connect") }.count == 1)
+    #expect(calls.all.filter { $0.hasPrefix("connect") }.count == 2)
   }
 
   /// What a removed feature couldn't take back outside Vortex stands on its page, with a command to copy, until the

@@ -29,6 +29,8 @@ public enum ClaudeCommand: Equatable, Sendable, CustomStringConvertible {
   case addMarketplace(URL)
   case install(plugin: String)
   case removeMarketplace(String)
+  /// Exit code 0 only while `claude` knows an MCP server of this name.
+  case server(String)
   /// An MCP server for every project. A name that `claude` has it refuses.
   case addServer(String, at: String, token: String)
   case removeServer(String)
@@ -48,6 +50,7 @@ public enum ClaudeCommand: Equatable, Sendable, CustomStringConvertible {
     case let .addMarketplace(folder): ["plugin", "marketplace", "add", folder.path]
     case let .install(plugin): ["plugin", "install", plugin]
     case let .removeMarketplace(name): ["plugin", "marketplace", "remove", name]
+    case let .server(name): ["mcp", "get", name]
     case let .addServer(name, address, _): ["mcp", "add", "--transport", "http", "--scope", "user", name, address]
     case let .removeServer(name): ["mcp", "remove", "--scope", "user", name]
     }
@@ -56,9 +59,12 @@ public enum ClaudeCommand: Equatable, Sendable, CustomStringConvertible {
   /// As the shell gets it: every word quoted, but for the one that it takes from the environment.
   func line(_ claude: URL) -> String {
     let line = ([claude.path] + words).map(ClaudeFinder.shellQuoted).joined(separator: " ")
-    guard case .addServer = self else { return line }
-    // What this one prints has the token in it.
-    return line + " --header \"Authorization: Bearer $\(Self.tokenVariable)\" >/dev/null 2>&1"
+    // What these two print may hold the token.
+    return switch self {
+    case .addServer: line + " --header \"Authorization: Bearer $\(Self.tokenVariable)\" >/dev/null 2>&1"
+    case .server: line + " >/dev/null 2>&1"
+    default: line
+    }
   }
 
   var environment: [String: String] {
@@ -71,7 +77,7 @@ public enum ClaudeCommand: Equatable, Sendable, CustomStringConvertible {
   /// Whether it changes Claude Code's own files.
   var isChange: Bool {
     switch self {
-    case .version, .chats, .plugins, .marketplaces: false
+    case .version, .chats, .plugins, .marketplaces, .server: false
     case .addMarketplace, .install, .removeMarketplace, .addServer, .removeServer: true
     }
   }
@@ -112,9 +118,9 @@ extension ClaudeCodeClient: DependencyKey {
         let output = try? await commands.run(command.line(claude), nil, command.environment, .seconds(20))
         return output?.timedOut == true ? nil : output
       }
-      guard command.isChange else { return await run() }
       // Who has given up by now begins nothing more.
-      return Task.isCancelled ? nil : await turns.take(run)
+      guard !Task.isCancelled else { return nil }
+      return command.isChange ? await turns.take(run) : await run()
     },
     program: { pid in
       var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))

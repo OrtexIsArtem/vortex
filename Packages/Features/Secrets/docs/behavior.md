@@ -42,11 +42,12 @@
 - It runs only an absolute path to an existing executable file, checked before the run.
 - With that path run `claude mcp remove`, as a name that is there is refused, and `claude mcp add`, both by Platform's `ClaudeCodeClient`: 20 s each at most, non-interactive (`shell -c`), so nothing lands in shell history, and never while another command changes Claude Code's files, such as Agents' own.
 - The whole step ends 30 s after it began on the clock, the shell's first start included: the failure line shows exit code 143. Only what `claude` is just at goes on to its end, as it writes its own files.
-- In QA `claude` is where `sim set claude=command|app|none` says, and `sim shell match="'mcp' 'add'" exit=0` answers for it.
+- In QA `claude` is where `sim set claude=command|app|none` says, and `sim shell match="'mcp' 'add'" exit=0` answers for it. Unscripted it knows no server (`'mcp' 'get'` ends with 1).
 - The token goes in the environment (`VORTEX_MCP_TOKEN`), never into the command Vortex builds, the screen, the logs, QA's state or snapshots; output is never kept.
 - That guards Vortex's own outputs only: while it runs, the user's other programs can see the token in the shell's environment and in `claude`'s arguments, and Claude Code then keeps it in ~/.claude.json.
 - Success: "Connected ✓", saved as `addedToClaudeCode`, and until a session is live "Open chats join after Claude restarts."
 - `claude` missing: "Claude Code isn't installed" with the link to claude.com/claude-code; any other failure, the time limit included: one fixed line with the exit code. Both add "Copy command" (concealed) and "Run it in Terminal".
+- Removed, Keys leave Claude Code, whatever they last knew of it, also while they are just being connected: `claude mcp remove`, judged by `claude mcp get`. If the server stays there, the feature's page in the catalog shows the command that takes it out. Undo, or adding them again, connects them anew.
 - The step is done (`onboardingStepsDone` has `secrets`) after a success, once a client has connected (`hasConnected`), or while a session is live; checked at start too. After a new port it isn't any more.
 - In a QA run, 47823 (the user's own Vortex) counts as taken: Settings refuses it, and a port of 47823 found in secrets.json is never served on; the status says "Not running: Port 47823 is taken".
 - While Vortex is blocked (a required permission is off), the MCP server goes on, and a request can be answered only on its card, as the window doesn't open.

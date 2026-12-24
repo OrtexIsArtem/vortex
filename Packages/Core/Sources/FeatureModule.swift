@@ -179,7 +179,8 @@ extension TablessModule {
 public protocol UtilityModule: TablessModule {}
 
 /// A feature that works with somebody else's program, which this Mac may have (`Companion`). The shell brings it into that
-/// program: it calls `connect()` as the feature comes, in the onboarding or by Add.
+/// program: it calls `connect()` as the feature comes, in the onboarding, by Add or by Undo. The feature takes itself out
+/// again as it stops (`setEnabled(false)`), whatever it last knew, and what it couldn't take out it leaves as a `Leftover`.
 @MainActor
 public protocol CompanionModule: FeatureModule {
   static var companion: Companion { get }

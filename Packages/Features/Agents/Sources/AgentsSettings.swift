@@ -21,15 +21,13 @@ struct AgentsSettings: Codable, Equatable, Sendable {
 
   /// Vortex's plugin is in Claude Code, as last seen.
   var isConnected = false
-  /// Vortex took it out itself as the feature was removed: it comes back with the feature.
-  var isTakenAway = false
   var finishedTasks = FinishedTasks.over5Minutes
   /// The account's two limits, each with its last number.
   var fiveHour = Limit(threshold: 70)
   var week = Limit(threshold: 90)
 
   private enum CodingKeys: String, CodingKey {
-    case isConnected, isTakenAway, finishedTasks, fiveHour, week
+    case isConnected, finishedTasks, fiveHour, week
   }
 
   init() {}
@@ -37,7 +35,6 @@ struct AgentsSettings: Codable, Equatable, Sendable {
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     isConnected = (try? container.decodeIfPresent(Bool.self, forKey: .isConnected)) ?? false
-    isTakenAway = (try? container.decodeIfPresent(Bool.self, forKey: .isTakenAway)) ?? false
     finishedTasks = (try? container.decodeIfPresent(FinishedTasks.self, forKey: .finishedTasks)) ?? finishedTasks
     fiveHour = (try? container.decodeIfPresent(Limit.self, forKey: .fiveHour)) ?? fiveHour
     week = (try? container.decodeIfPresent(Limit.self, forKey: .week)) ?? week

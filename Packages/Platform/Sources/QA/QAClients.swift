@@ -124,8 +124,9 @@
   // The type is named only on the next line and in `useQAClients`: scripts/check-no-network.sh allows those two.
   extension CommandClient {
     /// Nothing runs: the first `sim shell` script whose text the command contains answers, otherwise exit 0 and no
-    /// output. A script whose delay reaches the time limit ends as the live client ends such a command: exit 143,
-    /// timed out. Values in the simulated keychain are taken out of the log.
+    /// output; only `claude mcp get` ends with 1 then, as it knows no server. A script whose delay reaches the time limit
+    /// ends as the live client ends such a command: exit 143, timed out. Values in the simulated keychain are taken out of
+    /// the log.
     static let qa = qa { simulation.commandRules }
 
     static func qa(scripts: @escaping @Sendable () -> [QASimulation.CommandRule]) -> Self {
@@ -138,9 +139,10 @@
           try await Task.sleep(for: .seconds(min(delay, timeout.inSeconds)))
         }
         let stdout = (rule?.echo == true ? command + "\n" : "") + (rule?.stdout ?? "")
+        let exitCode = rule?.exitCode ?? (command.contains("'mcp' 'get'") ? 1 : 0)
         let output = timedOut
           ? Output(exitCode: 128 + SIGTERM, stdout: Data(stdout.utf8), stderr: Data((rule?.stderr ?? "").utf8), timedOut: true)
-          : Output(exitCode: rule?.exitCode ?? 0, stdout: Data(stdout.utf8), stderr: Data((rule?.stderr ?? "").utf8))
+          : Output(exitCode: exitCode, stdout: Data(stdout.utf8), stderr: Data((rule?.stderr ?? "").utf8))
         QALog.record("command", "run", [
           "command": command,
           "directory": directory?.path ?? "~",

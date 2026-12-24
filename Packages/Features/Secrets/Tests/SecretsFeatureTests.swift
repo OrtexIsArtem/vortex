@@ -47,6 +47,7 @@ struct SecretsFeatureTests {
         // Prints the value, as a careless command might.
         return CommandClient.Output(exitCode: 0, stdout: Data("connected with \(environment["VORTEX_KEY_1"] ?? "")\n".utf8))
       }
+      $0.claudeCodeClient.copies = { [] }
       $0.mcpServer.serve = { [events] _, _ in events.stream }
       $0.mcpServer.reply = { [replies] _, result in replies.withValue { $0.append(result) } }
       $0.notchCardClient.answers = { [answers] _ in answers.stream }

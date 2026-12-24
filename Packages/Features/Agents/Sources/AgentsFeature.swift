@@ -40,7 +40,7 @@ struct AgentsFeature: Sendable {
     @Shared(.leftovers) var leftovers
 
     /// The plugin is in Claude Code, and Vortex hears what it tells.
-    var isConnected: Bool { settings.isConnected && !connection.isDeaf }
+    var isConnected: Bool { isRunning && settings.isConnected && !connection.isDeaf }
   }
 
   enum CalledCard: Equatable {

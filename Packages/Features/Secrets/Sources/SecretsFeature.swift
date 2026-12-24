@@ -130,6 +130,7 @@ struct SecretsFeature: Sendable {
     var token: String?
     @Shared(.secretsSettings) var settings
     @Shared(.notchCards) var cards
+    @Shared(.leftovers) var leftovers
     /// The Claude Code step.
     var connect = ConnectStatus.idle
     /// Ports this Vortex never serves on: in a QA run, the user's own Vortex's default port, as two
@@ -197,6 +198,8 @@ struct SecretsFeature: Sendable {
     /// "Connect Claude Code" or "Try again", or Vortex by itself as Keys are added.
     case connectTapped
     case connectFinished(ConnectStatus)
+    /// Keys were removed, and Claude Code still knows the server.
+    case staysInClaudeCode
     /// `connectLimit` passed while Connect still runs.
     case connectTimeLimitReached
     /// The link to Claude Code's page, when it isn't installed.
@@ -242,6 +245,7 @@ struct SecretsFeature: Sendable {
         guard !state.isEnabled else { return .none }
         state.isEnabled = true
         state.server = .starting
+        state.$leftovers.withLock { $0[Self.id] = nil }
         // Done before this launch: Connect worked, or Claude Code connected.
         markClaudeStep(state.isClaudeStepDone)
         guard state.isLoaded else { return .merge(load(), listenToAnswers()) }
@@ -250,8 +254,18 @@ struct SecretsFeature: Sendable {
       case .stop:
         state.isEnabled = false
         state.server = .off
+        if state.settings.hasConnected || state.settings.addedToClaudeCode {
+          state.$settings.withLock { ($0.hasConnected, $0.addedToClaudeCode) = (false, false) }
+        }
+        state.connect = .idle
         return .merge(
           resetSessions(&state),
+          // Whatever Keys last knew: an entry without a server behind it would only fail in every chat. It takes the place of a
+          // connect under way, as that takes the place of this: what `claude` is just at ends first, and the rest never begins.
+          .replacing(CancelID.connect) { send in
+            if await !Self.leaveClaudeCode() { await send(.staysInClaudeCode) }
+          },
+          .cancel(id: CancelID.connectLimit),
           .cancel(id: CancelID.load),
           .cancel(id: CancelID.token),
           .cancel(id: CancelID.server),
@@ -448,8 +462,9 @@ struct SecretsFeature: Sendable {
         guard case .listening = state.server, let token = state.token, state.connect != .running else { return .none }
         state.connect = .running
         return .merge(
-          .run { [port = state.settings.port] send in await send(.connectFinished(connect(port: port, token: token))) }
-            .cancellable(id: CancelID.connect, cancelInFlight: true),
+          .replacing(CancelID.connect) { [port = state.settings.port] send in
+            await send(.connectFinished(connect(port: port, token: token)))
+          },
           // One wall-clock limit for the whole step: the shell's first start, the check and the connect.
           .run { send in
             try await clock.sleep(for: Self.connectLimit)
@@ -465,6 +480,14 @@ struct SecretsFeature: Sendable {
           state.$settings.withLock { $0.addedToClaudeCode = true }
         }
         return .cancel(id: CancelID.connectLimit)
+
+      case .staysInClaudeCode:
+        guard !state.isEnabled else { return .none }
+        let text = String(localized: "Couldn't take Vortex out of Claude Code. Run this in Terminal:", bundle: .module)
+        state.$leftovers.withLock {
+          $0[Self.id] = Leftover(text: text, command: "claude mcp remove --scope user \(MCPProtocol.serverName)")
+        }
+        return .none
 
       case .connectTimeLimitReached:
         // The whole step, the shell's first start included, never waits longer: it ends as any other failure, and only what

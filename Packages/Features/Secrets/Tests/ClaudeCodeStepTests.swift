@@ -14,8 +14,8 @@ struct ClaudeCodeStepTests {
   let runs = LockIsolated<[(command: String, environment: [String: String], timeout: Duration)]>([])
   let opened = LockIsolated<[URL]>([])
 
-  /// The server listens and the token is ready; `answers` answer the look for `claude` and `mcp add` in order, and there is
-  /// no earlier entry for `mcp remove`.
+  /// The server listens and the token is ready; `answers` answer the look for `claude`, `mcp add` and `mcp get` in order, and
+  /// there is no earlier entry for `mcp remove`.
   func makeStore(_ answers: [CommandClient.Output], server: SecretsFeature.ServerStatus = .listening(port: 47823)) -> TestStoreOf<SecretsFeature> {
     var state = SecretsFeature.State()
     state.server = server
@@ -281,6 +281,92 @@ struct ClaudeCodeStepTests {
     await store.send(.portChanged(50_123))
     await store.send(.server(.listening(port: 50_123)))
     #expect(status() != connected && !isStepDone && store.state.settings.port == 50_123)
+  }
+
+  // MARK: Leaving Claude Code
+
+  /// `claude` finds or adds the server, and holds each command that contains `slow` until `ends` finishes; the commands
+  /// without the path, in order, each marked if it was cut short.
+  private func claude(slow: String, until ends: AsyncStream<Never>) -> (TestStoreOf<SecretsFeature>, LockIsolated<[String]>) {
+    installClaude(at: "/opt/homebrew/bin/claude")
+    let store = makeStore([]), path = Self.shellPATH("/opt/homebrew/bin")
+    let done = LockIsolated<[String]>([]), hasServer = LockIsolated(false)
+    store.dependencies.commandClient.run = { command, _, _, _ in
+      guard command != ClaudeFinder.pathCommand else { return path }
+      let name = ["add", "get", "remove"].first { command.contains("'mcp' '\($0)'") } ?? command
+      done.withValue { $0.append(name) }
+      if name == slow { await Task { for await _ in ends {} }.value }
+      if Task.isCancelled { done.withValue { $0.append("\(name) cut short") } }
+      if name != "get" { hasServer.setValue(name == "add") }
+      return CommandClient.Output(exitCode: hasServer.value ? 0 : 1)
+    }
+    return (store, done)
+  }
+
+  /// Removed, Keys leave Claude Code nothing that would fail in every chat, whatever they last knew of it: the person may
+  /// have run the command by hand.
+  @Test(arguments: [true, false])
+  func removedKeysLeaveClaudeCode(wereConnected: Bool) async {
+    let (store, done) = claude(slow: "", until: .finished)
+    store.state.$settings.withLock { ($0.addedToClaudeCode, $0.hasConnected) = (wereConnected, wereConnected) }
+    await store.send(.stop).finish()
+    #expect(done.value == ["remove", "get"])
+    #expect(!store.state.settings.addedToClaudeCode && !store.state.settings.hasConnected && !isStepDone && store.state.leftovers.isEmpty)
+  }
+
+  /// What couldn't be taken out stands on the page with its command, until Keys start again.
+  @Test
+  func whatStaysInClaudeCodeIsSaid() async {
+    installClaude(at: "/opt/homebrew/bin/claude")
+    // `mcp get` finds it still, or doesn't answer.
+    for look in [CommandClient.Output(exitCode: 0), .init(exitCode: 143, timedOut: true)] {
+      let store = makeStore([Self.shellPATH("/opt/homebrew/bin"), look])
+      await store.send(.stop)
+      await store.receive(\.staysInClaudeCode)
+      #expect(store.state.leftovers[SecretsFeature.id]?.command == "claude mcp remove --scope user vortex")
+      store.state.$leftovers.withLock { $0 = [:] }
+    }
+    // Nobody to leave.
+    files.setValue([:])
+    await makeStore([Self.shellPATH("/opt/homebrew/bin")]).send(.stop).finish()
+    @Shared(.leftovers) var leftovers
+    #expect(leftovers.isEmpty)
+  }
+
+  /// Removed right after they were added, while that still connects them: `claude` ends what it is at, and Keys go after it.
+  @Test
+  func removedWhileTheyConnectKeysLeaveToo() async {
+    let (adds, isAdded) = AsyncStream.makeStream(of: Never.self)
+    let (store, done) = claude(slow: "add", until: adds)
+    await store.send(.connectTapped)
+    while done.value.last != "add" { await Task.yield() }
+    let leaving = await store.send(.stop) { $0.connect = .idle }
+    for _ in 0..<1000 { await Task.yield() }
+    #expect(done.value == ["remove", "add"])
+    isAdded.finish()
+    await leaving.finish()
+    #expect(done.value == ["remove", "add", "remove", "get"])
+    #expect(!store.state.settings.addedToClaudeCode && !isStepDone && store.state.leftovers.isEmpty)
+    await store.finish()
+  }
+
+  /// Undo comes while they are still being taken out: they are back in the end, and nothing says that they stayed.
+  @Test
+  func undoneWhileTheyLeaveKeysAreConnectedAgain() async {
+    let (removes, isRemoved) = AsyncStream.makeStream(of: Never.self)
+    let (store, done) = claude(slow: "remove", until: removes)
+    store.state.$settings.withLock { $0.addedToClaudeCode = true }
+    await store.send(.stop)
+    while done.value.isEmpty { await Task.yield() }
+    await store.send(.server(.listening(port: 47823)))
+    await store.send(.connectTapped)
+    for _ in 0..<1000 { await Task.yield() }
+    #expect(done.value == ["remove"])
+    isRemoved.finish()
+    await store.receive(\.connectFinished) { $0.connect = .added }
+    #expect(done.value == ["remove", "remove", "add"])
+    #expect(store.state.settings.addedToClaudeCode && isStepDone && store.state.leftovers.isEmpty)
+    await store.finish()
   }
 
   @Test

@@ -88,31 +88,23 @@ struct ConnectionTests {
     await agents.disconnects(true)
     #expect(!store.state.settings.isConnected && !isStepDone && store.state.leftovers.isEmpty)
 
-    // Added again, by Undo or a year later, it brings the plugin back, once it listens.
-    await store.send(.started)
-    await store.receive(\.connection.begun)
-    #expect(agents.commands.value == ["disconnect", "refresh", "listen", "connect"])
-    await agents.connects(.connected)
-    #expect(store.state.settings.isConnected && isStepDone)
-    // Added in the catalog the shell connects it as well, just before or after: that is one and the same.
-    await store.send(.stopped)
-    await agents.disconnects(true)
-    agents.commands.setValue([])
-    await store.send(.started)
-    await store.receive(\.connection.begun)
-    await store.send(.connection(.connectTapped))
-    await store.send(.connection(.begun))
-    await agents.connects(.connected)
-    #expect(agents.commands.value.filter { $0 == "connect" }.count == 1 && connection.running == nil)
-    // From now on it only asks.
-    await store.send(.stopped)
-    await agents.disconnects(true)
-    await store.send(.started)
-    await store.receive(\.connection.begun)
-    await agents.connects(.connected)
-    await store.send(.connection(.shown))
-    await agents.finds(true)
-    #expect(agents.commands.value.suffix(2) == ["connect", "check"])
+    // Added again, by Undo or a year later, the shell connects it, just before or after it listens: one command after the other.
+    for isBefore in [true, false] {
+      agents.commands.setValue([])
+      if isBefore { await store.send(.connection(.connectTapped)) }
+      await store.send(.started)
+      await store.receive(\.connection.begun)
+      if !isBefore {
+        await store.send(.connection(.connectTapped))
+        await agents.finds(false)
+      }
+      await agents.connects(.connected)
+      #expect(store.state.settings.isConnected && isStepDone && connection.running == nil)
+      #expect(agents.commands.value.filter { $0 == "connect" }.count == 1)
+      await store.send(.stopped)
+      await agents.disconnects(true)
+      #expect(!isStepDone)
+    }
   }
 
   /// Undo comes while the plugin is just being taken away: one command after the other, and the last wish counts.
@@ -120,8 +112,11 @@ struct ConnectionTests {
   func removedAndUndoneItEndsConnected() async {
     agents.set { $0.isConnected = true }
     await store.send(.stopped)
+    // At once, or the shell would take it for connected already.
+    #expect(!isStepDone)
     await store.send(.started)
     await store.receive(\.connection.begun)
+    await store.send(.connection(.connectTapped))
     #expect(connection.running == .disconnect)
     await agents.disconnects(true)
     #expect(connection.running == .connect)
@@ -132,6 +127,7 @@ struct ConnectionTests {
     await store.send(.stopped)
     await store.send(.started)
     await store.receive(\.connection.begun)
+    await store.send(.connection(.connectTapped))
     await store.send(.stopped)
     await agents.disconnects(true)
     #expect(!store.state.settings.isConnected && connection.running == nil)
@@ -179,9 +175,6 @@ struct ConnectionTests {
 
     // Connected in Claude Code itself, which Vortex is only just finding out.
     await store.send(.connection(.begun))
-    await agents.connects(.connected)
-    agents.set { $0.isConnected = false }
-    await store.send(.connection(.begun))
     await store.send(.stopped)
     await agents.finds(true)
     #expect(connection.running == .disconnect)
@@ -211,7 +204,7 @@ struct ConnectionTests {
     await store.receive(\.connection.begun)
     await agents.finds(false)
     #expect(!agents.commands.value.contains("connect") && connection.running == nil)
-    #expect(!store.state.isConnected && !store.state.settings.isTakenAway && store.state.leftovers.isEmpty)
+    #expect(!store.state.isConnected && store.state.leftovers.isEmpty)
   }
 
   /// The bridge can't listen any more: nobody tells what becomes of the chats, so nothing of theirs stays, and
@@ -253,6 +246,7 @@ struct ConnectionTests {
 
     // This one comes while `claude` looks for the plugin, and isn't lost.
     store.dependencies.agentsBridge.events = { .never }
+    await store.send(.connection(.shown))
     await store.send(.connection(.connectTapped))
     await store.receive(\.connection.begun)
     #expect(connection.isConnecting)
@@ -263,11 +257,7 @@ struct ConnectionTests {
 
   @Test
   func takenAwayInClaudeCodeItOffersConnectAndDoesNothing() async {
-    agents.set { $0.isConnected = true }
-    await store.send(.stopped)
-    await agents.disconnects(true)
-    await store.send(.started)
-    await store.receive(\.connection.begun)
+    await store.send(.connection(.connectTapped))
     await agents.connects(.connected)
     agents.commands.setValue([])
 

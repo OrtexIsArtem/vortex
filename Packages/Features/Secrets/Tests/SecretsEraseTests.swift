@@ -34,8 +34,9 @@ struct SecretsEraseTests {
       "\(SecretsFeature.keychainService)/b",
       "\(SecretsFeature.serverService)/\(SecretsFeature.tokenAccount)",
     ])
-    #expect(commands.value.count == 2)
-    #expect(commands.value.last == "'/opt/tools/claude' 'mcp' 'remove' '--scope' 'user' 'vortex'")
+    #expect(Array(commands.value.dropFirst()) == ["'remove' '--scope' 'user' 'vortex'", "'get' 'vortex' >/dev/null 2>&1"].map {
+      "'/opt/tools/claude' 'mcp' \($0)"
+    })
   }
 
   /// Without Claude Code there is nothing to tell; the keychain is cleared all the same.

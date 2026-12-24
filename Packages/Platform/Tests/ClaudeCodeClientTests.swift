@@ -75,6 +75,7 @@ struct ClaudeCodeClientTests {
       (.addMarketplace(URL(fileURLWithPath: "/Users/it's me/$HOME")), "'plugin' 'marketplace' 'add' \(me)'"),
       (.install(plugin: "a@b"), "'plugin' 'install' 'a@b'"),
       (.removeMarketplace("b"), "'plugin' 'marketplace' 'remove' 'b'"),
+      (.server("c"), "'mcp' 'get' 'c' >/dev/null 2>&1"),
       (.addServer("c", at: "http://d", token: "t0k3n"), "'mcp' 'add' '--transport' 'http' '--scope' 'user' 'c' 'http://d'"
         + #" --header "Authorization: Bearer $VORTEX_MCP_TOKEN" >/dev/null 2>&1"#),
       (.removeServer("c"), "'mcp' 'remove' '--scope' 'user' 'c'"),

@@ -2,8 +2,8 @@ import ComposableArchitecture
 import Foundation
 import VortexCore
 
-/// Vortex's plugin in Claude Code. It comes as the feature is added, or with a click; it goes as the feature is removed and
-/// comes back with it. Taken away inside Claude Code it stays away until the next click: Vortex mends nothing by itself.
+/// Vortex's plugin in Claude Code. It comes as the shell adds the feature, or with a click, and goes as the feature is
+/// removed. Taken away inside Claude Code it stays away until the next click, Undo's too: Vortex mends nothing by itself.
 extension AgentsFeature {
   struct Connection: Equatable {
     enum Command: Equatable {
@@ -46,10 +46,8 @@ extension AgentsFeature {
   func reduce(_ action: ConnectionAction, _ state: inout State) -> Effect<Action> {
     switch action {
     case .begun:
-      // Vortex took it away with the feature, or is just doing so; or the click that had it listen waits for its turn.
-      let connects = state.settings.isTakenAway || state.connection.running == .disconnect && state.settings.isConnected
-        || state.connection.next == .connect
-      return run(connects ? .connect : .check, &state)
+      // The click that had it listen, or the shell as it added the feature, knows more than a look would tell.
+      return state.connection.isConnecting ? .none : run(.check, &state)
 
     case .shown:
       return state.connection.running == nil ? run(.check, &state) : .none
@@ -71,21 +69,12 @@ extension AgentsFeature {
 
     case let .connected(outcome):
       state.connection.refusal = outcome == .connected ? nil : outcome
-      if outcome == .connected {
-        state.$settings.withLock {
-          $0.isConnected = true
-          $0.isTakenAway = false
-        }
-      }
+      if outcome == .connected { state.$settings.withLock { $0.isConnected = true } }
       return runNext(&state)
 
     case let .disconnected(isDone):
       if isDone {
-        state.$settings.withLock {
-          // Only what was connected comes back with the feature.
-          if $0.isConnected { $0.isTakenAway = true }
-          $0.isConnected = false
-        }
+        state.$settings.withLock { $0.isConnected = false }
       } else if !state.isRunning {
         let leftover = Leftover(
           text: String(localized: "Couldn't take the plugin out of Claude Code. Run this in Terminal:", bundle: .module),

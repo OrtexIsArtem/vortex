@@ -1337,7 +1337,7 @@ struct ShellFeature {
       Reduce { state, action in
         // Home hears of the widgets even when only the order changed: its panel lists them in sidebar order.
         .merge(
-          syncRunning(from: old, to: new, isAdd: action.is(\.featureAdded), &state),
+          syncRunning(from: old, to: new, isAdd: action.is(\.featureAdded) || action.is(\.undoRemoveTapped), &state),
           .concatenate(
             tellHome(new.map(\.id), current: state.homeWidgets ?? []),
             readUtilityActions(new.map(\.id), current: state.utilityActions)
@@ -1472,7 +1472,7 @@ struct ShellFeature {
   /// However the features that run changed (added, removed, chosen, stopped after a crash): each one that stopped runs
   /// nothing anymore, and takes down its cover if it left one up; each new one starts, and the sidebar leaves a tab that
   /// went, as Settings › Features leaves its page. One that works with a program is then connected to it by itself, if it
-  /// comes with Add (`isAdd`) or in the onboarding.
+  /// comes with Add or Undo (`isAdd`) or in the onboarding.
   private func syncRunning(
     from old: [FeatureDescriptor],
     to new: [FeatureDescriptor],

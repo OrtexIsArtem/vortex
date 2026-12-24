@@ -10,7 +10,7 @@
 - Debug builds outside QA mode: distributed notifications `…debug.secretsAdd`, `…secretsDeny`, `…secretsState` (see SecretsModule); a QA run (VortexPlatform's `QA`) listens to none. None approves a request: "Allow" is pressed by a person, in every build.
 
 ## Uses
-- VortexCore: `FeatureModule`, `DataFolder`, `database`, `databaseIsOnDisk`, `@Shared(.fileStorage)`, `NotchCard` and `NotchCardClient` (what is pressed on its cards), `NotchCard.Box.wordForWord` and `canShow` (what a card shows whole), design system.
+- VortexCore: `CompanionModule`, `Leftover` (what stays in Claude Code as Keys are removed), `DataFolder`, `database`, `databaseIsOnDisk`, `@Shared(.fileStorage)`, `NotchCard` and `NotchCardClient` (what is pressed on its cards), `NotchCard.Box.wordForWord` and `canShow` (what a card shows whole), design system.
 - VortexPlatform: `FileClient.open` for claude.com/claude-code, `ClaudeCodeClient` (which `claude` there is, and its commands that connect Keys).
 - VortexPlatform: `KeychainClient` (values, token), `CommandClient` (what Claude runs with a key, in the user's shell with the terminal's environment), `PasteboardClient` (copies, concealed where secret).
 - The network (Network.framework), which `make check` allows here only in MCP/MCPServer.swift and its test, by exact path, for the server on the loopback; VortexPlatform's `HTTPRequest` and `HTTPResponse` read and write its HTTP.
