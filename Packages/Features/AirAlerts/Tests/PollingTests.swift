@@ -347,6 +347,30 @@ struct PollingTests {
     await store.send(.stop)
   }
 
+  /// The check speaks for the list on disk. A new list that can't be written, as on a full disk, keeps neither its ETag nor
+  /// its time: the next start reads the old one again, and a 304 to the new one's ETag would keep that for good.
+  @Test
+  func aListThatCouldntBeWrittenIsAskedForAgain() async {
+    let harness = Harness()
+    let list = Data(#"{"states": [{"regionId": "19", "regionName": "Полтавська область", "regionType": "State"}]}"#.utf8)
+    harness.answer(Harness.alerts, .refused(.notAllowed))
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 200, headers: ["ETag": "\"new\""], body: list)))
+    let old = RegionsCheck(etag: "\"old\"", checkedAt: Harness.start.addingTimeInterval(-8 * 24 * 60 * 60))
+    let store = harness.makeStore { $0.$regionsCheck.withLock { $0 = old } }
+    store.dependencies.fileClient.write = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
+    for _ in 0..<2 {
+      await store.send(.start)
+      await harness.clock.advance()
+      await store.receive(\.regionsRead, timeout: .seconds(60))
+      #expect(store.state.regions?.regions.keys.sorted() == ["19"])
+      await store.send(.stop)
+      // The write has ended too.
+      await store.finish(timeout: .seconds(60))
+      #expect(store.state.regionsCheck == old)
+    }
+    #expect(harness.requests(to: Harness.regions).map { $0.headers["If-None-Match"] } == ["\"old\"", "\"old\""])
+  }
+
   @Test
   func regionTreeRefreshesWeeklyWithIfNoneMatch() async throws {
     let list = try Self.bundledRegions()
@@ -359,10 +383,11 @@ struct PollingTests {
     await store.send(.start)
     await first.clock.advance()
     await store.receive(\.regionsRead, timeout: .seconds(30))
+    await store.send(.stop)
+    await store.finish(timeout: .seconds(60))
     #expect(first.requests(to: Harness.regions).map { $0.headers["If-None-Match"] } == [nil])
     #expect(first.written.value == [AirAlertsFeature.regionsFile])
     #expect(store.state.regionsCheck == RegionsCheck(etag: "\"r\"", checkedAt: Harness.start))
-    await store.send(.stop)
 
     // Checked an hour short of a week ago: asked an hour later, with the ETag, and a 304 keeps the list.
     let later = Harness()

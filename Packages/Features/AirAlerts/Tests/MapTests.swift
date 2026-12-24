@@ -236,15 +236,7 @@ struct MapTests {
   /// even under the oblast's alert.
   @Test
   func aRenumberedRaionsShapeIsUnknownNeverCalm() throws {
-    var root = try #require(try JSONSerialization.jsonObject(with: PollingTests.bundledRegions()) as? [String: Any])
-    var states = try #require(root["states"] as? [[String: Any]])
-    let poltava = try #require(states.firstIndex { $0["regionId"] as? String == "19" })
-    var raions = try #require(states[poltava]["regionChildIds"] as? [[String: Any]])
-    let raion = try #require(raions.firstIndex { $0["regionId"] as? String == "109" })
-    raions[raion]["regionId"] = "9109"
-    states[poltava]["regionChildIds"] = raions
-    root["states"] = states
-    let tree = try RegionTree(json: JSONSerialization.data(withJSONObject: root))
+    let tree = try RegionTree(json: Fixture.list(renumbering: ("109", "9109")))
     let since = Fixture.date("2026-12-02T10:15:00Z")
 
     let raionAlert = Snapshot(alerts: [Alert(region: "9109", kind: .air, level: .red, since: since)])

@@ -6,7 +6,7 @@ The feature keeps no tables.
 | --- | --- | --- |
 | Settings | `DataFolder/airalerts.json` | Until Erase Data |
 | The region list of the last weekly check, as served | `DataFolder/AirAlerts/regions.json` | Replaced when a check brings a new one; until Erase Data |
-| That check's ETag and time | `DataFolder/AirAlerts/regions-check.json` | Until Erase Data |
+| That check's ETag and time | `DataFolder/AirAlerts/regions-check.json` | Written once its list is, so a 304 never keeps an older one; until Erase Data |
 | Snapshots | memory only | Never saved: a start shows No data until the first answer |
 
 Bundled, and read once off the main thread at the start:

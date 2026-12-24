@@ -130,6 +130,18 @@ struct StatusTests {
     #expect(status("1060", two).air == .alert(.red))
   }
 
+  /// An air alert on a region the tree lacks may be over any place. Another kind, a badge at most, or one on the source's
+  /// test region is none such, nor is any alert of the captures.
+  @Test
+  func anAirAlertOnARegionTheTreeLacksIsTold() {
+    func isUnknown(_ region: RegionID, _ kind: Alert.Kind = .air) -> Bool {
+      Snapshot(alerts: [Alert(region: region, kind: kind, level: .red, since: Fixture.now)]).hasUnknownRegion(in: Fixture.regions)
+    }
+    #expect(isUnknown("9109"))
+    #expect(!isUnknown("109") && !isUnknown("9109", .artillery) && !isUnknown("0"))
+    #expect(!Fixture.siren.hasUnknownRegion(in: Fixture.regions))
+  }
+
   @Test
   func otherAlertTypesNeverFillTheMapNorTurnYellow() {
     let since = Fixture.date("2026-12-02T10:00:00Z")

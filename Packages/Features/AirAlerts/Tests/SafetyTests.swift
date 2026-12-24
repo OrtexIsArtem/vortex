@@ -233,4 +233,135 @@ struct SafetyTests {
     #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
     await store.send(.stop)
   }
+
+  // MARK: - An air alert on a region the tree lacks, as after a renumbering, may be over any place
+
+  /// siren.pp.ua gives Poltava raion, 109, the number 9109 while a red alert runs over it, and the list that has it comes at
+  /// once or can't be had. Until it is read, the hromada and the map read unknown, never calm, the notch keeps the alert,
+  /// and nothing ends; with it, the alert may be posted once more. The all clear comes with the alert's own end alone. The
+  /// cases run one after the other: they share the notch indicators.
+  @Test(.serialized, arguments: [true, false])
+  func aRenumberedAlertEndsOnlyWithItsOwnEnd(theListComes: Bool) async throws {
+    let harness = Harness()
+    let list = theListComes ? InternetResponse(status: 200, body: try Fixture.list(renumbering: ("109", "9109"))) : InternetResponse(status: 503)
+    harness.answer(Harness.alerts, red("109"), red("9109"), Harness.notModified())
+    harness.answer(Harness.regions, .answer(list))
+    let store = harness.makeStore(watching)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.answered)
+    #expect(store.state.areaStatus?.air == .alert(.red))
+
+    await harness.clock.advance(by: .seconds(11))
+    await store.receive(\.answered)
+    #expect(store.state.reading == .delayed)
+    #expect(store.state.areaStatus?.air == .unknown && store.state.areas.values.allSatisfy { $0 == .unknown })
+    if theListComes {
+      await store.receive(\.regionsRead, timeout: .seconds(60))
+      #expect(store.state.reading == .live && store.state.areaStatus?.air == .alert(.red))
+    }
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+    await harness.pass(33)
+    #expect(store.state.areaStatus?.air == (theListComes ? .alert(.red) : .unknown))
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+    #expect(told(harness) == (theListComes ? [AirAlertsFeature.startNotification] : []) && store.state.endFlashes == 0)
+
+    harness.answer(Harness.alerts, Harness.siren(Harness.calm))
+    await harness.pass(22)
+    #expect(store.state.reading == .live && store.state.areaStatus?.air == .calm)
+    #expect(told(harness).last == AirAlertsFeature.endNotification && store.state.endFlashes == 1)
+    await store.send(.stop)
+  }
+
+  /// The new list is in before the alerts take its number: the alert on 109, which it lacks, reads unknown at once, not
+  /// only with the next answer, and nothing ends.
+  @Test
+  func aListAheadOfTheAlertsEndsNothing() async throws {
+    let harness = Harness()
+    harness.answer(Harness.alerts, red("109"), Harness.notModified())
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 200, body: try Fixture.list(renumbering: ("109", "9109")))))
+    let store = harness.makeStore {
+      watching(&$0)
+      $0.$regionsCheck.withLock { $0 = nil }
+    }
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.answered)
+    await harness.clock.advance()
+    await store.receive(\.regionsRead, timeout: .seconds(60))
+    for _ in 0..<2 {
+      #expect(store.state.areaStatus?.air == .unknown)
+      #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
+      await harness.pass(22)
+    }
+    #expect(harness.posted.value.isEmpty && store.state.endFlashes == 0)
+    await store.send(.stop)
+  }
+
+  /// Vortex starts while Poltava raion's red alert is listed as 9109, and the list can't be had: the hromada and the map
+  /// read unknown and the notch asks, never "no alert", for as long as the data says so.
+  @Test
+  func aStartOnARenumberedAlertNeverReadsAsNoAlert() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, red("9109"), Harness.notModified())
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 503)))
+    let store = harness.makeStore(watching)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.answered)
+    for _ in 0..<2 {
+      #expect(store.state.areaStatus?.air == .unknown && store.state.areas.values.allSatisfy { $0 == .unknown })
+      #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone")])
+      #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
+      await harness.pass(60)
+    }
+    #expect(harness.posted.value.isEmpty)
+    await store.send(.stop)
+  }
+
+  /// Meanwhile an alert that starts on a region the tree has is told as ever: Poltava raion's is posted, alarms the notch and
+  /// reads as last known. It ends once the data names no unknown region, not before.
+  @Test
+  func anAlertOnAKnownRegionStartsWhileAnotherIsUnknown() async {
+    let harness = Harness()
+    harness.answer(Harness.alerts, red("9124"), red("9124", "109"), red("9124"), Harness.siren(Harness.calm))
+    harness.answer(Harness.regions, .answer(InternetResponse(status: 503)))
+    let store = harness.makeStore(watching)
+    @Shared(.notchIndicators) var indicators
+    await store.send(.start)
+    await store.receive(\.answered)
+    #expect(store.state.areaStatus?.air == .unknown)
+
+    await harness.pass(11)
+    #expect(store.state.reading == .delayed && store.state.areaStatus?.air == .alert(.red))
+    #expect(told(harness) == [AirAlertsFeature.startNotification])
+    #expect(store.state.alarms == 1 && indicators[AirAlertsFeature.id]?.alarm == 1)
+    await harness.pass(11)
+    #expect(store.state.areaStatus?.air == .unknown && store.state.endFlashes == 0)
+    #expect(indicators[AirAlertsFeature.id]?.leading == [.symbol("megaphone.fill")])
+    #expect(indicators[AirAlertsFeature.id]?.trailing == [.text("?")])
+    await harness.pass(11)
+    #expect(store.state.areaStatus?.air == .calm)
+    #expect(told(harness) == [AirAlertsFeature.startNotification, AirAlertsFeature.endNotification])
+    await store.send(.stop)
+  }
+
+  /// siren.pp.ua's answer with a red air alert on each of these regions since 10:15.
+  private func red(_ regions: RegionID...) -> Outcome {
+    Harness.siren(Fixture.siren(regions.map { ($0, "AIR", ["Red"], "2026-12-02T10:15:00Z") }))
+  }
+
+  /// The notch and notifications on, and the list of regions checked just now: only an unknown region asks for it.
+  private func watching(_ state: inout AirAlertsFeature.State) {
+    state.$settings.withLock {
+      $0.showsInNotch = true
+      $0.notifies = true
+    }
+    state.$regionsCheck.withLock { $0 = RegionsCheck(etag: "\"r\"", checkedAt: Harness.start) }
+  }
+
+  /// The notifications posted, by their ids.
+  private func told(_ harness: Harness) -> [String] {
+    harness.posted.value.map { String($0.prefix { $0 != " " }) }
+  }
 }

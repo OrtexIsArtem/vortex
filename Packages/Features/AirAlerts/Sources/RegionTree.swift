@@ -158,7 +158,7 @@ struct RegionTree: Equatable, Sendable {
   static let cities: [RegionID: RegionID] = ["1293": "124", "564": "149"]
 
   /// "Тестовий регіон", which the source lists among the oblasts.
-  private static let testRegion: RegionID = "0"
+  static let testRegion: RegionID = "0"
   private static let ukrainian = Locale(identifier: "uk")
 
   private static func searchable(_ text: String) -> String {

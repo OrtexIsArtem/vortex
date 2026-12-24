@@ -43,7 +43,7 @@ struct AirAlertsFeature: Sendable {
     /// The alerts shown: siren.pp.ua's last good answer. Nil until the first, as snapshots are never saved.
     var snapshot: Snapshot?
     var freshness = Freshness()
-    /// How fresh the snapshot is now.
+    /// How fresh the snapshot is now; delayed at best while it has an air alert on a region the tree lacks, see `reread`.
     var reading = Freshness.Reading.noData
     /// siren.pp.ua's last full answer: a 304 says it still holds.
     var answer: Answer?
@@ -128,9 +128,10 @@ struct AirAlertsFeature: Sendable {
     }
 
     /// The megaphone in the level's colour and how long the alert over the area has run, while the switch is on. The
-    /// alert as last known, from live or late data, holds through Delayed and No data, which never clear it, and No
-    /// data adds a question mark; late data without one shows a grey question mark, never "no alert". So does a saved
-    /// area the tree no longer has, while the notch or notifications would tell about it.
+    /// alert as last known, from live or late data, holds through Delayed and No data, which never clear it; No data, or
+    /// data that shows it no more, has a question mark in its time's place; late data without one shows a grey question
+    /// mark, never "no alert". So does a saved area the tree no longer has, while the notch or notifications would tell
+    /// about it.
     var indicator: NotchIndicator? {
       guard isEnabled else { return nil }
       if areaIsGone {
@@ -141,7 +142,7 @@ struct AirAlertsFeature: Sendable {
       guard settings.showsInNotch, area != nil else { return nil }
       let alert = notchAlert
       var items: (leading: [NotchIndicator.Item], trailing: [NotchIndicator.Item]) = ([], [])
-      if let alert, reading != .noData {
+      if let alert, areaStatus?.air.level != nil {
         items = ([.symbol("megaphone.fill")], [.text(Duration.since(alert.since, now: now).alertText)])
       } else if reading != .live {
         items = ([.symbol(alert == nil ? "megaphone" : "megaphone.fill")], [.text("?")])
@@ -282,9 +283,16 @@ struct AirAlertsFeature: Sendable {
         guard state.isEnabled else { return .none }
         guard let tree else { return after(Polling.regionsRetry, .refreshRegions, id: .regions) }
         state.regions = tree
-        state.$regionsCheck.withLock { $0 = RegionsCheck(etag: response.header("ETag"), checkedAt: now) }
         return .merge(
-          .run { _ in try await files.write(response.body, Self.regionsFile) } catch: { error, _ in
+          // The alerts shown are read anew at once: they may name regions this list has and the last one lacked, or the
+          // other way round.
+          reread(at: elapsedTime(), &state),
+          postNews(&state),
+          .run { [check = state.$regionsCheck] _ in
+            try await files.write(response.body, Self.regionsFile)
+            // Kept only with the list it speaks for: a 304 to its ETag would keep an older one for good.
+            check.withLock { $0 = RegionsCheck(etag: response.header("ETag"), checkedAt: now) }
+          } catch: { error, _ in
             logger.error("Saving the region list failed: \(error, privacy: .public)")
           },
           after(Polling.regionsEvery, .refreshRegions, id: .regions)
@@ -487,9 +495,14 @@ struct AirAlertsFeature: Sendable {
   }
 
   /// The reading as the data's age gives it, read again just past its next edge. Without one, a read already waiting
-  /// stays: the start's, which tells when siren.pp.ua that never answered has been silent for 30 s.
+  /// stays: the start's, which tells when siren.pp.ua that never answered has been silent for 30 s. Live data with an air
+  /// alert on a region the tree lacks reads as delayed until the tree has it: that alert may be over any place, so such
+  /// data may tell an alert, never that there is none or that one has ended.
   private func reread(at instant: Duration, _ state: inout State) -> Effect<Action> {
     state.reading = state.freshness.reading(at: instant)
+    if state.reading == .live, let regions = state.regions, state.snapshot?.hasUnknownRegion(in: regions) == true {
+      state.reading = .delayed
+    }
     let told = noDataNews(&state)
     guard let wait = state.freshness.untilChange(at: instant) else { return told }
     return .merge(told, after(wait, .reread, id: .reread))

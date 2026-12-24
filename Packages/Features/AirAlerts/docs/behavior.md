@@ -14,7 +14,7 @@
 
 ## Freshness
 - Live, the last good answer at most 30 s old, its snapshot at most 60 s old, with no wake since: the only reading that says there is no alert, "No alert" or "No alerts".
-- Delayed, the data up to 3 min old: an area under an alert keeps it, "as last known", and any other is unknown.
+- Delayed, the data up to 3 min old, or live with an air alert on a region the list lacks, as after a renumbering, which may be over any area: an area it shows under an alert keeps it, "as last known", any other is unknown, and nothing ends.
 - No data, older or never loaded, as at every start (snapshots are never saved): every area is unknown, every surface says "No data", but the Home widgets' header, which tells the age from 2 min once data has loaded.
 - A failure never ends Live: the reading goes by the data's age, counted on the Mac, sleep included.
 - An answer fails when it lacks `X-Snapshot-Age`, which siren.pp.ua sends with every one, 304s too, is served `STALE`, or is over 5 s older than the data shown.
@@ -47,7 +47,7 @@
 
 ## Notch and notifications (both off at first)
 - In the notch, priority 25: the megaphone in the level's colour and how long the alert has run, as the area's status reads them.
-- Late data never clears a known alert: at No data, "?" takes its time.
+- Late data never clears a known alert: at No data, or once the data shows it no more, "?" takes its time.
 - Without one, Delayed and No data show a grey megaphone and "?", never "no alert".
 - So does a saved area the region list no longer has, while the notch or notifications are on.
 - A start (`News`, whose doc comment tells the whole rule): an air alert under a day old newly over the area or a part of it, or a red one where its level wasn't red; or one of a day back after its all clear.

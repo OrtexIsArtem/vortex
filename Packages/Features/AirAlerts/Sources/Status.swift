@@ -67,6 +67,12 @@ struct PlaceStatus: Equatable, Sendable {
 }
 
 extension Snapshot {
+  /// Whether an air alert is on a region the tree lacks, as after siren.pp.ua renumbered or added one: it may be over any
+  /// place. The source's test region is none.
+  func hasUnknownRegion(in tree: RegionTree) -> Bool {
+    alerts.contains { $0.kind == .air && tree.regions[$0.region] == nil && $0.region != RegionTree.testRegion }
+  }
+
   /// The air alerts over the place and inside it, at the strongest level among them, so a fresh one outranks one of a
   /// day, since the earliest at that level: over all of it while they cover it, by its own, an enclosing region's or
   /// one on each of its raions, else over a part. While any are fresh, the fresh ones alone tell which. Those of a day

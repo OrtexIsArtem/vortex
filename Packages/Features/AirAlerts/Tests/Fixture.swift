@@ -20,6 +20,12 @@ enum Fixture {
     try! Date(text, strategy: .iso8601)
   }
 
+  /// The bundled list of regions as siren.pp.ua might serve it later: with this region under a new number.
+  static func list(renumbering region: (old: RegionID, new: RegionID)) throws -> Data {
+    let list = String(decoding: try PollingTests.bundledRegions(), as: UTF8.self)
+    return Data(list.replacing(#""regionId":"\#(region.old)""#, with: #""regionId":"\#(region.new)""#).utf8)
+  }
+
   /// siren.pp.ua's answer listing these alerts, each `(region, type, levels, start)`, every one an entry of its own: the
   /// start is its `lastUpdate` and its levels' `createdAt`.
   static func siren(_ alerts: [(RegionID, String, [String]?, String)]) -> Data {
