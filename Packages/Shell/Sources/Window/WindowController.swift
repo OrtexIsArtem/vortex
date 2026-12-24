@@ -260,7 +260,7 @@ final class WindowController: NSObject {
     // Expand on the next run loop turn, after the collapsed state has been drawn once.
     Task { @MainActor [weak self] in
       guard let self, self.generation == current else { return }
-      withAnimation(WindowMotion.opening) {
+      withAnimation(openAnimation) {
         self.presentation.isExpanded = true
       } completion: { [weak self] in
         // Out of the notch the window has no shadow: macOS draws a light rim along a window's shadow, which shows
@@ -283,7 +283,7 @@ final class WindowController: NSObject {
       return
     }
     panel.hasShadow = false
-    withAnimation(WindowMotion.closing) {
+    withAnimation(closeAnimation) {
       presentation.isExpanded = false
     } completion: { [weak self] in
       guard let self, self.generation == current else { return }
@@ -336,7 +336,7 @@ final class WindowController: NSObject {
       withoutAnimation { presentation.shownWidth = width }
       finish()
     } else {
-      withAnimation(WindowMotion.opening) {
+      withAnimation(openAnimation) {
         presentation.shownWidth = width
       } completion: {
         finish()
@@ -583,6 +583,14 @@ final class WindowController: NSObject {
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction, change)
+  }
+
+  private var openAnimation: Animation {
+    ReduceMotion.isOn ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.82)
+  }
+
+  private var closeAnimation: Animation {
+    ReduceMotion.isOn ? .easeIn(duration: 0.12) : .spring(response: 0.26, dampingFraction: 1)
   }
 
   /// Tracking areas say nothing while a drag runs; once the activity ends, the pointer may be anywhere.
