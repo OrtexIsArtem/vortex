@@ -43,4 +43,3 @@
 - The onboarding registers the windows `onboarding` and `onboarding-panel`, the state section `onboarding` (page, mode, rows, Skip/Next, completed, saved progress, frames, the Features page's `choosable` and `chosen`, what is being connected and what couldn't be: `connecting`, `connectProblems`) and the command `onboarding press=…|open|reset` (`press=feature:<id>` checks a feature; `press=connect` is "Try again" on a program's page; `press=start` is "Start using Vortex" on whichever page shows it).
 - In a QA run the window opens off the displays without animation and never takes the keyboard or the front; there are no ears, no menu bar icon and no click monitor, and the displays are `QA.screens`.
 - A visible QA run (`--qa-visible`) opens the window and draws the ears and flashes where plain Vortex does, with the animations, but the pointer passes through them and nothing takes the keyboard.
-- A QA run listens to no `…debug.*` notification.

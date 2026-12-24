@@ -91,16 +91,6 @@ public struct Screenshot: Equatable, Sendable {
     self.bottomInset = bottomInset
     self.displayID = displayID
   }
-
-  /// A picture file shown as if it were the main display now, for scripted tests of a capture; nil when it can't be
-  /// read.
-  @MainActor
-  public static func mainDisplay(showing url: URL) -> Screenshot? {
-    guard let screen = NSScreen.main, let image = ScreenImage(contentsOf: url, scale: screen.backingScaleFactor) else {
-      return nil
-    }
-    return Screenshot(image: image, notch: screen.notchInPoints, bottomInset: screen.dockHeight, displayID: screen.displayNumber)
-  }
 }
 
 public enum ScreenCaptureError: Error, Equatable {

@@ -7,7 +7,6 @@
 - Its entry in `@Shared(.notchCards)`: a card for each request that waits, written in one place, from those requests alone.
 - `makeOnboardingStep()`: the step "Keys"; `connect()`, which the shell calls as Keys are added (`CompanionModule`); `@Shared(.onboardingStepsDone)` has `secrets` while it is done.
 - QA mode: `keys press=connect|copyCommand|getClaudeCode`, and the `keys` state section (the step's status, never the token or the command).
-- Debug builds outside QA mode: distributed notifications `…debug.secretsAdd`, `…secretsDeny`, `…secretsState` (see SecretsModule); a QA run (VortexPlatform's `QA`) listens to none. None approves a request: "Allow" is pressed by a person, in every build.
 
 ## Uses
 - VortexCore: `CompanionModule`, `Leftover` (what stays in Claude Code as Keys are removed), `DataFolder`, `database`, `databaseIsOnDisk`, `@Shared(.fileStorage)`, `NotchCard` and `NotchCardClient` (what is pressed on its cards), `NotchCard.Box.wordForWord` and `canShow` (what a card shows whole), design system.

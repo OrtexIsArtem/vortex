@@ -144,7 +144,7 @@ public struct TasksFeature: Sendable {
     case stop
     case loaded(tasks: [TaskItem], lastNumber: Int)
     case loadFailed
-    /// The shortcut, the New button or a debug command: freeze the screen to frame a task.
+    /// The shortcut or the New button: freeze the screen to frame a task.
     case captureRequested
     case captureTaken(Screenshot, FrontWindow)
     /// The screen couldn't be taken, or Screen Recording turned out to be off before the first read.

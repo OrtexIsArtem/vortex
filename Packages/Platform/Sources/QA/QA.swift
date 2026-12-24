@@ -23,8 +23,8 @@
   ///   to do goes to the system events log.
   /// - Nothing shows: no menu bar icon, no ears, windows off the displays (`offscreen`), the app never in front.
   ///   A visible run (`isVisible`) shows its ears, notch window and flashes, to record a demo; the rest stays off.
-  /// - It takes commands only on the distributed notification `io.github.ortexisartem.vortex.qa.<name>`, never the
-  ///   `…debug.*` ones; `scripts/qa` sends them and waits for the reply.
+  /// - It takes commands only on the distributed notification `io.github.ortexisartem.vortex.qa.<name>`; `scripts/qa`
+  ///   sends them and waits for the reply.
   ///
   /// The shell, features and the onboarding add their own commands, state and windows here.
   public enum QA {

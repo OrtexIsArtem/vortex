@@ -95,12 +95,9 @@ public final class ShellController: NSObject {
       launchGuard.markStable()
     }
     #if DEBUG
-      // A QA run takes commands only on its own channel, never the debug notifications every debug build answers.
       if QA.isActive {
         ShellQA.install(store: store)
         startQAWhenReady()
-      } else {
-        listenForDebugCommands()
       }
     #endif
   }
@@ -256,58 +253,4 @@ public final class ShellController: NSObject {
   @objc private func quitFromMenu() {
     store.send(.quitButtonTapped)
   }
-
-  #if DEBUG
-    /// Lets scripts drive a debug build without touching the pointer, through distributed notifications:
-    /// `io.github.ortexisartem.vortex.debug.toggle` opens or closes the window as the shortcut does,
-    /// `io.github.ortexisartem.vortex.debug.indicator` shows or hides a test indicator in the notch,
-    /// `io.github.ortexisartem.vortex.debug.permissions` asks now for Automation of the running browsers,
-    /// `io.github.ortexisartem.vortex.debug.tab` switches to a tab (userInfo `id`: a feature id, or `settings` with an
-    /// optional `section`).
-    private func listenForDebugCommands() {
-      let center = DistributedNotificationCenter.default()
-      center.addObserver(
-        forName: Notification.Name("io.github.ortexisartem.vortex.debug.tab"),
-        object: nil,
-        queue: .main
-      ) { [store] note in
-        let info = note.userInfo as? [String: String] ?? [:]
-        let id = info["id"] ?? ""
-        MainActor.assumeIsolated {
-          _ = store.send(.tabSelected(id == "settings" ? .settings : .feature(id)))
-          // `section`: general, activation or features.
-          if let section = ShellFeature.SettingsSection.allCases.first(where: { "\($0)" == info["section"] }) {
-            _ = store.send(.binding(.set(\.settingsSection, section)))
-          }
-        }
-      }
-      center.addObserver(
-        forName: Notification.Name("io.github.ortexisartem.vortex.debug.permissions"),
-        object: nil,
-        queue: .main
-      ) { _ in
-        // Automation of each running browser; the system asks once for each. Screen Recording has its page.
-        MainActor.assumeIsolated { FrontWindowClient.askForBrowserAutomation() }
-      }
-      center.addObserver(
-        forName: Notification.Name("io.github.ortexisartem.vortex.debug.toggle"),
-        object: nil,
-        queue: .main
-      ) { [store] _ in
-        MainActor.assumeIsolated { _ = store.send(.openHotkeyPressed) }
-      }
-      center.addObserver(
-        forName: Notification.Name("io.github.ortexisartem.vortex.debug.indicator"),
-        object: nil,
-        queue: .main
-      ) { _ in
-        @Shared(.notchIndicators) var indicators
-        $indicators.withLock { indicators in
-          indicators["debug"] = indicators["debug"] == nil
-            ? NotchIndicator(leading: [.progress(0.7)], trailing: [.text("8:42")])
-            : nil
-        }
-      }
-    }
-  #endif
 }
