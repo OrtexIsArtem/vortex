@@ -365,6 +365,23 @@ struct CatalogTests {
     #expect(calls.all.filter { $0.hasPrefix("connect") }.count == 2)
   }
 
+  /// One that a crash had stopped is taken out of its program as well; any other has nothing to stop.
+  @Test
+  func aStoppedOneLeavesItsProgramAsItIsRemoved() async {
+    let calls = CallLog()
+    let store = shell.makeStore(features: [.timer, OnboardingCompanionTests.keys, .shelf]) {
+      $0.addedFeatures = ["timer", "secrets", "shelf"]
+      $0.stoppedFeatures = ["secrets", "shelf"]
+    }
+    store.exhaustivity = .off
+    store.dependencies.featuresClient.setEnabled = { id, isEnabled in calls.record("\(id) \(isEnabled)") }
+    await store.send(.featureRemoved("shelf"))
+    await store.send(.featureRemoved("secrets"))
+    #expect(await calls.next() == "secrets false")
+    #expect(calls.all == ["secrets false"])
+    await store.skipInFlightEffects(strict: false)
+  }
+
   /// What a removed feature couldn't take back outside Vortex stands on its page, with a command to copy, until the
   /// feature is added again.
   @Test

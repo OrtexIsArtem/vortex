@@ -1884,10 +1884,13 @@ struct ShellFeature {
   private func remove(_ id: FeatureID, _ state: inout State) -> Effect<Action> {
     guard let feature = state.features.first(where: { $0.id == id }), !feature.isBuiltIn, state.isAdded(feature)
     else { return .none }
+    let runs = state.runningFeatures.contains { $0.id == id }
     state.setAdded(id, false)
     state.safeModeStarted.remove(id)
     state.removedForUndo = id
     var effects: [Effect<Action>] = [
+      // One that a crash had stopped has nothing to stop now, but is still in the program it works with.
+      runs || feature.companion == nil ? .none : .run { _ in await stop(feature) },
       saveSettingsNow(state),
       .run { send in
         try await clock.sleep(for: .seconds(5))
