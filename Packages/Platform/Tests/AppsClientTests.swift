@@ -20,4 +20,11 @@ struct AppsClientTests {
     // Whatever started the tests is around them as well.
     #expect(apps.hosting(getpid()) == apps.hosting(getppid()))
   }
+
+  @Test
+  func anAppIsFoundByItsIdWhileItRuns() {
+    let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+    #expect(AppsClient.liveValue.app("com.apple.finder")?.name == finder?.localizedName)
+    #expect(AppsClient.liveValue.app("com.example.nothing") == nil)
+  }
 }

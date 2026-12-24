@@ -10,6 +10,8 @@ import VortexCore
 public struct AppsClient: Sendable {
   /// Apps running now, with a Dock icon or in the menu bar, sorted by name; Vortex itself is left out.
   public var running: @Sendable () async -> [AppInfo] = { [] }
+  /// The app with this bundle id, if it runs now. Unlike `running` it asks nothing of the main thread.
+  public var app: @Sendable (_ bundleID: String) -> AppInfo? = { _ in nil }
   /// The app a process runs in, as a command does in its terminal: the nearest of its parents that is one, or itself. Nil
   /// where they lead to none: tmux cuts what runs in it off from the terminal.
   public var hosting: @Sendable (_ pid: Int32) -> AppInfo? = { _ in nil }
@@ -36,13 +38,9 @@ extension AppsClient: DependencyKey {
           .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
       }
     },
+    app: { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first.flatMap(info) },
     hosting: { pid in
-      for pid in sequence(first: pid, next: parent) {
-        if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy != .prohibited, let id = app.bundleIdentifier {
-          return AppInfo(bundleID: id, name: app.localizedName ?? id)
-        }
-      }
-      return nil
+      sequence(first: pid, next: parent).lazy.compactMap { NSRunningApplication(processIdentifier: $0).flatMap(info) }.first
     },
     isInstalled: { bundleID in
       await MainActor.run { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil }
@@ -94,6 +92,11 @@ extension DependencyValues {
     get { self[AppsClient.self] }
     set { self[AppsClient.self] = newValue }
   }
+}
+
+private func info(_ app: NSRunningApplication) -> AppInfo? {
+  guard app.activationPolicy != .prohibited, let id = app.bundleIdentifier else { return nil }
+  return AppInfo(bundleID: id, name: app.localizedName ?? id)
 }
 
 /// The process that started this one, also of another user, as a terminal's `login` is; nil for the first of all and when

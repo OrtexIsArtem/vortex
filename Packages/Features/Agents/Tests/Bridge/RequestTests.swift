@@ -25,7 +25,7 @@ struct RequestTests {
   ) -> (events: [ChatEvent], number: Int?) {
     let body = more.merging(["tool_name": "Bash", "tool_input": ["command": command]]) { more, _ in more }
     let message = ChatBookTests.hook("PermissionRequest", body, id: chat, pid: pid, headers: headers, program: program, at: time)
-    return message.map { book.hear($0, running: []) } ?? ([], nil)
+    return message.map { book.hear($0, app: nil) } ?? ([], nil)
   }
 
   static func state(_ status: String, at time: TimeInterval, chat: String = ChatBookTests.id, pid: Int32 = 7) -> Message? {
@@ -54,7 +54,7 @@ struct RequestTests {
   func whatOnlyTheChatCanAnswerGetsNoNumber() {
     var book = Self.book()
     let form = ChatBookTests.hook("Elicitation", ["mcp_server_name": "github"])
-    #expect(form.map { book.hear($0, running: []).number } == .some(nil))
+    #expect(form.map { book.hear($0, app: nil).number } == .some(nil))
     #expect(Self.ask(&book, more: ["tool_name": "AskUserQuestion", "tool_input": ["questions": []]]).number == nil)
     #expect(Self.ask(&book, pid: 9).number == nil)
     #expect(Self.ask(&book).number != nil)

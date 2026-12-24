@@ -357,7 +357,7 @@ struct AgentsFeature: Sendable {
       case .claudeApp:
         await apps.open(ClaudeFinder.appID, URL(string: "claude://resume?session=\(chat.id)"))
       case let .app(app?):
-        guard await apps.running().contains(where: { $0.bundleID == app.bundleID }) else { return }
+        guard apps.app(app.bundleID) != nil else { return }
         await apps.open(app.bundleID, nil)
       case .app(nil): break
       }

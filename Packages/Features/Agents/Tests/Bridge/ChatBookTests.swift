@@ -7,7 +7,7 @@ import VortexPlatform
 extension ChatBook {
   /// With iTerm running, and without the number that a hook gets.
   mutating func hear(_ message: Message) -> [ChatEvent] {
-    hear(message, running: [ChatBookTests.iTerm]).events
+    hear(message, app: message.speaker.app == ChatBookTests.iTerm.bundleID ? ChatBookTests.iTerm : nil).events
   }
 }
 
@@ -44,7 +44,7 @@ struct ChatBookTests {
         defer { isWaiting = waits }
         guard waits || isWaiting else { return [] }
       }
-      let (events, number) = book.hear(message, running: [Self.iTerm])
+      let (events, number) = book.hear(message, app: message.speaker.app == Self.iTerm.bundleID ? Self.iTerm : nil)
       numbers += number.map { [$0] } ?? []
       return events
     }

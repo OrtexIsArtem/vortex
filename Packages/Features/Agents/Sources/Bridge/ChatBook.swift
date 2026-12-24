@@ -43,8 +43,8 @@ struct ChatBook {
   private(set) var scripts: Set<Int32> = []
 
   /// What a message means, nothing when nobody sits there; and the number of what it asks, if that can be answered here.
-  /// `apps` run now.
-  mutating func hear(_ message: Message, running apps: [AppInfo]) -> (events: [ChatEvent], number: Int?) {
+  /// `app`: the one it speaks from, if that runs now.
+  mutating func hear(_ message: Message, app: AppInfo?) -> (events: [ChatEvent], number: Int?) {
     let speaker = message.speaker
     let isMod = if case .mod = message.event { true } else { false }
     guard hears(speaker, isMod: isMod) else { return ([], nil) }
@@ -61,7 +61,7 @@ struct ChatBook {
     entry.chat.hasMod = mods.contains(speaker.pid)
     // A hook's folder may be one that Claude went into.
     if isMod { entry.chat.folder = message.folder }
-    entry.chat.home = speaker.isInTheClaudeApp ? .claudeApp : .app(apps.first { $0.bundleID == speaker.app })
+    entry.chat.home = speaker.isInTheClaudeApp ? .claudeApp : .app(app)
     kinds += entry.hear(message.event)
     let number: Int? = if case .hook(.asks) = message.event { entry.asked.last?.number } else { nil }
     if let name = message.name, name != entry.chat.name {

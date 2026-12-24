@@ -70,7 +70,7 @@ final class AgentsHarness {
       $0.notchCardClient.answers = { _ in .finished }
       $0.fileClient.open = { url in opened.withValue { $0.append(url.absoluteString) } }
       $0.activeAppClient.frontmost = { frontApp.value }
-      $0.appsClient.running = { running.value }
+      $0.appsClient.app = { id in running.value.first { $0.bundleID == id } }
       $0.appsClient.open = { app, link in
         opened.withValue { $0.append([app, link?.absoluteString].compactMap { $0 }.joined(separator: " ")) }
       }

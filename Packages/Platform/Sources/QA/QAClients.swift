@@ -86,6 +86,7 @@
     static let qa: AppsClient = {
       var client = AppsClient()
       client.running = { QAFixtures.runningApps }
+      client.app = { id in QAFixtures.runningApps.first { $0.bundleID == id } }
       client.hosting = { _ in nil }
       client.isInstalled = { bundleID in simulation.installedApps.contains(bundleID) }
       client.choose = {

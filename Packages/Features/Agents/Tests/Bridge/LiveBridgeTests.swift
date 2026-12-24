@@ -17,15 +17,13 @@ struct LiveBridgeTests {
   let seven = AsyncStream.makeStream(of: Never.self)
   let runs = LockIsolated<[ClaudeCommand]>([])
 
-  /// `lists` is what `claude` says of the chats, `plugins` of the plugins; `apps` run now, which the main thread tells;
-  /// `sockets` are listened at one after another.
+  /// `lists` is what `claude` says of the chats, `plugins` of the plugins; `sockets` are listened at one after another.
   func makeBridge(
-    lists chats: String? = nil, plugins: String? = nil, apps: @escaping @Sendable () async -> [AppInfo] = { [] },
-    clock: any Clock<Duration> = TestClock(), sockets: (@Sendable () throws -> AsyncStream<LocalCall>)? = nil
+    lists chats: String? = nil, plugins: String? = nil, clock: any Clock<Duration> = TestClock(), sockets: (@Sendable () throws -> AsyncStream<LocalCall>)? = nil
   ) -> LiveBridge {
     withDependencies {
       $0.localSocketClient.calls = { [socket] _ in try sockets?() ?? socket.stream }
-      $0.appsClient.running = apps
+      $0.appsClient.app = { _ in nil }
       // Process 2 runs in a terminal.
       $0.appsClient.hosting = { $0 == 2 ? ChatBookTests.iTerm : nil }
       $0.claudeCodeClient.copies = { [URL(fileURLWithPath: "/opt/homebrew/bin/claude")] }
@@ -96,20 +94,6 @@ struct LiveBridgeTests {
     socket.continuation.yield(LocalCall(request: request, answer: { _ in fatalError("Answered") }, hold: { isHeld.finish(); return held }))
     for await _ in waits {}
     return line
-  }
-
-  /// Claude Code waits for a hook as its chat ends, and the mod for each word before it says the next.
-  @Test
-  func aWordIsAnsweredWhileTheMainThreadIsBusy() async {
-    let (free, isFree) = AsyncStream.makeStream(of: Never.self)
-    let bridge = makeBridge(apps: {
-      for await _ in free {}
-      return []
-    })
-    var events = bridge.listen().makeAsyncIterator()
-    await say("/hook", ["hook_event_name": "SessionStart"])
-    isFree.finish()
-    #expect(await events.next()?.kind == .opened)
   }
 
   /// Nobody would click for it, and its line would stay for as long as it runs.
