@@ -1810,7 +1810,7 @@ struct ShellFeature {
     guard let taker = state.catalogFeatures.first(where: { $0.acceptsFileDrops && $0.suspension == nil }) else {
       return .none
     }
-    state.pendingFiles = urls
+    state.pendingFiles += urls
     let page = Tab.catalogPage(taker.id)
     guard !state.isOpen else {
       state.selectedTab = page

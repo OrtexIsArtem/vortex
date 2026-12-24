@@ -439,19 +439,21 @@ struct CatalogTests {
     #expect(state.catalogBadges(for: .timer) == [])
   }
 
-  /// Files given to Vortex while no running feature takes them open the page of the one that would, and wait for it.
+  /// Files given to Vortex while no running feature takes them open the page of the one that would, and wait for it, those
+  /// of a second drop with those of the first.
   @Test
   func filesNobodyTakesOpenTheShelfPage() async {
     let store = shell.makeStore {
       $0.addedFeatures = ["timer", "tasks"]
       $0.seenFeatures = ["timer", "shelf", "tasks"]
     }
-    let file = URL(fileURLWithPath: "/tmp/a.ipa")
-    await store.send(.filesReceived([file])) {
+    let files = ["a.ipa", "b.apk", "c.dmg"].map { URL(fileURLWithPath: "/tmp/\($0)") }
+    await store.send(.filesReceived([files[0]])) {
       $0.openReason = .hotkey
       $0.selectedTab = .catalogPage("shelf")
-      $0.pendingFiles = [file]
+      $0.pendingFiles = [files[0]]
     }
+    await store.send(.filesReceived([files[1], files[2]])) { $0.pendingFiles = files }
     #expect(shell.windowLog.value == ["size:large", "present:hotkey"])
     await store.send(.featureAdded("shelf")) {
       $0.settings.addedFeatures = ["timer", "shelf", "tasks"]
@@ -461,7 +463,7 @@ struct CatalogTests {
     await shell.clock.advance(by: .milliseconds(400))
     await store.finish()
     #expect(shell.featureSwitches.value == ["shelf:true"])
-    #expect(shell.receivedFiles.value == ["shelf:a.ipa"])
+    #expect(shell.receivedFiles.value == ["shelf:a.ipa,b.apk,c.dmg"])
   }
 
   // MARK: - Erase Data

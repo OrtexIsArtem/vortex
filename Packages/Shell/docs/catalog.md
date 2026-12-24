@@ -31,7 +31,7 @@
 - An added feature whose own setup step isn't done shows that step on its page, under its buttons; done, it says there what came of it until the page is left.
 - Once added, a feature's permissions show as on its settings page: one that is off with the yellow mark, its tooltip and "Turn on", but for an optional one; one granted for the next launch with "Works after restart" and "Restart Vortex".
 - Remove saves at once, stops the feature (one that works with a program also where a crash had stopped it, as it is still in there), leaves its tab and shows "<Name> removed · Undo" for 5 s; a permission page only it asked for closes, the blocking page stays. What it couldn't take back outside Vortex (`leftovers`) stands under the buttons, with the command that does and Copy, until it is added again.
-- Files given to Vortex while no running feature takes them open the page of the one that would, with "Add <Name> to keep files"; once it runs it gets them (until Vortex quits).
+- Files given to Vortex while no running feature takes them open the page of the one that would, with "Add <Name> to keep files"; once it runs it gets all that came meanwhile (until Vortex quits).
 - A feature not added that keeps data (rows in the database, its settings file, or its folder with anything in it) shows "Erase Data…", with the size of its folder and settings file when there is one; one that says it keeps nothing (no `keeps`, folder or `eraseNote`), as Screen Text, never does, not even while its Undo shows.
 
 ## Erase Data
