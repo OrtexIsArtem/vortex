@@ -41,7 +41,8 @@ public struct FileClient: Sendable {
   /// Files created, changed or renamed inside the folder and its subfolders, as the system reports them, and the
   /// files of a folder moved in, with paths that start with the folder as given. Hidden files and folders, and
   /// whatever sits inside packages (apps, partial Safari downloads) are left out. A file being written may be
-  /// reported several times. Ending the stream stops watching.
+  /// reported several times. A folder that isn't there yet is watched too, for when it comes. Ending the stream stops
+  /// watching.
   public var changes: @Sendable (_ folder: URL) -> AsyncStream<URL> = { _ in .finished }
   /// The size of every file in the folder and its subfolders, in bytes; 0 for a folder that isn't there.
   public var folderSize: @Sendable (_ folder: URL) async -> Int64 = { _ in 0 }
@@ -161,7 +162,7 @@ private final class FolderWatcher: @unchecked Sendable {
     given = folder.path
   }
 
-  /// False when the folder can't be watched, for example when it does not exist.
+  /// False when macOS refuses to watch. It takes a folder that isn't there yet, and reports its files once it comes.
   func start() -> Bool {
     var context = FSEventStreamContext(
       version: 0,
@@ -181,12 +182,9 @@ private final class FolderWatcher: @unchecked Sendable {
     let flags = FSEventStreamCreateFlags(
       kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer
     )
-    guard FileManager.default.fileExists(atPath: folder.path),
-          let stream = FSEventStreamCreate(
-            nil, callback, &context, [folder.path] as CFArray,
-            FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.3, flags
-          )
-    else { return false }
+    guard let stream = FSEventStreamCreate(
+      nil, callback, &context, [folder.path] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.3, flags
+    ) else { return false }
     FSEventStreamSetDispatchQueue(stream, queue)
     guard FSEventStreamStart(stream) else {
       FSEventStreamInvalidate(stream)

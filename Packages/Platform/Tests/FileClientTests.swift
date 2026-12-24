@@ -90,4 +90,20 @@ struct FileClientTests {
     #expect(!reported.value.contains("secret.ipa"))
     #expect(!reported.value.contains("inside.ipa"))
   }
+
+  /// A folder that isn't there yet, as a project's build folder after a clean, is watched all the same: the first file in
+  /// it is reported once it comes.
+  @Test(.timeLimit(.minutes(1)))
+  func theWatcherReportsTheFilesOfAFolderThatComesLater() async throws {
+    defer { try? FileManager.default.removeItem(at: root) }
+    // By its real path: the temporary folder lies below a link, /var.
+    let real = try #require(try root.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath)
+    let folder = URL(filePath: real).appending(path: "app/build/outputs", directoryHint: .isDirectory)
+    // Watched from here on.
+    let changes = files.changes(folder)
+    let build = folder.appending(path: "release.apk")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(count: 1).write(to: build)
+    #expect(await changes.first { _ in true }?.path == build.path)
+  }
 }

@@ -23,6 +23,7 @@
 - Files of a folder moved in land too. Hidden files and folders, and the insides of packages (apps, partial downloads), are skipped.
 - Files that vanish while being written (temporary files renamed by the build tool) and empty files that stay empty are skipped.
 - Files already in a folder are not added; watching runs only while the feature is on.
+- A folder that isn't there as watching starts, as a build folder just cleaned, is watched all the same: files land once it comes.
 
 - The empty shelf says unpinned items leave after 24 hours, offers Watch a folder… and names the folders it already watches, as Finder names them in the app's language: "New files from %@ appear here by themselves." for one folder, "New files from these folders appear here by themselves: %@." for several.
 
