@@ -53,9 +53,9 @@ export function localeByCode(code: LocaleCode): Locale {
 }
 
 /**
- * The language of the app's own words on a page (the demo window, the ears, the demo panels): the app speaks English
- * and Ukrainian, so on the other pages they stay English and carry `lang="en"` for screen readers. Undefined where they
- * are in the page's language.
+ * The language of the app's own words on a page (the notch's ears and its window, the notification, the features' names):
+ * the app speaks English and Ukrainian, so on the other pages they stay English and carry `lang="en"` for screen readers.
+ * Undefined where they are in the page's language.
  */
 export function appLangOf(code: LocaleCode): 'en' | undefined {
   return code === 'en' || code === 'uk' ? undefined : 'en';

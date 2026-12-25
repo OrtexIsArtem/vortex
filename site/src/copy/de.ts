@@ -49,7 +49,7 @@ export const de: Copy = {
     left: (minutes: number) => (minutes === 1 ? 'Noch 1 Minute' : `Noch ${minutes} Minuten`),
   },
   demo: { ...en.demo, note: 'Build vor dem Stand-up ausliefern' },
-  chapter: {
+  clip: {
     pause: 'Demo anhalten',
     play: 'Demo abspielen',
   },

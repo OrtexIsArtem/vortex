@@ -56,7 +56,6 @@ export const uk: Copy = {
     timesUp: 'Час вийшов',
     more: '+5 хв',
     dismiss: 'Закрити',
-    paused: 'Пауза',
     title: (clock: string, paused: boolean) => `${clock}${paused ? ' · Пауза' : ''} · Vortex`,
     titleUp: 'Час вийшов · Vortex',
     left: (minutes: number) =>
@@ -95,7 +94,7 @@ export const uk: Copy = {
     editHome: 'Змінити головну',
     files: en.demo.files,
   },
-  chapter: {
+  clip: {
     pause: 'Призупинити демо',
     play: 'Відтворити демо',
   },

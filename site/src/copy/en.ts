@@ -50,7 +50,6 @@ export const en = {
     timesUp: "Time's up",
     more: '+5 min',
     dismiss: 'Dismiss',
-    paused: 'Paused',
     title: (clock: string, paused: boolean) => `${clock}${paused ? ' · Paused' : ''} · Vortex`,
     titleUp: "Time's up · Vortex",
     left: (minutes: number) => (minutes === 1 ? '1 minute left' : `${minutes} minutes left`),
@@ -83,7 +82,7 @@ export const en = {
     release: 'Release to put it on the shelf',
     /** Home's utilities button, at the end of its top row, and the strip it puts out at the window's right. */
     utilities: 'Utilities',
-    /** The strip's buttons, by their names in the app; on the site each leads to its chapter. */
+    /** The strip's buttons, by their names in the app; on the site each leads to its feature. */
     lockKeyboard: 'Lock Keyboard',
     copyText: 'Copy Text',
     editHome: 'Edit Home',
@@ -94,10 +93,9 @@ export const en = {
       { name: 'notes.md', kind: 'md' },
     ],
   },
-  chapter: {
-    /** Stops a demo that plays over and over by itself; its place then offers to play it once more. */
+  /** The button of a clip of the app (components/Clip.astro), which goes round by itself: it stops the clip, and plays it again. */
+  clip: {
     pause: 'Pause the demo',
-    /** Plays a clip of the app (components/Clip.astro), paused before. */
     play: 'Play the demo',
   },
   /** The first film: the notch opens. */
@@ -359,7 +357,7 @@ export const en = {
   guides: {
     /** The footer's list of the site's guides (src/content/pages). */
     title: 'Guides',
-    /** At the end of a landing chapter, before the title of the guide it links to, with its colon. */
+    /** At the end of a feature on the landing, before the title of the guide it links to, with its colon. */
     read: 'Read the guide:',
     /** After a guide's title where the guide exists only in English so far. */
     inEnglish: '(in English)',
