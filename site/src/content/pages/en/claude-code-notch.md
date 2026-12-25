@@ -3,7 +3,7 @@
 # true by the docs of the app's Agents (Packages/Features/Agents/docs): answering is tried in the Claude app and in a terminal,
 # VS Code is only heard. It is no guide to Keys, so no chapter of the landing ends with it.
 title: 'Notch App for Claude Code: Know When It Needs You · Vortex'
-description: When Claude Code waits for your input, a card comes out of your MacBook’s notch. Allow, deny or answer in one click. Free and open source.
+description: When Claude Code needs your input or a permission, a card comes out of your MacBook’s notch. Answer there, and see when it’s done. Free and open source.
 heading: Claude Code asks. Answer from the notch.
 label: Claude Code at the notch
 published: 2026-12-25
@@ -21,8 +21,8 @@ faq:
       it. With Vortex, a card comes out of the notch with the question on it and the buttons to answer.
   - q: Is there a free notch app for Claude Code?
     a: >-
-      Yes, several, and Vortex is one of them. It’s free and open source under GPL-3.0, for macOS 14 or later on Apple
-      silicon. On a Mac without a notch, the card drops from the menu bar icon.
+      Yes, several, and Vortex is one of them: like a Dynamic Island for Claude Code, on your Mac. It’s free and open source
+      under GPL-3.0, for macOS 14 or later on Apple silicon. On a Mac without a notch, the card drops from the menu bar icon.
   - q: Can I approve Claude Code’s permission prompts without going back to the terminal?
     a: >-
       Yes: read the whole command or change on the card, and press Allow. In auto and plan mode Claude Code may take some
@@ -40,10 +40,10 @@ faq:
       wait first; a click brings out a chat’s card, or takes you to its app. A permission stays until it has an answer, a
       question at the end of a turn for an hour at the Mac at most. Once the Claude app has put an idle chat to sleep, its
       question can be answered only there.
-  - q: Can I get a sound when Claude Code is done?
+  - q: How do I know when Claude Code is done?
     a: >-
-      No, Agents makes no sound. When a task of over 5 minutes ends, a line passes at the notch for 3 seconds. You can change
-      that to any task, 1 or 10 minutes, or never.
+      When a task of over 5 minutes ends, a line shows at the notch for 3 seconds. You can change that to
+      any task, 1 or 10 minutes, or never. There is no sound.
   - q: Can I see my Claude Code usage limits?
     a: >-
       Yes, at the bottom of every card, once Claude Code has reported them: how much of the 5-hour and the weekly limit is

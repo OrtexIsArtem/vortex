@@ -102,8 +102,8 @@ export const en = {
   ],
 
   hero: {
-    sub: 'When a chat stops and waits for your input, **a card comes out of your MacBook’s notch**. Read it, click an answer, and Claude goes on.',
-    meta: 'For Claude Code in the Claude app and in a terminal. Part of Vortex, a free, open-source app that lives in the notch. macOS\u00a014 or later, Apple\u00a0silicon.',
+    sub: 'When Claude Code needs your input or a permission, **a card comes out of your MacBook’s notch**. Read it, click an answer, and Claude gets back to work.',
+    meta: 'For Claude Code in the Claude app and in a terminal. Part of Vortex, a free, open-source notch app for Mac. macOS\u00a014 or later, Apple\u00a0silicon.',
   },
 
   /** The cards, two in a row: each plays once, as the visitor comes to it, what one does with it. */
@@ -111,28 +111,28 @@ export const en = {
     whole: {
       title: 'The whole question is on the card.',
       titleQuiet: 'The answer goes to the chat.',
-      text: '**Nothing is ever answered without your click or your Return.**',
+      text: 'A notification only tells you that Claude is waiting. **On the card, you can answer.**',
     },
     read: {
       title: 'Read all of it. Then allow.',
-      text: 'The whole command, word for word. **Allow stays grey until you have seen the last line**, and counts for this one call.',
+      text: 'Claude Code’s permission prompt, word for word. **Allow stays gray until you’ve seen the last line**, and it counts for this one call only.',
     },
     pick: {
-      title: 'Pick an answer, or say it yourself.',
-      text: 'Tick one or several. **Other… takes your own words**, and they go to the chat as you wrote them.',
+      title: 'Pick an answer, or write your own.',
+      text: 'Choose one or several. **Other… takes your own words** and sends them to the chat exactly as you wrote them.',
     },
     seen: {
-      title: 'See what you say yes to.',
-      titleQuiet: 'A change, or a drawing.',
-      text: '**Claude’s own preview stands on the card**, so you decide without opening the chat.',
+      title: 'Look before you say yes.',
+      titleQuiet: 'Previews and changes, on the card.',
+      text: '**You see what Claude shows in the chat**, so you can decide without opening it.',
     },
     change: {
-      title: 'Every changed line.',
-      text: 'A minus goes, a plus comes. **Allow counts for this one change.**',
+      title: 'See every changed line.',
+      text: 'A minus marks what goes, a plus marks what’s new. **Allow counts for this one change only.**',
     },
     look: {
-      title: 'Point at an option, and see it.',
-      text: 'When Claude has drawn its options, **the drawing changes as you point**. Click the one you like.',
+      title: 'Point at an option to see it.',
+      text: 'When Claude has sketched its options, **the preview changes as you point**. Click the one you like.',
     },
   },
 
@@ -141,32 +141,32 @@ export const en = {
     titleRest: 'It waits.',
     facts: [
       {
-        title: 'It folds by itself.',
-        text: 'After 20 seconds, or when you press Hide. **Two eyes stay in the notch: click them, and the card is back.**',
+        title: 'It puts itself away.',
+        text: 'After 20 seconds, or when you press Hide. **Two eyes stay in the notch: click them to bring the card back.**',
       },
-      { title: 'It lets you type.', text: 'The card comes out in a pause, and **your keyboard stays where it is**.' },
-      { title: 'It comes when you’re there.', text: 'Away from the Mac? **The card waits until you’re back.**' },
+      { title: 'It lets you type.', text: 'The card comes out when you pause, and **your cursor stays where it is**.' },
+      { title: 'It waits for you.', text: 'Away from your Mac? **The card comes out once you’re back.**' },
     ],
   },
 
   chats: {
-    title: 'Which chat is waiting?',
-    titleQuiet: 'One card lists your open chats.',
-    text: '**The ones that wait for you stand first.** Click one, and its card comes out. Click any other, and its app comes forward.',
+    title: 'Several Claude Code sessions?',
+    titleQuiet: 'See which one is waiting.',
+    text: 'One card lists your open chats, **the ones waiting for you first**. Click one of those, and its question comes out. Click any other, and its app comes to the front.',
   },
 
   news: {
-    title: 'Done, stopped, near a limit.',
+    title: 'Know when Claude Code is done.',
     titleQuiet: 'One line, and it’s gone.',
-    text: '**None of these needs an answer**, so none of them stays.',
-    done: { title: 'A long task is finished.', text: 'After tasks over 5 minutes, or as you set it. **No sound.**' },
-    stopped: { title: 'Something stopped it.', text: '**The line says what it was**: a sign-in, a payment, busy servers.' },
-    limit: { title: 'A limit is near.', text: 'At 70% of the 5 hours and at 90% of the week. **You set both.**' },
+    text: '**None of these needs an answer**, so the line goes away by itself.',
+    done: { title: 'A long task is finished.', text: 'After any task that took over 5 minutes, or the time you choose. **It makes no sound.**' },
+    stopped: { title: 'Something stopped it.', text: '**The line says what happened**: a sign-in, a payment, busy servers.' },
+    limit: { title: 'You’re close to a limit.', text: 'At 70% of the 5-hour limit and at 90% of the weekly one. **You can change both.**' },
   },
 
   setup: {
-    title: 'One click connects it.',
-    titleQuiet: 'Vortex passes nothing on.',
+    title: 'Set up in one click.',
+    titleQuiet: 'Vortex keeps it to itself.',
     /** Where the chats run, and what is between them and Vortex. */
     homes: ['Claude app', 'Terminal', 'VS\u00a0Code'],
     socket: 'a file only your account can open',
@@ -176,7 +176,7 @@ export const en = {
     facts: (docs: string, privacy: string) => [
       {
         title: 'Add Agents',
-        text: 'Choose Agents during setup, or later in Features. **Vortex connects itself**, and needs no macOS permission for it.',
+        text: 'Choose Agents during setup, or later in Features. **Vortex connects to Claude Code by itself**, and needs no macOS permission for it.',
       },
       {
         title: 'Kept in memory only',
@@ -189,7 +189,7 @@ export const en = {
     ],
     /** `keys`: the guide on keys that Claude uses without seeing them. */
     note: (issues: string, keys: string) =>
-      `Agents is in beta. Is something off? [Tell us on GitHub](${issues}). Vortex can also let Claude [use your keys without seeing them](${keys}). Vortex isn’t made by Anthropic.`,
+      `Agents is in beta. Found a problem? [Tell us on GitHub](${issues}). Vortex can also let Claude [use your keys without seeing them](${keys}). Vortex isn’t made by Anthropic.`,
   },
 
   /** In the site's own download block, for whoever comes for Agents. */

@@ -77,7 +77,7 @@ describe('the numbers', () => {
     expect(settings).toContain(`fiveHour = Limit(threshold: ${thresholds.fiveHours})`);
     expect(settings).toContain(`week = Limit(threshold: ${thresholds.week})`);
     expect(guide).toMatch(new RegExp(`${thresholds.fiveHours}% of the 5 hours or ${thresholds.week}% of the week`));
-    expect(en.news.limit.text).toContain(`At ${thresholds.fiveHours}% of the 5 hours and at ${thresholds.week}% of the week`);
+    expect(en.news.limit.text).toContain(`At ${thresholds.fiveHours}% of the 5-hour limit and at ${thresholds.week}% of the weekly one`);
   });
 
   it('show one limit that the notch speaks of, and one it doesn’t yet', () => {
