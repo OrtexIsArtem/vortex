@@ -1,0 +1,200 @@
+/* What the sections of Claude Code's page share (src/pages/claude-code-notch.astro). Its idea: everything hangs from one edge,
+   the top of the screen, and light falls from there. The site's own styles come after these, so what overrides one of them
+   names its class too. */
+:root:root {
+  /* What a point of the first screen's card is worth: it fills the top of the screen, whatever that is, and from 1440 px on
+     leaves room beside it for all of the bar's links. */
+  --hero-u: clamp(1px, min(0.113vw, 0.19vh), 2px);
+  /* The bar's items keep clear of that card, as they do of the notch's ears (MenuBar.astro). */
+  --ear-w: calc(230 * var(--hero-u) - var(--notch-w) / 2);
+  /* The edge things hang from. */
+  --rim: #3a3a40;
+  /* From one section to the next. */
+  --between: clamp(68px, 7.2vw, 104px);
+}
+
+/* On a phone the open card covers the bar, as it does on a Mac. */
+@media (max-width: 599px) {
+  :root:root {
+    --hero-u: 1px;
+    --ear-w: 0px;
+  }
+}
+
+/* At the top of the page the bar lets the light through, as macOS's does. Without scripts nobody says that it is at the top. */
+@media (scripting: enabled) {
+  html:not(.is-scrolled) .menubar::before {
+    opacity: 0;
+  }
+}
+
+/* Over the light the bar's quiet links are a little brighter than elsewhere, to read as well. By their variable: the bar's own
+ * rule for their colour is the stronger one. */
+.menubar--own .menubar__nav {
+  --text-2: #a1a1a6;
+}
+
+/* No room for the time beside the card. */
+@media (max-width: 1439px) {
+  .menubar .menubar__clock {
+    display: none;
+  }
+}
+
+/* The bar's own menu comes over an open card. */
+.menubar:has(.menubar__menu[open]) {
+  z-index: 60;
+}
+
+.container.agents-section {
+  padding-top: var(--between);
+}
+
+/* A step larger than the landing's headings: the page has fewer. */
+.h2.agents-title {
+  font-size: clamp(32px, 3.6vw, 52px);
+  line-height: 1.07;
+}
+
+.agents-title span {
+  display: block;
+}
+
+.agents-h3 {
+  margin: 0;
+  font: 600 clamp(22px, 2vw, 28px) / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.agents-text {
+  margin: 14px 0 0;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+/* What matters in it, for whoever only skims. */
+.agents-text b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+@media (max-width: 599px) {
+  .agents-text {
+    margin-top: 10px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .agents-title span {
+    display: inline;
+  }
+}
+
+/* A heading at the left, and what it means beside its last line. */
+.agents-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 372px);
+  align-items: end;
+  gap: 22px 56px;
+}
+
+.agents-head .agents-text {
+  margin: 0;
+}
+
+@media (max-width: 899px) {
+  .agents-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The edge, from one side of the screen to the other, and the light around what hangs from it. */
+.edge {
+  position: relative;
+  isolation: isolate;
+}
+
+.edge::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--hair);
+  background: var(--rim);
+}
+
+/* A card at one side, and what it means at the other. */
+.beside {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px clamp(32px, 5vw, 72px);
+}
+
+.beside__words {
+  position: relative;
+  /* Over the light of the card beside them. */
+  z-index: 2;
+  padding-top: clamp(48px, 7vw, 100px);
+}
+
+@media (max-width: 1023px) {
+  .beside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .beside .hang {
+    margin-inline: auto;
+  }
+
+  .beside__words {
+    padding-top: 8px;
+  }
+}
+
+/* MARK: The site's download block, as close to the rest as the page's own sections are to each other. For whoever comes for
+   Agents it begins with the one-line install, and none of the permissions is Agents' (components/Download.astro). */
+.section.dl {
+  padding-block: var(--between);
+}
+
+.section.dl .dl__grid {
+  margin-top: clamp(34px, 3.2vw, 46px);
+}
+
+.dl__first {
+  margin-top: 18px;
+}
+
+.dl__needs {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* On a phone their names are enough. */
+@media (max-width: 599px) {
+  .section.dl .dl__perms {
+    margin-top: 8px;
+    color: var(--text-2);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .section.dl .dl__perm {
+    display: inline;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .section.dl .dl__perm dt {
+    display: inline;
+  }
+
+  .section.dl .dl__perm:not(:last-child) dt::after {
+    content: ' · ';
+  }
+
+  .section.dl :is(.dl__perm dd, .dl__note) {
+    display: none;
+  }
+}

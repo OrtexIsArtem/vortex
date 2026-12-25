@@ -1,6 +1,6 @@
 ---
-// A guide's Markdown (src/content/pages), set for reading: a column of about 68 characters, headings, lists, tables,
-// callouts (a blockquote) and code. Code stays monochrome, as everything on the site does (astro.config `markdown`).
+// A guide's Markdown (src/content/pages), set for reading: a column of about 68 characters, headings, lists, tables and
+// code. Code stays monochrome, as everything on the site does (astro.config `markdown`).
 // A code block fenced with a language gets a Copy button; one fenced as `text`, or with none, is only shown: an
 // example to read, such as a command with a placeholder in it.
 import { copyFor } from '../copy';
@@ -25,14 +25,13 @@ const c = copy.copyCommand;
     overflow-wrap: break-word;
   }
 
-  /* The first paragraph leads: a step larger and brighter, as a chapter's body does on the landing. */
+  /* The first paragraph leads: a step larger and brighter, as a lead does on the landing. */
   .prose > :global(p:first-child) {
     margin-bottom: 1.4em;
     color: var(--text-1);
     font-size: clamp(18.5px, 1.6vw, 20px);
     line-height: 1.55;
     letter-spacing: -0.01em;
-    text-wrap: pretty;
   }
 
   .prose :global(h2) {
@@ -49,10 +48,6 @@ const c = copy.copyCommand;
     font: 600 19px/1.35 var(--font-display);
     letter-spacing: -0.012em;
     text-wrap: balance;
-  }
-
-  .prose :global(:is(h2, h3) code) {
-    font-size: 0.86em;
   }
 
   .prose :global(p) {
@@ -92,8 +87,7 @@ const c = copy.copyCommand;
     padding: 0 0 0 1.25em;
   }
 
-  .prose :global(li + li),
-  .prose :global(li > ul) {
+  .prose :global(li + li) {
     margin-top: 0.45em;
   }
 
@@ -138,21 +132,6 @@ const c = copy.copyCommand;
     font: 12.5px/1 var(--mono);
   }
 
-  /* A blockquote is a callout: a quiet card. Start it with a bold lead-in in the page's own words. */
-  .prose :global(blockquote) {
-    margin: 1.6em 0;
-    padding: 16px 20px;
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  .prose :global(blockquote > :last-child) {
-    margin-bottom: 0;
-  }
-
   /* Tables fit the column: keep them to a few short columns. */
   .prose :global(table) {
     width: 100%;
@@ -184,13 +163,6 @@ const c = copy.copyCommand;
     box-shadow:
       inset 0 var(--hair) 0 var(--line),
       inset 0 calc(var(--hair) * -1) 0 var(--line);
-  }
-
-  .prose :global(hr) {
-    height: 1px;
-    margin: 3em 0;
-    border: 0;
-    background: var(--line);
   }
 
   /* Code: the window's material, as the landing's commands. Long lines wrap rather than scroll. */

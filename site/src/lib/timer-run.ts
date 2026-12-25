@@ -7,7 +7,7 @@ export function clampMinutes(minutes: number): number {
   return Math.min(Math.max(Math.round(minutes), minuteRange.min), minuteRange.max);
 }
 
-export type Phase = { kind: 'running'; endsAt: number } | { kind: 'paused'; remaining: number };
+type Phase = { kind: 'running'; endsAt: number } | { kind: 'paused'; remaining: number };
 
 export interface Run {
   phase: Phase;
@@ -51,11 +51,6 @@ export function untilNextSecond(run: Run, now: number): number {
   const left = remaining(run, now);
   const fraction = left - Math.floor(left);
   return fraction < 0.001 ? 1 : fraction;
-}
-
-/** The total in whole minutes, for "of 25 min". */
-export function totalMinutes(run: Run): number {
-  return Math.round(run.total / 60);
 }
 
 export function pause(run: Run, now: number): Run {

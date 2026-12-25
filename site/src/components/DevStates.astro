@@ -1,5 +1,5 @@
 ---
-// Development only: puts the notch in each of its states, to review them without the scenes that will drive them.
+// Development only: puts the notch in each of its states, to look at them without waiting for a timer or dropping files.
 ---
 
 <aside class="dev" aria-label="Notch states (development only)">
@@ -7,8 +7,6 @@
   <button type="button" data-state="timer">Timer ear</button>
   <button type="button" data-state="shelf">Shelf ear</button>
   <button type="button" data-state="both">Both</button>
-  <button type="button" data-state="key">Key</button>
-  <button type="button" data-state="freeze">Freeze</button>
   <button type="button" data-state="flash-1">Flash 1</button>
   <button type="button" data-state="flash-2">Flash 2</button>
   <button type="button" data-state="flash-3">Flash 3</button>
@@ -47,26 +45,22 @@
 </style>
 
 <script>
-  import { alarm, flash, open, setIndicator, type EarItem } from '../scripts/notch';
+  import { alarm, flash, open, setEar, type EarItem } from '../scripts/notch';
   import { startSeconds } from '../scripts/timer';
 
   const timer: EarItem[] = [{ kind: 'ring', value: 0.65 }, { kind: 'text', text: '8:42' }];
   const shelf: EarItem[] = [{ kind: 'icon', name: 'tray' }, { kind: 'text', text: '2' }];
   const states: Record<string, () => void> = {
     idle: () => {
-      for (const id of ['dev-timer', 'dev-shelf', 'dev-key', 'dev-freeze']) setIndicator(id, null);
+      setEar('left', []);
+      setEar('right', []);
     },
-    timer: () => setIndicator('dev-timer', { left: timer, priority: 10 }),
-    shelf: () => setIndicator('dev-shelf', { right: shelf, priority: 5 }),
+    timer: () => setEar('left', timer),
+    shelf: () => setEar('right', shelf),
     both: () => {
-      setIndicator('dev-timer', { left: timer, priority: 10 });
-      setIndicator('dev-shelf', { right: shelf, priority: 5 });
+      setEar('left', timer);
+      setEar('right', shelf);
     },
-    key: () => {
-      setIndicator('dev-key', { right: [{ kind: 'icon', name: 'key' }, { kind: 'text', text: 'prod-db', mono: true }], priority: 20 });
-      flash('white');
-    },
-    freeze: () => setIndicator('dev-freeze', { left: [{ kind: 'text', text: 'Freeze frame' }], right: [{ kind: 'text', text: 'Esc' }], priority: 30 }),
     'flash-1': () => flash('glow-1'),
     'flash-2': () => flash('glow-2'),
     'flash-3': () => flash('white'),

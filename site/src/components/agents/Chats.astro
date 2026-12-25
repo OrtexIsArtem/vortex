@@ -1,0 +1,51 @@
+---
+// All open chats on one card: who waits, who works, who is done. A click on one that waits brings out its card in the same
+// place, as in the app.
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import { cardsOf } from '../../lib/agents-page';
+import Hang from './Hang.astro';
+import Say from './Say.astro';
+
+const words = agentsCopyFor(Astro.url);
+const t = words.chats;
+const { chats, layout, push } = cardsOf(words);
+// Any other opens the chat itself.
+const leads = Object.fromEntries(chats.rows.map(({ id }) => [id, words.gets.open]));
+---
+
+<section class="chats" id="chats" aria-labelledby="chats-title">
+  <div class="edge chats__edge">
+    <div class="container beside">
+      <Hang class="chats__hang" cards={{ chats, layout, push }} gets={{ ...leads, 'hide-chats': words.gets.hideList }} />
+      <div class="beside__words">
+        <h2 class="h2 agents-title chats__title" id="chats-title">{t.title} <span>{t.titleQuiet}</span></h2>
+        <Say text={t.text} />
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .chats {
+    padding-top: var(--between);
+  }
+
+  .chats__edge {
+    --u: clamp(1px, 0.0872vw, 1.255px);
+  }
+
+  /* As high as the highest of its cards, so nothing under it moves as another one comes. */
+  .chats :global(.chats__hang) {
+    min-height: calc(388 * var(--u));
+  }
+
+  .h2.chats__title {
+    font-size: clamp(30px, 3.2vw, 44px);
+  }
+
+  @media (max-width: 1023px) {
+    .chats__edge {
+      --u: clamp(1px, 0.16vw, 1.3px);
+    }
+  }
+</style>

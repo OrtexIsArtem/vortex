@@ -4,14 +4,14 @@ A macOS utility that lives in your MacBook's notch, or in the menu bar on a Mac 
 
 ![A build lands in a watched folder, the notch flashes and its ear counts it; hovering over the notch opens Home with the timer in the row next to the notch, the build on the shelf and the clipboard's history; the pointer rests on the new build, its dot goes, and the closed notch shows the timer alone again](.github/media/hero.gif)
 
-**Website:** [vortex-notch.web.app](https://vortex-notch.web.app), where you can try most features in your browser. **Download:** [the latest release](https://github.com/OrtexIsArtem/vortex/releases/latest).
+**Website:** [vortex-notch.web.app](https://vortex-notch.web.app), where short films show most features at work. **Download:** [the latest release](https://github.com/OrtexIsArtem/vortex/releases/latest).
 
 - **Timer**: set the minutes on a drum and watch the countdown in the notch. When time is up, it plays a sound, flashes and shows a notification.
 - **Clipboard**: what you copied this month, or as long as you choose, plus pinned items: text, links, images and files. Search finds them by their words, even the text in a screenshot.
 - **Shelf**: put files aside and drag them out later, into any app. Unpinned files clear after a day.
 - **Tasks**: press «+» in the Tasks tab, or a shortcut you set, to freeze the screen. Frame an area and press Return. You get a task with the screenshot, its recognized text and the page address from your browser.
 - **Keys for Claude**: keep database URLs, API tokens and passwords in the macOS keychain. Claude Code runs commands with `{{key}}` placeholders through a local MCP server and never sees a value. A card at the notch asks you once per key per session.
-- **Agents**, in beta: answer Claude Code from the notch. When a chat stops and waits for you, a card comes out: read what Claude wants to run and allow it, pick an answer or write your own, or open the chat. A line says when a long task is done. The button among Home's utilities lists your open chats.
+- **Agents**, in beta: answer Claude Code from the notch. When a chat stops and waits for you, a card comes out: read what Claude wants to run and allow it, pick an answer or write your own, or open the chat. A line says when a long task is done. The button among Home's utilities lists your open chats. [See it in your browser](https://vortex-notch.web.app/claude-code-notch/).
 - **Keyboard cleaning**: lock every key while you wipe the keyboard.
 - **Screen Text**: copy text you can't select, right off the screen: a screenshot in a chat, a video frame, an error. Frame it on the frozen screen, and it's on the clipboard; the notch says how many lines. A QR code gives its link or text.
 - **Stay Awake**: keep your Mac awake while the lid is open, or even with it closed, for agents and long jobs. The lid-closed mode asks for an administrator password once. On low battery, or in lid-closed mode when it runs hot, the Mac sleeps after a 10-second countdown you can cancel.

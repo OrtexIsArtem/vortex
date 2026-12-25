@@ -5,7 +5,7 @@ heading: Keep secrets and .env files away from Claude Code
 label: Secrets and Claude Code
 published: 2026-11-01
 updated: 2026-12-25
-chapter: keys
+feature: keys
 faq:
   - q: Does Claude Code read .env files?
     a: >-
@@ -168,7 +168,7 @@ It works with the tools your terminal already has: `psql`, `mysql`, `mongosh`, `
    Vortex fills in its own token, so copy the command from Vortex, not from here.
 6. **Start a new Claude Code session.** Claude Code now has two tools from Vortex: `keys`, which lists your keys’ names, kinds and notes, never their values, and `run`, which runs a command with `{{name}}` in it.
 7. **Ask Claude.** For example: “How many users are in the database? Use my postgres key in Vortex.” Claude writes a command like `psql "{{postgres}}" -c 'select count(*) from users'`. To point Claude at a key, hover over it in Vortex and press **Copy the name**: it copies `postgres (Vortex)`.
-8. **Allow the key.** The first time a session uses a key, a card comes out of the notch with the key’s name, the folder and the whole command, and with **Allow** and **Deny**; the Keys tab shows the request too. Allow it, and the key works for the rest of that Claude Code session without asking. Deny it, or let 90 seconds pass, and Claude gets an error that says so.
+8. **Allow the key.** The first time a session uses a key, a card comes out of the notch with the key’s name, the folder and the whole command, and with **Allow** and **Deny**; the Keys tab shows the request too. Allow it, and the key works for the rest of that Claude Code session without asking. Deny it, or let 90 seconds pass, and Claude gets an error that says so. Claude’s other questions can come to the notch too: Vortex is also a [notch app for Claude Code](../claude-code-notch/).
 
 A command stops after 60 seconds, unless Claude asks for up to 180.
 
@@ -191,4 +191,4 @@ A command stops after 60 seconds, unless Claude asks for up to 180.
 - **The MCP token lives in `~/.claude.json`.** A program that reads it can send Vortex commands too; each key still waits for your Allow.
 - **Anyone at your unlocked Mac can see a value.** Showing it in Vortex asks for no Touch ID.
 
-You can try the whole flow, Allow and Deny included, in [the Keys demo](../#keys) on the home page.
+To see it in action, watch [the short film on the home page](../#keys): Claude asks for a key at the notch, and one click allows it.

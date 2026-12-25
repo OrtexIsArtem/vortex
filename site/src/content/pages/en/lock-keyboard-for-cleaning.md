@@ -4,8 +4,8 @@ description: "How to clean a MacBook keyboard without turning it off: lock every
 heading: How to lock a MacBook keyboard for cleaning
 label: MacBook keyboard cleaning
 published: 2026-11-01
-updated: 2026-12-03
-chapter: keyboard
+updated: 2026-12-25
+feature: keyboard
 faq:
   - q: Can I clean my MacBook keyboard without turning it off?
     a: >-
@@ -94,10 +94,10 @@ If all you need is the lock, small apps that do only that exist too.
 ## Lock your keyboard for cleaning, step by step
 
 1. **Install Vortex.** It’s free, for macOS 14 or later on Apple silicon. [Download it below](#download). Vortex isn’t notarized by Apple, so the first launch takes one more step, shown there.
-2. **Turn on Accessibility.** Vortex’s setup has an **Accessibility** page: press **Turn on**, then switch on Vortex in **System Settings › Privacy & Security › Accessibility**. Until then, the utilities button on Home has a yellow dot and the keyboard button in its strip a yellow warning, and clicking that button opens the page.
+2. **Turn on Accessibility.** Vortex’s setup has an **Accessibility** page: press **Turn on**, then switch on Vortex in **System Settings › Privacy & Security › Accessibility**, called **Device Control and Data Access** on macOS 27.0–27.2. Until then, the utilities button on Home has a yellow dot and the keyboard button in its strip a yellow warning, and clicking that button opens the page.
 3. **Open Vortex.** Point at the notch, or click it. On a Mac without one, click Vortex’s icon in the menu bar.
 4. **Lock the keys.** On **Home**, click the utilities button at the right end of the top row, unless you moved it; its tooltip says **Utilities**. In the strip it puts out at the window's right, click the keyboard button, **Lock Keyboard**. A shortcut you set in **Settings › Features › Keyboard Cleaning** does the same. The window now shows **Keyboard cleaning mode** and **All keys are locked**.
 5. **Clean.** Unplug the power adapter and other cables, as Apple advises, and wipe the keys with a dry, soft, lint-free cloth.
 6. **Turn the keys back on.** Click **Turn the keyboard back on** with the trackpad or mouse. The keys work again at once, in the app you were using.
 
-You can try it in your browser first: [the keyboard demo](../#keyboard) on the home page lights up the keys you press, then locks them while you wipe with the pointer. It never holds back your real keys.
+To see it first, watch [the short film on the home page](../#keyboard): the keys are locked, they light up as they’re wiped, and one click turns the keyboard back on.

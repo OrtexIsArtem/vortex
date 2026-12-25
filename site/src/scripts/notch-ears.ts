@@ -53,7 +53,7 @@ export class NotchEars {
 
   private settle(): void {
     if (reduceMotion.matches) this.outline.set(this.measure());
-    else void this.outline.to(this.measure(), springs.ears);
+    else this.outline.to(this.measure(), springs.ears);
   }
 
   /** The outline around what the notch says now, in the app's points. */

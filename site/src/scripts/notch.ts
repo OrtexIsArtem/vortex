@@ -1,6 +1,6 @@
 // The page's notch, which behaves as the app's does (Packages/Shell/docs/behavior.md): hover opens it after 0.3 s,
-// leaving closes it after 0.5 s, a click opens or closes it, Esc and a click outside close it. Scenes further down
-// the page show their state in its ears and flash it.
+// leaving closes it after 0.5 s, a click opens or closes it, Esc and a click outside close it. The visitor's timer and
+// shelf show their state in its ears and flash it.
 import { iconSvg, type IconName } from '../lib/icons';
 import { closedNotch, hangingPath, metrics, windowScale as fitWindow, type Outline } from '../lib/shape';
 import { SpringGroup, springs } from './spring';
@@ -8,21 +8,14 @@ import { SpringGroup, springs } from './spring';
 export type EarItem =
   | { kind: 'ring'; value: number }
   | { kind: 'icon'; name: IconName }
-  | { kind: 'text'; text: string; mono?: boolean };
+  | { kind: 'text'; text: string };
 
 export type FlashColor = 'glow-1' | 'glow-2' | 'white' | 'alarm';
 
-/** What a feature shows beside the closed notch; the higher priority stands nearer the notch. */
-export interface Indicator {
-  left?: EarItem[];
-  right?: EarItem[];
-  priority: number;
-}
-
-type OpenReason = 'hover' | 'click' | 'scroll';
+type OpenReason = 'hover' | 'click';
 
 /** While something is dragged over the page the notch opens into a drop zone, brighter with the drag over it. */
-export type DropState = 'off' | 'shown' | 'hover';
+type DropState = 'off' | 'shown' | 'hover';
 
 /** The silhouette as the spring moves it: its outline, how far its middle stands right of the notch's (the open window
  *  grows only to the right), and the window's scale inside it. */
@@ -80,9 +73,6 @@ const halo = part<SVGPathElement>('.vx-glow__halo path');
 const earLeft = part<HTMLElement>('[data-ear="left"]');
 const earRight = part<HTMLElement>('[data-ear="right"]');
 const earRow = part<HTMLElement>('[data-ear="row"]');
-const dropZone = part<HTMLElement>('.vx-drop');
-/** What the intro fades in. */
-const introParts: (HTMLElement | SVGElement)[] = [button, ...root.querySelectorAll<SVGElement>('.vx-layer')];
 /** The menu bar keeps its items clear of the ears, so it reads their width too. */
 const menubar = document.querySelector<HTMLElement>('[data-menubar]');
 
@@ -114,17 +104,16 @@ let glowAnimation: Animation | null = null;
 let alarmOn = false;
 /** A one-off longer wait before the window may close, after a drag that ended outside it. */
 let leaveOverride = 0;
-const indicators = new Map<string, Indicator>();
+/** What the closed notch says: the timer in its left ear, the shelf in its right one. */
+const ears: Record<'left' | 'right', EarItem[]> = { left: [], right: [] };
 let dropState: DropState = 'off';
 
 function readSizes(): void {
   const style = getComputedStyle(root!);
   notchW = parseFloat(style.getPropertyValue('--notch-w')) || 186;
   notchH = parseFloat(style.getPropertyValue('--notch-h')) || 32;
-  // Narrow screens scale the window to fit; short ones too, leaving room for the text under it.
+  // Narrow screens scale the window to fit; short ones too, so the page still shows under it.
   windowScale = fitWindow(window.innerWidth, window.innerHeight);
-  // On the page's root too: the section that opens the window pins its text just under it.
-  document.documentElement.style.setProperty('--window-scale', String(windowScale));
   root!.style.setProperty('--drop-scale', String(dropScale()));
 }
 
@@ -222,10 +211,7 @@ function renderEar(ear: HTMLElement, items: EarItem[], separateAt = -1): number 
     cell.className = 'vx-ear__item';
     if (item.kind === 'ring') cell.innerHTML = ringSvg(item.value);
     else if (item.kind === 'icon') cell.innerHTML = iconSvg(item.name, 16);
-    else {
-      cell.textContent = item.text;
-      if (item.mono) cell.classList.add('is-mono');
-    }
+    else cell.textContent = item.text;
     row.append(cell);
   }
   ear.replaceChildren(row);
@@ -268,9 +254,9 @@ function fitEar(ear: HTMLElement, items: EarItem[], room: number): number | null
 }
 
 /**
- * Words too wide for the ears, as on a phone, go under the notch instead, in one row: the left side's items, a dot, the
- * right side's ("Screen Text · Esc"); then their words alone; then the left side's words, which say what is going on,
- * cut short only where even they don't fit. Answers the row's width.
+ * Words too wide for the ears, as an hour's countdown is on a narrow phone, go under the notch instead, in one row: the left
+ * side's items, a dot, the right side's; then their words alone; then the left side's words, cut short only where even they
+ * don't fit. Answers the row's width.
  */
 function fitRow(left: EarItem[], right: EarItem[], room: number): number {
   const attempts: [EarItem[], EarItem[]][] = [
@@ -303,8 +289,9 @@ function reachMenubar(): void {
   menubar.classList.toggle('has-wide-window', isOpen && extraWidth > 0);
 }
 
-/** Shows `left` and `right` beside the closed notch; empty on both sides, the ears fold away. */
-function setEars(left: EarItem[], right: EarItem[]): void {
+/** Shows both ears' items beside the closed notch; with none on either side, the ears fold away. */
+function showEars(): void {
+  const { left, right } = ears;
   // The phone's smaller notch has proportionally narrower ears.
   const padding = metrics.ears.padding * Math.min(1, notchW / 186);
   const reach = earRoom();
@@ -333,35 +320,18 @@ function setEars(left: EarItem[], right: EarItem[]): void {
   document.documentElement.classList.toggle('has-ears', earW > 0 || rowH > 0);
   if (isOpen || dropState !== 'off') return;
   if (reduceMotion.matches) outline.set(closedOutline());
-  else void outline.to(closedOutline(), springs.ears);
+  else outline.to(closedOutline(), springs.ears);
 }
 
-/** Puts a feature's indicator beside the notch, or takes it away with null. */
-export function setIndicator(id: string, indicator: Indicator | null): void {
-  if (indicator) indicators.set(id, indicator);
-  else indicators.delete(id);
-  showIndicators();
-}
-
-function showIndicators(): void {
-  const byPriority = [...indicators.values()].sort((a, b) => b.priority - a.priority);
-  // The highest priority stands nearest the notch on each side; an indicator's own items keep their order.
-  setEars(
-    [...byPriority].reverse().flatMap((item) => item.left ?? []),
-    byPriority.flatMap((item) => item.right ?? []),
-  );
+/** Puts `items` in one of the closed notch's ears; none empty it. */
+export function setEar(side: 'left' | 'right', items: EarItem[]): void {
+  ears[side] = items;
+  showEars();
 }
 
 export function open(reason: OpenReason): void {
   window.clearTimeout(hoverTimer);
   window.clearTimeout(leaveTimer);
-  if (isOpen) {
-    // A click on a window that opened by hover keeps it open, as if the click had opened it; a scroll scene takes
-    // the window over, so the scrolling it is made of doesn't close it.
-    if (reason === 'click' && openedBy === 'hover') openedBy = 'click';
-    if (reason === 'scroll') openedBy = 'scroll';
-    return;
-  }
   isOpen = true;
   openedBy = reason;
   scrollAtOpen = window.scrollY;
@@ -372,11 +342,11 @@ export function open(reason: OpenReason): void {
   win.inert = false;
   reachMenubar();
   if (reduceMotion.matches) outline.set(openOutline());
-  else void outline.to(openOutline(), springs.open);
+  else outline.to(openOutline(), springs.open);
   emit('vx:open');
 }
 
-export function close(): void {
+function close(): void {
   window.clearTimeout(hoverTimer);
   window.clearTimeout(leaveTimer);
   if (!isOpen) return;
@@ -392,7 +362,7 @@ export function close(): void {
   win.inert = true;
   reachMenubar();
   if (reduceMotion.matches) outline.set(closedOutline());
-  else void outline.to(closedOutline(), springs.close);
+  else outline.to(closedOutline(), springs.close);
   emit('vx:close');
 }
 
@@ -423,21 +393,18 @@ export function flash(color: FlashColor, times = 1): void {
   });
 }
 
-let alarmColor: FlashColor = 'alarm';
-
 function playAlarm(): void {
   alarmOn = false;
-  flash(alarmColor, reduceMotion.matches ? 1 : Infinity);
+  flash('alarm', reduceMotion.matches ? 1 : Infinity);
   alarmOn = true;
 }
 
 /** Flashes again and again until the pointer comes over the notch or the window opens, as time's up does. */
-export function alarm(color: FlashColor = 'alarm'): void {
-  alarmColor = color;
+export function alarm(): void {
   if (isOpen) {
     // With the window open it flashes three times and counts as seen.
     alarmOn = false;
-    flash(color, 3);
+    flash('alarm', 3);
     emitSeen();
     return;
   }
@@ -463,15 +430,14 @@ export function setDropZone(state: DropState): void {
   dropState = state;
   root!.classList.toggle('is-drop', state !== 'off');
   root!.classList.toggle('is-drop-hover', state === 'hover');
-  dropZone.dataset.state = state;
   if (was === 'off') {
     window.clearTimeout(hoverTimer);
     if (isOpen) close();
     if (reduceMotion.matches) outline.set(dropOutline());
-    else void outline.to(dropOutline(), springs.open);
+    else outline.to(dropOutline(), springs.open);
   } else if (state === 'off') {
     if (reduceMotion.matches) outline.set(closedOutline());
-    else void outline.to(closedOutline(), springs.close);
+    else outline.to(closedOutline(), springs.close);
   }
 }
 
@@ -480,11 +446,6 @@ export function inDropZone(x: number, y: number): boolean {
   if (dropState === 'off') return false;
   const zone = dropOutline();
   return Math.abs(x - window.innerWidth / 2) <= zone.width / 2 + 24 && y <= zone.height + 32;
-}
-
-/** Where things dropped on the notch fly to: its middle, in the viewport. */
-export function dropPoint(): { x: number; y: number } {
-  return { x: window.innerWidth / 2, y: notchH / 2 };
 }
 
 /** The window waits `ms` instead of the usual leave delay the next time the pointer leaves it. */
@@ -506,7 +467,7 @@ export function setExtraWidth(width: number): void {
   }
   reachMenubar();
   if (reduceMotion.matches) outline.set(openOutline());
-  else void outline.to(openOutline(), springs.open);
+  else outline.to(openOutline(), springs.open);
 }
 
 /** What Esc puts away inside the open window first, as the app's Esc puts Home's utilities strip away before it closes
@@ -515,24 +476,11 @@ export function onEscapeInside(handler: () => boolean): void {
   escapeInside = handler;
 }
 
-export function isWindowOpen(): boolean {
-  return isOpen;
-}
-
-/** Who opened the window, or null while it is shut. */
-export function windowOpenedBy(): OpenReason | null {
-  return openedBy;
-}
-
-/** The intro's progress, 0 to 1: the notch fades in over its last stretch, as in the app's welcome. */
-export function setIntro(progress: number): void {
-  const value = String(clamp((progress - 0.55) / 0.45, 0, 1));
-  for (const element of introParts) element.style.setProperty('--intro', value);
-}
-
-export function endIntro(): void {
-  for (const element of introParts) element.style.setProperty('--intro', '1');
-  root!.classList.add('is-ready');
+/** The closed notch gives a little, as the spark of the galaxy leaves it: `gulp` from -1 to 1. */
+export function setGulp(gulp: number): void {
+  if (isOpen || dropState !== 'off') return;
+  const closed = closedOutline();
+  outline.set({ ...closed, width: closed.width + 9 * gulp, height: closed.height + 5 * gulp });
 }
 
 function scheduleLeave(): void {
@@ -566,9 +514,15 @@ win.addEventListener('pointerleave', (event) => {
   if (event.pointerType === 'mouse') scheduleLeave();
 });
 
+// A link to a feature leads out of the window, which would hang over the film.
+win.addEventListener('click', ({ target }) => {
+  if ((target as Element).closest('a[href^="#"]:not([href="#top"])')) close();
+});
+
 button.addEventListener('click', () => {
   if (dropState !== 'off') return;
   if (!isOpen) open('click');
+  // A click on a window that opened by hover keeps it open, as if the click had opened it.
   else if (openedBy === 'hover') openedBy = 'click';
   else close();
 });
@@ -588,18 +542,19 @@ document.addEventListener('pointerdown', (event) => {
 window.addEventListener(
   'scroll',
   () => {
-    if (isOpen && openedBy !== 'scroll' && Math.abs(window.scrollY - scrollAtOpen) > scrollToClose) close();
+    if (isOpen && Math.abs(window.scrollY - scrollAtOpen) > scrollToClose) close();
   },
   { passive: true },
 );
 window.addEventListener('resize', () => {
   readSizes();
   // The room beside the notch changed: its words may fit there now, or no longer.
-  if (indicators.size) showIndicators();
-  reachMenubar();
+  showEars();
   outline.set(isOpen ? openOutline() : dropState !== 'off' ? dropOutline() : closedOutline());
 });
 
 readSizes();
 outline.set(closedOutline());
 sizeGlow();
+// It listens now, so the hint may point at it.
+root.classList.add('is-ready');

@@ -20,7 +20,7 @@ async function load(): Promise<typeof Clipboard> {
 
 function itemsOf(clipboard: typeof Clipboard): Clipboard.CopyItem[] {
   let items: Clipboard.CopyItem[] = [];
-  clipboard.onClipboard((next) => (items = next))();
+  clipboard.onClipboard((next) => (items = next));
   return items;
 }
 
@@ -69,7 +69,7 @@ describe('the page’s clipboard history', () => {
 
   it('keeps its variety, with nothing a web page can’t put on the clipboard', async () => {
     const kinds = itemsOf(await load()).map((item) => item.kind);
-    expect(new Set(kinds)).toEqual(new Set(['text', 'link', 'image', 'secret', 'code']));
+    expect(new Set(kinds)).toEqual(new Set(['text', 'link', 'image', 'secret']));
   });
 
   it('shows the Vortex logo as its image, a small PNG of the site’s', async () => {
@@ -110,7 +110,7 @@ describe('the page’s clipboard history', () => {
   it('records the address of the picture, copied as text, as text', async () => {
     const clipboard = await load();
     const image = itemsOf(clipboard).find((item) => item.kind === 'image');
-    clipboard.record(image!.value, 'This page');
+    clipboard.record(image!.value);
     const [newest] = itemsOf(clipboard);
     expect(newest).toMatchObject({ kind: 'text', value: image!.value });
     expect(itemsOf(clipboard).filter((item) => item.kind === 'image')).toHaveLength(1);

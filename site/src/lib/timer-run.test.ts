@@ -9,7 +9,6 @@ import {
   resume,
   secondsLeft,
   startRun,
-  totalMinutes,
   untilNextSecond,
 } from './timer-run';
 
@@ -32,7 +31,6 @@ describe('a run', () => {
     expect(secondsLeft(run, start)).toBe(1500);
     expect(secondsLeft(run, start + 0.5)).toBe(1500);
     expect(secondsLeft(run, start + 1)).toBe(1499);
-    expect(totalMinutes(run)).toBe(25);
   });
 
   it('keeps the minutes within 1 to 120', () => {

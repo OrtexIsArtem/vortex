@@ -1,0 +1,63 @@
+---
+// A card that hangs from an edge of the page, in the light that falls there. As the visitor comes to it, it comes out and plays
+// once what one does with it (scripts/agents/cards.ts). Answered, it says what the chat gets, and comes out again. Of several
+// cards the first one hangs there, and its rows bring out the others.
+import type { ComponentProps } from 'astro/types';
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import Card from './Card.astro';
+import Gets from './Gets.astro';
+
+type Props = ComponentProps<typeof Card> & {
+  /** What it plays: the command is read to its end, answers are ticked and words written, or one drawing follows another. */
+  plays?: 'read' | 'pick' | 'look';
+  /** Its place in the row, from 0: the cards come out one after another. */
+  turn?: number;
+  class?: string;
+};
+
+const { gets, plays, turn = 0, class: className, ...card } = Astro.props;
+const t = agentsCopyFor(Astro.url).gets;
+---
+
+<div class:list={['hang', className]} data-hang data-plays={plays} data-turn={turn}>
+  <Card {...card} gets={card.line ? undefined : { open: t.open, allow: t.allow, deny: t.deny, ...gets }} />
+  {!card.line && <Gets />}
+</div>
+
+<style>
+  .hang {
+    position: relative;
+    align-self: start;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  /* The light, wide enough to end before anyone sees where. */
+  .hang::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: -1;
+    width: 190%;
+    height: 150%;
+    background: radial-gradient(50% 100% at 50% 0, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.13) 44%, rgb(255 255 255 / 0.03) 74%, transparent);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  @media (max-width: 899px) {
+    .hang {
+      margin-inline: auto;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .hang {
+      left: 50%;
+      max-width: none;
+      margin: 0;
+      transform: translateX(-50%);
+    }
+  }
+</style>

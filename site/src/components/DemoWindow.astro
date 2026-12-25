@@ -5,7 +5,6 @@
 // right.
 import { copyFor } from '../copy';
 import { appLangOf, localeOf } from '../copy/locales';
-import { frame, homeWidgets, initialLayout } from '../lib/home-layout';
 import type { IconName } from '../lib/icons';
 import Icon from './Icon.astro';
 
@@ -22,20 +21,11 @@ const features: { icon: IconName; label: string; href: string }[] = [
   { icon: 'checklist', label: d.sidebar[4], href: '#tasks' },
   { icon: 'key', label: d.sidebar[5], href: '#keys' },
 ];
-// Home as the app lays it out for a new Mac (HomeLayout.initial): Timer in the notch row, Clipboard's history and the
-// shelf's files on cards of their own on the 4×2 grid, as the Home chapter shows them.
-const home = initialLayout(homeWidgets);
-const cardBox = (widget: string) => {
-  const placement = home.placed.find((item) => item.widget === widget);
-  if (!placement) return undefined;
-  const box = frame(placement.column, placement.row, placement.size);
-  return `left: ${box.x}px; top: ${box.y}px; width: ${box.width}px; height: ${box.height}px`;
-};
 // The strip's buttons, in the app's order: the utilities' actions, then, set apart, Home's own pencil. Here each leads to
-// its chapter, as the sidebar's icons do.
-const utilities: { icon: IconName; size: number; label: string; href: string }[] = [
-  { icon: 'keyboard', size: 17, label: d.lockKeyboard, href: '#keyboard' },
-  { icon: 'textViewfinder', size: 17, label: d.copyText, href: '#screentext' },
+// its feature on the page, as the sidebar's icons do.
+const utilities: { icon: IconName; label: string; href: string }[] = [
+  { icon: 'keyboard', label: d.lockKeyboard, href: '#keyboard' },
+  { icon: 'textViewfinder', label: d.copyText, href: '#screentext' },
 ];
 ---
 
@@ -48,7 +38,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
         </a>
       ))
     }
-    <a class="dw-side__item dw-side__catalog" href="#choose" aria-label={d.features} title={d.features}>
+    <a class="dw-side__item dw-side__catalog" href="#features" aria-label={d.features} title={d.features}>
       <Icon name="puzzle" size={17} />
     </a>
     <span class="dw-side__item" title={d.settings}>
@@ -58,7 +48,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
 
   <div class="dw-row">
     <div class="dw-lead">
-      <canvas class="dw-drum" data-demo-drum title={copy.demo.drumHint}></canvas>
+      <canvas class="dw-drum" data-demo-drum title={d.drumHint}></canvas>
       <span class="dw-minutes" data-demo-minutes><b>5</b> {d.minutes}</span>
     </div>
     <div class="dw-trail dw-trail--idle">
@@ -91,7 +81,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
       utilities.map((item) => (
         <a class="orb" href={item.href} aria-label={item.label} title={item.label}>
           <span class="orb__disc">
-            <Icon name={item.icon} size={item.size} />
+            <Icon name={item.icon} size={17} />
           </span>
         </a>
       ))
@@ -104,19 +94,20 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
   {/* While the strip is out, a click anywhere else on Home only puts it away, as in the app. */}
   <span class="dw-catch" aria-hidden="true" data-strip-catch></span>
 
-  {/* Home's grid: each widget on its own card, where a new Mac's Home has it. */}
+  {/* Home's grid as the app lays it out for a new Mac (HomeLayout.initial): the clipboard's history and the shelf's files,
+     each on a card of 2×2 cells. */}
   <div class="dw-grid">
-    <section class="dw-card" aria-label={d.clipboard} style={cardBox('clipboard.history')}>
+    <section class="dw-card" aria-label={d.clipboard}>
       <p class="dw-title">{d.clipboard}</p>
       <ul class="dw-rows" data-dw-rows></ul>
     </section>
-    <section class="dw-card" aria-label={d.shelf} style={cardBox('shelf.files')}>
+    <section class="dw-card dw-card--second" aria-label={d.shelf}>
       <p class="dw-title">{d.shelf} <span data-dw-shelf-count>{d.files.length}</span></p>
       <ul class="dw-tiles" data-dw-tiles>
         {
           d.files.map((file) => (
             <li class="dw-tile" data-sample>
-              <span class:list={['dw-tile__preview', { 'is-image': file.kind === 'image' }]}>
+              <span class="dw-tile__preview">
                 {file.kind === 'image' ? (
                   <span class="dw-mock" aria-hidden="true">
                     <i />
@@ -135,7 +126,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
         <li class="dw-tile dw-tile--drop" aria-hidden="true">
           <span class="dw-tile__preview">
             <Icon name="download" size={15} />
-            <span>{copy.homeChapter.app.dropHere}</span>
+            <span>{d.dropHere}</span>
           </span>
         </li>
       </ul>
@@ -210,6 +201,9 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
   .dw-drum {
     width: 116px;
     height: 34px;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
   }
 
   .dw-minutes {
@@ -219,7 +213,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     white-space: nowrap;
   }
 
-  .dw-minutes b {
+  .dw-minutes :global(b) {
     color: var(--text-1);
     font-size: 15px;
     font-weight: 500;
@@ -279,11 +273,6 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: var(--raised);
-  }
-
-  .dw-round {
-    background: transparent;
     color: var(--text-2);
   }
 
@@ -301,12 +290,6 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     display: block;
   }
 
-  .dw-drum {
-    cursor: grab;
-    touch-action: none;
-    border-radius: 6px;
-  }
-
   .dw-drum:active {
     cursor: grabbing;
   }
@@ -315,7 +298,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     cursor: default;
   }
 
-  .dw-minutes.is-paused b {
+  .dw-minutes.is-paused :global(b) {
     color: var(--text-2);
   }
 
@@ -370,8 +353,8 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     display: block;
   }
 
-  /* Home's grid under the notch row: the cards of the app's widgets, 18 pt round on the dock's shade, padded as the
-     app's homeWidgetCard. */
+  /* Home's grid under the notch row, 8 pt in from its sides: the cards of the app's widgets, 12 pt apart, 18 pt round on
+     the dock's shade, padded as the app's homeWidgetCard. */
   .dw-grid {
     position: absolute;
     top: 52px;
@@ -382,10 +365,18 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
 
   .dw-card {
     position: absolute;
+    top: 0;
+    left: 8px;
+    width: 298px;
+    height: 376px;
     overflow: hidden;
     padding: 14px 16px;
     border-radius: 18px;
     background: var(--dock);
+  }
+
+  .dw-card--second {
+    left: 318px;
   }
 
   .dw-title {
@@ -496,10 +487,6 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     list-style: none;
   }
 
-  .dw-rows :global(li:nth-child(n + 10)) {
-    display: none;
-  }
-
   .dw-rows :global(.dw-copy) {
     position: relative;
     display: flex;
@@ -507,14 +494,11 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     gap: 10px;
     width: 100%;
     height: 34px;
+    border-radius: 6px;
     text-align: left;
   }
 
-  .dw-rows :global(button.dw-copy) {
-    border-radius: 6px;
-  }
-
-  .dw-rows :global(button.dw-copy:hover .dw-copy__text) {
+  .dw-rows :global(.dw-copy:hover .dw-copy__text) {
     color: #ffffff;
   }
 
@@ -587,11 +571,13 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
 <script>
   import { copy } from '../scripts/copy';
   import { clockText, defaultMinutes, isPaused, remaining, secondsLeft } from '../lib/timer-run';
-  import { DrumControl, drumStyles } from '../scripts/drum';
+  import { DrumControl } from '../scripts/drum';
   import { iconSvg } from '../lib/icons';
+  import { escape } from '../lib/inline';
   import { copyAgain, onClipboard } from '../scripts/clipboard';
+  import '../scripts/file-drop';
   import { metrics } from '../lib/shape';
-  import { holdOpen, isWindowOpen, onEscapeInside, setExtraWidth } from '../scripts/notch';
+  import { holdOpen, onEscapeInside, setExtraWidth } from '../scripts/notch';
   import { extension, onShelf } from '../scripts/shelf';
   import { onTimer, start, stop, togglePause } from '../scripts/timer';
 
@@ -605,7 +591,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     const showMinutes = (minutes: number) => {
       minutesLabel.innerHTML = `<b>${minutes}</b> ${copy.demo.minutes}`;
     };
-    const drum = new DrumControl(canvas, drumStyles.home, {
+    const drum = new DrumControl(canvas, {
       label: copy.demo.drum,
       unit: copy.demo.minutes,
       onChange: (minutes) => {
@@ -648,7 +634,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
         drum.setMinutes(defaultMinutes, false);
         showMinutes(defaultMinutes);
       }
-      drum.redraw();
+      drum.draw();
     });
 
     // Home's utilities (Packages/Features/Home/docs/behavior.md): the button at the row's end puts the strip out at the
@@ -661,7 +647,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     if (utilitiesButton && strip && catcher && sidebar) {
       let stripOut = false;
       const setStrip = (out: boolean) => {
-        if (out === stripOut || (out && !isWindowOpen())) return;
+        if (out === stripOut) return;
         stripOut = out;
         root.classList.toggle('has-strip', out);
         strip.inert = !out;
@@ -671,7 +657,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
       utilitiesButton.addEventListener('click', () => setStrip(!stripOut));
       catcher.addEventListener('click', () => setStrip(false));
       sidebar.addEventListener('pointerdown', () => setStrip(false));
-      // A button of the strip puts it away, then its link leads to its chapter.
+      // A button of the strip puts it away, then its link leads to its feature.
       strip.addEventListener('click', (event) => {
         if ((event.target as Element).closest('a')) setStrip(false);
       });
@@ -684,9 +670,6 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
       });
       document.addEventListener('vx:close', () => setStrip(false));
     }
-
-    const escape = (text: string) =>
-      text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
     // The shelf's card shows the visitor's files once there are any; until then, a few samples.
     const tiles = root.querySelector<HTMLElement>('[data-dw-tiles]');
@@ -711,22 +694,20 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     // The clipboard's card is the page's history: one-line rows, a click copies again.
     const rows = root.querySelector<HTMLElement>('[data-dw-rows]');
     const status = root.querySelector<HTMLElement>('[data-copy-status]');
-    const kindIcon: Record<string, Parameters<typeof iconSvg>[0]> = { text: 'text', code: 'text', link: 'link', secret: 'lock' };
+    const kindIcon = { text: 'text', link: 'link', secret: 'lock' } as const;
     onClipboard((items) => {
       if (!rows) return;
       rows.innerHTML = items
-        .slice(0, 9)
         .map((item) => {
-          const text = item.kind === 'link' ? `${item.detail ?? ''}/${item.text}` : item.text;
-          const mono = item.kind === 'text' || item.kind === 'code' || item.kind === 'secret';
+          const mono = item.kind === 'text' || item.kind === 'secret';
           // A secret shows as dots and is read out as what it is.
-          const shown = item.kind === 'secret' ? `<span aria-hidden="true">••••••••</span><span class="visually-hidden">${escape(copy.demo.hiddenItem)}</span>` : escape(text);
+          const shown = item.kind === 'secret' ? `<span aria-hidden="true">••••••••</span><span class="visually-hidden">${escape(copy.demo.hiddenItem)}</span>` : escape(item.text);
           // An image shows a tiny picture of itself, any other item the icon of its kind. After a click the check stands in
           // for the icon, or over the picture.
           const leading =
             item.kind === 'image'
               ? `<span class="dw-copy__thumb"><img src="${escape(item.value)}" alt="" draggable="false"><span class="dw-copy__check">${iconSvg('check', 12)}</span></span>`
-              : `<span class="dw-copy__kind">${iconSvg(kindIcon[item.kind] ?? 'text', 14)}</span><span class="dw-copy__check">${iconSvg('check', 14)}</span>`;
+              : `<span class="dw-copy__kind">${iconSvg(kindIcon[item.kind], 14)}</span><span class="dw-copy__check">${iconSvg('check', 14)}</span>`;
           const inner = `<span class="dw-copy__icon">${leading}</span><span class="dw-copy__text${mono ? ' is-mono' : ''}">${shown}</span>`;
           return `<li><button class="dw-copy" type="button" data-copy-id="${item.id}" title="${copy.demo.copy}">${inner}</button></li>`;
         })

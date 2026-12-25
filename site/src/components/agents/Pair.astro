@@ -1,0 +1,86 @@
+---
+// Two cards beside each other, hanging from one edge, each with what it is under it, and over them what they have in
+// common. As the visitor comes to it each card comes out and plays once what one does with it (scripts/agents/cards.ts).
+import type { ComponentProps } from 'astro/types';
+import Hang from './Hang.astro';
+import Say from './Say.astro';
+
+interface Props {
+  id: string;
+  head: { title: string; titleQuiet: string; text: string };
+  items: { hang: ComponentProps<typeof Hang>; title: string; text: string }[];
+}
+
+const { id, head, items } = Astro.props;
+---
+
+<section id={id} aria-labelledby={`${id}-title`}>
+  <div class="container agents-section agents-head pair__head">
+    <h2 class="h2 agents-title" id={`${id}-title`}>{head.title} <span>{head.titleQuiet}</span></h2>
+    <Say text={head.text} />
+  </div>
+  <div class="edge">
+    <div class="container pair__row">
+      {
+        items.map(({ hang, title, text }, index) => (
+          <div class="pair__one">
+            <Hang {...hang} turn={index} />
+            <h3 class="agents-h3">{title}</h3>
+            <Say text={text} />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .pair__head {
+    padding-bottom: clamp(28px, 3.6vw, 52px);
+  }
+
+  /* The cards share the page's width: each is 440 points wide. */
+  .pair__row {
+    --gap: 28px;
+    --u: calc((min(100vw, 1248px) - 48px - var(--gap)) / 880);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px var(--gap);
+  }
+
+  /* All cards have the room of the highest one, so the words under them stand in line. */
+  .pair__one {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    row-gap: 0;
+  }
+
+  .pair__one > :global(:not(.hang)) {
+    position: relative;
+    z-index: 2;
+  }
+
+  .pair__one h3 {
+    margin-top: 28px;
+  }
+
+  .pair__one > :global(p) {
+    max-width: 31em;
+  }
+
+  @media (max-width: 899px) {
+    .pair__row {
+      --u: 1px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pair__one {
+      display: block;
+    }
+  }
+</style>
+
+<script>
+  import '../../scripts/agents/cards';
+</script>

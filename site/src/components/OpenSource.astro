@@ -16,11 +16,11 @@ const o = copy.openSource;
 const f = o.figure;
 ---
 
-<section class="section oss" id="open-source" aria-labelledby="oss-title">
+<section class="section" id="open-source" aria-labelledby="oss-title">
   <div class="container oss__grid">
     <div class="oss__copy" data-reveal>
       <h2 class="h2" id="oss-title">{o.title}{gap}<span>{o.titleQuiet}</span></h2>
-      <p class="lead">{o.body}</p>
+      <p class="lead">{o.body(f.modules.length)}</p>
       <div class="oss__build">
         <CopyCommand lines={o.commands} />
         <p class="oss__note rich" set:html={inlineHtml(o.note(buildUrl))} />
@@ -55,7 +55,7 @@ const f = o.figure;
         <p class="mods__status">
           <span class="mods__command"><span class="mods__prompt">$</span> {f.build}</span>
           <span class="mods__spin"></span>
-          <span class="mods__result" data-mods-result>
+          <span class="mods__result">
             <Icon name="check" size={13} />
             <span data-mods-text>{f.built(f.modules.length)}</span>
           </span>
@@ -149,7 +149,7 @@ const f = o.figure;
     font: 12px var(--mono);
   }
 
-  /* The eight modules: four a row where the frame has room for their names, two where it hasn't. */
+  /* The modules: four a row where the frame has room for their names, two where it hasn't. */
   .mods__grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -310,8 +310,8 @@ const f = o.figure;
   if (figure && text && !reduceMotion) {
     const f = copy.openSource.figure;
     const tiles = new Map([...figure.querySelectorAll<HTMLElement>('[data-module]')].map((tile) => [tile.dataset.module, tile]));
-    // Which modules leave, in turn; Keys and Home stay, the ones a visitor would miss least go, the utilities too.
-    const order = ['Timer', 'Screen Text', 'Shelf', 'Keyboard Cleaning', 'Tasks', 'Clipboard'];
+    // Which modules leave, in turn: one from each row, so the whole figure takes part.
+    const order = ['Timer', 'Screen Text', 'Stay Awake', 'Shelf', 'Keyboard Cleaning', 'Power Outages'];
     let round = 0;
     let run = 0;
     const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));

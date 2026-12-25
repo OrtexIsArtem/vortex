@@ -16,6 +16,11 @@ describe('inlineHtml', () => {
     );
   });
 
+  it('sets what matters in <b>, escaped', () => {
+    expect(inlineHtml('It **stands still & waits** until then.')).toBe('It <b>stands still &amp; waits</b> until then.');
+    expect(inlineHtml('2 * 3 * 4')).toBe('2 * 3 * 4');
+  });
+
   it('handles several marks in a row', () => {
     expect(inlineHtml('`a` and [b](#c) and `{{name}}`')).toBe('<code>a</code> and <a href="#c">b</a> and <code>{{name}}</code>');
   });
@@ -26,6 +31,10 @@ describe('inlineText', () => {
     expect(inlineText('Copy `Features/_Template`; [CONTRIBUTING.md](https://x.y) walks you through it.')).toBe(
       'Copy Features/_Template; CONTRIBUTING.md walks you through it.',
     );
+  });
+
+  it('drops the marks round what matters', () => {
+    expect(inlineText('It **stands still** until then.')).toBe('It stands still until then.');
   });
 
   it('leaves text without marks alone', () => {

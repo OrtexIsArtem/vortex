@@ -1,0 +1,178 @@
+---
+// The first screen: a chat has stopped to ask, and its card comes out of the page's own notch, over the headline that says what
+// this is. It comes once and stays (scripts/agents/hero.ts).
+import { copyFor } from '../../copy';
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import { cardsOf } from '../../lib/agents-page';
+import { inlineHtml } from '../../lib/inline';
+import Icon from '../Icon.astro';
+import Card from './Card.astro';
+import Gets from './Gets.astro';
+
+interface Props {
+  heading: string;
+}
+
+const { heading } = Astro.props;
+const { download, hero } = copyFor(Astro.url);
+const words = agentsCopyFor(Astro.url);
+const t = words.hero;
+const { push } = cardsOf(words);
+// The heading's first sentence, the quieter one, and the answer to it.
+const [asks, answer] = heading.split(/(?<=\.)\s/);
+---
+
+<section class="hero" id="top" data-hero>
+  {/* Where scripts run and motion is welcome, the card is still on its way. If the script never comes, it shows by itself. */}
+  <script is:inline>
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.currentScript.parentElement.classList.add('is-coming');
+  </script>
+  <div class="hero__card">
+    <Card cards={{ push }} isBudless gets={{ open: words.gets.open }} />
+    <Gets />
+  </div>
+  <div class="container hero__words">
+    <h1 class="hero__title"><span>{asks}</span> {answer}</h1>
+    <p class="hero__sub" set:html={inlineHtml(t.sub)} />
+    <div class="hero__actions">
+      <a class="btn btn--primary hero__download" href="#download" data-page-action>
+        <Icon name="download" size={17} />
+        {hero.download}
+      </a>
+      {/* A phone can't run it: the page goes to the visitor's Mac instead, as in the Download section. */}
+      <button class="btn btn--primary hero__share" type="button" data-share data-page-action>
+        <Icon name="share" size={17} />
+        <span data-share-label>{download.phone.share}</span>
+      </button>
+    </div>
+    <p class="hero__meta">{t.meta}</p>
+  </div>
+</section>
+
+<style>
+  .hero {
+    --u: var(--hero-u);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: clamp(600px, 100svh, 980px);
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: min(900px, 96svh);
+    background: radial-gradient(64% 78% at 50% 0, rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.09) 48%, transparent 100%);
+    pointer-events: none;
+  }
+
+  /* As high as the card is once it is out, so nothing under it moves. */
+  .hero__card {
+    position: relative;
+    z-index: 45;
+    width: max-content;
+    min-height: calc(var(--notch-h) + 180 * var(--u));
+    margin: 0 auto;
+  }
+
+  .hero__card :global(.nc) {
+    --bud-w: var(--notch-w);
+    --bud-h: var(--notch-h);
+  }
+
+  .hero.is-coming .hero__card {
+    animation: hero-anyway 1ms linear 4s both;
+  }
+
+  @keyframes hero-anyway {
+    from {
+      visibility: hidden;
+    }
+    to {
+      visibility: visible;
+    }
+  }
+
+  .hero__words {
+    position: relative;
+    margin-block: auto;
+    padding-block: clamp(28px, 6svh, 64px);
+    text-align: center;
+  }
+
+  .hero__title {
+    margin: 0;
+    font: 600 clamp(38px, 6vw, 88px) / 1.02 var(--font-display);
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .hero__title span {
+    display: block;
+    color: var(--text-2);
+  }
+
+  .hero__sub {
+    max-width: 35em;
+    margin: clamp(16px, 2.6svh, 26px) auto 0;
+    color: var(--text-2);
+    font-size: clamp(17px, 1.45vw, 21px);
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .hero__sub :global(b) {
+    color: var(--text-1);
+    font-weight: 500;
+  }
+
+  .hero__actions {
+    margin-top: clamp(20px, 3.4svh, 32px);
+  }
+
+  .hero__share {
+    display: none;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .hero__download {
+      display: none;
+    }
+
+    .hero__share {
+      display: inline-flex;
+    }
+  }
+
+  .hero__meta {
+    max-width: 44em;
+    margin: clamp(14px, 2.2svh, 20px) auto 0;
+    color: var(--text-2);
+    font-size: 15px;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+
+  @media (max-width: 599px) {
+    .hero__words {
+      padding-block: 26px 12px;
+    }
+
+    .hero__title {
+      font-size: clamp(36px, 10.6vw, 60px);
+    }
+  }
+
+  /* The card's answers stand one under another here, as in the app: it needs the room. */
+  @media (max-width: 349px) {
+    .hero__card {
+      min-height: calc(var(--notch-h) + 262px);
+    }
+  }
+</style>
+
+<script>
+  import '../../scripts/agents/hero';
+</script>

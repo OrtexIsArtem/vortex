@@ -1,0 +1,28 @@
+---
+// What the cards look like, two in a row: a command to read to its end, a question that takes several answers and the visitor's
+// own words, a changed file, and a question with Claude's drawings.
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import { cardsOf } from '../../lib/agents-page';
+import Pair from './Pair.astro';
+
+const words = agentsCopyFor(Astro.url);
+const t = words.answers;
+const { whole, checks, edit, layout } = cardsOf(words);
+---
+
+<Pair
+  id="cards"
+  head={t.whole}
+  items={[
+    { hang: { cards: { whole }, plays: 'read' }, ...t.read },
+    { hang: { cards: { checks }, plays: 'pick', draft: words.cards.checks.draft }, ...t.pick },
+  ]}
+/>
+<Pair
+  id="previews"
+  head={t.seen}
+  items={[
+    { hang: { cards: { layout }, plays: 'look' }, ...t.look },
+    { hang: { cards: { edit } }, ...t.change },
+  ]}
+/>

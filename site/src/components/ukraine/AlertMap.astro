@@ -36,7 +36,7 @@ const tie = `M${own.x} ${own.y}L${map.width * 0.331} ${map.height * 0.68}`;
         <path class="land__own" d={map.own}></path>
         <path class="land__tie" d={tie}></path>
       </svg>
-      <div class="land__cities" aria-hidden="true">
+      <div aria-hidden="true">
         {
           map.cities.map((city) => (
             <span

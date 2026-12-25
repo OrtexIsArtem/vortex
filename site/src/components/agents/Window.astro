@@ -1,0 +1,261 @@
+---
+// The window of a chat on the drawn Mac (Setup.astro), small, but as one knows it: the Claude app, a terminal or VS Code. It
+// is 360 by 228 points. What is written in it is part of the picture, the same in every language.
+interface Props {
+  kind: 'claude' | 'terminal' | 'vscode';
+}
+
+const { kind } = Astro.props;
+
+/** Code as [indent, …[tone, text]]. */
+const code: [number, ...[string, string][]][] = [
+  [0, ['low', 'export function '], ['hi', 'Week'], ['mid', '() {']],
+  [2, ['low', 'return'], ['mid', ' (']],
+  [4, ['mid', '<'], ['hi', 'ul'], ['low', ' className='], ['mid', '"week">']],
+  [6, ['mid', '{days.'], ['hi', 'map'], ['mid', '((day) =>']],
+  [8, ['mid', '<'], ['hi', 'Day'], ['mid', ' {...day} />']],
+  [6, ['mid', ')}']],
+  [4, ['mid', '</'], ['hi', 'ul'], ['mid', '>']],
+  [2, ['mid', ');']],
+  [0, ['mid', '}']],
+];
+const files: [string, number][] = [['src', 0], ['Day.tsx', 1], ['Week.tsx', 1], ['icons.ts', 1], ['tests', 0], ['package.json', 0], ['README.md', 0]];
+const chats = ['Weekly forecast', 'Login tests', 'New icons', 'Release notes'];
+---
+
+<div class="window">
+  <svg viewBox="0 0 360 228" aria-hidden="true">
+    {
+      kind === 'claude' && (
+        <>
+          <path class="side" d="M0 0h100v228H0z" />
+          <path class="edge" d="M100 0v228" />
+          <path class="line" d="M13 41h7M16.5 37.5v7" />
+          <text x="26" y="44" class="hi">New session</text>
+          <text x="13" y="65" class="low small">Recents</text>
+          <rect x="6" y="71" width="88" height="18" rx="5" class="on" />
+          {chats.map((chat, index) => (
+            <text x="13" y={83.2 + 18 * index} class={index ? 'mid' : 'hi'}>{chat}</text>
+          ))}
+          <text x="116" y="17" class="hi bold">Weekly forecast</text>
+          <rect x="236" y="32" width="110" height="24" rx="10" class="bubble" />
+          <text x="291" y="47.2" class="hi" text-anchor="middle">Add a weekly forecast</text>
+          <text x="116" y="78" class="hi">I’ll build it with the data the app already has,</text>
+          <text x="116" y="91" class="hi">then run the tests.</text>
+          <text x="116" y="112" class="low">Edited 2 files, ran a command&ensp;›</text>
+          <text x="116" y="133" class="hi">Which layout for the week?</text>
+          <rect x="112" y="172" width="236" height="44" rx="11" class="field" />
+          <text x="124" y="188" class="low">Reply…</text>
+          <path class="line low-line" d="M124.5 205h7M128 201.5v7" />
+          <rect x="325" y="198" width="15" height="13" rx="4.5" class="hi" />
+          <path class="line dark-line" d="M332.5 207.5v-6m-2.4 2.4 2.4-2.4 2.4 2.4" />
+        </>
+      )
+    }
+    {
+      kind === 'terminal' && (
+        <>
+          <path class="bar" d="M0 0h360v26H0z" />
+          <text x="180" y="16.5" class="mid bold" text-anchor="middle">weather-app — claude — 80×24</text>
+          <g class="mono">
+            <text x="13" y="45"><tspan class="low">~/weather-app %</tspan><tspan class="hi"> claude</tspan></text>
+            <path class="on" d="M0 56h360v18H0z" />
+            <text x="13" y="68"><tspan class="low">&gt;</tspan><tspan class="hi"> Fix the login tests</tspan></text>
+            <circle cx="16" cy="88" r="2.6" class="hi" />
+            <text x="24" y="91" class="hi">The button has a new name, so the test</text>
+            <text x="24" y="104" class="hi">can’t find it. I’ll fix that and run it again.</text>
+            <circle cx="16" cy="121" r="2.6" class="mid" />
+            <text x="24" y="124"><tspan class="hi bold">Bash</tspan><tspan class="mid">(npm test login)</tspan></text>
+            <path class="line low-line" d="M27 129v6.5h5" />
+            <text x="37" y="138" class="low">14 passed</text>
+            <path class="edge strong" d="M0 181.5h360M0 203.5h360" />
+            <text x="13" y="195.5" class="hi">&gt;</text>
+            <path class="mid" d="M24 186.5h5.5v11.5H24z" />
+            <text x="13" y="217" class="low small">? for shortcuts</text>
+          </g>
+        </>
+      )
+    }
+    {
+      kind === 'vscode' && (
+        <>
+          <path class="bar" d="M0 0h360v24H0z" />
+          <rect x="122" y="6" width="116" height="12.5" rx="4" class="field" />
+          <text x="180" y="15" class="mid small" text-anchor="middle">weather-app</text>
+          <path class="side" d="M0 24h104v192H0z" />
+          <path class="edge" d="M27.5 24v192M104.5 24v192M250.5 24v192" />
+          <path class="hi" d="M0 32h1.5v15H0z" />
+          <g class="line icons">
+            <path class="now" d="M11.5 33.5h4.5l3 3v6h-7.5zM8.5 36.5v9h7.5" />
+            <path d="M12.8 53.5a3.7 3.7 0 1 0 .01 0zM15.5 60l3.5 3.5" />
+            <path d="M10.5 73.5a1.5 1.5 0 1 0 .01 0zM10.5 81a1.5 1.5 0 1 0 .01 0zM17 75a1.5 1.5 0 1 0 .01 0zM10.5 76.5V81M17 78c0 2.5-4 2-5.7 3.4" />
+            <path d="m10 92.5 8 4.7-8 4.7z" />
+            <path d="M8.5 114h4.5v4.5H8.5zM13 118.5h4.5v4.5H13zM8.5 118.5H13v4.5H8.5zM15 111h4.5v4.5H15z" />
+          </g>
+          <text x="35" y="38" class="low tiny">EXPLORER</text>
+          <rect x="28" y="73.5" width="76" height="14" class="on" />
+          {files.map(([file, depth], index) => (
+            <text x={43 + 7 * depth} y={55 + 14 * index} class={file === 'Week.tsx' ? 'hi small' : 'mid small'}>{file}</text>
+          ))}
+          <path class="line low-line" d="m35.5 51 2 2 2-2M36.5 106l2 2-2 2" />
+          <path class="tab" d="M105 24h58v17h-58z" />
+          <path class="hi" d="M105 24h58v1h-58z" />
+          <text x="113" y="35.5" class="hi small">Week.tsx</text>
+          <g class="mono code">
+            {code.map(([indent, ...parts], index) => (
+              <>
+                <text x="118" y={57 + 13 * index} class="low" text-anchor="end">{index + 1}</text>
+                <text x={126 + 4.2 * indent} y={57 + 13 * index}>{parts.map(([tone, text]) => <tspan class={tone}>{text}</tspan>)}</text>
+              </>
+            ))}
+          </g>
+          <text x="259" y="36" class="hi small bold">Claude Code</text>
+          <rect x="272" y="46" width="80" height="18" rx="6" class="bubble" />
+          <text x="312" y="57.5" class="hi small" text-anchor="middle">Show seven days</text>
+          <circle cx="262" cy="79" r="1.8" class="mid" />
+          <text x="269" y="82" class="mid small">Edit Week.tsx</text>
+          <circle cx="262" cy="94" r="1.8" class="hi" />
+          <text x="269" y="97" class="hi small">Done. The week is</text>
+          <text x="269" y="108" class="hi small">under today.</text>
+          <rect x="257" y="180" width="96" height="29" rx="6" class="field" />
+          <text x="264" y="192" class="low small">Ask Claude…</text>
+          <rect x="337" y="195" width="11.5" height="10" rx="3.5" class="hi" />
+          <path class="line dark-line" d="M342.7 202.3v-4.6m-1.8 1.8 1.8-1.8 1.8 1.8" />
+          <path class="bar" d="M0 216h360v12H0z" />
+          <path class="edge" d="M0 215.5h360" />
+          <text x="10" y="224.5" class="mid tiny">main</text>
+          <text x="350" y="224.5" class="mid tiny" text-anchor="end">TypeScript</text>
+        </>
+      )
+    }
+    <g class="lights"><circle cx="14" cy="13" r="3.2"></circle><circle cx="25" cy="13" r="3.2"></circle><circle cx="36" cy="13" r="3.2"></circle></g>
+  </svg>
+</div>
+
+<style>
+  .window {
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #111113;
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+  }
+
+  .window::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.13);
+    content: '';
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    font: 9.5px var(--font);
+    letter-spacing: -0.02em;
+  }
+
+  .hi {
+    fill: #f5f5f7;
+  }
+
+  .mid {
+    fill: #b4b4ba;
+  }
+
+  .low {
+    fill: #7c7c82;
+  }
+
+  .bold {
+    font-weight: 600;
+  }
+
+  .small {
+    font-size: 8.5px;
+  }
+
+  .tiny {
+    font-size: 7px;
+  }
+
+  .mono {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .code {
+    font-size: 7px;
+    white-space: pre;
+  }
+
+  .side {
+    fill: rgb(255 255 255 / 0.035);
+  }
+
+  .bar,
+  .tab {
+    fill: rgb(255 255 255 / 0.06);
+  }
+
+  .on {
+    fill: rgb(255 255 255 / 0.09);
+  }
+
+  .bubble {
+    fill: #29292d;
+  }
+
+  .lights {
+    fill: #56565c;
+  }
+
+  .field,
+  .edge,
+  .line {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.11);
+  }
+
+  .field {
+    fill: rgb(255 255 255 / 0.04);
+  }
+
+  .strong {
+    stroke: rgb(255 255 255 / 0.24);
+  }
+
+  .line {
+    stroke: #f5f5f7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .low-line,
+  .icons {
+    stroke: #8e8e93;
+  }
+
+  .dark-line {
+    stroke: #111113;
+    stroke-width: 1.3;
+  }
+
+  .now {
+    stroke: #f5f5f7;
+  }
+
+  /* On a phone only its upper left part, large enough to know it by. */
+  @media (max-width: 599px) {
+    .window {
+      aspect-ratio: 1.1;
+      border-radius: 9px;
+    }
+
+    svg {
+      width: 215%;
+    }
+  }
+</style>

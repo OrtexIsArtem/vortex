@@ -1,0 +1,12 @@
+---
+// A paragraph of the page's: what matters in it is white.
+import { inlineHtml } from '../../lib/inline';
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+---
+
+<p class="agents-text rich" set:html={inlineHtml(text)} />

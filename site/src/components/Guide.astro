@@ -1,7 +1,7 @@
 ---
 // A guide (src/content/pages/<language>/<slug>.md), in its language: the menu bar and footer of the landing, the page's
 // text in a reading column with its sections beside it on wide screens, its questions, and the download section with
-// the way to its feature's demo on the landing. No notch here: the live demo is the landing's.
+// the way to its feature on film, on the landing. No notch here: it is the landing's.
 import { render } from 'astro:content';
 import { copyOf } from '../copy';
 import { basePath, defaultLocale, localeByCode, locales, pathFor, urlFor } from '../copy/locales';
@@ -61,7 +61,7 @@ const graph = articleGraph({
 
 // Dates are days, written as the page's language writes them (the build may run in any time zone).
 const updated = new Intl.DateTimeFormat(locale.tag, { dateStyle: 'long', timeZone: 'UTC' }).format(data.updated);
-const demo = data.chapter ? { href: `${landing}#${data.chapter}`, label: copy.guides.demo } : undefined;
+const film = data.feature ? { href: `${landing}#${data.feature}`, label: copy.guides.film } : undefined;
 ---
 
 <Base
@@ -130,7 +130,7 @@ const demo = data.chapter ? { href: `${landing}#${data.chapter}`, label: copy.gu
         )
       }
     </div>
-    <Download demo={demo} />
+    <Download film={film} />
   </main>
   <Footer alternates={paths} />
 </Base>

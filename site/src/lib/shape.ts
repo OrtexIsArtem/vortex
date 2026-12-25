@@ -4,17 +4,15 @@ export const metrics = {
   /** A MacBook's cutout, in points, as the demo draws it on a wide screen. */
   notch: { width: 186, height: 32 },
   notchRadius: 10,
-  ears: { padding: 14, spacing: 6, icon: 16, radius: 14 },
+  ears: { padding: 14, radius: 14 },
   glow: { spread: 130, depth: 100 },
-  header: 52,
-  sidebar: 56,
   /** Home's utilities strip at the window's right, as wide as the sidebar: the window grows by it (WindowSize.dock). */
   dock: 56,
 } as const;
 
 /**
  * The open window's scale on a screen of `width` × `height`: whole where it fits, 16 px clear of each side where the
- * screen is narrower, and on a short screen small enough to leave room for the text under it, but never below 0.55.
+ * screen is narrower, and on a short screen small enough for the page to show under it, but never below 0.55.
  * The window hangs from the notch in the screen's middle and grows only to the right, so `extra` room it takes there
  * (Home's utilities strip) has to fit between the notch and the screen's right side as well.
  */

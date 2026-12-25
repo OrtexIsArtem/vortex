@@ -14,9 +14,9 @@ import {
   untilNextSecond,
   type Run,
 } from '../lib/timer-run';
-import { alarm, setIndicator, stopAlarm } from './notch';
+import { alarm, setEar, stopAlarm } from './notch';
 
-export interface TimerState {
+interface TimerState {
   run: Run | null;
   /** Seconds, on the clock the run uses. */
   now: number;
@@ -44,26 +44,22 @@ function say(text: string, lang?: string): void {
   status.textContent = text;
 }
 
-/** Calls `listener` now and on every change and second; returns a function that stops it. */
-export function onTimer(listener: Listener): () => void {
+/** Calls `listener` now and on every change and second. */
+export function onTimer(listener: Listener): void {
   listeners.add(listener);
   listener({ run, now: now() });
-  return () => listeners.delete(listener);
 }
 
 function emit(): void {
   const t = now();
   if (run) {
     const clock = clockText(secondsLeft(run, t));
-    setIndicator('timer', {
-      left: [isPaused(run) ? { kind: 'icon', name: 'pause' } : { kind: 'ring', value: fractionLeft(run, t) }, { kind: 'text', text: clock }],
-      priority: 10,
-    });
+    setEar('left', [isPaused(run) ? { kind: 'icon', name: 'pause' } : { kind: 'ring', value: fractionLeft(run, t) }, { kind: 'text', text: clock }]);
     document.title = copy.timer.title(clock, isPaused(run));
     const seconds = secondsLeft(run, t);
     if (status && !isPaused(run) && seconds > 0 && seconds % 60 === 0) say(copy.timer.left(seconds / 60));
   } else {
-    setIndicator('timer', null);
+    setEar('left', []);
     document.title = timesUp ? copy.timer.titleUp : baseTitle;
   }
   for (const listener of listeners) listener({ run, now: t });
@@ -112,7 +108,7 @@ function finish(): void {
   timesUp = true;
   emit();
   say(copy.timer.timesUp, appLang);
-  alarm('alarm');
+  alarm();
   showToast();
 }
 

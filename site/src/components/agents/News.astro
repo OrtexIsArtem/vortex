@@ -1,0 +1,70 @@
+---
+// What passes without an answer, each from an edge of its own: a line for a task that is done, one for an error, and one for a
+// limit, larger than they are, and beside them when they come.
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import { linesOf } from '../../lib/agents-page';
+import Hang from './Hang.astro';
+import Say from './Say.astro';
+
+const words = agentsCopyFor(Astro.url);
+const t = words.news;
+const lines = linesOf(words);
+const rows = (['done', 'stopped', 'limit'] as const).map((name) => ({ line: lines[name], ...t[name] }));
+---
+
+<section id="news" aria-labelledby="news-title">
+  <div class="container agents-section agents-head news__head">
+    <h2 class="h2 agents-title" id="news-title">{t.title} <span>{t.titleQuiet}</span></h2>
+    <Say text={t.text} />
+  </div>
+  {
+    rows.map(({ line, title, text }) => (
+      <div class="edge">
+        <div class="container news__row">
+          <Hang line={line} />
+          <div class="news__words">
+            <h3 class="agents-h3">{title}</h3>
+            <Say text={text} />
+          </div>
+        </div>
+      </div>
+    ))
+  }
+</section>
+
+<style>
+  .news__head {
+    padding-bottom: clamp(28px, 3.6vw, 52px);
+  }
+
+  .news__row {
+    /* A line is 400 points wide. */
+    --u: clamp(1px, 0.1vw, 1.45px);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px clamp(32px, 5vw, 72px);
+    padding-bottom: clamp(30px, 3.4vw, 48px);
+  }
+
+  .news__words {
+    position: relative;
+    z-index: 2;
+    padding-top: 22px;
+  }
+
+  .news__words :global(.agents-text) {
+    margin-top: 6px;
+  }
+
+  @media (max-width: 899px) {
+    .news__row {
+      --u: 1px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .news__words {
+      padding-top: 6px;
+    }
+  }
+</style>

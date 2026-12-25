@@ -1,7 +1,11 @@
 ---
 // The app at work in a short silent clip that loops. Under the clip lies its first frame, a picture: it shows before the
 // clip has loaded, without scripts and with Reduce Motion, and it is what search engines see. The clip loads only near
-// the screen, plays only there, and stops when the visitor presses Pause, in its corner.
+// the screen, plays only there, and stops when the visitor presses Pause, in its corner. One of many on its page (`quiet`)
+// waits until most of it is in view, and shows its button only under the pointer, to the keyboard and while it stands.
+//
+// Around it these say how it is framed: --clip-frame, its shape, else the film's own; and for a phone --clip-near, a higher
+// frame that cuts the film's sides, so what is in it is larger, and --clip-along, where it stands along the film's width.
 import type { ImageMetadata } from 'astro';
 import { copyFor } from '../copy';
 import Icon from './Icon.astro';
@@ -9,18 +13,30 @@ import Icon from './Icon.astro';
 interface Props {
   /** The clip's address, as the build serves it (`import clip from './clip.mp4?url'`): H.264, for every browser. */
   clip: string;
-  /** Its first frame, the page's largest picture on its first screen. */
+  /** Its first frame; unless `quiet`, the page's largest picture on its first screen. */
   poster: ImageMetadata;
   alt: string;
+  /** One of many: the id of the heading that says which, as its button's name does after "Pause". */
+  quiet?: string;
 }
 
-const { clip, poster, alt } = Astro.props;
+const { clip, poster, alt, quiet } = Astro.props;
+const toggleId = quiet && `${quiet}-film`;
 const { width, height } = poster;
 const copy = copyFor(Astro.url);
 ---
 
-<div class="clip">
-  <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
+<div class:list={['clip', { 'clip--quiet': quiet }]} style={`--clip-own: ${width} / ${height}`} data-clip-root>
+  <img
+    class="clip__poster"
+    src={poster.src}
+    width={width}
+    height={height}
+    alt={alt}
+    fetchpriority={quiet ? undefined : 'high'}
+    loading={quiet ? 'lazy' : undefined}
+    decoding={quiet ? 'async' : undefined}
+  />
   <video
     class="clip__video"
     width={width}
@@ -35,9 +51,11 @@ const copy = copyFor(Astro.url);
   <button
     class="orb clip__toggle"
     type="button"
+    id={toggleId}
+    aria-labelledby={quiet && `${toggleId} ${quiet}`}
     data-clip-toggle
-    data-label-pause={copy.chapter.pause}
-    data-label-play={copy.chapter.play}
+    data-label-pause={copy.clip.pause}
+    data-label-play={copy.clip.play}
     hidden
   >
     <span class="orb__disc">
@@ -48,11 +66,11 @@ const copy = copyFor(Astro.url);
 </div>
 
 <style>
-  /* The app's window, in the panel the landing's scenes sit in; its corners shrink with it on a phone. */
+  /* A panel around the app's window; its corners shrink with it on a phone. */
   .clip {
     position: relative;
     overflow: hidden;
-    border-radius: clamp(18px, 3.4vw, 40px);
+    border-radius: var(--clip-radius, clamp(18px, 3.4vw, 40px));
     background: var(--window);
   }
 
@@ -69,6 +87,13 @@ const copy = copyFor(Astro.url);
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: var(--clip-frame, var(--clip-own));
+  }
+
+  .clip__poster,
+  .clip__video {
+    object-fit: cover;
+    object-position: 50% 0;
   }
 
   /* Over the picture once it plays: both start with the same frame, so nothing jumps. */
@@ -84,20 +109,39 @@ const copy = copyFor(Astro.url);
     opacity: 1;
   }
 
-  /* In the window's empty corner, beside its last lines. */
+  /* In the window's empty corner, beside its last lines, and over what makes a whole card a link. */
   .clip__toggle {
     position: absolute;
+    z-index: 2;
     right: clamp(8px, 1.6vw, 22px);
     bottom: clamp(8px, 1.6vw, 22px);
   }
 
   /* On a phone those lines come close: the disc goes right into the corner, and its target stays whole. */
   @media (max-width: 599px) {
+    .clip__poster {
+      aspect-ratio: var(--clip-near, var(--clip-frame, var(--clip-own)));
+    }
+
+    .clip__poster,
+    .clip__video {
+      object-position: var(--clip-along, 50%) 0;
+    }
+
     .clip__toggle {
       right: 0;
       bottom: 0;
       place-items: end;
       padding: 0 6px 6px 0;
+    }
+  }
+
+  /* One of many: its button keeps out of the picture until what is around it is lit (--lit), as under the pointer. A finger
+     has nothing to point with, so there it stays. */
+  @media (hover: hover) {
+    .clip--quiet .clip__toggle:not(.is-paused, :focus-visible) {
+      opacity: var(--lit, 0);
+      transition: opacity var(--lighting, 200ms linear);
     }
   }
 
@@ -118,14 +162,21 @@ const copy = copyFor(Astro.url);
 </style>
 
 <script>
-  const clip = document.querySelector<HTMLVideoElement>('[data-clip]');
-  const toggle = document.querySelector<HTMLButtonElement>('[data-clip-toggle]');
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  /** No clip plays by itself, or loads before it is asked for: for less motion, or for less data. */
+  const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = lessMotion.matches || connection?.saveData === true;
 
-  if (clip && toggle) {
-    /** Whether the clip goes round: by itself, unless the visitor asked their system for less motion, until they press
-     * the button. */
-    let playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let near = false;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-clip-root]')) {
+    const clip = root.querySelector<HTMLVideoElement>('[data-clip]');
+    const toggle = root.querySelector<HTMLButtonElement>('[data-clip-toggle]');
+    if (clip && toggle) mount(clip, toggle, root.classList.contains('clip--quiet'));
+  }
+
+  function mount(clip: HTMLVideoElement, toggle: HTMLButtonElement, quiet: boolean): void {
+    /** Whether the clip goes round: by itself, unless the visitor asked for less, until they press the button. */
+    let playing = !calm;
+    let inView = false;
 
     const label = () => {
       toggle.classList.toggle('is-paused', !playing);
@@ -133,13 +184,17 @@ const copy = copyFor(Astro.url);
       toggle.setAttribute('aria-label', toggle.title);
     };
 
+    const load = () => {
+      // One that failed begins anew: the net may be back.
+      if (!clip.src || clip.error) clip.src = clip.dataset.clip ?? '';
+    };
+
     const sync = async () => {
-      if (!playing || !near) {
+      if (!playing || !inView) {
         clip.pause();
         return;
       }
-      // The first time, this loads it.
-      if (!clip.src) clip.src = clip.dataset.clip ?? '';
+      load();
       try {
         await clip.play();
       } catch (error) {
@@ -157,13 +212,36 @@ const copy = copyFor(Astro.url);
       label();
       void sync();
     });
-    new IntersectionObserver(
-      (entries) => {
-        near = entries.at(-1)?.isIntersecting ?? false;
+    lessMotion.addEventListener('change', () => {
+      if (!lessMotion.matches) return;
+      playing = false;
+      label();
+      void sync();
+    });
+
+    const see = (entries: IntersectionObserverEntry[]) => {
+      inView = entries.at(-1)?.isIntersecting ?? false;
+      void sync();
+    };
+    if (quiet) {
+      new IntersectionObserver(
+        (entries, near) => {
+          if (!playing || !entries.at(-1)?.isIntersecting) return;
+          clip.preload = 'auto';
+          load();
+          near.disconnect();
+        },
+        { rootMargin: '150px 0px' },
+      ).observe(clip);
+      new IntersectionObserver((entries) => {
+        // Of a clip taller than the screen, half the screen is most of what can be seen.
+        const entry = entries.at(-1);
+        inView = entry !== undefined && (entry.intersectionRatio >= 0.55 || entry.intersectionRect.height >= window.innerHeight * 0.55);
         void sync();
-      },
-      { rootMargin: '200px 0px' },
-    ).observe(clip);
+      }, { threshold: [0, 0.25, 0.4, 0.55, 0.7] }).observe(clip);
+    } else {
+      new IntersectionObserver(see, { rootMargin: '200px 0px' }).observe(clip);
+    }
 
     label();
     toggle.hidden = false;

@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- The social preview of /claude-code-notch/, 1200 × 630, after the site's (card.mjs): the card with Claude's question hanging
+     from the notch, as the page draws it (src/components/agents/Card.astro), and the page's heading. Rendered to
+     public/og-claude-code-notch.png by og/render.mjs. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #0a0a0b;
+      }
+
+      body {
+        /* A point of the app's card. */
+        --u: 1.76px;
+        position: relative;
+        color: #f5f5f7;
+        font: 400 calc(13 * var(--u)) / calc(16 * var(--u)) -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      }
+
+      .glow {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(64% 78% at 50% 0, rgb(255 255 255 / 0.27), rgb(255 255 255 / 0.09) 48%, transparent 100%);
+      }
+
+      svg {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+
+      .card {
+        position: absolute;
+        top: calc(32 * var(--u));
+        left: calc(600px - 220 * var(--u));
+        width: calc(440 * var(--u));
+      }
+
+      .card p {
+        margin: 0;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        padding: 0 calc(16 * var(--u));
+      }
+
+      .who {
+        height: calc(40 * var(--u));
+        padding-top: calc(4 * var(--u));
+        box-sizing: border-box;
+        justify-content: space-between;
+        color: #8e8e93;
+        font-size: calc(12 * var(--u));
+      }
+
+      .title {
+        padding-top: calc(3 * var(--u));
+        font-size: calc(15 * var(--u));
+        font-weight: 600;
+        line-height: calc(18 * var(--u));
+      }
+
+      .text {
+        padding-top: calc(4 * var(--u));
+        color: #8e8e93;
+      }
+
+      .answers {
+        gap: calc(8 * var(--u));
+        height: calc(60 * var(--u));
+        font-weight: 500;
+      }
+
+      .answers > span {
+        color: #8e8e93;
+      }
+
+      .answers > :first-child {
+        margin-right: auto;
+      }
+
+      .answers b {
+        display: grid;
+        place-items: center;
+        height: calc(36 * var(--u));
+        padding: 0 calc(14 * var(--u));
+        border-radius: calc(18 * var(--u));
+        background: #1a1a1d;
+        font-weight: 500;
+      }
+
+      .answers b:last-child {
+        background: #f5f5f7;
+        color: #0a0a0a;
+        font-weight: 600;
+      }
+
+      .limits {
+        gap: calc(6 * var(--u));
+        height: calc(34 * var(--u));
+        box-shadow: inset 0 1px #2a2a2e;
+        color: #8e8e93;
+        font-size: calc(11 * var(--u));
+      }
+
+      .limits i {
+        flex: 1;
+        height: calc(3 * var(--u));
+        border-radius: 9px;
+        background: linear-gradient(90deg, #f5f5f5 var(--value), #2a2a2e 0);
+      }
+
+      .limits span:not(:first-child):nth-child(3n + 1) {
+        margin-left: calc(4 * var(--u));
+      }
+
+      .words {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        font-size: 74px;
+        font-weight: 600;
+        line-height: 1.04;
+        letter-spacing: -0.035em;
+        text-align: center;
+      }
+
+      .words span {
+        color: #8e8e93;
+      }
+
+      .line {
+        position: absolute;
+        top: 570px;
+        left: 0;
+        width: 100%;
+        margin: 0;
+        color: #8e8e93;
+        font: 22px ui-monospace, 'SF Mono', Menlo, monospace;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="glow"></div>
+    <svg id="black" width="1200" height="400" viewBox="0 0 1200 400"></svg>
+    <div class="card">
+      <p class="row who"><span>Claude · Fix the login tests · weather-app</span><span>Hide</span></p>
+      <p class="row title">Push two commits?</p>
+      <p class="row text">The tests pass, everything is ready.</p>
+      <p class="row answers"><span>Open chat</span><span>Other…</span><b>Not yet</b><b id="yes">Yes, push</b></p>
+      <p class="row limits">
+        <span>5 hours</span><i style="--value: 34%"></i><span>34%</span> <span>Week</span><i style="--value: 61%"></i><span>61%</span>
+        <span>Context</span><i style="--value: 48%"></i><span>48%</span>
+      </p>
+    </div>
+    <svg id="eyes" width="1200" height="400" viewBox="0 0 1200 400"></svg>
+    <p class="words" style="top: 394px"><span>Claude Code asks.</span><br />Answer from the notch.</p>
+    <p class="line">Vortex · macOS 14+ · Apple silicon</p>
+    <script>
+      // The app's outline (src/lib/shape.ts) around the card, and the one who waits on its white button (src/lib/notch-eyes.ts).
+      const k = 1.76;
+      const cx = 600;
+      const card = document.querySelector('.card').getBoundingClientRect();
+      const [left, right, height, r, s] = [card.left, card.right, card.bottom, 30 * k, 10 * k];
+      const edge = `M${left - s} 0A${s} ${s} 0 0 1 ${left} ${s}L${left} ${height - r}A${r} ${r} 0 0 0 ${left + r} ${height}L${right - r} ${height}A${r} ${r} 0 0 0 ${right} ${height - r}L${right} ${s}A${s} ${s} 0 0 1 ${right + s} 0`;
+      document.getElementById('black').innerHTML = `<path d="${edge}Z"/><path d="${edge}" fill="none" stroke="rgba(255,255,255,0.12)"/>
+        <circle cx="${cx}" cy="${16 * k}" r="${3 * k}" fill="#0d111b"/>`;
+      const yes = document.getElementById('yes').getBoundingClientRect();
+      const e = (15 * k) / 22;
+      const paw = (x) => `<ellipse cx="${x}" cy="0" rx="4.5" ry="4.4"/>`;
+      const eye = (x) => `<path transform="translate(${x} -10)" d="M-3.8 0C-3.8 -8.2 3.8 -8.2 3.8 0C3.8 8.2 -3.8 8.2 -3.8 0Z" fill="#f5f5f5" stroke="#f5f5f5" stroke-width="3" stroke-linejoin="round"/>`;
+      document.getElementById('eyes').innerHTML = `<g transform="translate(${yes.left + yes.width / 2} ${yes.top}) scale(${e})">${paw(-10.1)}${paw(10.1)}${eye(-6.1)}${eye(6.1)}</g>`;
+      document.fonts.ready.then(() => document.body.setAttribute('data-ready', ''));
+    </script>
+  </body>
+</html>

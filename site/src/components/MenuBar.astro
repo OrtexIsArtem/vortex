@@ -25,7 +25,7 @@ const home = pathFor(localeOf(Astro.url.pathname));
 const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: landing ? href : `${home}${href}` }));
 ---
 
-<header class:list={['menubar', { 'menubar--own': sections }]} data-menubar>
+<header class:list={['menubar', { 'menubar--own': sections, 'menubar--landing': landing }]} data-menubar>
   <div class="menubar__side">
     <a class="menubar__brand" href={landing ? '#top' : home} aria-label={copy.menu.home}>
       <Glyph size={15} />
@@ -78,9 +78,7 @@ const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: l
     box-shadow: inset 0 calc(var(--hair) * -1) 0 transparent;
     font-size: 13px;
     line-height: 1;
-    transition:
-      box-shadow 300ms var(--ease-out),
-      opacity 900ms var(--ease-out);
+    transition: box-shadow 300ms var(--ease-out);
   }
 
   /* The bar's frosted glass, on a layer of its own: a blur on the bar itself would keep its menus from blurring the
@@ -99,8 +97,15 @@ const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: l
     box-shadow: inset 0 calc(var(--hair) * -1) 0 var(--line);
   }
 
-  :global(.js:not(.is-lit):not(.intro-done)) .menubar {
-    opacity: 0;
+  /* On the landing it comes in with the light under it (Hero.astro). */
+  .menubar--landing {
+    animation: menubar-in 900ms var(--ease-out) backwards;
+  }
+
+  @keyframes menubar-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .menubar__side {
@@ -144,7 +149,6 @@ const nav = sections ?? copy.menu.nav.map(({ label, href }) => ({ label, href: l
      line that is clipped away. */
   .menubar__nav {
     display: flex;
-    flex: 0 1 auto;
     flex-wrap: wrap;
     min-width: 0;
     align-items: center;

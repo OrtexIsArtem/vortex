@@ -1,26 +1,21 @@
 ---
+// The first screen: the galaxy of the app's first page hangs from the notch (scripts/opening.ts), and the word stands right
+// under it, as in the app.
 import { copyFor } from '../copy';
-import { localeOf } from '../copy/locales';
 import { appVersion, repoUrl } from '../lib/app';
-import { guidesFor } from '../lib/content';
 import { githubMark } from '../lib/icons';
 import Icon from './Icon.astro';
 
 const copy = copyFor(Astro.url);
-// The guides that ask for a line here, in this page's language: for Ukraine, its page on air alerts and power outages.
-const guides = (await guidesFor(localeOf(Astro.url.pathname))).filter((guide) => guide.landingLine);
 
 const h = copy.hero;
 // What it is, then what it runs on: on a phone each gets a line of its own, so no line starts or ends with a "·".
-const [what, ...runsOn] = h.eyebrow.split(' · ');
+const [what, ...runsOn] = h.about.split(' · ');
 ---
 
 <section class="hero" id="top" data-hero>
-  <canvas class="hero__swirl" data-swirl aria-hidden="true"></canvas>
+  <canvas class="hero__art" data-galaxy aria-hidden="true"></canvas>
   <div class="hero__content">
-    <p class="hero__eyebrow">
-      <span class="hero__what">{what}</span><span class="hero__dot"> · </span><span class="hero__runs">{runsOn.join(' · ')}</span>
-    </p>
     <h1 class="hero__title">
       <span class="hero__wordmark">{h.wordmark}</span><span class="visually-hidden"> — </span>
       <span class="hero__tagline">{h.tagline}</span>
@@ -36,38 +31,38 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
         <Icon name="share" size={17} />
         <span data-share-label>{copy.download.phone.share}</span>
       </button>
-      <a class="btn btn--quiet" href={repoUrl}>
+      <a class="btn btn--quiet hero__star" href={repoUrl}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={githubMark}></path></svg>
         {h.star}
       </a>
     </div>
+    <p class="hero__about">
+      <span class="hero__what">{what}</span><span class="hero__dot"> · </span><span class="hero__runs">{runsOn.join(' · ')}</span>
+    </p>
     <p class="hero__note">{h.note(appVersion)}</p>
-    {
-      guides.map((guide) => (
-        <p class="hero__guide">
-          <a href={guide.href}>
-            {guide.landingLine}
-            {/* The arrow is drawn, not read, and keeps to the last word's line. */}
-            <span aria-hidden="true">{'\u00a0→'}</span>
-          </a>
-        </p>
-      ))
-    }
   </div>
+  <button class="orb hero__toggle" type="button" data-galaxy-toggle data-label-pause={h.pause} data-label-play={h.play} hidden>
+    <span class="orb__disc">
+      <Icon name="pause" size={14} class="hero__pause" />
+      <Icon name="play" size={14} class="hero__play" />
+    </span>
+  </button>
 </section>
 
 <style>
   .hero {
+    /* How high the galaxy is: the words begin where it ends. */
+    --galaxy: min(44svh, 560px);
     position: relative;
     display: grid;
-    place-items: center;
+    place-items: start center;
     min-height: max(100svh, 640px);
-    padding: calc(var(--menubar-h) + 13vh) var(--gutter) 12vh;
+    padding: var(--galaxy) var(--gutter) 44px;
     overflow-x: clip;
     text-align: center;
   }
 
-  /* Light falling from the notch once it is on. */
+  /* Light falling from the notch. */
   .hero::before {
     content: '';
     position: absolute;
@@ -77,22 +72,42 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     height: 95vh;
     transform: translateX(-50%);
     background: radial-gradient(50% 62% at 50% 0, rgb(255 255 255 / 0.055), transparent 72%);
-    opacity: 0;
-    transition: opacity 2200ms var(--ease-out);
     pointer-events: none;
   }
 
-  .hero.is-lit::before {
-    opacity: 1;
-  }
-
-  .hero__swirl {
-    position: fixed;
-    inset: 0;
+  .hero__art {
+    position: absolute;
+    top: 0;
+    left: 50%;
     z-index: 0;
-    width: 100%;
-    height: 100%;
+    width: min(100%, calc(var(--galaxy) * 2));
+    height: var(--galaxy);
+    transform: translateX(-50%);
     pointer-events: none;
+    transition: opacity 240ms linear;
+  }
+
+  /* Behind the open window. */
+  .hero.is-behind .hero__art {
+    opacity: 0;
+  }
+
+  /* The galaxy moves for as long as it is in sight: a quiet button in the first screen's corner stops it. */
+  .hero__toggle {
+    position: absolute;
+    top: calc(max(100svh, 640px) - var(--hit) - 10px);
+    right: 10px;
+    z-index: 1;
+    color: var(--text-3);
+  }
+
+  .hero__toggle:not(:hover, :focus-visible) .orb__disc {
+    background: none;
+  }
+
+  .hero__toggle.is-paused :global(.hero__pause),
+  .hero__toggle:not(.is-paused) :global(.hero__play) {
+    display: none;
   }
 
   .hero__content {
@@ -104,43 +119,32 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     max-width: 980px;
   }
 
-  .hero__eyebrow {
-    margin: 0 0 30px;
-    color: var(--text-3);
-    font: 500 13px/1.4 var(--mono);
-    text-wrap: balance;
-  }
-
-  .hero__runs {
-    white-space: nowrap;
-  }
-
   .hero__title {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     margin: 0;
     font-weight: inherit;
   }
 
   .hero__wordmark {
     margin-left: -0.04em;
-    font: 200 clamp(88px, 15vw, 208px) / 0.86 var(--font-display);
+    font: 200 clamp(76px, min(8.4vw, 13.4svh), 140px) / 0.86 var(--font-display);
     letter-spacing: -0.045em;
   }
 
   .hero__tagline {
-    font: 500 clamp(26px, 3.4vw, 44px) / 1.15 var(--font-display);
+    font: 500 clamp(26px, min(3.1vw, 4.9svh), 46px) / 1.15 var(--font-display);
     letter-spacing: -0.022em;
     text-wrap: balance;
   }
 
   .hero__lead {
     max-width: 640px;
-    margin: 26px 0 0;
+    margin: 18px 0 0;
     color: var(--text-2);
-    font-size: clamp(18px, 1.5vw, 21px);
+    font-size: clamp(17px, min(1.32vw, 2.15svh), 21px);
     line-height: 1.5;
     letter-spacing: -0.01em;
     text-wrap: pretty;
@@ -151,7 +155,7 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
-    margin-top: 38px;
+    margin-top: 28px;
   }
 
   .hero__share {
@@ -168,94 +172,80 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     }
   }
 
+  .hero__about {
+    margin: 22px 0 0;
+    color: var(--text-3);
+    font: 500 13px/1.4 var(--mono);
+    text-wrap: balance;
+  }
+
+  .hero__runs {
+    white-space: nowrap;
+  }
+
   .hero__note {
-    margin: 20px 0 0;
+    margin: 6px 0 0;
     color: var(--text-3);
     font: 400 13px/1.4 var(--mono);
   }
 
-  .hero__guide {
-    margin: 26px 0 0;
-    color: var(--text-2);
-    font-size: 15px;
-    line-height: 1.5;
-    text-wrap: balance;
-  }
-
-  .hero__guide a {
-    transition: color 200ms linear;
-  }
-
-  .hero__guide a:hover {
-    color: var(--text-1);
-  }
-
-  /* Before the light comes on the text is already painted, only nearly black; then it lights up from the top.
-     If the script never runs, `intro-done` lights it after a few seconds. */
+  /* The words are there with the page and light up from the top, in half a second: nobody waits for the picture. */
   @media (prefers-reduced-motion: no-preference) {
-    :global(.js:not(.intro-done)) .hero:not(.is-lit) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide) {
-      color: var(--text-dim);
+    .hero::before {
+      animation: hero-fall 2200ms var(--ease-out) backwards;
     }
 
-    :global(.js:not(.intro-done)) .hero:not(.is-lit) .btn--primary {
-      background: var(--text-dim);
-      color: var(--bg);
-    }
-
-    :global(.js:not(.intro-done)) .hero:not(.is-lit) .btn--quiet {
-      color: var(--text-dim);
-      box-shadow: inset 0 0 0 1px var(--text-dim);
+    :is(.hero__wordmark, .hero__tagline, .hero__lead, .hero__actions, .hero__about, .hero__note) {
+      animation: hero-light 500ms var(--ease-out) var(--light-delay, 0ms) backwards;
     }
   }
 
-  .hero.is-lit:not(.is-settled) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide, .btn) {
-    transition:
-      color 1100ms var(--ease-out) var(--light-delay, 0ms),
-      background-color 1100ms var(--ease-out) var(--light-delay, 0ms),
-      box-shadow 1100ms var(--ease-out) var(--light-delay, 0ms);
+  @keyframes hero-fall {
+    from {
+      opacity: 0;
+    }
   }
 
-  .hero__eyebrow {
-    --light-delay: 0ms;
-  }
-
-  .hero__wordmark {
-    --light-delay: 90ms;
+  @keyframes hero-light {
+    from {
+      opacity: 0.12;
+    }
   }
 
   .hero__tagline {
-    --light-delay: 220ms;
+    --light-delay: 60ms;
   }
 
   .hero__lead {
-    --light-delay: 340ms;
+    --light-delay: 110ms;
   }
 
-  .hero__actions .btn {
-    --light-delay: 460ms;
+  .hero__actions {
+    --light-delay: 150ms;
   }
 
-  .hero__note {
-    --light-delay: 560ms;
-  }
-
-  .hero__guide {
-    --light-delay: 640ms;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero::before {
-      transition: none;
-    }
+  :is(.hero__about, .hero__note) {
+    --light-delay: 190ms;
   }
 
   @media (max-width: 767px) {
+    /* The galaxy is as wide as the screen, and hangs a little lower, clear of the hint under the notch. */
     .hero {
-      padding-top: calc(var(--menubar-h) + 10vh);
+      --galaxy: min(44svh, 64vw);
+      padding-top: calc(var(--galaxy) + 18px);
     }
 
-    .hero__eyebrow {
-      margin-bottom: 22px;
+    .hero__art {
+      top: 18px;
+    }
+
+    /* The buttons are as wide as the screen here: this one stands in the galaxy's empty corner. */
+    .hero__toggle {
+      top: calc(var(--galaxy) + 18px - var(--hit));
+      right: 2px;
+    }
+
+    .hero__about {
       font-size: 12px;
     }
 
@@ -275,20 +265,20 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
       max-width: 340px;
     }
   }
+
+  /* Without scripts there is no galaxy: the words stand in the middle of the screen. */
+  @media (scripting: none) {
+    .hero {
+      place-items: center;
+      padding-top: calc(var(--menubar-h) + 44px);
+    }
+
+    .hero__art {
+      display: none;
+    }
+  }
 </style>
 
 <script>
-  import '../scripts/swirl';
-
-  // Long light-up transitions only for the intro; afterwards hover feedback is quick again.
-  const hero = document.querySelector<HTMLElement>('[data-hero]');
-  const settle = () => window.setTimeout(() => hero?.classList.add('is-settled'), 1800);
-  if (hero?.classList.contains('is-lit')) settle();
-  else if (hero) {
-    new MutationObserver((_, observer) => {
-      if (!hero.classList.contains('is-lit')) return;
-      observer.disconnect();
-      settle();
-    }).observe(hero, { attributes: true, attributeFilter: ['class'] });
-  }
+  import '../scripts/opening';
 </script>

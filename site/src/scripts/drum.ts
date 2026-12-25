@@ -5,33 +5,27 @@
 import { DrumGeometry, ScrollSteps } from '../lib/drum-core';
 import { clampMinutes, defaultMinutes, minuteRange } from '../lib/timer-run';
 
-export interface DrumStyle {
+/** Its sizes on Home (DrumRuler.swift): the ticks shrink towards `middle` round the drum. */
+const style = {
   /** Between ticks under the mark; a drag turns the drum a minute per this many px, so it follows the pointer. */
-  spacing: number;
+  spacing: 6,
   /** A trackpad turns it a minute per this many px. */
-  scrollPoints: number;
-  height: number;
-  minorTick: number;
-  majorTick: number;
-  /** Where the ticks stand under the mark; round the drum they shrink towards `middle`. */
-  baseline: number;
-  middle: number;
-  markTop: number;
-  markHeight: number;
-  showsNumbers: boolean;
-}
-
-export const drumStyles = {
-  home: { spacing: 6, scrollPoints: 16, height: 34, minorTick: 7, majorTick: 12, baseline: 25, middle: 17, markTop: 4, markHeight: 23, showsNumbers: false },
-  tab: { spacing: 9, scrollPoints: 23, height: 56, minorTick: 9, majorTick: 16, baseline: 32, middle: 22, markTop: 4, markHeight: 32, showsNumbers: true },
-} satisfies Record<string, DrumStyle>;
+  scrollPoints: 16,
+  height: 34,
+  minorTick: 7,
+  majorTick: 12,
+  /** Where the ticks stand under the mark. */
+  baseline: 25,
+  middle: 17,
+  markTop: 4,
+  markHeight: 23,
+} as const;
 
 const primary = '245, 245, 247';
 const secondary = '#8E8E93';
-const tertiary = '#7C7C82';
 
 /** Draws the drum with `value` under the mark; `last` is the last minute with a tick. */
-export function drawDrum(canvas: HTMLCanvasElement, value: number, last: number, style: DrumStyle): void {
+function drawDrum(canvas: HTMLCanvasElement, value: number, last: number): void {
   const context = canvas.getContext('2d');
   if (!context) return;
   const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -61,9 +55,6 @@ export function drawDrum(canvas: HTMLCanvasElement, value: number, last: number,
   const under = Math.floor(value);
   const first = Math.max(0, under - drum.reach);
   const end = Math.max(first, Math.min(last, under + drum.reach));
-  context.font = '10px ui-monospace, "SF Mono", Menlo, monospace';
-  context.textAlign = 'center';
-  context.textBaseline = 'top';
   for (let minute = first; minute <= end; minute++) {
     const spot = drum.spot(minute, value);
     if (!spot) continue;
@@ -84,10 +75,6 @@ export function drawDrum(canvas: HTMLCanvasElement, value: number, last: number,
     context.beginPath();
     context.roundRect(spot.x - tickWidth / 2, bottom - tick, tickWidth, tick, tickWidth / 2);
     context.fill();
-    if (style.showsNumbers && isMajor && spot.facing > 0.35) {
-      context.fillStyle = isLit ? secondary : tertiary;
-      context.fillText(String(minute), spot.x, bottom + 5);
-    }
   }
   context.globalAlpha = 1;
 
@@ -118,9 +105,9 @@ interface DrumOptions {
   label: string;
   /** The minutes' unit, read out after the value ("25 min"). */
   unit: string;
-  onChange?: (minutes: number) => void;
+  onChange: (minutes: number) => void;
   /** A drag ended, maybe outside the window. */
-  onRelease?: () => void;
+  onRelease: () => void;
 }
 
 /** A drum on a canvas that the visitor turns. */
@@ -140,7 +127,6 @@ export class DrumControl {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly style: DrumStyle,
     private readonly options: DrumOptions,
   ) {
     canvas.tabIndex = 0;
@@ -166,7 +152,7 @@ export class DrumControl {
     this.minutes = minutes;
     if (changed) {
       this.updateAria();
-      this.options.onChange?.(minutes);
+      this.options.onChange(minutes);
     }
     if (animated && !this.reduceMotion.matches) {
       if (!this.frame) {
@@ -191,12 +177,8 @@ export class DrumControl {
     this.draw();
   }
 
-  redraw(): void {
-    this.draw();
-  }
-
-  private draw(): void {
-    drawDrum(this.canvas, this.run ? this.run.value : this.shown, this.run ? this.run.last : minuteRange.max, this.style);
+  draw(): void {
+    drawDrum(this.canvas, this.run ? this.run.value : this.shown, this.run ? this.run.last : minuteRange.max);
   }
 
   private updateAria(): void {
@@ -235,7 +217,7 @@ export class DrumControl {
     event.preventDefault();
     const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
     const mouseWheel = event.deltaMode !== 0 || (legacy !== undefined && legacy !== 0 && legacy % 120 === 0 && Math.abs(event.deltaY) >= 30);
-    const minutes = this.steps.minutes(event.deltaX, event.deltaY, !mouseWheel, this.style.scrollPoints * 1.4, now);
+    const minutes = this.steps.minutes(event.deltaX, event.deltaY, !mouseWheel, style.scrollPoints * 1.4, now);
     if (minutes !== 0) this.setMinutes(this.minutes + minutes);
   };
 
@@ -252,7 +234,7 @@ export class DrumControl {
     const dx = (drag.x - event.clientX) / scale;
     if (!drag.moved && Math.abs(dx) > 2) drag.moved = true;
     // The drum follows the pointer: dragging to the left brings later minutes under the mark.
-    if (drag.moved) this.setMinutes(drag.minutes + Math.round(dx / this.style.spacing));
+    if (drag.moved) this.setMinutes(drag.minutes + Math.round(dx / style.spacing));
   };
 
   private onPointerUp = (event: PointerEvent): void => {
@@ -264,10 +246,10 @@ export class DrumControl {
       // A click turns the tick under the pointer to the mark.
       const box = this.canvas.getBoundingClientRect();
       const x = ((event.clientX - box.left) / box.width) * this.canvas.clientWidth;
-      const geometry = new DrumGeometry(this.canvas.clientWidth, this.style.spacing);
+      const geometry = new DrumGeometry(this.canvas.clientWidth, style.spacing);
       this.setMinutes(geometry.minute(x, drag.minutes));
     }
-    this.options.onRelease?.();
+    this.options.onRelease();
   };
 
   private onKey = (event: KeyboardEvent): void => {

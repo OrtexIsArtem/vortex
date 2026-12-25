@@ -12,9 +12,8 @@ import { landingGraph, serializeGraph } from '../lib/structured';
 interface Props {
   title: string;
   description: string;
-  /** The own head of a guide or of Ukraine's page (lib/pages.ts). Left out, the page is the landing in its language:
-   * every language's landing as its translations, the intro that lights up the notch, and at the root the language
-   * detection. */
+  /** The own head of a guide, of Ukraine's page or of Claude Code's (lib/pages.ts). Left out, the page is the landing in its language:
+   * every language's landing as its translations, and at the root the language detection. */
   guide?: {
     /** The page's address, and its versions in the languages it exists in, all absolute once the site's address is
      * known; `xDefault` is the English one, or the only one of a page made for a country. */
@@ -81,24 +80,6 @@ const detect =
   } catch (error) {}
 })();`
     : null;
-
-// The landing's intro hides what it reveals, the menu bar among them, until the notch lights up. A guide has no intro:
-// its menu bar shows at once.
-const intro = guide
-  ? null
-  : `
-      // Lets the intro hide what it reveals; if a script fails, everything shows after a few seconds anyway.
-      document.documentElement.classList.add('js');
-      (function () {
-        function arm() {
-          setTimeout(function () {
-            document.documentElement.classList.add('intro-done');
-          }, 4000);
-        }
-        if (document.visibilityState === 'visible') arm();
-        else document.addEventListener('visibilitychange', arm, { once: true });
-      })();
-    `;
 ---
 
 <!doctype html>
@@ -138,7 +119,6 @@ const intro = guide
     <link rel="icon" href={`${basePath}favicon-64.png`} type="image/png" sizes="64x64" />
     <link rel="apple-touch-icon" href={`${basePath}apple-touch-icon.png`} />
     <script type="application/ld+json" set:html={structured} />
-    {intro && <script is:inline set:html={intro} />}
   </head>
   <body>
     <a class="skip" href="#main">{copy.skip}</a>

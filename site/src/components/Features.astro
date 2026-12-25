@@ -1,0 +1,133 @@
+---
+// The landing's features (lib/features.ts), two in a row, all in one form: first those with a page of their own.
+import homeClip from '../assets/ukraine/home.mp4?url';
+import homePoster from '../assets/ukraine/home.webp';
+import { copyFor } from '../copy';
+import { headingGap, localeOf } from '../copy/locales';
+import { featurePage, guidesFor } from '../lib/content';
+import { featuresOf, type FeatureId } from '../lib/features';
+import { filmOf, type Film } from '../lib/films';
+import { inlineHtml } from '../lib/inline';
+import Feature from './Feature.astro';
+
+const copy = copyFor(Astro.url);
+const code = localeOf(Astro.url.pathname);
+const gap = headingGap(Astro.url.pathname);
+
+const f = copy.features;
+// A feature leads to its own page, or else to the guide about it.
+const guides = await guidesFor(code);
+const features = await Promise.all(
+  featuresOf(copy, code).map(async ({ page, ...feature }) => ({
+    ...feature,
+    way: page === undefined ? guides.find((guide) => guide.feature === feature.id) : await featurePage(code, page),
+    action: page === undefined ? f.read : f.more,
+  })),
+);
+
+/** In Ukrainian Ukraine's card shows the app in Ukrainian: the clip of the page it leads to. */
+const film = (id: FeatureId): Film => (id === 'ukraine' && code === 'uk' ? { clip: homeClip, poster: homePoster } : filmOf(id));
+
+/** On a phone a film is cut to what it is about, so the app's words are larger: the frame's shape, and how far along the
+ * film's width it stands. */
+const near: Partial<Record<FeatureId, [frame: string, along: string]>> = {
+  agents: ['5 / 4', '50%'],
+  ukraine: code === 'uk' ? undefined : ['1 / 1', '9%'],
+  timer: ['5 / 4', '55%'],
+  shelf: ['7 / 5', '90%'],
+  clipboard: ['9 / 8', '40%'],
+  screentext: ['9 / 8', '30%'],
+  tasks: ['9 / 8', '26%'],
+  keys: ['5 / 4', '50%'],
+  keyboard: ['3 / 2', '50%'],
+};
+---
+
+<section class="features" id="features" aria-labelledby="features-title">
+  <div class="container">
+    <header class="section-head" data-reveal>
+      <h2 class="h2" id="features-title">{f.title}{gap}<span>{f.titleQuiet}</span></h2>
+      <p class="rich" set:html={inlineHtml(f.text)} />
+    </header>
+    <div class="features__grid">
+      {features.map((feature) => <Feature {...feature} film={film(feature.id)} alt={f.films[feature.id]} near={near[feature.id]} />)}
+    </div>
+  </div>
+</section>
+
+<style>
+  .features {
+    position: relative;
+    z-index: 1;
+    padding-top: clamp(96px, 11vw, 160px);
+  }
+
+  .features__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+  }
+
+  /* From one row to the next: the rows share the grid with what is in them, so the room is each card's own, beside the one
+     kept for its button. */
+  .features__grid > :global(.feature:nth-child(n + 3)) {
+    margin-top: 40px;
+  }
+
+  @media (max-width: 899px) {
+    .features__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .features__grid > :global(.feature + .feature) {
+      margin-top: 56px;
+    }
+  }
+</style>
+
+<script>
+  // Whoever comes to a card by a link finds it lit for three seconds: several films stand on the screen then, and this is the
+  // one meant. The pointer still rests where the link was, so the card the page has brought under it stays dark at first.
+  const grid = document.querySelector('.features__grid');
+  let meant: Element | null = null;
+  /** The card under the resting pointer, until it leaves it; unknown until it moves. */
+  let rest: Element | null | undefined;
+  let timer = 0;
+
+  const letGo = () => {
+    window.clearTimeout(timer);
+    meant?.classList.remove('is-meant');
+    meant = null;
+  };
+
+  const arrive = () => {
+    letGo();
+    meant = document.getElementById(location.hash.slice(1))?.closest('.feature') ?? null;
+    if (!meant) return;
+    meant.classList.add('is-meant');
+    grid?.classList.add('is-led');
+    rest = undefined;
+    timer = window.setTimeout(letGo, 3000);
+    const film = meant.querySelector('video');
+    if (film) film.currentTime = 0;
+  };
+
+  document.addEventListener('pointermove', ({ target }) => {
+    if (!meant && !grid?.classList.contains('is-led')) return;
+    const card = (target as Element).closest('.feature');
+    if (rest === undefined && card !== meant) rest = card;
+    if (meant && card === rest) return;
+    rest = null;
+    if (!card) return;
+    if (card !== meant) letGo();
+    grid?.classList.remove('is-led');
+  });
+
+  window.addEventListener('hashchange', arrive);
+  // The same link again changes nothing in the address.
+  document.addEventListener('click', ({ target }) => {
+    if ((target as Element).closest('a')?.getAttribute('href') === location.hash) arrive();
+  });
+  // In a tab opened behind another, this waits until somebody sees it.
+  window.requestAnimationFrame(arrive);
+</script>

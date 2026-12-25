@@ -5,7 +5,8 @@ import { defaultLocale, type LocaleCode } from '../copy/locales';
 import { countryOf, groupPages, pageKey, pagePath, versionFor } from './pages';
 
 export type Page = CollectionEntry<'pages'>;
-export type ChapterId = NonNullable<Page['data']['chapter']>;
+/** The landing's features that have guides. */
+type GuidedFeature = NonNullable<Page['data']['feature']>;
 
 /** Every guide, by slug, with its versions by language. */
 export async function pageGroups(): Promise<Map<string, Map<LocaleCode, Page>>> {
@@ -29,11 +30,9 @@ export interface GuideLink {
   label: string;
   heading: string;
   description: string;
-  /** Its language when the page linking to it is in another: the guide exists only in English so far. */
+  /** Its language when the page linking to it is in another: the guide exists only in English so far, or in its country's. */
   lang: LocaleCode | undefined;
-  chapter: ChapterId | undefined;
-  /** The line that leads to it from the landing in its language. */
-  landingLine: string | undefined;
+  feature: GuidedFeature | undefined;
 }
 
 /** A link from a page in `code` to a guide's version in `lang`. */
@@ -44,8 +43,7 @@ function guideLink(code: LocaleCode, slug: string, lang: LocaleCode, { data }: P
     heading: data.heading,
     description: data.description,
     lang: lang === code ? undefined : lang,
-    chapter: data.chapter,
-    landingLine: lang === code ? data.landingLine : undefined,
+    feature: data.feature,
   };
 }
 
@@ -70,11 +68,12 @@ export async function countryGuides(): Promise<(GuideLink & { lang: LocaleCode }
   );
 }
 
-/** The guides each landing chapter ends with, for the landing in `code`. */
-export async function chapterGuides(code: LocaleCode): Promise<Map<ChapterId, GuideLink[]>> {
-  const chapters = new Map<ChapterId, GuideLink[]>();
-  for (const guide of await guidesFor(code)) {
-    if (guide.chapter) chapters.set(guide.chapter, [...(chapters.get(guide.chapter) ?? []), guide]);
-  }
-  return chapters;
+/** The way from the landing in `code` to a feature's own page: in that language, else in English, else in the one language
+ * the page exists in, as Ukraine's. */
+export async function featurePage(code: LocaleCode, slug: string): Promise<GuideLink> {
+  const versions = (await pageGroups()).get(slug) ?? new Map<LocaleCode, Page>();
+  const [only] = [...versions].map(([lang, entry]) => ({ lang, entry }));
+  if (!only) throw new Error(`[pages] the landing leads to ${slug}, which src/content/pages doesn't have`);
+  const { lang, entry } = versionFor(versions, code, countryOf(versions)) ?? only;
+  return guideLink(code, slug, lang, entry);
 }

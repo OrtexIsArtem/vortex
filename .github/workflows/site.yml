@@ -1,14 +1,31 @@
 name: Site
 
-# The landing page in site/: checked and built on every change to it. A pull request gets a preview link; main goes
-# live on Firebase Hosting (vortex-notch), and so does a newly published release, which the page then offers.
+# The landing page in site/: checked and built on every change to it, and to what it says of the app. A pull request
+# gets a preview link; main goes live on Firebase Hosting (vortex-notch), and so does a newly published release, which the
+# page then offers.
 # Pull requests from forks are checked but not deployed: they get no secrets.
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths:
+      - 'site/**'
+      - '.github/workflows/site.yml'
+      # What the page on Claude Code says of the app: its tests read it (site/src/lib/agents-page.test.ts).
+      - 'Packages/Features/Agents/**'
+      - 'Packages/Shell/Sources/Cards/**'
+      - 'Packages/Shell/Sources/Resources/Localizable.xcstrings'
+      # Which features the app ships, as the landing counts them (site/src/lib/features.test.ts).
+      - 'Packages/Package.swift'
   pull_request:
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths:
+      - 'site/**'
+      - '.github/workflows/site.yml'
+      # What the page on Claude Code says of the app: its tests read it (site/src/lib/agents-page.test.ts).
+      - 'Packages/Features/Agents/**'
+      - 'Packages/Shell/Sources/Cards/**'
+      - 'Packages/Shell/Sources/Resources/Localizable.xcstrings'
+      # Which features the app ships, as the landing counts them (site/src/lib/features.test.ts).
+      - 'Packages/Package.swift'
   release:
     types: [published]
   workflow_dispatch:

@@ -1,7 +1,7 @@
 ---
 import { copyFor } from '../copy';
 import { appLangOf, localeOf } from '../copy/locales';
-import { hangingPath, metrics } from '../lib/shape';
+import { closedNotch, hangingPath, metrics } from '../lib/shape';
 import DemoWindow from './DemoWindow.astro';
 import Icon from './Icon.astro';
 
@@ -9,7 +9,7 @@ const copy = copyFor(Astro.url);
 const appLang = appLangOf(localeOf(Astro.url.pathname));
 
 // The closed notch as the page first paints it; the script takes over from here.
-const notch = { width: 186, height: 32, radius: metrics.notchRadius, shoulder: 0 };
+const notch = closedNotch(metrics.notch, 0);
 const shape = hangingPath(notch);
 const outline = hangingPath(notch, false);
 ---
@@ -57,14 +57,13 @@ const outline = hangingPath(notch, false);
     </svg>
   </svg>
 
-  <div class="vx-drop" aria-hidden="true" data-state="off">
+  <div class="vx-drop" aria-hidden="true">
     <div class="vx-drop__frame">
       <Icon name="tray" size={17} />
-      <span class="vx-drop__idle">{copy.shelfChapter.dropHere}</span>
-      <span class="vx-drop__over">{copy.shelfChapter.release}</span>
+      <span class="vx-drop__idle">{copy.demo.dropHere}</span>
+      <span class="vx-drop__over">{copy.demo.release}</span>
     </div>
   </div>
-
 
   <p class="vx-hint" aria-hidden="true">
     <Icon name="arrowUp" size={12} />
@@ -83,20 +82,6 @@ const outline = hangingPath(notch, false);
     z-index: 50;
     height: 0;
     pointer-events: none;
-  }
-
-  /* The intro reveals the notch; without scripts, or with Reduce Motion, it is simply there. */
-  :global(.js) .vx:not(.is-ready) {
-    --intro: 0;
-  }
-
-  :global(.intro-done) :is(.vx-layer, .vx-notch) {
-    --intro: 1 !important;
-  }
-
-  .vx-layer,
-  .vx-notch {
-    opacity: var(--intro, 1);
   }
 
   .vx-layer {
@@ -142,12 +127,17 @@ const outline = hangingPath(notch, false);
     fill: none;
     stroke: var(--edge);
     stroke-width: 1;
-    transition: stroke 1600ms var(--ease-out) 200ms;
   }
 
-  /* The outline catches the light as the notch arrives, then settles. */
-  :global(.js) .vx:not(.is-ready) .vx-shape__edge {
-    stroke: rgb(255 255 255 / 0.55);
+  /* The outline catches the light of the spark that leaves the notch as the page opens, then settles. */
+  .vx.is-ready .vx-shape__edge {
+    animation: vx-edge 1600ms var(--ease-out) 200ms backwards;
+  }
+
+  @keyframes vx-edge {
+    from {
+      stroke: rgb(255 255 255 / 0.55);
+    }
   }
 
   .vx-glow {
@@ -205,7 +195,6 @@ const outline = hangingPath(notch, false);
     width: 680px;
     height: 440px;
     margin-left: -340px;
-    transform: scale(var(--window-scale));
     transform-origin: 50% 0;
     opacity: 0;
     visibility: hidden;
@@ -285,10 +274,6 @@ const outline = hangingPath(notch, false);
   .vx-ear :global(.vx-ear__item) {
     display: inline-flex;
     align-items: center;
-  }
-
-  .vx-ear :global(.is-mono) {
-    font: 500 11.5px/1 var(--mono);
   }
 
   .vx-ear :global(.vx-ear__dot) {
@@ -378,25 +363,6 @@ const outline = hangingPath(notch, false);
   :global(html:not(.is-scrolled)) .vx.is-ready:not(.hint-seen):not(.is-open) .vx-hint {
     opacity: 1;
     transition-delay: 900ms;
-  }
-
-  /* It nudges twice, and only while it shows: under opacity 0 the animation would still draw a frame every refresh,
-     and nothing on the page moves by itself for long. */
-  @media (prefers-reduced-motion: no-preference) {
-    :global(html:not(.is-scrolled)) .vx.is-ready:not(.hint-seen):not(.is-open) .vx-hint svg {
-      animation: vx-nudge 2.4s var(--ease-in-out) 2;
-    }
-  }
-
-  @keyframes vx-nudge {
-    0%,
-    60%,
-    100% {
-      transform: translateY(0);
-    }
-    30% {
-      transform: translateY(-3px);
-    }
   }
 
   @media (hover: none) {

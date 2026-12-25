@@ -1,0 +1,160 @@
+---
+// Not now: the visitor is inside the notch, beside the one who waits. Under its lower edge is the bright screen. The eyes climb
+// onto the edge as he comes there, look where his pointer is and wink at a click (scripts/agents/later.ts).
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import Eyes from './Eyes.astro';
+import Say from './Say.astro';
+
+const t = agentsCopyFor(Astro.url).later;
+---
+
+<section class="later" id="later" aria-labelledby="later-title" data-later>
+  <div class="later__edge">
+    <div class="later__notch">
+      <svg class="later__shoulder" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path></svg>
+      <svg class="later__shoulder later__shoulder--right" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path></svg>
+      <div class="later__eyes"><Eyes class="later__pair" /></div>
+      <h2 class="later__title" id="later-title">{t.title} <span>{t.titleRest}</span></h2>
+    </div>
+  </div>
+  <div class="container later__facts">
+    {
+      t.facts.map(({ title, text }) => (
+        <div>
+          <h3 class="agents-h3">{title}</h3>
+          <Say text={text} />
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .later {
+    padding-top: var(--between);
+  }
+
+  .later__edge {
+    position: relative;
+    border-top: var(--hair) solid var(--track);
+    padding-bottom: clamp(48px, 6.2vw, 90px);
+  }
+
+  /* The screen under it, lit from the edge: what the eyes look over, and what the paws lie on. */
+  .later__edge::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#83838c, #6a6a73 46%, #36363b 70%, transparent);
+    -webkit-mask-image: radial-gradient(74% 150% at 50% 0, #000 56%, transparent 88%);
+    mask-image: radial-gradient(74% 150% at 50% 0, #000 56%, transparent 88%);
+  }
+
+  .later__notch {
+    --k: min(6px, (100vw - 2 * var(--gutter)) / 212);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: calc(200 * var(--k));
+    height: calc(36 * var(--k));
+    margin: 0 auto;
+    padding-right: calc(16 * var(--k));
+    border-radius: 0 0 calc(12 * var(--k)) calc(12 * var(--k));
+    background: var(--notch);
+  }
+
+  .later__shoulder {
+    position: absolute;
+    top: 0;
+    right: calc(100% - 0.5px);
+    width: calc(6 * var(--k));
+    height: calc(6 * var(--k));
+    fill: var(--notch);
+  }
+
+  .later__shoulder--right {
+    right: auto;
+    left: calc(100% - 0.5px);
+    transform: scaleX(-1);
+  }
+
+  /* As large as the two of them with their paws. */
+  .later__eyes {
+    position: absolute;
+    bottom: calc(-5 * var(--k));
+    left: calc(10 * var(--k));
+    width: calc(32 * var(--k));
+    height: calc(28 * var(--k));
+  }
+
+  .later__eyes :global(.later__pair) {
+    --eyes: calc(19 * var(--k));
+    top: calc(100% - 5 * var(--k));
+    left: 50%;
+  }
+
+  .later__title {
+    margin: 0;
+    font: 600 calc(13.4 * var(--k)) / 1 var(--font-display);
+    letter-spacing: -0.035em;
+  }
+
+  .later__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 26px 44px;
+  }
+
+  @media (max-width: 899px) {
+    .later__facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* A notch as high as two lines, for words of a heading's size. */
+  @media (max-width: 599px) {
+    .later__notch {
+      --k: 3.7px;
+      width: calc(100vw - 48px);
+      height: 146px;
+      padding-right: 24px;
+      border-radius: 0 0 38px 38px;
+    }
+
+    .later__title {
+      font-size: 38px;
+      line-height: 1.04;
+      white-space: nowrap;
+    }
+
+    .later__title span {
+      display: block;
+    }
+
+    .later__eyes {
+      left: 22px;
+      width: 128px;
+      height: 112px;
+    }
+
+    .later__eyes :global(.later__pair) {
+      --eyes: 72px;
+    }
+  }
+
+  /* On the narrowest phones the words keep clear of the eyes. */
+  @media (max-width: 359px) {
+    .later__title {
+      font-size: 33px;
+    }
+
+    .later__eyes {
+      left: 8px;
+    }
+  }
+</style>
+
+<script>
+  import '../../scripts/agents/later';
+</script>

@@ -66,7 +66,7 @@ As checked on 24 November 2026: NotchNook’s facts are from its official page a
 | Camera mirror | No | Yes | Yes |
 | Tasks from a screenshot, with OCR | Yes, on your Mac | Not listed; Pro lists to-dos | Not listed |
 | Copying text off the screen, with OCR | Yes, on your Mac: Screen Text | Not listed | Not listed |
-| Claude Code | Answer it from the notch, in beta; it uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
+| Claude Code | [Answer it from the notch](../claude-code-notch/); it uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
 | Keyboard-cleaning lock | Yes | Not listed | Not listed |
 | Macs without a notch | Yes, under the menu bar icon | Yes, external displays too | Yes, at a height you set |
 
@@ -81,7 +81,7 @@ Sources:
 - **You want music in the notch.** NotchNook has music controls with artwork, and synced lyrics in Pro. Vortex has no media controls.
 - **You want your calendar there.** NotchNook shows your next meeting, with join buttons for Meet, Zoom, Teams and Webex. Vortex has no calendar.
 - **You want more in the notch:** notes, a camera mirror, your Shortcuts, AirDrop from the Tray and, in Pro, a file converter. Vortex has none of these.
-- **You want to approve Codex from the notch.** NotchNook Pro lists it, with Claude Code. Vortex answers Claude Code there, in beta, but not Codex.
+- **You want to approve Codex from the notch.** NotchNook Pro lists it, with Claude Code. As a [notch app for Claude Code](../claude-code-notch/), Vortex answers its questions there, but not Codex’s.
 - **You have an Intel Mac.** NotchNook Classic runs on Intel too; Vortex needs Apple silicon.
 
 NotchNook is paid: a monthly plan or a lifetime license, each for 2 Macs, after a free trial of 48 hours.
@@ -108,6 +108,6 @@ Of the three, only Vortex lists these:
 - **Keyboard cleaning.** Its button among Home’s utilities, or a shortcut you set, locks every key, media keys included, while the mouse and trackpad keep working.
 - **No analytics, no update checks, no account.** It listens in two places, both on this Mac only: an MCP server for Claude Code, with a token, and a socket file for Agents, which only your account can open.
 
-## Try Vortex in your browser
+## See Vortex in action
 
-Most features have a live demo on [the home page](../): [the timer](../#timer), [clipboard](../#clipboard), [shelf](../#shelf), [tasks](../#tasks), [keys](../#keys), [keyboard cleaning](../#keyboard), [Screen Text](../#screentext) and [your own Home](../#home). When you’re ready, [download Vortex](#download): it’s free, for macOS 14 or later on Apple silicon.
+[The home page](../) shows it in short films: [the timer](../#timer), [shelf](../#shelf), [clipboard](../#clipboard), [Screen Text](../#screentext), [tasks](../#tasks), [keys](../#keys), [keyboard cleaning](../#keyboard) and [your own Home](../#home), and [Claude Code’s questions answered from the notch](../#agents). When you’re ready, [download Vortex](#download): it’s free, for macOS 14 or later on Apple silicon.

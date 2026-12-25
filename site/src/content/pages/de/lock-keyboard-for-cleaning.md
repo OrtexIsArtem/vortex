@@ -4,8 +4,8 @@ description: "MacBook-Tastatur reinigen, ohne den Mac auszuschalten: So sperrst 
 heading: So sperrst du die MacBook-Tastatur zum Reinigen
 label: MacBook-Tastatur reinigen
 published: 2026-11-01
-updated: 2026-12-03
-chapter: keyboard
+updated: 2026-12-25
+feature: keyboard
 faq:
   - q: Kann ich die MacBook-Tastatur reinigen, ohne den Mac auszuschalten?
     a: >-
@@ -19,8 +19,8 @@ faq:
       „Turn the keyboard back on“ klickst. Dafür braucht Vortex die Berechtigung „Bedienungshilfen“.
   - q: Sperrt Vortex auch Trackpad, Touch ID oder Caps Lock?
     a: >-
-      Nein. Maus und Trackpad funktionieren weiter, damit du die Tastatur per Klick wieder einschalten kannst. Touch ID
-      und Caps Lock lässt macOS keine App sperren, deshalb kann Caps Lock nach dem Reinigen noch an sein.
+      Nein. Maus und Trackpad funktionieren weiter, damit du die Tastatur per Klick wieder einschalten kannst. macOS
+      erlaubt keiner App, Touch ID oder Caps Lock zu sperren, deshalb kann Caps Lock nach dem Reinigen noch an sein.
   - q: Was passiert, wenn Vortex während der Sperre beendet wird?
     a: >-
       Die Tasten funktionieren wieder. Die Sperre hält nur, solange Vortex läuft: Wird Vortex beendet oder stürzt es
@@ -95,10 +95,10 @@ Brauchst du nur die Sperre, gibt es auch kleine Apps, die nichts anderes tun.
 ## Tastatur zum Reinigen sperren: Schritt für Schritt
 
 1. **Installiere Vortex.** Kostenlos, für macOS 14 oder neuer auf Macs mit Apple silicon. [Den Download findest du unten](#download). Vortex ist nicht von Apple beglaubigt, deshalb braucht der erste Start einen Schritt mehr; er steht dort.
-2. **Schalte „Bedienungshilfen“ ein.** Die Einrichtung von Vortex hat dafür die Seite „Accessibility“: Drücke „Turn on“ und schalte Vortex dann in „Systemeinstellungen“ › „Datenschutz & Sicherheit“ › „Bedienungshilfen“ ein. Bis dahin trägt der Utilities-Button in „Home“ einen gelben Punkt und das Tastatursymbol in seiner Leiste eine gelbe Warnung, und ein Klick auf dieses Symbol öffnet die Seite.
+2. **Schalte „Bedienungshilfen“ ein.** Die Einrichtung von Vortex hat dafür die Seite „Accessibility“: Drücke „Turn on“ und schalte Vortex dann in „Systemeinstellungen“ › „Datenschutz & Sicherheit“ › „Bedienungshilfen“ (unter macOS 27.0–27.2 „Gerätesteuerung und Datenzugriff“) ein. Bis dahin trägt der Utilities-Button in „Home“ einen gelben Punkt und das Tastatursymbol in seiner Leiste eine gelbe Warnung, und ein Klick auf dieses Symbol öffnet die Seite.
 3. **Öffne Vortex.** Zeige auf die Notch oder klicke darauf. Auf einem Mac ohne Notch klickst du auf das Symbol von Vortex in der Menüleiste.
 4. **Sperre die Tasten.** Klicke in „Home“ auf den Utilities-Button am rechten Ende der oberen Zeile, sofern du ihn nicht verschoben hast; sein Tooltip lautet „Utilities“. Klicke in der Leiste, die er rechts am Fenster ausklappt, auf das Tastatursymbol, „Lock Keyboard“. Ein Tastenkürzel, das du in „Settings“ › „Features“ › „Keyboard Cleaning“ festlegst, tut dasselbe. Das Fenster zeigt jetzt „Keyboard cleaning mode“ und „All keys are locked“.
 5. **Reinige die Tastatur.** Trenne Netzteil und andere Kabel, wie Apple es empfiehlt, und wische die Tasten mit einem trockenen, weichen, fusselfreien Tuch ab.
 6. **Schalte die Tasten wieder ein.** Klicke mit Trackpad oder Maus auf „Turn the keyboard back on“. Die Tasten funktionieren sofort wieder, in der App, in der du gerade warst.
 
-Probier es vorher im Browser aus: [Die Tastatur-Demo](../#keyboard) auf der Startseite lässt die Tasten aufleuchten, die du drückst, und sperrt sie dann, sodass du mit dem Zeiger darüberwischen kannst. Deine echten Tasten hält sie nie zurück.
+Vorab ansehen kannst du es in [dem kurzen Film auf der Startseite](../#keyboard): Die Tasten sind gesperrt, sie leuchten auf, während sie abgewischt werden, und ein Klick schaltet die Tastatur wieder ein.

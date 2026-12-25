@@ -117,7 +117,7 @@ const codeId = `cmd-${[...lines.join('\n')].reduce((hash, char) => (hash * 31 + 
       } catch {
         return;
       }
-      record(text, copy.clipboardChapter.thisPage);
+      record(text);
       block.classList.add('is-copied');
       status.textContent = copy.copyCommand.copied;
       window.clearTimeout(timer);
