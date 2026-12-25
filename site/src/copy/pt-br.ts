@@ -32,12 +32,14 @@ export const ptBr: Copy = {
   },
   hero: {
     ...en.hero,
-    eyebrow: 'App grátis e de código\u00a0aberto para o notch do\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
+    about: 'App grátis e de código\u00a0aberto para o notch do\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     tagline: 'O notch do seu MacBook, trabalhando por você.',
     lead: 'Um timer, um histórico da área de transferência, uma prateleira para arquivos, tarefas e texto a partir da tela e chaves que o Claude Code usa sem vê-las. Adicione só o que você precisa e organize a Home do seu jeito. Tudo ao alcance do ponteiro.',
     download: 'Baixar para Mac',
     star: 'Dar estrela no GitHub',
     note: (version: string) => `Versão ${version} · Grátis · Licença GPLv3`,
+    pause: 'Pausar a animação',
+    play: 'Reproduzir a animação',
   },
   timer: {
     ...en.timer,

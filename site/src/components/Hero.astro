@@ -1,4 +1,6 @@
 ---
+// The first screen: the galaxy of the app's first page hangs from the notch (scripts/opening.ts), and the word stands right
+// under it, as in the app.
 import { copyFor } from '../copy';
 import { localeOf } from '../copy/locales';
 import { appVersion, repoUrl } from '../lib/app';
@@ -12,20 +14,12 @@ const guides = (await guidesFor(localeOf(Astro.url.pathname))).filter((guide) =>
 
 const h = copy.hero;
 // What it is, then what it runs on: on a phone each gets a line of its own, so no line starts or ends with a "·".
-const [what, ...runsOn] = h.eyebrow.split(' · ');
+const [what, ...runsOn] = h.about.split(' · ');
 ---
 
 <section class="hero" id="top" data-hero>
-  {/* Two ways to open the page, until one is chosen: the galaxy, and the lines at ?opening=lines. Without scripts neither:
-      the words then stand in the middle of the screen. */}
-  <script is:inline>
-    document.currentScript.parentElement.dataset.opening = new URLSearchParams(location.search).get('opening') === 'lines' ? 'lines' : 'galaxy';
-  </script>
-  <canvas class="hero__art" data-opening-art aria-hidden="true"></canvas>
+  <canvas class="hero__art" data-galaxy aria-hidden="true"></canvas>
   <div class="hero__content">
-    <p class="hero__eyebrow">
-      <span class="hero__what">{what}</span><span class="hero__dot"> · </span><span class="hero__runs">{runsOn.join(' · ')}</span>
-    </p>
     <h1 class="hero__title">
       <span class="hero__wordmark">{h.wordmark}</span><span class="visually-hidden"> — </span>
       <span class="hero__tagline">{h.tagline}</span>
@@ -46,6 +40,9 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
         {h.star}
       </a>
     </div>
+    <p class="hero__about">
+      <span class="hero__what">{what}</span><span class="hero__dot"> · </span><span class="hero__runs">{runsOn.join(' · ')}</span>
+    </p>
     <p class="hero__note">{h.note(appVersion)}</p>
     {
       guides.map((guide) => (
@@ -59,14 +56,7 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
       ))
     }
   </div>
-  <button
-    class="orb hero__toggle"
-    type="button"
-    data-opening-toggle
-    data-label-pause={copy.chapter.pause}
-    data-label-play={copy.chapter.play}
-    hidden
-  >
+  <button class="orb hero__toggle" type="button" data-galaxy-toggle data-label-pause={h.pause} data-label-play={h.play} hidden>
     <span class="orb__disc">
       <Icon name="pause" size={14} class="hero__pause" />
       <Icon name="play" size={14} class="hero__play" />
@@ -76,16 +66,18 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
 
 <style>
   .hero {
+    /* How high the galaxy is: the words begin where it ends. */
+    --galaxy: min(44svh, 560px);
     position: relative;
     display: grid;
-    place-items: center;
+    place-items: start center;
     min-height: max(100svh, 640px);
-    padding: calc(var(--menubar-h) + 13vh) var(--gutter) 12vh;
+    padding: var(--galaxy) var(--gutter) 44px;
     overflow-x: clip;
     text-align: center;
   }
 
-  /* Light falling from the notch once it is on. */
+  /* Light falling from the notch. */
   .hero::before {
     content: '';
     position: absolute;
@@ -95,13 +87,7 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     height: 95vh;
     transform: translateX(-50%);
     background: radial-gradient(50% 62% at 50% 0, rgb(255 255 255 / 0.055), transparent 72%);
-    opacity: 0;
-    transition: opacity 2200ms var(--ease-out);
     pointer-events: none;
-  }
-
-  .hero.is-lit::before {
-    opacity: 1;
   }
 
   .hero__art {
@@ -112,18 +98,8 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     width: min(100%, calc(var(--galaxy) * 2));
     height: var(--galaxy);
     transform: translateX(-50%);
-    opacity: var(--fade, 1);
     pointer-events: none;
     transition: opacity 240ms linear;
-  }
-
-  /* The lines run into the notch, which stays, so they stay with it and fade as the page moves on. */
-  .hero[data-opening='lines'] .hero__art {
-    position: fixed;
-    left: 0;
-    width: 100%;
-    height: min(100%, 480px);
-    transform: none;
   }
 
   /* Behind the open window. */
@@ -131,7 +107,7 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     opacity: 0;
   }
 
-  /* The picture moves for as long as it is in sight: a quiet button in the first screen's corner stops it. */
+  /* The galaxy moves for as long as it is in sight: a quiet button in the first screen's corner stops it. */
   .hero__toggle {
     position: absolute;
     top: calc(max(100svh, 640px) - var(--hit) - 10px);
@@ -158,43 +134,32 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     max-width: 980px;
   }
 
-  .hero__eyebrow {
-    margin: 0 0 30px;
-    color: var(--text-3);
-    font: 500 13px/1.4 var(--mono);
-    text-wrap: balance;
-  }
-
-  .hero__runs {
-    white-space: nowrap;
-  }
-
   .hero__title {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     margin: 0;
     font-weight: inherit;
   }
 
   .hero__wordmark {
     margin-left: -0.04em;
-    font: 200 clamp(88px, 15vw, 208px) / 0.86 var(--font-display);
+    font: 200 clamp(76px, min(8.4vw, 13.4svh), 140px) / 0.86 var(--font-display);
     letter-spacing: -0.045em;
   }
 
   .hero__tagline {
-    font: 500 clamp(26px, 3.4vw, 44px) / 1.15 var(--font-display);
+    font: 500 clamp(26px, min(3.1vw, 4.9svh), 46px) / 1.15 var(--font-display);
     letter-spacing: -0.022em;
     text-wrap: balance;
   }
 
   .hero__lead {
     max-width: 640px;
-    margin: 26px 0 0;
+    margin: 18px 0 0;
     color: var(--text-2);
-    font-size: clamp(18px, 1.5vw, 21px);
+    font-size: clamp(17px, min(1.32vw, 2.15svh), 21px);
     line-height: 1.5;
     letter-spacing: -0.01em;
     text-wrap: pretty;
@@ -205,7 +170,7 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
-    margin-top: 38px;
+    margin-top: 28px;
   }
 
   .hero__share {
@@ -222,14 +187,25 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     }
   }
 
+  .hero__about {
+    margin: 22px 0 0;
+    color: var(--text-3);
+    font: 500 13px/1.4 var(--mono);
+    text-wrap: balance;
+  }
+
+  .hero__runs {
+    white-space: nowrap;
+  }
+
   .hero__note {
-    margin: 20px 0 0;
+    margin: 6px 0 0;
     color: var(--text-3);
     font: 400 13px/1.4 var(--mono);
   }
 
   .hero__guide {
-    margin: 26px 0 0;
+    margin: 16px 0 0;
     color: var(--text-2);
     font-size: 15px;
     line-height: 1.5;
@@ -246,8 +222,18 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
 
   /* The words are there with the page and light up from the top, in half a second: nobody waits for the picture. */
   @media (prefers-reduced-motion: no-preference) {
-    :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide, .hero__actions) {
+    .hero::before {
+      animation: hero-fall 2200ms var(--ease-out) backwards;
+    }
+
+    :is(.hero__wordmark, .hero__tagline, .hero__lead, .hero__actions, .hero__about, .hero__note, .hero__guide) {
       animation: hero-light 500ms var(--ease-out) var(--light-delay, 0ms) backwards;
+    }
+  }
+
+  @keyframes hero-fall {
+    from {
+      opacity: 0;
     }
   }
 
@@ -269,23 +255,28 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     --light-delay: 150ms;
   }
 
-  :is(.hero__eyebrow, .hero__note, .hero__guide) {
+  :is(.hero__about, .hero__note, .hero__guide) {
     --light-delay: 190ms;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .hero::before {
-      transition: none;
-    }
-  }
-
   @media (max-width: 767px) {
+    /* The galaxy is as wide as the screen, and hangs a little lower, clear of the hint under the notch. */
     .hero {
-      padding-top: calc(var(--menubar-h) + 10vh);
+      --galaxy: min(44svh, 64vw);
+      padding-top: calc(var(--galaxy) + 18px);
     }
 
-    .hero__eyebrow {
-      margin-bottom: 22px;
+    .hero__art {
+      top: 18px;
+    }
+
+    /* The buttons are as wide as the screen here: this one stands in the galaxy's empty corner. */
+    .hero__toggle {
+      top: calc(var(--galaxy) + 18px - var(--hit));
+      right: 2px;
+    }
+
+    .hero__about {
       font-size: 12px;
     }
 
@@ -306,70 +297,15 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     }
   }
 
-  /* With the galaxy: it hangs from the notch, and the word stands right under it, as on the app's first page. What it runs on
-     goes down to the small print. */
-  .hero[data-opening='galaxy'] {
-    --galaxy: min(44svh, 560px);
-    place-items: start center;
-    padding-top: var(--galaxy);
-    padding-bottom: 44px;
-  }
-
-  .hero[data-opening='galaxy'] .hero__eyebrow {
-    order: 1;
-    margin: 22px 0 0;
-  }
-
-  .hero[data-opening='galaxy'] .hero__wordmark {
-    font-size: clamp(76px, min(8.4vw, 13.4svh), 140px);
-  }
-
-  .hero[data-opening='galaxy'] .hero__title {
-    gap: 12px;
-  }
-
-  .hero[data-opening='galaxy'] .hero__tagline {
-    font-size: clamp(26px, min(3.1vw, 4.9svh), 46px);
-  }
-
-  .hero[data-opening='galaxy'] .hero__lead {
-    margin-top: 18px;
-    font-size: clamp(17px, min(1.32vw, 2.15svh), 21px);
-  }
-
-  .hero[data-opening='galaxy'] .hero__actions {
-    margin-top: 28px;
-  }
-
-  .hero[data-opening='galaxy'] .hero__note {
-    order: 1;
-    margin-top: 6px;
-  }
-
-  .hero[data-opening='galaxy'] .hero__guide {
-    order: 2;
-    margin-top: 16px;
-  }
-
-  @media (max-width: 767px) {
-    /* A little lower, clear of the hint under the notch, and as wide as the screen. */
-    .hero[data-opening='galaxy'] {
-      --galaxy: min(44svh, 64vw);
-      padding-top: calc(var(--galaxy) + 18px);
+  /* Without scripts there is no galaxy: the words stand in the middle of the screen. */
+  @media (scripting: none) {
+    .hero {
+      place-items: center;
+      padding-top: calc(var(--menubar-h) + 44px);
     }
 
-    .hero[data-opening='galaxy'] .hero__art {
-      top: 18px;
-    }
-
-    /* The buttons are as wide as the screen here: this one stands under the menu bar, or in the galaxy's empty corner. */
-    .hero__toggle {
-      top: calc(var(--menubar-h) + 2px);
-      right: 2px;
-    }
-
-    .hero[data-opening='galaxy'] .hero__toggle {
-      top: calc(var(--galaxy) + 18px - var(--hit));
+    .hero__art {
+      display: none;
     }
   }
 </style>

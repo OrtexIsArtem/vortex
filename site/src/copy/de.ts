@@ -32,13 +32,15 @@ export const de: Copy = {
     hintTouch: 'Tippe auf die Notch',
   },
   hero: {
-    eyebrow: 'Kostenlose Open-Source-Notch-App für den\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
+    about: 'Kostenlose Open-Source-Notch-App für den\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: 'Vortex',
     tagline: 'Die Notch deines MacBooks, sinnvoll genutzt.',
     lead: 'Ein Timer, ein Zwischenablage-Verlauf, eine Ablage für Dateien, Aufgaben und Text vom Bildschirm und Schlüssel, die Claude Code nutzen kann, ohne sie zu sehen. Füge nur hinzu, was du brauchst, und ordne „Home“ so an, wie du willst. Griffbereit in der Notch.',
     download: 'Download für Mac',
     star: 'Stern auf GitHub',
     note: (version: string) => `Version ${version} · Kostenlos · GPLv3-Lizenz`,
+    pause: 'Animation anhalten',
+    play: 'Animation abspielen',
   },
   timer: {
     ...en.timer,

@@ -65,7 +65,7 @@
     <p class="wordmark">Vortex</p>
     <p class="line">macOS 14+ · Apple silicon · GPLv3</p>
     <script>
-      // The site's shapes (src/lib/shape.ts) and vortex (src/scripts/vortex-art.ts), at 1.6 times the notch's size.
+      // The site's shapes (src/lib/shape.ts), at 1.6 times the notch's size.
       const k = 1.6;
       const cx = 600;
       const notch = { width: 186 * k, height: 32 * k };
@@ -79,7 +79,7 @@
         return `M${left - shoulder} 0A${shoulder} ${shoulder} 0 0 1 ${left} ${shoulder}L${left} ${height - r}A${r} ${r} 0 0 0 ${left + r} ${height}L${right - r} ${height}A${r} ${r} 0 0 0 ${right} ${height - r}L${right} ${shoulder}A${shoulder} ${shoulder} 0 0 1 ${right + shoulder} 0Z`;
       }
 
-      // The vortex: the welcome's curves winding in to the notch, part of the way.
+      // The vortex: curves winding in to the notch, part of the way.
       const canvas = document.getElementById('vortex');
       const context = canvas.getContext('2d');
       context.scale(2, 2);

@@ -32,13 +32,15 @@ export const fr: Copy = {
     hintTouch: 'Touchez l’encoche',
   },
   hero: {
-    eyebrow: 'App gratuite et open\u00a0source pour l’encoche du\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
+    about: 'App gratuite et open\u00a0source pour l’encoche du\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: en.hero.wordmark,
     tagline: 'L’encoche de votre MacBook se met au travail.',
     lead: 'Un minuteur, l’historique du presse-papiers, une étagère pour vos fichiers, des tâches et du texte tirés de l’écran, et des clés que Claude Code peut utiliser sans les voir. N’ajoutez que ce qui vous sert et disposez Home à votre façon. Un survol suffit.',
     download: 'Télécharger pour Mac',
     star: 'Mettre une étoile sur GitHub',
     note: (version: string) => `Version ${version} · Gratuit · Licence GPLv3`,
+    pause: 'Mettre l’animation en pause',
+    play: 'Lancer l’animation',
   },
   timer: {
     ...en.timer,

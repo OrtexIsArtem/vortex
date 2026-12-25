@@ -32,13 +32,15 @@ export const zh: Copy = {
     hintTouch: '轻点刘海',
   },
   hero: {
-    eyebrow: '免费开源的 Mac 刘海软件 · macOS 14+ · Apple 芯片',
+    about: '免费开源的 Mac 刘海软件 · macOS 14+ · Apple 芯片',
     wordmark: en.hero.wordmark,
     tagline: '让 MacBook 的刘海派上用场。',
     lead: '计时器、剪贴板历史、文件暂存架、从屏幕截取的任务和文字，还有 Claude Code 能用却看不到的密钥。只添加你需要的功能，按你的方式布置 Home。悬停即开。',
     download: '下载 Mac 版',
     star: '在 GitHub 上加星标',
     note: (version: string) => `版本 ${version} · 免费 · GPLv3 许可证`,
+    pause: '暂停动画',
+    play: '播放动画',
   },
   timer: {
     ...en.timer,

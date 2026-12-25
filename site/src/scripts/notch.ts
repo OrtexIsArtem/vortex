@@ -81,8 +81,6 @@ const earLeft = part<HTMLElement>('[data-ear="left"]');
 const earRight = part<HTMLElement>('[data-ear="right"]');
 const earRow = part<HTMLElement>('[data-ear="row"]');
 const dropZone = part<HTMLElement>('.vx-drop');
-/** What the intro fades in. */
-const introParts: (HTMLElement | SVGElement)[] = [button, ...root.querySelectorAll<SVGElement>('.vx-layer')];
 /** The menu bar keeps its items clear of the ears, so it reads their width too. */
 const menubar = document.querySelector<HTMLElement>('[data-menubar]');
 
@@ -507,18 +505,7 @@ export function isWindowOpen(): boolean {
   return isOpen;
 }
 
-/** The intro's progress, 0 to 1: the notch fades in over its last stretch, as in the app's welcome. */
-export function setIntro(progress: number): void {
-  const value = String(clamp((progress - 0.55) / 0.45, 0, 1));
-  for (const element of introParts) element.style.setProperty('--intro', value);
-}
-
-export function endIntro(): void {
-  for (const element of introParts) element.style.setProperty('--intro', '1');
-  root!.classList.add('is-ready');
-}
-
-/** The closed notch gives a little, as the opening's spark leaves it: `gulp` from -1 to 1. */
+/** The closed notch gives a little, as the spark of the galaxy leaves it: `gulp` from -1 to 1. */
 export function setGulp(gulp: number): void {
   if (isOpen || dropState !== 'off') return;
   const closed = closedOutline();
@@ -593,3 +580,5 @@ window.addEventListener('resize', () => {
 readSizes();
 outline.set(closedOutline());
 sizeGlow();
+// It listens now, so the hint may point at it.
+root.classList.add('is-ready');

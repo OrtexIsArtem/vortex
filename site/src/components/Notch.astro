@@ -85,20 +85,6 @@ const outline = hangingPath(notch, false);
     pointer-events: none;
   }
 
-  /* The intro reveals the notch; without scripts, or with Reduce Motion, it is simply there. */
-  :global(.js) .vx:not(.is-ready) {
-    --intro: 0;
-  }
-
-  :global(.intro-done) :is(.vx-layer, .vx-notch) {
-    --intro: 1 !important;
-  }
-
-  .vx-layer,
-  .vx-notch {
-    opacity: var(--intro, 1);
-  }
-
   .vx-layer {
     position: absolute;
     top: 0;
@@ -142,12 +128,17 @@ const outline = hangingPath(notch, false);
     fill: none;
     stroke: var(--edge);
     stroke-width: 1;
-    transition: stroke 1600ms var(--ease-out) 200ms;
   }
 
-  /* The outline catches the light as the notch arrives, then settles. */
-  :global(.js) .vx:not(.is-ready) .vx-shape__edge {
-    stroke: rgb(255 255 255 / 0.55);
+  /* The outline catches the light of the spark that leaves the notch as the page opens, then settles. */
+  .vx.is-ready .vx-shape__edge {
+    animation: vx-edge 1600ms var(--ease-out) 200ms backwards;
+  }
+
+  @keyframes vx-edge {
+    from {
+      stroke: rgb(255 255 255 / 0.55);
+    }
   }
 
   .vx-glow {

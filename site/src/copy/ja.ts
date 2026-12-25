@@ -33,12 +33,14 @@ export const ja: Copy = {
   },
   hero: {
     ...en.hero,
-    eyebrow: '無料・オープンソースのMacBookノッチ活用アプリ · macOS 14以降 · Appleシリコン',
+    about: '無料・オープンソースのMacBookノッチ活用アプリ · macOS 14以降 · Appleシリコン',
     tagline: 'MacBookのノッチを、仕事道具に。',
     lead: 'タイマー、クリップボード履歴、ファイルの一時置き場、画面から作るタスク、画面の文字のコピー、そしてClaude Codeが値を見ないまま使えるキー。必要な機能だけを追加して、Homeも好きな配置に。ポインタを合わせるだけで開きます。',
     download: 'Mac版をダウンロード',
     star: 'GitHubでスターを付ける',
     note: (version: string) => `バージョン${version} · 無料 · GPLv3ライセンス`,
+    pause: 'アニメーションを一時停止',
+    play: 'アニメーションを再生',
   },
   timer: {
     ...en.timer,

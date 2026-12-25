@@ -30,13 +30,17 @@ export const en = {
     hintTouch: 'Tap the notch',
   },
   hero: {
-    eyebrow: 'Free, open-source notch app for\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
+    /** What it is, then what it runs on. */
+    about: 'Free, open-source notch app for\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: 'Vortex',
     tagline: "Your MacBook's notch, put to work.",
     lead: 'A timer, clipboard history, a shelf for files, tasks and text from your screen, and keys Claude Code can use without seeing them. Add only what you need and lay out Home your way. One hover away.',
     download: 'Download for Mac',
     star: 'Star on GitHub',
     note: (version: string) => `Version ${version} · Free · GPLv3 license`,
+    /** The button in the corner stops the galaxy, which moves by itself, and sets it going again. */
+    pause: 'Pause the animation',
+    play: 'Play the animation',
   },
   timer: {
     app: 'Vortex',

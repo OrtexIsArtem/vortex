@@ -1,46 +1,28 @@
-// What moves as the landing opens (components/Hero.astro), in one of two ways until one of them is chosen: the galaxy of the
-// app's first page, or, at ?opening=lines, the streaks that run into the notch. The words wait for neither. It goes on by
-// itself, so there is a button that stops it; out of sight and behind the open window it stands still.
+// The galaxy of the app's first page, between the notch and the word as the landing opens (components/Hero.astro). The words
+// don't wait for it. It goes on by itself, so a button in the corner stops it; out of sight and behind the open window it
+// stands still, and with Reduce Motion it is one still picture.
 import { dotCanvas, type DotCanvas } from './dots';
 import { Galaxy, galaxy, idleLook, lookAt, mostDots, wobble, type Look } from './galaxy';
-import { endIntro, setGulp } from './notch';
-import { drawStreaks } from './vortex-art';
+import { setGulp } from './notch';
 
-const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
-const ease = (x: number) => clamp(x) * clamp(x) * (3 - 2 * clamp(x));
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-/** The page's own notch, in px: a phone's is smaller. */
-const notchHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notch-h')) || 32;
+/** What it keeps from frame to frame: its own time, and where the eyes look, which comes after the pointer as on a spring. */
+class Show {
+  /** The pointer is on the main button: the eyes look down at it and smile, as in the app. */
+  isOnButton = false;
 
-interface Opening {
-  /** Takes the canvas's size in CSS pixels, and how many of its own pixels one of them is. */
-  resize(width: number, height: number, ratio: number): void;
-  /** Goes on by `seconds` and draws. */
-  draw(seconds: number): void;
-  /** Puts it where it stands still: with Reduce Motion, or for one who comes back to the page's middle. */
-  settle(): void;
-  /** Where the pointer is on the screen, or null once it has left. */
-  point(at: { x: number; y: number } | null): void;
-  /** The page has been scrolled, whether it moves now or stands still. */
-  follow(): void;
-  /** Whether anything of it can be seen now. */
-  isSeen(): boolean;
-}
-
-/** The galaxy between the notch and the word, as on the app's first page. */
-class GalaxyOpening implements Opening {
   private readonly art: Galaxy;
-  private width = 0;
-  private bottom = 0;
-  private notch = 28;
+  /** So many pixels of the page is one point of the app, and so much room there is on each side, in those points. */
   private scale = 1;
+  private half = 0;
+  /** How far down into the picture the notch reaches: a phone's is smaller, and the picture hangs a little lower there. */
+  private notch = 0;
   private time = 0;
   private look: Look = { x: 0, y: 0 };
   private speed: Look = { x: 0, y: 0 };
   private glad = 0;
   private pointer: { x: number; y: number; since: number } | null = null;
-  /** The pointer is on the main button: they look down at it and smile, as in the app. */
-  isOnButton = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -48,31 +30,41 @@ class GalaxyOpening implements Opening {
   ) {
     // A small picture is as dense with fewer stars.
     this.art = new Galaxy(Math.min(dots.share, clamp(0.2 + (0.8 * canvas.clientHeight) / galaxy.height, 0.6, 1)));
+    this.resize();
   }
 
-  resize(width: number, height: number, ratio: number): void {
-    this.width = width;
-    this.scale = height / galaxy.height;
-    this.bottom = this.canvas.offsetTop + height;
-    this.notch = (notchHeight() - this.canvas.offsetTop) / this.scale;
-    this.dots.resize(Math.round(width * ratio), Math.round(height * ratio), this.scale * ratio);
+  get isSeen(): boolean {
+    return window.scrollY < this.canvas.offsetTop + this.canvas.clientHeight;
   }
 
+  /** Takes the size the page gives the canvas. */
+  resize(): void {
+    const { canvas } = this;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const notchHeight = parseFloat(getComputedStyle(canvas).getPropertyValue('--notch-h'));
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+    this.scale = canvas.clientHeight / galaxy.height;
+    this.half = canvas.clientWidth / 2 / this.scale;
+    this.notch = (notchHeight - canvas.offsetTop) / this.scale;
+    this.dots.resize(canvas.width, canvas.height, this.scale * ratio);
+  }
+
+  /** Puts it where it is whole: with Reduce Motion, or for one who comes back to the page's middle. */
   settle(): void {
     this.time = 12;
   }
 
+  /** Where the pointer is on the screen, or null once it has left. */
   point(at: { x: number; y: number } | null): void {
-    this.pointer = at && { x: (at.x - innerWidth / 2) / this.scale, y: (at.y + scrollY - this.canvas.offsetTop) / this.scale, since: this.time };
+    this.pointer = at && {
+      x: (at.x - window.innerWidth / 2) / this.scale,
+      y: (at.y + window.scrollY - this.canvas.offsetTop) / this.scale,
+      since: this.time,
+    };
   }
 
-  /** It is a part of the page and goes with it. */
-  follow(): void {}
-
-  isSeen(): boolean {
-    return scrollY < this.bottom;
-  }
-
+  /** Goes on by `seconds` and draws. */
   draw(seconds: number): void {
     this.time += seconds;
     // A pointer at rest is of no interest any more after a while.
@@ -85,104 +77,26 @@ class GalaxyOpening implements Opening {
     this.glad += ((this.isOnButton ? 1 : 0) - this.glad) * Math.min(1, 16 * seconds);
     // The notch gives as the spark leaves it.
     if (seconds > 0 && time < 1.5) setGulp(wobble(time) * Math.exp(-time));
-    this.dots.draw(this.art.dots, this.art.picture(time, look, this.glad, this.width / 2 / this.scale, this.notch));
-  }
-}
-
-/** The streaks that run down spirals into the notch: faint and slow by themselves, stronger and faster near the pointer. */
-class LinesOpening implements Opening {
-  private width = 0;
-  private height = 0;
-  private notch = 32;
-  private time = 0;
-  private phase = 0;
-  private strength = 0;
-  /** How near the pointer is, 0 to 1, and how much of that they have taken in. */
-  private near = 0;
-  private pull = 0;
-
-  /** How strongly they show by themselves. */
-  private static readonly rest = 0.55;
-  /** How far the pull reaches from the notch, in px. */
-  private static readonly reach = 520;
-
-  constructor(
-    private readonly canvas: HTMLCanvasElement,
-    private readonly context: CanvasRenderingContext2D,
-  ) {}
-
-  resize(width: number, height: number, ratio: number): void {
-    this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.width = width;
-    this.height = height;
-    this.notch = notchHeight();
-  }
-
-  settle(): void {
-    this.time = 12;
-    this.phase = 0.4;
-    this.strength = LinesOpening.rest;
-  }
-
-  point(at: { x: number; y: number } | null): void {
-    this.near = at ? clamp(1 - Math.hypot(at.x - innerWidth / 2, (at.y - this.notch / 2) * 1.3) / LinesOpening.reach) : 0;
-  }
-
-  /** They hang from the notch, which stays, and are gone before the next section comes. */
-  private get fade(): number {
-    return 1 - clamp(scrollY / (innerHeight * 0.7));
-  }
-
-  follow(): void {
-    this.canvas.style.setProperty('--fade', this.fade.toFixed(3));
-  }
-
-  isSeen(): boolean {
-    return this.fade > 0;
-  }
-
-  draw(seconds: number): void {
-    this.time += seconds;
-    this.pull += (Math.pow(this.near, 1.3) - this.pull) * (1 - Math.exp(-seconds * 2.6));
-    const wanted = LinesOpening.rest + (1 - LinesOpening.rest) * this.pull;
-    this.strength += (wanted - this.strength) * (1 - Math.exp(-seconds * 1.8));
-    this.phase += seconds * ease(this.time / 3) * (0.05 + 0.45 * this.pull);
-    this.context.clearRect(0, 0, this.width, this.height);
-    drawStreaks(
-      this.context,
-      { cx: this.width / 2, cy: this.notch / 2, width: this.width, height: this.height },
-      { count: 22, strength: this.strength, phase: this.phase, reach: Math.min(Math.max(innerWidth, innerHeight) * 0.5, 720), pieces: 28 },
-    );
+    this.dots.draw(this.art.dots, this.art.picture(time, look, this.glad, this.half, this.notch));
   }
 }
 
 const hero = document.querySelector<HTMLElement>('[data-hero]');
-const canvas = hero?.querySelector<HTMLCanvasElement>('[data-opening-art]');
-const toggle = hero?.querySelector<HTMLButtonElement>('[data-opening-toggle]');
+const canvas = hero?.querySelector<HTMLCanvasElement>('[data-galaxy]');
+const toggle = hero?.querySelector<HTMLButtonElement>('[data-galaxy-toggle]');
+const dots = canvas && dotCanvas(canvas, mostDots);
 
-function openingOn(canvas: HTMLCanvasElement): Opening | null {
-  if (hero?.dataset.opening === 'lines') {
-    const context = canvas.getContext('2d');
-    return context && new LinesOpening(canvas, context);
-  }
-  const dots = dotCanvas(canvas, mostDots);
-  return dots && new GalaxyOpening(canvas, dots);
-}
-const opening = canvas && openingOn(canvas);
-
-// The words and the bars light up at once, whatever becomes of the picture.
-endIntro();
-hero?.classList.add('is-lit');
-document.documentElement.classList.add('is-lit');
-
-if (hero && canvas && opening) {
+if (hero && canvas && toggle && dots) {
+  const show = new Show(canvas, dots);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Kept as it was last heard: asked for in every frame, Chrome may never tell that it has changed. */
+  let isStill = false;
   let isPaused = false;
-  let isWindowOpen = false;
+  let isBehind = false;
   let last = 0;
   let frame = 0;
 
-  const runs = () => !reduced.matches && !isPaused && !isWindowOpen && opening.isSeen();
+  const runs = () => !isStill && !isPaused && !isBehind && show.isSeen;
 
   const tick = (now: number) => {
     frame = 0;
@@ -196,80 +110,61 @@ if (hero && canvas && opening) {
     // While no frame comes, as in another tab, nothing of it is missed.
     const seconds = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
-    opening.draw(seconds);
+    show.draw(seconds);
   };
 
   const go = () => {
     if (!frame && runs()) frame = requestAnimationFrame(tick);
   };
 
-  const size = () => {
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const { clientWidth, clientHeight } = canvas;
-    canvas.width = Math.round(clientWidth * ratio);
-    canvas.height = Math.round(clientHeight * ratio);
-    opening.resize(clientWidth, clientHeight, ratio);
-  };
-
-  size();
-  opening.follow();
-  if (reduced.matches || window.scrollY > 40) opening.settle();
-  if (reduced.matches) opening.draw(0);
-  go();
-
-  window.addEventListener('resize', () => {
-    size();
-    opening.draw(0);
-  });
-  window.addEventListener(
-    'scroll',
-    () => {
-      opening.follow();
-      go();
-    },
-    { passive: true },
-  );
-  reduced.addEventListener('change', () => {
-    if (reduced.matches) {
-      opening.settle();
-      opening.draw(0);
-    }
-    label();
-    go();
-  });
-
-  const point = (event: PointerEvent) => opening.point({ x: event.clientX, y: event.clientY });
-  window.addEventListener('pointermove', point, { passive: true });
-  window.addEventListener('pointerdown', point, { passive: true });
-  document.documentElement.addEventListener('pointerleave', () => opening.point(null));
-  if (opening instanceof GalaxyOpening) {
-    const button = hero.querySelector<HTMLElement>('.hero__download');
-    button?.addEventListener('pointerenter', () => (opening.isOnButton = true));
-    button?.addEventListener('pointerleave', () => (opening.isOnButton = false));
-  }
-
-  // Behind the open window it fades and stands still.
-  document.addEventListener('vx:open', () => {
-    isWindowOpen = true;
-    hero.classList.add('is-behind');
-  });
-  document.addEventListener('vx:close', () => {
-    isWindowOpen = false;
-    hero.classList.remove('is-behind');
-    go();
-  });
-
   const label = () => {
-    if (!toggle) return;
-    toggle.hidden = reduced.matches;
+    toggle.hidden = isStill;
     toggle.classList.toggle('is-paused', isPaused);
     toggle.title = (isPaused ? toggle.dataset.labelPlay : toggle.dataset.labelPause) ?? '';
     toggle.setAttribute('aria-label', toggle.title);
   };
-  toggle?.addEventListener('click', () => {
+
+  /** Moves, or stands still, as the visitor's system asks. */
+  const start = () => {
+    isStill = reduced.matches;
+    if (isStill) {
+      show.settle();
+      show.draw(0);
+    }
+    label();
+    go();
+  };
+
+  if (window.scrollY > 40) show.settle();
+  start();
+  reduced.addEventListener('change', start);
+
+  toggle.addEventListener('click', () => {
     isPaused = !isPaused;
     label();
     go();
   });
-  label();
+  window.addEventListener('scroll', go, { passive: true });
+  window.addEventListener('resize', () => {
+    show.resize();
+    show.draw(0);
+  });
+
+  const point = (event: PointerEvent) => show.point({ x: event.clientX, y: event.clientY });
+  window.addEventListener('pointermove', point, { passive: true });
+  window.addEventListener('pointerdown', point, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => show.point(null));
+  const button = hero.querySelector<HTMLElement>('.hero__download');
+  button?.addEventListener('pointerenter', () => (show.isOnButton = true));
+  button?.addEventListener('pointerleave', () => (show.isOnButton = false));
+
+  document.addEventListener('vx:open', () => {
+    isBehind = true;
+    hero.classList.add('is-behind');
+  });
+  document.addEventListener('vx:close', () => {
+    isBehind = false;
+    hero.classList.remove('is-behind');
+    go();
+  });
 }

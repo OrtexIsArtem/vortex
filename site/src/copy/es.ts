@@ -32,13 +32,15 @@ export const es: Copy = {
     hintTouch: 'Toca el notch',
   },
   hero: {
-    eyebrow: 'App gratis y de código\u00a0abierto para el notch del\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
+    about: 'App gratis y de código\u00a0abierto para el notch del\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: en.hero.wordmark,
     tagline: 'Pon a trabajar el notch de tu MacBook.',
     lead: 'Un temporizador, el historial del portapapeles, un estante para archivos, tareas y texto desde tu pantalla, y claves que Claude Code puede usar sin verlas. Añade solo lo que necesites y ordena Home a tu manera. Se abre con solo pasar el puntero.',
     download: 'Descargar para Mac',
     star: 'Dar estrella en GitHub',
     note: (version: string) => `Versión ${version} · Gratis · Licencia GPLv3`,
+    pause: 'Pausar la animación',
+    play: 'Reproducir la animación',
   },
   timer: {
     ...en.timer,
