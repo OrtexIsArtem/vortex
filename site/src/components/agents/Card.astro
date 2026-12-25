@@ -753,6 +753,21 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     line-height: calc(16 * var(--u));
   }
 
+  /* In the list of chats a row is one line, its title cut first. */
+  .nc__said:has(.nc__note) {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .nc__said:has(.nc__note) b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nc__said:has(.nc__note) > span {
+    flex: none;
+  }
+
   .nc__detail {
     flex-basis: 100%;
   }

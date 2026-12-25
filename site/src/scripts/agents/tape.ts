@@ -1,7 +1,7 @@
 // The chat under the first screen's card, on a strip that moves as time goes (components/agents/Hero.astro): code where Claude
 // works, and a bare line where it waits. What is new comes in at the strip's right end; what is written there while pages are
 // built goes on from there. The browser moves it by itself, without a frame of this script's.
-import { codeLines } from '../../lib/code-lines';
+import { codeLines, endOfWork } from '../../lib/code-lines';
 
 /** Pixels a second while Claude waits; while it works the strip runs faster, or it would show little but waiting. */
 const speed = 66;
@@ -66,13 +66,17 @@ export class Tape {
       this.last.style.width = `${width}px`;
       return;
     }
-    this.last.style.width = `${Math.max(0, now - parseFloat(this.last.style.left))}px`;
+    // What was written ends, and the next begins right there.
+    const from = parseFloat(this.last.style.left);
+    const long = Math.max(0, now - from);
+    const wrote = this.last.classList.contains('tape__work') ? endOfWork(this.seed - 1, ahead, long) : long;
+    this.last.style.width = `${wrote}px`;
     for (const part of [...this.strip.children] as HTMLElement[]) {
       if (parseFloat(part.style.left) + parseFloat(part.style.width) < now - this.root.clientWidth) part.remove();
     }
     const part = document.createElement('div');
     part.className = kind;
-    part.style.left = `${now}px`;
+    part.style.left = `${from + wrote}px`;
     part.style.width = `${width}px`;
     part.innerHTML = content;
     this.strip.append(part);
