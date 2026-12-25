@@ -77,12 +77,3 @@ export async function featurePage(code: LocaleCode, slug: string): Promise<Guide
   const { lang, entry } = versionFor(versions, code, countryOf(versions)) ?? only;
   return guideLink(code, slug, lang, entry);
 }
-
-/** The guides each of the landing's features ends with, for the landing in `code`. */
-export async function featureGuides(code: LocaleCode): Promise<Map<string, GuideLink[]>> {
-  const features = new Map<string, GuideLink[]>();
-  for (const guide of await guidesFor(code)) {
-    if (guide.feature) features.set(guide.feature, [...(features.get(guide.feature) ?? []), guide]);
-  }
-  return features;
-}

@@ -63,6 +63,7 @@ export const fr: Copy = {
     titleQuiet: 'Vos fonctionnalités, vos widgets, vos tailles.',
     text: '**Les widgets existent en plusieurs tailles**\u00a0: disposez-les dans Home comme bon vous semble. Ajoutez ou retirez des fonctionnalités à tout moment.',
     more: 'Voir comment ça marche',
+    read: 'Lire le guide',
     agents: {
       label: 'Pour Claude Code',
       title: 'Répondez à Claude Code depuis l’encoche.',
@@ -289,7 +290,6 @@ export const fr: Copy = {
   },
   guides: {
     title: 'Guides',
-    read: 'Lire le guide\u00a0:',
     inEnglish: '(en anglais)',
     inUkrainian: '(en ukrainien)',
     breadcrumb: 'Fil d’Ariane',

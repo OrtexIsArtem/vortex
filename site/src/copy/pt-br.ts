@@ -62,6 +62,7 @@ export const ptBr: Copy = {
     titleQuiet: 'Seus recursos, seus widgets, seus tamanhos.',
     text: '**Os widgets vêm em vários tamanhos**: organize-os na Home como preferir. Adicione ou remova recursos quando quiser.',
     more: 'Veja como funciona',
+    read: 'Ler o guia',
     agents: {
       label: 'Para o Claude Code',
       title: 'Responda ao Claude Code direto do notch.',
@@ -289,7 +290,6 @@ export const ptBr: Copy = {
   },
   guides: {
     title: 'Guias',
-    read: 'Leia o guia:',
     inEnglish: '(em inglês)',
     inUkrainian: '(em ucraniano)',
     breadcrumb: 'Trilha de navegação',

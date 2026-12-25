@@ -63,6 +63,7 @@ export const de: Copy = {
     titleQuiet: 'Deine Funktionen, deine Widgets, deine Größen.',
     text: '**Widgets gibt es in mehreren Größen**: Ordne sie in „Home“ so an, wie es dir gefällt. Funktionen kannst du jederzeit hinzufügen oder entfernen.',
     more: 'So funktioniert’s',
+    read: 'Zur Anleitung',
     agents: {
       label: 'Für Claude Code',
       title: 'Antworte Claude Code direkt in der Notch.',
@@ -286,7 +287,6 @@ export const de: Copy = {
   },
   guides: {
     title: 'Anleitungen',
-    read: 'Zur Anleitung:',
     inEnglish: '(auf Englisch)',
     inUkrainian: '(auf Ukrainisch)',
     breadcrumb: 'Brotkrümelnavigation',

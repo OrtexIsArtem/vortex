@@ -61,7 +61,6 @@ export const icons = {
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5s1.1-6.1 3.4-8.5z"/>',
   copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v6.7a2.4 2.4 0 0 0 2.4 2.4h2.1"/>',
   share: '<path d="M12 14.5V3.5m0 0L8 7.5m4-4 4 4M8.5 10.5H7A2.5 2.5 0 0 0 4.5 13v5A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5v-5a2.5 2.5 0 0 0-2.5-2.5h-1.5"/>',
-  book: '<path d="M12 6.5C10 5.3 7.5 4.8 4 5v13c3.5-.2 6 .3 8 1.5 2-1.2 4.5-1.7 8-1.5V5c-3.5-.2-6 .3-8 1.5zM12 6.5v13"/>',
   /** Screen Text's symbol in the app, text.viewfinder: lines of text inside a viewfinder's corners. */
   textViewfinder:
     '<path d="M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9M20 15v2.5a2.5 2.5 0 0 1-2.5 2.5H15M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15"/><path d="M8.5 9h7M8.5 12h7M8.5 15h4"/>',

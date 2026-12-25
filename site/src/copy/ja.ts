@@ -63,6 +63,7 @@ export const ja: Copy = {
     titleQuiet: '機能も、ウィジェットも、サイズも。',
     text: '**ウィジェットはサイズを選べます**。Homeに好きなように並べてください。機能の追加や削除も、いつでもできます。',
     more: '詳しく見る',
+    read: 'ガイドを読む',
     agents: {
       label: 'Claude Code向け',
       title: 'Claude Codeへの返事は、ノッチから。',
@@ -293,7 +294,6 @@ export const ja: Copy = {
   },
   guides: {
     title: 'ガイド',
-    read: 'ガイドを読む：',
     inEnglish: '（英語）',
     inUkrainian: '（ウクライナ語）',
     breadcrumb: 'パンくずリスト',

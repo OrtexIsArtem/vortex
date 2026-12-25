@@ -4,7 +4,7 @@ import homeClip from '../assets/ukraine/home.mp4?url';
 import homePoster from '../assets/ukraine/home.webp';
 import { copyFor } from '../copy';
 import { headingGap, localeOf } from '../copy/locales';
-import { featureGuides, featurePage } from '../lib/content';
+import { featurePage, guidesFor } from '../lib/content';
 import { featuresOf, type FeatureId } from '../lib/features';
 import { filmOf, type Film } from '../lib/films';
 import { inlineHtml } from '../lib/inline';
@@ -15,13 +15,13 @@ const code = localeOf(Astro.url.pathname);
 const gap = headingGap(Astro.url.pathname);
 
 const f = copy.features;
-// The guides about a feature stand at its end, in this page's language or else in English.
-const guides = await featureGuides(code);
+// A feature leads to its own page, or else to the guide about it.
+const guides = await guidesFor(code);
 const features = await Promise.all(
   featuresOf(copy, code).map(async ({ page, ...feature }) => ({
     ...feature,
-    page: page === undefined ? undefined : await featurePage(code, page),
-    guides: guides.get(feature.id),
+    way: page === undefined ? guides.find((guide) => guide.feature === feature.id) : await featurePage(code, page),
+    action: page === undefined ? f.read : f.more,
   })),
 );
 
@@ -68,9 +68,10 @@ const near: Partial<Record<FeatureId, [frame: string, along: string]>> = {
     gap: 0 28px;
   }
 
-  /* From one row to the next: the rows share the grid with what is in them, so the room is each card's own. */
+  /* From one row to the next: the rows share the grid with what is in them, so the room is each card's own, beside the one
+     kept for its button. */
   .features__grid > :global(.feature:nth-child(n + 3)) {
-    margin-top: clamp(56px, 6.4vw, 92px);
+    margin-top: 40px;
   }
 
   @media (max-width: 899px) {
@@ -83,3 +84,50 @@ const near: Partial<Record<FeatureId, [frame: string, along: string]>> = {
     }
   }
 </style>
+
+<script>
+  // Whoever comes to a card by a link finds it lit for three seconds: several films stand on the screen then, and this is the
+  // one meant. The pointer still rests where the link was, so the card the page has brought under it stays dark at first.
+  const grid = document.querySelector('.features__grid');
+  let meant: Element | null = null;
+  /** The card under the resting pointer, until it leaves it; unknown until it moves. */
+  let rest: Element | null | undefined;
+  let timer = 0;
+
+  const letGo = () => {
+    window.clearTimeout(timer);
+    meant?.classList.remove('is-meant');
+    meant = null;
+  };
+
+  const arrive = () => {
+    letGo();
+    meant = document.getElementById(location.hash.slice(1))?.closest('.feature') ?? null;
+    if (!meant) return;
+    meant.classList.add('is-meant');
+    grid?.classList.add('is-led');
+    rest = undefined;
+    timer = window.setTimeout(letGo, 3000);
+    const film = meant.querySelector('video');
+    if (film) film.currentTime = 0;
+  };
+
+  document.addEventListener('pointermove', ({ target }) => {
+    if (!grid?.classList.contains('is-led')) return;
+    const card = (target as Element).closest('.feature');
+    if (rest === undefined && card !== meant) rest = card;
+    if (meant && card === rest) return;
+    rest = null;
+    if (!card) return;
+    if (card !== meant) letGo();
+    grid.classList.remove('is-led');
+  });
+
+  window.addEventListener('hashchange', arrive);
+  // The same link again changes nothing in the address.
+  document.addEventListener('click', ({ target }) => {
+    if ((target as Element).closest('a')?.getAttribute('href') === location.hash) arrive();
+  });
+  // In a tab opened behind another, this waits until somebody sees it.
+  window.requestAnimationFrame(arrive);
+</script>

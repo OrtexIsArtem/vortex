@@ -112,8 +112,9 @@ export const en = {
     title: 'Make it yours.',
     titleQuiet: 'Your features, your widgets, your sizes.',
     text: '**Widgets come in several sizes**: lay them out on Home the way that suits you. Add or remove features anytime.',
-    /** From a card to the feature's own page. */
+    /** From a card to the feature's own page, or to the guide about it. */
     more: 'See how it works',
+    read: 'Read the guide',
     agents: {
       label: 'For Claude Code',
       title: 'Answer Claude Code from the notch.',
@@ -359,8 +360,6 @@ export const en = {
   guides: {
     /** The footer's list of the site's guides (src/content/pages). */
     title: 'Guides',
-    /** At the end of a landing chapter, before the title of the guide it links to, with its colon. */
-    read: 'Read the guide:',
     /** After a guide's title where the guide exists only in English so far. */
     inEnglish: '(in English)',
     /** The same for the page made for Ukraine. */

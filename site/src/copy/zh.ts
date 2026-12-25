@@ -63,6 +63,7 @@ export const zh: Copy = {
     titleQuiet: '功能、小组件、尺寸，都由你定。',
     text: '**小组件有多种尺寸**：在 Home 上按你喜欢的方式摆放。功能也可以随时添加或移除。',
     more: '了解详情',
+    read: '阅读指南',
     agents: {
       label: '面向 Claude Code',
       title: '在刘海上回复 Claude Code。',
@@ -287,7 +288,6 @@ export const zh: Copy = {
   },
   guides: {
     title: '指南',
-    read: '阅读指南：',
     inEnglish: '（英文）',
     inUkrainian: '（乌克兰文）',
     breadcrumb: '面包屑导航',

@@ -1,6 +1,6 @@
 ---
-// One of the landing's features: the app at work on film, and under it the feature's icon and name, what it gives, and the
-// way to its own page or to the guides about it.
+// One of the landing's features: the app at work on film, and under it the feature's icon and name and what it gives. One
+// with a page of its own, or a guide about it, leads there as a whole.
 import { copyFor } from '../copy';
 import { appLangOf, headingGap, localeByCode, localeOf } from '../copy/locales';
 import type { GuideLink } from '../lib/content';
@@ -21,20 +21,18 @@ interface Props {
   alt: string;
   /** On a phone, the film's frame and how far along the film's width it stands; the whole film where left out. */
   near?: [frame: string, along: string] | undefined;
-  /** The feature's own page. */
-  page?: GuideLink | undefined;
-  /** The guides about this feature (src/content/pages), linked quietly at the end. */
-  guides?: readonly GuideLink[] | undefined;
+  /** The page it leads to, and what its button says. */
+  way?: GuideLink | undefined;
+  action: string;
 }
 
-const { id, icon, label, title, body, film, alt, near, page, guides = [] } = Astro.props;
+const { id, icon, label, title, body, film, alt, near, way, action } = Astro.props;
 const copy = copyFor(Astro.url);
 const gap = headingGap(Astro.url.pathname);
-// The label is the feature's name in the app, in the app's language; Ukraine's is the page's own.
-const labelLang = id === 'ukraine' ? undefined : appLangOf(localeOf(Astro.url.pathname));
-const tagOf = (link: GuideLink) => link.lang && localeByCode(link.lang).tag;
-/** Said after a link that leads to another language. */
-const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainian : link.lang ? copy.guides.inEnglish : undefined);
+// The label is the feature's name in the app, in the app's language; that of the two for somebody is the page's own.
+const labelLang = id === 'ukraine' || id === 'agents' ? undefined : appLangOf(localeOf(Astro.url.pathname));
+/** The page's language where it isn't this one's, which the button then says. */
+const wayLang = way?.lang && localeByCode(way.lang).tag;
 ---
 
 <article
@@ -49,50 +47,25 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainia
     <h3 class="feature__title" id={`${id}-title`}>{title}</h3>
     <p class="feature__body">{body}</p>
   </div>
-  <div class="feature__links">
+  <div class="feature__way">
     {
-      page && (
-        <a
-          class="btn btn--quiet feature__page"
-          id={`${id}-page`}
-          href={page.href}
-          hreflang={tagOf(page)}
-          aria-labelledby={`${id}-page ${id}-title`}
-        >
+      way && (
+        <a class="btn btn--quiet feature__link" href={way.href} hreflang={wayLang}>
           <span>
-            {copy.features.more}
-            {hintOf(page) && (
+            {action}
+            {wayLang && (
               <span class="feature__hint">
                 {gap}
-                {hintOf(page)}
+                {way.lang === 'uk' ? copy.guides.inUkrainian : copy.guides.inEnglish}
               </span>
             )}
+            <span class="visually-hidden" lang={wayLang}>
+              : {way.heading}
+            </span>
           </span>
           <span aria-hidden="true">→</span>
         </a>
       )
-    }
-    {
-      guides.map((guide) => (
-        <a class="feature__guide" href={guide.href} hreflang={tagOf(guide)}>
-          <Icon name="book" size={15} />
-          <span>
-            {copy.guides.read}
-            {gap}
-            <span class="feature__guide-title" lang={tagOf(guide)}>
-              {guide.heading}
-            </span>
-            {hintOf(guide) && (
-              <span class="feature__hint">
-                {gap}
-                {hintOf(guide)}
-              </span>
-            )}
-            {/* The arrow is drawn, not read, and keeps to the last word's line. */}
-            <span aria-hidden="true">{'\u00a0→'}</span>
-          </span>
-        </a>
-      ))
     }
   </div>
 </article>
@@ -103,11 +76,54 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainia
     --clip-radius: clamp(16px, 1.8vw, 24px);
     /* One shape for all films, so a new take of another height changes nothing around it. */
     --clip-frame: 8 / 5;
+    /* Whether it is lit: under the pointer, with the keyboard's focus in it, or as somebody has just come to it by a link
+       (Features.astro). A plate comes up under all of it then, with the buttons on it, and its words brighten with the
+       ground they stand on; nothing moves. */
+    --lit: 0;
+    --lighting: calc(340ms - 120ms * var(--lit)) ease-out;
+    --words: color-mix(in srgb, var(--text-1) calc(45% * var(--lit)), var(--text-2));
+    --plate: -14px -14px -16px;
+    position: relative;
     display: grid;
     grid-template-rows: subgrid;
     grid-row: span 4;
     row-gap: 0;
     align-content: start;
+    isolation: isolate;
+    /* Come to by a link, all of the plate shows under the menu bar. */
+    scroll-margin-top: 20px;
+  }
+
+  .feature.is-meant,
+  .feature:has(:focus-visible) {
+    --lit: 1;
+  }
+
+  @media (hover: hover) {
+    :global(.features__grid:not(.is-led)) > .feature:hover {
+      --lit: 1;
+    }
+  }
+
+  .feature::before,
+  .feature__link::after {
+    content: '';
+    position: absolute;
+    inset: var(--plate);
+    border-radius: calc(var(--clip-radius) + 14px);
+  }
+
+  .feature::before {
+    z-index: -1;
+    background: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.11));
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28);
+    opacity: var(--lit);
+    transition: opacity var(--lighting);
+  }
+
+  /* All of the card leads where its button does, but for the film's own button. */
+  .feature__link::after {
+    z-index: 1;
   }
 
   .feature__label {
@@ -115,8 +131,9 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainia
     align-items: center;
     gap: 8px;
     margin: 24px 0 0;
-    color: var(--text-2);
+    color: var(--words);
     font: 500 13px/1.3 var(--mono);
+    transition: color var(--lighting);
   }
 
   .feature__title {
@@ -129,59 +146,51 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainia
   .feature__body {
     max-width: 32em;
     margin: 12px 0 0;
-    color: var(--text-2);
+    color: var(--words);
     text-wrap: pretty;
+    transition: color var(--lighting);
   }
 
-  .feature__links {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  /* On the narrowest phones its words may take two lines. */
-  .feature__page {
+  /* On the narrowest phones its words may take two lines. Pressed, it stays as it is: scaled, it would hold on to the
+     card's own area, and the click would go nowhere. */
+  .feature .feature__link {
     height: auto;
     min-height: 44px;
     max-width: 100%;
     margin-top: 20px;
     padding: 8px 20px;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
     white-space: normal;
   }
 
+  .feature__link:active {
+    transform: none;
+  }
+
   .feature__hint {
-    color: var(--text-3);
+    color: var(--words);
     font-weight: 400;
     white-space: nowrap;
   }
 
-  .feature__guide {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: 9px;
-    max-width: 34em;
-    margin-top: 16px;
-    color: var(--text-2);
-    font-size: 14.5px;
-    line-height: 1.5;
+  /* The place of the button is kept in every card, so all rows stand equally far apart. A plate without one ends above it. */
+  @media (min-width: 900px) {
+    .feature__way {
+      min-height: 64px;
+    }
+
+    .feature:not(:has(.feature__link)) {
+      --plate: -14px -14px 44px;
+    }
   }
 
-  .feature__guide :global(svg) {
-    flex: none;
-    margin-top: 3px;
-  }
-
-  .feature__guide-title {
-    color: var(--text-1);
-    text-decoration: underline;
-    text-decoration-color: var(--track);
-    text-underline-offset: 3px;
-    transition: text-decoration-color 200ms linear;
-  }
-
-  .feature__guide:hover .feature__guide-title {
-    text-decoration-color: var(--text-1);
+  /* With a pointer the button waits for it. */
+  @media (min-width: 900px) and (hover: hover) {
+    .feature .feature__link {
+      background: rgb(255 255 255 / 0.12);
+      opacity: var(--lit);
+      transition: opacity var(--lighting);
+    }
   }
 
   @media (max-width: 899px) {
@@ -201,6 +210,12 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainia
       margin-top: 10px;
       font-size: 16px;
       line-height: 1.5;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .feature {
+      --lighting: 0s;
     }
   }
 </style>

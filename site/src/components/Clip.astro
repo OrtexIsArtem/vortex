@@ -109,9 +109,10 @@ const copy = copyFor(Astro.url);
     opacity: 1;
   }
 
-  /* In the window's empty corner, beside its last lines. */
+  /* In the window's empty corner, beside its last lines, and over what makes a whole card a link. */
   .clip__toggle {
     position: absolute;
+    z-index: 2;
     right: clamp(8px, 1.6vw, 22px);
     bottom: clamp(8px, 1.6vw, 22px);
   }
@@ -135,16 +136,12 @@ const copy = copyFor(Astro.url);
     }
   }
 
-  /* One of many: its button keeps out of the picture until somebody may want it. A finger has nothing to point with, so
-     there it stays. */
+  /* One of many: its button keeps out of the picture until what is around it is lit (--lit), as under the pointer. A finger
+     has nothing to point with, so there it stays. */
   @media (hover: hover) {
     .clip--quiet .clip__toggle:not(.is-paused, :focus-visible) {
-      opacity: 0;
-      transition: opacity 200ms linear;
-    }
-
-    .clip--quiet:hover .clip__toggle {
-      opacity: 1;
+      opacity: var(--lit, 0);
+      transition: opacity var(--lighting, 200ms linear);
     }
   }
 
