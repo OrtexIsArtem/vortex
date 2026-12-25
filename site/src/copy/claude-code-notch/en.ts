@@ -271,7 +271,7 @@ export const en = {
 
   setup: {
     title: 'One click connects it.',
-    titleQuiet: 'Vortex sends nothing out.',
+    titleQuiet: 'Vortex passes nothing on.',
     /** Where the chats run, and what is between them and Vortex. */
     homes: ['Claude app', 'Terminal', 'VS\u00a0Code'],
     socket: 'a file only your account can open',
