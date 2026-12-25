@@ -23,9 +23,9 @@ const features: { icon: IconName; label: string; href: string }[] = [
 ];
 // The strip's buttons, in the app's order: the utilities' actions, then, set apart, Home's own pencil. Here each leads to
 // its feature on the page, as the sidebar's icons do.
-const utilities: { icon: IconName; size: number; label: string; href: string }[] = [
-  { icon: 'keyboard', size: 17, label: d.lockKeyboard, href: '#keyboard' },
-  { icon: 'textViewfinder', size: 17, label: d.copyText, href: '#screentext' },
+const utilities: { icon: IconName; label: string; href: string }[] = [
+  { icon: 'keyboard', label: d.lockKeyboard, href: '#keyboard' },
+  { icon: 'textViewfinder', label: d.copyText, href: '#screentext' },
 ];
 ---
 
@@ -48,7 +48,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
 
   <div class="dw-row">
     <div class="dw-lead">
-      <canvas class="dw-drum" data-demo-drum title={copy.demo.drumHint}></canvas>
+      <canvas class="dw-drum" data-demo-drum title={d.drumHint}></canvas>
       <span class="dw-minutes" data-demo-minutes><b>5</b> {d.minutes}</span>
     </div>
     <div class="dw-trail dw-trail--idle">
@@ -81,7 +81,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
       utilities.map((item) => (
         <a class="orb" href={item.href} aria-label={item.label} title={item.label}>
           <span class="orb__disc">
-            <Icon name={item.icon} size={item.size} />
+            <Icon name={item.icon} size={17} />
           </span>
         </a>
       ))
@@ -107,7 +107,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
         {
           d.files.map((file) => (
             <li class="dw-tile" data-sample>
-              <span class:list={['dw-tile__preview', { 'is-image': file.kind === 'image' }]}>
+              <span class="dw-tile__preview">
                 {file.kind === 'image' ? (
                   <span class="dw-mock" aria-hidden="true">
                     <i />
@@ -270,11 +270,6 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: var(--raised);
-  }
-
-  .dw-round {
-    background: transparent;
     color: var(--text-2);
   }
 
@@ -495,10 +490,6 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     list-style: none;
   }
 
-  .dw-rows :global(li:nth-child(n + 10)) {
-    display: none;
-  }
-
   .dw-rows :global(.dw-copy) {
     position: relative;
     display: flex;
@@ -506,14 +497,11 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     gap: 10px;
     width: 100%;
     height: 34px;
+    border-radius: 6px;
     text-align: left;
   }
 
-  .dw-rows :global(button.dw-copy) {
-    border-radius: 6px;
-  }
-
-  .dw-rows :global(button.dw-copy:hover .dw-copy__text) {
+  .dw-rows :global(.dw-copy:hover .dw-copy__text) {
     color: #ffffff;
   }
 
@@ -591,7 +579,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
   import { copyAgain, onClipboard } from '../scripts/clipboard';
   import '../scripts/file-drop';
   import { metrics } from '../lib/shape';
-  import { holdOpen, isWindowOpen, onEscapeInside, setExtraWidth } from '../scripts/notch';
+  import { holdOpen, onEscapeInside, setExtraWidth } from '../scripts/notch';
   import { extension, onShelf } from '../scripts/shelf';
   import { onTimer, start, stop, togglePause } from '../scripts/timer';
 
@@ -648,7 +636,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
         drum.setMinutes(defaultMinutes, false);
         showMinutes(defaultMinutes);
       }
-      drum.redraw();
+      drum.draw();
     });
 
     // Home's utilities (Packages/Features/Home/docs/behavior.md): the button at the row's end puts the strip out at the
@@ -661,7 +649,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     if (utilitiesButton && strip && catcher && sidebar) {
       let stripOut = false;
       const setStrip = (out: boolean) => {
-        if (out === stripOut || (out && !isWindowOpen())) return;
+        if (out === stripOut) return;
         stripOut = out;
         root.classList.toggle('has-strip', out);
         strip.inert = !out;
@@ -711,22 +699,20 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     // The clipboard's card is the page's history: one-line rows, a click copies again.
     const rows = root.querySelector<HTMLElement>('[data-dw-rows]');
     const status = root.querySelector<HTMLElement>('[data-copy-status]');
-    const kindIcon: Record<string, Parameters<typeof iconSvg>[0]> = { text: 'text', code: 'text', link: 'link', secret: 'lock' };
+    const kindIcon = { text: 'text', link: 'link', secret: 'lock' } as const;
     onClipboard((items) => {
       if (!rows) return;
       rows.innerHTML = items
-        .slice(0, 9)
         .map((item) => {
-          const text = item.kind === 'link' ? `${item.detail ?? ''}/${item.text}` : item.text;
-          const mono = item.kind === 'text' || item.kind === 'code' || item.kind === 'secret';
+          const mono = item.kind === 'text' || item.kind === 'secret';
           // A secret shows as dots and is read out as what it is.
-          const shown = item.kind === 'secret' ? `<span aria-hidden="true">••••••••</span><span class="visually-hidden">${escape(copy.demo.hiddenItem)}</span>` : escape(text);
+          const shown = item.kind === 'secret' ? `<span aria-hidden="true">••••••••</span><span class="visually-hidden">${escape(copy.demo.hiddenItem)}</span>` : escape(item.text);
           // An image shows a tiny picture of itself, any other item the icon of its kind. After a click the check stands in
           // for the icon, or over the picture.
           const leading =
             item.kind === 'image'
               ? `<span class="dw-copy__thumb"><img src="${escape(item.value)}" alt="" draggable="false"><span class="dw-copy__check">${iconSvg('check', 12)}</span></span>`
-              : `<span class="dw-copy__kind">${iconSvg(kindIcon[item.kind] ?? 'text', 14)}</span><span class="dw-copy__check">${iconSvg('check', 14)}</span>`;
+              : `<span class="dw-copy__kind">${iconSvg(kindIcon[item.kind], 14)}</span><span class="dw-copy__check">${iconSvg('check', 14)}</span>`;
           const inner = `<span class="dw-copy__icon">${leading}</span><span class="dw-copy__text${mono ? ' is-mono' : ''}">${shown}</span>`;
           return `<li><button class="dw-copy" type="button" data-copy-id="${item.id}" title="${copy.demo.copy}">${inner}</button></li>`;
         })

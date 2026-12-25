@@ -1,7 +1,9 @@
 // The drum's geometry and how scrolling turns it, as in the app (Packages/Features/Timer/Sources/Views/DrumRuler.swift).
 
 /** Ticks further round than this, in radians, are too crowded to draw. */
-export const edgeAngle = 1.48;
+const edgeAngle = 1.48;
+/** A pause longer than this, in ms, starts a new swipe. */
+const gestureGap = 180;
 
 /** A ruler wrapped around a drum seen from the front: under the mark the ticks stand `spacing` apart. */
 export class DrumGeometry {
@@ -48,8 +50,8 @@ export class ScrollSteps {
   private remainder = 0;
   private last = -Infinity;
 
-  /** `time` in ms; a pause longer than `gestureGap` starts a new swipe. */
-  minutes(deltaX: number, deltaY: number, precise: boolean, points: number, time: number, gestureGap = 180): number {
+  /** `time` in ms. */
+  minutes(deltaX: number, deltaY: number, precise: boolean, points: number, time: number): number {
     const push = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
     if (!precise) {
       this.remainder = 0;

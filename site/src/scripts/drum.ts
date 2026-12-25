@@ -105,9 +105,9 @@ interface DrumOptions {
   label: string;
   /** The minutes' unit, read out after the value ("25 min"). */
   unit: string;
-  onChange?: (minutes: number) => void;
+  onChange: (minutes: number) => void;
   /** A drag ended, maybe outside the window. */
-  onRelease?: () => void;
+  onRelease: () => void;
 }
 
 /** A drum on a canvas that the visitor turns. */
@@ -152,7 +152,7 @@ export class DrumControl {
     this.minutes = minutes;
     if (changed) {
       this.updateAria();
-      this.options.onChange?.(minutes);
+      this.options.onChange(minutes);
     }
     if (animated && !this.reduceMotion.matches) {
       if (!this.frame) {
@@ -177,11 +177,7 @@ export class DrumControl {
     this.draw();
   }
 
-  redraw(): void {
-    this.draw();
-  }
-
-  private draw(): void {
+  draw(): void {
     drawDrum(this.canvas, this.run ? this.run.value : this.shown, this.run ? this.run.last : minuteRange.max);
   }
 
@@ -253,7 +249,7 @@ export class DrumControl {
       const geometry = new DrumGeometry(this.canvas.clientWidth, style.spacing);
       this.setMinutes(geometry.minute(x, drag.minutes));
     }
-    this.options.onRelease?.();
+    this.options.onRelease();
   };
 
   private onKey = (event: KeyboardEvent): void => {
