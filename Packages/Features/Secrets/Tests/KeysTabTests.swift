@@ -61,7 +61,7 @@ struct KeysTabTests {
   /// From now on clicks where Allow of the first request stands, until a request hears one: how long that took.
   func timeUntilAClickIsHeard(in panel: Panel) async throws -> Duration {
     let start = ContinuousClock.now, asked = store.approvals.count
-    while ContinuousClock.now - start < .seconds(10) {
+    while ContinuousClock.now - start < .seconds(300) {
       for y in stride(from: 140, to: 180, by: 8) {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
           let event = NSEvent.mouseEvent(

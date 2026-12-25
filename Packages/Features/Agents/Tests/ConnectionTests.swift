@@ -164,6 +164,8 @@ struct ConnectionTests {
     let started = store.send(.started)
     store.send(.stopped)
     await started.finish()
+    // A stream ends a moment after the effect that heard it. One that nobody ends is still there after ten seconds.
+    for _ in 0..<500 where !heard.value.isEmpty { try? await Task.sleep(for: .milliseconds(20)) }
     #expect(heard.value.isEmpty && !store.state.isRunning)
   }
 

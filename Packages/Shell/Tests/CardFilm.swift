@@ -19,7 +19,7 @@ final class CardFilm {
   }
 
   private static func view(_ content: some View, _ size: CGSize) -> NSHostingView<AnyView> {
-    let view = NSHostingView(rootView: AnyView(content))
+    let view = NSHostingView(rootView: AnyView(content.environment(\.isReduceMotionForced, false)))
     view.wantsLayer = true
     view.frame.size = size
     view._renderForTest(interval: 0)

@@ -6,12 +6,12 @@ extension EnvironmentValues {
   /// Whether motion should be reduced: macOS's Reduce Motion, followed as it changes. A QA run started with
   /// `--qa-reduce-motion` has it on whatever macOS says. Animations read this rather than `accessibilityReduceMotion`.
   public var reduceMotion: Bool {
-    isReduceMotionForced || accessibilityReduceMotion
+    isReduceMotionForced ?? accessibilityReduceMotion
   }
 
-  /// `ReduceMotion.isForced`, unless a test or a QA snapshot sets it on a view to see it as a QA run with
-  /// `--qa-reduce-motion` does.
-  @Entry public var isReduceMotionForced = ReduceMotion.isForced
+  /// On in a QA run with `--qa-reduce-motion`, otherwise nil: as macOS says. A test or a QA snapshot sets it on a view to
+  /// see that with Reduce Motion or without it, whatever this Mac has: GitHub's have it on.
+  @Entry public var isReduceMotionForced: Bool? = ReduceMotion.isForced ? true : nil
 }
 
 /// The same for AppKit code.
