@@ -85,7 +85,8 @@ struct WindowCoverShellTests {
     await store.send(.featureRemoved("keyboard"))
     #expect(store.state.windowCover == nil)
     #expect(!store.state.isOpen)
-    await store.finish()
+    // Not `finish`: what the shell listens to never ends, so that would wait out its whole minute.
+    for _ in 0..<500 where holds.value.count < 2 { try? await Task.sleep(for: .milliseconds(20)) }
     #expect(holds.value == [true, false])
     // With nothing over it, Esc, the notch and the shortcut answer again.
     await store.send(.openHotkeyPressed)
