@@ -59,7 +59,6 @@ export const en = {
     add: 'Add',
     connecting: (program: string) => `Connecting ${program}…`,
     connected: 'Connected ✓',
-    joins: 'Open chats join after Claude restarts.',
     remove: 'Remove',
   },
 

@@ -415,13 +415,46 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
     }
   }
 
+  /* No room beside the button for what it says: under it, in the same two lines whatever it is. */
+  @media (max-width: 379px) {
+    .add__act {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .add__state {
+      flex-basis: 100%;
+    }
+
+    .mac .mac__chat p {
+      font-size: 11px;
+      white-space: nowrap;
+    }
+  }
+
   @media (max-width: 599px) {
     .mac {
       --u: 1px;
     }
 
+    /* Its shoulders stay within the screen's round corners. */
     .mac__card :global(.nc) {
-      --card-w: calc(100vw - 2 * var(--gutter) - 34px);
+      --card-w: calc(100vw - 2 * var(--gutter) - 62px);
+    }
+
+    .add {
+      padding-inline: 16px;
+    }
+
+    .mac__wires {
+      height: 92px;
+    }
+
+    /* Beside the line there is room for half of it. */
+    .mac__file {
+      width: 134px;
+      font-size: 12px;
+      white-space: normal;
     }
 
     .mac__chats {
