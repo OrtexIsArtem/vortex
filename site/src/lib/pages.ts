@@ -16,7 +16,7 @@ const reservedSlugs: ReadonlySet<string> = new Set(['404', ...localeCodes]);
  * Every other page exists in English first.
  */
 const countryLanguages = { UA: 'uk' } as const satisfies Record<string, LocaleCode>;
-export type CountryCode = keyof typeof countryLanguages;
+type CountryCode = keyof typeof countryLanguages;
 export const countryCodes = Object.keys(countryLanguages) as CountryCode[];
 
 /** What the rules read of a page: its id in the collection, and the country it is made for, if any. */
@@ -25,7 +25,7 @@ interface PageEntry {
   data?: { country?: CountryCode | undefined };
 }
 
-export interface PageKey {
+interface PageKey {
   lang: LocaleCode;
   slug: string;
 }

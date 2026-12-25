@@ -48,7 +48,7 @@ export const ptBr: Copy = {
     left: (minutes: number) => (minutes === 1 ? 'Falta 1\u00a0minuto' : `Faltam ${minutes}\u00a0minutos`),
   },
   demo: { ...en.demo, note: 'Subir a build antes da daily' },
-  chapter: {
+  clip: {
     pause: 'Pausar a demonstração',
     play: 'Reproduzir a demonstração',
   },

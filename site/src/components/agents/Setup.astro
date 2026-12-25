@@ -9,13 +9,15 @@ import { pathFor, localeOf } from '../../copy/locales';
 import { issuesUrl, repoUrl } from '../../lib/app';
 import { inlineHtml } from '../../lib/inline';
 import Card from './Card.astro';
-import Code from './Code.astro';
 import Say from './Say.astro';
+import Window from './Window.astro';
 
 const words = agentsCopyFor(Astro.url);
 const { app, setup: t } = words;
 const program = 'Claude Code';
 const home = pathFor(localeOf(Astro.url.pathname));
+/** As `t.homes` names them. */
+const kinds = ['claude', 'terminal', 'vscode'] as const;
 const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${home}#privacy`);
 ---
 
@@ -55,12 +57,10 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
       </div>
       <div class="mac__chats" aria-hidden="true">
         {
-          t.homes.map((name, index) => (
+          kinds.map((kind, index) => (
             <div class="mac__chat">
-              <p>{name}</p>
-              <div class="mac__code">
-                <Code seed={211 + index * 7} width={260} rows={9} />
-              </div>
+              <Window kind={kind} />
+              <p>{t.homes[index]}</p>
             </div>
           ))
         }
@@ -315,24 +315,20 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
   }
 
   .mac__chat {
-    width: min(300px, 100% - 24px);
+    width: min(360px, 100% - 24px);
     margin: 0 auto;
-    padding: 13px 16px 16px;
-    border-radius: 14px;
-    background: rgb(17 17 19 / 0.86);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+
+  .mac__chat :global(.window) {
+    transition: opacity 500ms linear;
   }
 
   .mac__chat p {
-    margin: 0 0 12px;
+    margin: 12px 0 0;
     font-size: 13px;
     font-weight: 600;
     line-height: 1.3;
-  }
-
-  .mac__code {
-    height: 72px;
-    transition: opacity 500ms linear;
+    text-align: center;
   }
 
   /* The outline says what it is: nothing crosses it. */
@@ -351,8 +347,8 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
   }
 
   /* MARK: Not connected: the lines aren't there yet, and the chats are nobody's here */
-  .mac.is-off .mac__code {
-    opacity: 0.4;
+  .mac.is-off .mac__chat :global(.window) {
+    opacity: 0.45;
   }
 
   .mac.is-off .mac__file {
@@ -483,17 +479,11 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
 
     .mac__chat {
       width: calc(100% - 10px);
-      padding: 10px 10px 12px;
-      border-radius: 11px;
     }
 
     .mac__chat p {
+      margin-top: 9px;
       font-size: 12px;
-    }
-
-    .mac__code {
-      --pen: 1.5px;
-      height: 54px;
     }
   }
 </style>

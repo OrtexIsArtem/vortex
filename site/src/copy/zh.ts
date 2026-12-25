@@ -49,7 +49,7 @@ export const zh: Copy = {
     left: (minutes: number) => `还剩 ${minutes} 分钟`,
   },
   demo: { ...en.demo, note: '站会前把包发出去' },
-  chapter: {
+  clip: {
     pause: '暂停演示',
     play: '播放演示',
   },

@@ -260,7 +260,7 @@ export class LiveCard {
   /** The black moves on a spring, or is there at once. */
   private move(to: { out: number; more: number }, spring: Spring): void {
     if (reduced.matches) this.outline.set(to);
-    else void this.outline.to(to, spring);
+    else this.outline.to(to, spring);
   }
 
   private draw({ out, more }: { out: number; more: number }): void {

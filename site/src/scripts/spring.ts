@@ -24,7 +24,6 @@ export class SpringGroup<K extends string> {
   private spec: Spring = springs.open;
   private frame = 0;
   private last = 0;
-  private settled: (() => void) | null = null;
 
   constructor(
     initial: Values<K>,
@@ -48,27 +47,16 @@ export class SpringGroup<K extends string> {
     this.target = { ...values };
     for (const key in this.v) this.v[key] = 0;
     this.onFrame(this.x);
-    this.resolve();
   }
 
-  /** Springs to `values`; resolves once they settle there, or when another target takes over. */
-  to(values: Values<K>, spec: Spring): Promise<void> {
-    this.resolve();
+  /** Springs to `values`. */
+  to(values: Values<K>, spec: Spring): void {
     this.target = { ...values };
     this.spec = spec;
     if (!this.frame) {
       this.last = performance.now();
       this.frame = requestAnimationFrame(this.tick);
     }
-    return new Promise((resolve) => {
-      this.settled = resolve;
-    });
-  }
-
-  private resolve(): void {
-    const settled = this.settled;
-    this.settled = null;
-    settled?.();
   }
 
   private tick = (now: number): void => {
@@ -97,11 +85,6 @@ export class SpringGroup<K extends string> {
       this.v[key] = v;
     }
     this.onFrame(this.x);
-    if (resting) {
-      this.frame = 0;
-      this.resolve();
-    } else {
-      this.frame = requestAnimationFrame(this.tick);
-    }
+    this.frame = resting ? 0 : requestAnimationFrame(this.tick);
   };
 }

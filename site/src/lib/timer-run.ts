@@ -7,7 +7,7 @@ export function clampMinutes(minutes: number): number {
   return Math.min(Math.max(Math.round(minutes), minuteRange.min), minuteRange.max);
 }
 
-export type Phase = { kind: 'running'; endsAt: number } | { kind: 'paused'; remaining: number };
+type Phase = { kind: 'running'; endsAt: number } | { kind: 'paused'; remaining: number };
 
 export interface Run {
   phase: Phase;

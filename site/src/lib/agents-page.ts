@@ -3,14 +3,7 @@
 import type { AgentsCopy } from '../copy/claude-code-notch';
 import type { CardButton, CardMeter, NotchCard, NotchLine } from './notch-card';
 
-/** From how much on the notch speaks up by itself, unless the person sets it (AgentsSettings.swift). */
-export const thresholds = { fiveHours: 70, week: 90 } as const;
-
-/** For how many seconds each stays, unless one points at it: a card, and a line on a task that is done (NotchCardsFeature.swift,
- * ChatCards.swift). */
-export const stays = { card: 20, done: 3 } as const;
-
-/** The account of the page's examples, in percent: past the first threshold, not past the second. */
+/** The account of the page's examples, in percent: the notch speaks of the first, not yet of the second. */
 export const example = { fiveHours: 72, week: 61 } as const;
 
 /** A command that takes a line of its own for each step: eleven, where a card has room for eight. The last one is why it is

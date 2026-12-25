@@ -45,20 +45,21 @@
 </style>
 
 <script>
-  import { alarm, flash, open, setIndicator, type EarItem } from '../scripts/notch';
+  import { alarm, flash, open, setEar, type EarItem } from '../scripts/notch';
   import { startSeconds } from '../scripts/timer';
 
   const timer: EarItem[] = [{ kind: 'ring', value: 0.65 }, { kind: 'text', text: '8:42' }];
   const shelf: EarItem[] = [{ kind: 'icon', name: 'tray' }, { kind: 'text', text: '2' }];
   const states: Record<string, () => void> = {
     idle: () => {
-      for (const id of ['dev-timer', 'dev-shelf']) setIndicator(id, null);
+      setEar('left', []);
+      setEar('right', []);
     },
-    timer: () => setIndicator('dev-timer', { left: timer, priority: 10 }),
-    shelf: () => setIndicator('dev-shelf', { right: shelf, priority: 5 }),
+    timer: () => setEar('left', timer),
+    shelf: () => setEar('right', shelf),
     both: () => {
-      setIndicator('dev-timer', { left: timer, priority: 10 });
-      setIndicator('dev-shelf', { right: shelf, priority: 5 });
+      setEar('left', timer);
+      setEar('right', shelf);
     },
     'flash-1': () => flash('glow-1'),
     'flash-2': () => flash('glow-2'),

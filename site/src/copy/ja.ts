@@ -49,7 +49,7 @@ export const ja: Copy = {
     left: (minutes: number) => `残り${minutes}分`,
   },
   demo: { ...en.demo, note: '朝会の前にビルドを出す' },
-  chapter: {
+  clip: {
     pause: 'デモを一時停止',
     play: 'デモを再生',
   },

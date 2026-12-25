@@ -139,7 +139,7 @@ export interface Look {
 }
 
 /** What a pose looks like, as attributes of the drawing. */
-export interface EyesPicture {
+interface EyesPicture {
   /** The `transform` of both eyes together. */
   head: string;
   /** Each eye's own `transform` and `d`, the left one first. */

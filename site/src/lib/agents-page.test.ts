@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { en } from '../copy/claude-code-notch/en';
-import { cardsOf, example, linesOf, stays, thresholds } from './agents-page';
+import { cardsOf, example, linesOf } from './agents-page';
 import { inlineText } from './inline';
 
 const root = resolve(process.cwd(), '..');
@@ -74,6 +74,10 @@ describe('the cards', () => {
 
 describe('the numbers', () => {
   const settings = app('Features/Agents/Sources/AgentsSettings.swift');
+  /** From how much on the notch speaks up by itself, unless the person sets it. */
+  const thresholds = { fiveHours: 70, week: 90 };
+  /** For how many seconds each stays, unless one points at it: a card, and a line on a task that is done. */
+  const stays = { card: 20, done: 3 };
 
   it('are the app’s: from how much on the notch speaks up', () => {
     expect(settings).toContain(`fiveHour = Limit(threshold: ${thresholds.fiveHours})`);

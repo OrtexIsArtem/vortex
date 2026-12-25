@@ -20,7 +20,7 @@ async function load(): Promise<typeof Clipboard> {
 
 function itemsOf(clipboard: typeof Clipboard): Clipboard.CopyItem[] {
   let items: Clipboard.CopyItem[] = [];
-  clipboard.onClipboard((next) => (items = next))();
+  clipboard.onClipboard((next) => (items = next));
   return items;
 }
 
@@ -69,7 +69,7 @@ describe('the page’s clipboard history', () => {
 
   it('keeps its variety, with nothing a web page can’t put on the clipboard', async () => {
     const kinds = itemsOf(await load()).map((item) => item.kind);
-    expect(new Set(kinds)).toEqual(new Set(['text', 'link', 'image', 'secret', 'code']));
+    expect(new Set(kinds)).toEqual(new Set(['text', 'link', 'image', 'secret']));
   });
 
   it('shows the Vortex logo as its image, a small PNG of the site’s', async () => {

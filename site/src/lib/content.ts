@@ -6,7 +6,7 @@ import { countryOf, groupPages, pageKey, pagePath, versionFor } from './pages';
 
 export type Page = CollectionEntry<'pages'>;
 /** The landing's features that have guides. */
-export type GuidedFeature = NonNullable<Page['data']['feature']>;
+type GuidedFeature = NonNullable<Page['data']['feature']>;
 
 /** Every guide, by slug, with its versions by language. */
 export async function pageGroups(): Promise<Map<string, Map<LocaleCode, Page>>> {

@@ -12,7 +12,7 @@ const lines = linesOf(words);
 const rows = (['done', 'stopped', 'limit'] as const).map((name) => ({ line: lines[name], ...t[name] }));
 ---
 
-<section class="news" id="news" aria-labelledby="news-title">
+<section id="news" aria-labelledby="news-title">
   <div class="container agents-section agents-head news__head">
     <h2 class="h2 agents-title" id="news-title">{t.title} <span>{t.titleQuiet}</span></h2>
     <Say text={t.text} />

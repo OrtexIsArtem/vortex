@@ -6,31 +6,29 @@ import { copy } from './copy';
 
 export interface CopyItem {
   id: number;
-  kind: 'text' | 'code' | 'link' | 'image' | 'secret';
-  /** What the row shows: the text, a link's title, or for an image the app's word for one. */
+  kind: 'text' | 'link' | 'image' | 'secret';
+  /** What the row shows: the text, or for an image the app's word for one. A secret shows as dots. */
   text: string;
-  /** A link's host, or nothing. */
-  detail?: string;
   /** What a click copies: the text, or for an image the address of its picture, a PNG on this site. */
   value: string;
 }
 
 type Listener = (items: CopyItem[]) => void;
 
-/** How many copies the page keeps: a few more than Home has rows for. */
-const keep = 10;
+/** How many copies the page keeps: as many as Home has rows for. */
+const keep = 9;
 const listeners = new Set<Listener>();
 let nextId = 1;
 
 let items: CopyItem[] = [
   { id: nextId++, kind: 'text', text: copy.demo.note, value: copy.demo.note },
-  { id: nextId++, kind: 'link', text: 'OrtexIsArtem/vortex', detail: 'github.com', value: 'https://github.com/OrtexIsArtem/vortex' },
+  { id: nextId++, kind: 'link', text: 'github.com/OrtexIsArtem/vortex', value: 'https://github.com/OrtexIsArtem/vortex' },
   // The Vortex logo, which a click copies as a picture (og/render.mjs draws it).
   { id: nextId++, kind: 'image', text: copy.demo.image, value: `${basePath}vortex-logo.png` },
   { id: nextId++, kind: 'secret', text: 'correct horse battery staple', value: 'correct horse battery staple' },
   // A command reads the same in every language.
-  { id: nextId++, kind: 'code', text: 'git switch -c feature/offline-mode', value: 'git switch -c feature/offline-mode' },
-  { id: nextId++, kind: 'code', text: 'brew install xcodegen', value: 'brew install xcodegen' },
+  { id: nextId++, kind: 'text', text: 'git switch -c feature/offline-mode', value: 'git switch -c feature/offline-mode' },
+  { id: nextId++, kind: 'text', text: 'brew install xcodegen', value: 'brew install xcodegen' },
 ];
 
 /** Puts `item` at the top, new or not, and lets the oldest go when there are too many. */
@@ -39,10 +37,9 @@ function putFirst(item: CopyItem): void {
   for (const listener of listeners) listener(items);
 }
 
-export function onClipboard(listener: Listener): () => void {
+export function onClipboard(listener: Listener): void {
   listeners.add(listener);
   listener(items);
-  return () => listeners.delete(listener);
 }
 
 /** Records a copy; copying something already there moves it to the top instead. */

@@ -2,9 +2,9 @@
 // the notch in the app's colors, blue for the first new file, green for the second, then white, and the closed notch shows
 // a tray with their number. Once Home has shown them the count starts over. Of a file only its name is read; an image's
 // preview is made in the browser, and nothing is uploaded.
-import { flash, setIndicator, type FlashColor } from './notch';
+import { flash, setEar, type FlashColor } from './notch';
 
-export interface ShelfItem {
+interface ShelfItem {
   name: string;
   /** An object URL of an image's own picture, made in the browser. */
   preview?: string;
@@ -33,7 +33,7 @@ export function putOnShelf(arrivals: ShelfItem[]): void {
   }
   const color: FlashColor = newCount === 1 ? 'glow-1' : newCount === 2 ? 'glow-2' : 'white';
   flash(color);
-  setIndicator('shelf', { right: [{ kind: 'icon', name: 'tray' }, { kind: 'text', text: String(items.length) }], priority: 5 });
+  setEar('right', [{ kind: 'icon', name: 'tray' }, { kind: 'text', text: String(items.length) }]);
   for (const listener of listeners) listener(items);
 }
 

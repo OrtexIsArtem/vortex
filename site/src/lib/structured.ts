@@ -13,7 +13,7 @@ function website(home: string, tags: readonly string[]) {
 }
 
 /** What a page says of the app, in its own language. */
-export interface AppFacts {
+interface AppFacts {
   description: string;
   image: string;
   appVersion: string;
@@ -48,7 +48,7 @@ function application(home: string, o: AppFacts) {
   };
 }
 
-export interface LandingGraph extends AppFacts {
+interface LandingGraph extends AppFacts {
   home: string;
   /** The landing in this page's language. */
   page: string;
@@ -147,7 +147,7 @@ function wayAndQuestions(o: PageFacts): object[] {
   ];
 }
 
-export interface ArticleGraph extends PageFacts {
+interface ArticleGraph extends PageFacts {
   heading: string;
   image: string;
 }
@@ -176,7 +176,7 @@ export function articleGraph(o: ArticleGraph): object[] {
   ];
 }
 
-export interface ProductGraph extends PageFacts {
+interface ProductGraph extends PageFacts {
   /** The picture that stands for the page in image search, in words too: its first screen's. */
   picture: { url: string; width: number; height: number; caption: string };
   app: AppFacts;

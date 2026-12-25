@@ -19,7 +19,7 @@ const features = [
 
 export type FeatureId = (typeof features)[number]['id'];
 
-export interface Feature {
+interface Feature {
   id: FeatureId;
   icon: IconName;
   /** The page of its own it leads to, by its address (src/content/pages). */

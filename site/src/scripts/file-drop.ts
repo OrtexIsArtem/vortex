@@ -11,7 +11,7 @@ const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types 
 window.addEventListener('dragover', (event) => {
   if (!carriesFiles(event)) return;
   event.preventDefault();
-  const over = inDropZone(event.clientX, event.clientY) || inDropZone(event.clientX, event.clientY + 1);
+  const over = inDropZone(event.clientX, event.clientY);
   setDropZone(over ? 'hover' : 'shown');
   if (event.dataTransfer) event.dataTransfer.dropEffect = over ? 'copy' : 'none';
   // Browsers report leaving unreliably; a drag that sends no dragover for a moment has left the page.

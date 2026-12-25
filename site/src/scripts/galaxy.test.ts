@@ -3,8 +3,8 @@ import { Galaxy, galaxy, idleLook, lookAt, mostDots } from './galaxy';
 
 const half = 340;
 const notch = 28;
-const picture = (art: Galaxy, time: number, look = idleLook(time), glad = 0) => {
-  const count = art.picture(time, look, glad, half, notch);
+const picture = (art: Galaxy, time: number, look = idleLook(time), glad = 0, love = 0) => {
+  const count = art.picture(time, look, glad, half, notch, love);
   return Array.from({ length: count }, (_, i) => Array.from(art.dots.subarray(4 * i, 4 * i + 4)) as [number, number, number, number]);
 };
 
@@ -40,5 +40,19 @@ describe('galaxy', () => {
     for (let time = 4; time < 30; time += 0.5) expect(inEyes(time)).toBeGreaterThan(1000);
     const outside = (x: number) => picture(art, 12, lookAt(x, 300)).filter(([dx]) => Math.abs(dx) > 130);
     expect(outside(-500)).toEqual(outside(500));
+  });
+
+  it('can make hearts of the eyes, with a dent above and a tip below', () => {
+    const middle = 7.1 * 4.6;
+    // The right eye's dots within two points of `across` from its middle, from the highest to the lowest.
+    const column = (across: number) =>
+      picture(art, 12, { x: 0, y: 0 }, 0, 1)
+        .filter(([x, y, size, light]) => size > 0.99 && size < 1.11 && light > 0.6 && Math.abs(x - middle - across) < 2 && Math.abs(y - galaxy.middle) < 45)
+        .map(([, y]) => y)
+        .sort((a, b) => a - b);
+    for (const side of [-14, 14]) {
+      expect(column(0)[0]).toBeGreaterThan(column(side)[0]! + 5);
+      expect(column(0).at(-1)).toBeGreaterThan(column(side).at(-1)! + 8);
+    }
   });
 });
