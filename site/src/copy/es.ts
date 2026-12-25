@@ -92,7 +92,7 @@ export const es: Copy = {
     screentext: {
       ...en.features.screentext,
       title: 'Copia el texto que no se puede seleccionar.',
-      body: 'Una captura en un chat, un fotograma de un vídeo, un error: pulsa «Copy Text», encuádralo y el texto ya está en tu portapapeles. Un código QR da su enlace o su texto. La lectura se hace en tu Mac, con Apple Vision.',
+      body: 'Una captura en un chat, un fotograma de un vídeo, un error: pulsa «Copy Text», encuádralo y el texto ya está en tu portapapeles. Un código QR da su enlace o su texto. El reconocimiento de texto (OCR) se hace en tu Mac, con Apple Vision.',
     },
     tasks: {
       ...en.features.tasks,

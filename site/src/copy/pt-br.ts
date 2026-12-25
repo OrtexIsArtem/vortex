@@ -91,7 +91,7 @@ export const ptBr: Copy = {
     screentext: {
       ...en.features.screentext,
       title: 'Copie o texto que não dá para selecionar.',
-      body: 'Um print no chat, um quadro de vídeo, um erro: clique em “Copy Text”, desenhe um retângulo em volta, e o texto já está na área de transferência. Um código QR dá o link ou o texto dele. A leitura é feita no próprio Mac, com o Apple Vision.',
+      body: 'Um print no chat, um quadro de vídeo, um erro: clique em “Copy Text”, desenhe um retângulo em volta, e o texto já está na área de transferência. Um código QR dá o link ou o texto dele. O reconhecimento de texto (OCR) é feito no próprio Mac, com o Apple Vision.',
     },
     tasks: {
       ...en.features.tasks,

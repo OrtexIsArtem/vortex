@@ -153,6 +153,9 @@ if (hero && canvas && toggle && dots) {
     show.draw(0);
   });
 
+  // While it stands still nothing else would draw it again.
+  canvas.addEventListener('webglcontextrestored', () => show.draw(0));
+
   const point = (event: PointerEvent) => show.point({ x: event.clientX, y: event.clientY });
   window.addEventListener('pointermove', point, { passive: true });
   window.addEventListener('pointerdown', point, { passive: true });

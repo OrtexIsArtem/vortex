@@ -164,7 +164,8 @@ const copy = copyFor(Astro.url);
 <script>
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   /** No clip plays by itself, or loads before it is asked for: for less motion, or for less data. */
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches || connection?.saveData === true;
+  const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = lessMotion.matches || connection?.saveData === true;
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-clip-root]')) {
     const clip = root.querySelector<HTMLVideoElement>('[data-clip]');
@@ -184,7 +185,8 @@ const copy = copyFor(Astro.url);
     };
 
     const load = () => {
-      if (!clip.src) clip.src = clip.dataset.clip ?? '';
+      // One that failed begins anew: the net may be back.
+      if (!clip.src || clip.error) clip.src = clip.dataset.clip ?? '';
     };
 
     const sync = async () => {
@@ -207,6 +209,12 @@ const copy = copyFor(Astro.url);
     clip.addEventListener('playing', () => clip.classList.add('is-on'), { once: true });
     toggle.addEventListener('click', () => {
       playing = !playing;
+      label();
+      void sync();
+    });
+    lessMotion.addEventListener('change', () => {
+      if (!lessMotion.matches) return;
+      playing = false;
       label();
       void sync();
     });

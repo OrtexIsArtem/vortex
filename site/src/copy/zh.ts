@@ -92,7 +92,7 @@ export const zh: Copy = {
     screentext: {
       ...en.features.screentext,
       title: '无法选中的文字，也能复制。',
-      body: '聊天里的截图、视频画面、错误提示：点按“Copy Text”，框住它，文字就进了剪贴板。二维码则会给出其中的链接或文本。识别在你的 Mac 上完成，支持英语、乌克兰语和俄语，不支持中文。',
+      body: '聊天里的截图、视频画面、错误提示：点按“Copy Text”，框住它，文字就进了剪贴板。二维码则会给出其中的链接或文本。文字识别（OCR）在你的 Mac 上完成，支持英语、乌克兰语和俄语，不支持中文。',
     },
     tasks: {
       ...en.features.tasks,

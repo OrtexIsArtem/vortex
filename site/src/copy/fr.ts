@@ -92,7 +92,7 @@ export const fr: Copy = {
     screentext: {
       ...en.features.screentext,
       title: 'Copiez le texte impossible à sélectionner.',
-      body: 'Une capture d’écran dans une discussion, une image de vidéo, une erreur\u00a0: appuyez sur «\u00a0Copy Text\u00a0», cadrez, et le texte est dans le presse-papiers. Un code QR donne son lien ou son texte. La lecture se fait sur votre Mac, avec Apple Vision.',
+      body: 'Une capture d’écran dans une discussion, une image de vidéo, une erreur\u00a0: appuyez sur «\u00a0Copy Text\u00a0», cadrez, et le texte est dans le presse-papiers. Un code QR donne son lien ou son texte. La reconnaissance de texte (OCR) se fait sur votre Mac, avec Apple Vision.',
     },
     tasks: {
       ...en.features.tasks,

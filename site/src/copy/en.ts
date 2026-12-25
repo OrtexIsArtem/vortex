@@ -141,7 +141,7 @@ export const en = {
     screentext: {
       label: 'Screen Text',
       title: "Copy text you can't select.",
-      body: "A screenshot in a chat, a video frame, an error: press Copy Text, frame it, and the text is on your clipboard. A QR code gives its link or text. It's all read on your Mac, by Apple Vision.",
+      body: "A screenshot in a chat, a video frame, an error: press Copy Text, frame it, and the text is on your clipboard. A QR code gives its link or text. The text recognition (OCR) runs on your Mac, with Apple Vision.",
     },
     tasks: {
       label: 'Tasks',

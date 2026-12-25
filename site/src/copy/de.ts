@@ -92,7 +92,7 @@ export const de: Copy = {
     screentext: {
       ...en.features.screentext,
       title: 'Kopiere Text, den du nicht markieren kannst.',
-      body: 'Ein Screenshot im Chat, ein Standbild aus einem Video, eine Fehlermeldung: Drücke „Copy Text“, ziehe einen Rahmen darum, und der Text liegt in deiner Zwischenablage. Ein QR-Code liefert seinen Link oder Text. Die Erkennung läuft direkt auf deinem Mac, mit Apple Vision.',
+      body: 'Ein Screenshot im Chat, ein Standbild aus einem Video, eine Fehlermeldung: Drücke „Copy Text“, ziehe einen Rahmen darum, und der Text liegt in deiner Zwischenablage. Ein QR-Code liefert seinen Link oder Text. Die Texterkennung (OCR) läuft direkt auf deinem Mac, mit Apple Vision.',
     },
     tasks: {
       ...en.features.tasks,
