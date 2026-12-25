@@ -68,7 +68,7 @@ export const ptBr: Copy = {
     ukraine: {
       label: 'Para a Ucrânia',
       title: 'Alertas aéreos e cortes de energia.',
-      body: 'Onde há um alerta agora, se ele vale para o seu município e quando a energia acaba e volta, segundo a programação. O Vortex não substitui as sirenes nem o app oficial.',
+      body: 'Onde há um alerta agora, se ele vale para o seu município e quando a energia será cortada e voltará, segundo a programação. O Vortex não substitui as sirenes nem o app oficial.',
     },
     timer: {
       ...en.features.timer,

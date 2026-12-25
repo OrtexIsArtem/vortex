@@ -13,7 +13,7 @@ import Icon from './Icon.astro';
 interface Props {
   /** The clip's address, as the build serves it (`import clip from './clip.mp4?url'`): H.264, for every browser. */
   clip: string;
-  /** Its first frame, the page's largest picture on its first screen. */
+  /** Its first frame; unless `quiet`, the page's largest picture on its first screen. */
   poster: ImageMetadata;
   alt: string;
   /** One of many: the id of the heading that says which, as its button's name does after "Pause". */
@@ -26,7 +26,7 @@ const { width, height } = poster;
 const copy = copyFor(Astro.url);
 ---
 
-<div class:list={['clip', { 'clip--quiet': quiet }]} data-clip-root>
+<div class:list={['clip', { 'clip--quiet': quiet }]} style={`--clip-own: ${width} / ${height}`} data-clip-root>
   <img
     class="clip__poster"
     src={poster.src}
@@ -87,7 +87,7 @@ const copy = copyFor(Astro.url);
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: var(--clip-frame);
+    aspect-ratio: var(--clip-frame, var(--clip-own));
   }
 
   .clip__poster,
@@ -119,7 +119,7 @@ const copy = copyFor(Astro.url);
   /* On a phone those lines come close: the disc goes right into the corner, and its target stays whole. */
   @media (max-width: 599px) {
     .clip__poster {
-      aspect-ratio: var(--clip-near, var(--clip-frame));
+      aspect-ratio: var(--clip-near, var(--clip-frame, var(--clip-own)));
     }
 
     .clip__poster,
@@ -165,7 +165,9 @@ const copy = copyFor(Astro.url);
 </style>
 
 <script>
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  /** No clip plays by itself, or loads before it is asked for: for less motion, or for less data. */
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches || connection?.saveData === true;
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-clip-root]')) {
     const clip = root.querySelector<HTMLVideoElement>('[data-clip]');
@@ -174,8 +176,7 @@ const copy = copyFor(Astro.url);
   }
 
   function mount(clip: HTMLVideoElement, toggle: HTMLButtonElement, quiet: boolean): void {
-    /** Whether the clip goes round: by itself, unless the visitor asked their system for less motion, until they press
-     * the button. */
+    /** Whether the clip goes round: by itself, unless the visitor asked for less, until they press the button. */
     let playing = !calm;
     let inView = false;
 
@@ -225,7 +226,7 @@ const copy = copyFor(Astro.url);
           load();
           near.disconnect();
         },
-        { rootMargin: '400px 0px' },
+        { rootMargin: '150px 0px' },
       ).observe(clip);
       new IntersectionObserver((entries) => {
         // Of a clip taller than the screen, half the screen is most of what can be seen.

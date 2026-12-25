@@ -6,7 +6,7 @@ import type { IconName } from './icons';
 
 const features = [
   { id: 'agents', icon: 'chat', page: 'claude-code-notch' },
-  { id: 'ukraine', icon: 'megaphone', page: 'tryvohy-i-svitlo' },
+  { id: 'ukraine', icon: 'megaphoneLine', page: 'tryvohy-i-svitlo' },
   { id: 'timer', icon: 'timer' },
   { id: 'shelf', icon: 'tray' },
   { id: 'clipboard', icon: 'clipboard' },

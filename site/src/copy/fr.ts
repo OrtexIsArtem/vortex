@@ -84,7 +84,7 @@ export const fr: Copy = {
     clipboard: {
       ...en.features.clipboard,
       title: 'L’historique du presse-papiers, en un survol.',
-      body: 'Textes, liens, images et fichiers, gardés un mois ou aussi longtemps que vous voulez. Un clic recopie un élément, et la recherche trouve même les mots des captures d’écran. Ce que les gestionnaires de mots de passe marquent comme secret n’est jamais écrit sur le disque.',
+      body: 'Textes, liens, images et fichiers, gardés un mois ou aussi longtemps que vous voulez. Un clic copie à nouveau un élément, et la recherche trouve même les mots des captures d’écran. Ce que les gestionnaires de mots de passe marquent comme secret n’est jamais écrit sur le disque.',
     },
     screentext: {
       ...en.features.screentext,

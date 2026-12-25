@@ -4,7 +4,7 @@ A macOS utility that lives in your MacBook's notch, or in the menu bar on a Mac 
 
 ![A build lands in a watched folder, the notch flashes and its ear counts it; hovering over the notch opens Home with the timer in the row next to the notch, the build on the shelf and the clipboard's history; the pointer rests on the new build, its dot goes, and the closed notch shows the timer alone again](.github/media/hero.gif)
 
-**Website:** [vortex-notch.web.app](https://vortex-notch.web.app), where you can try most features in your browser. **Download:** [the latest release](https://github.com/OrtexIsArtem/vortex/releases/latest).
+**Website:** [vortex-notch.web.app](https://vortex-notch.web.app), where short films show most features at work. **Download:** [the latest release](https://github.com/OrtexIsArtem/vortex/releases/latest).
 
 - **Timer**: set the minutes on a drum and watch the countdown in the notch. When time is up, it plays a sound, flashes and shows a notification.
 - **Clipboard**: what you copied this month, or as long as you choose, plus pinned items: text, links, images and files. Search finds them by their words, even the text in a screenshot.

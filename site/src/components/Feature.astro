@@ -52,7 +52,13 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainia
   <div class="feature__links">
     {
       page && (
-        <a class="btn btn--quiet feature__page" href={page.href} hreflang={tagOf(page)} aria-describedby={`${id}-title`}>
+        <a
+          class="btn btn--quiet feature__page"
+          id={`${id}-page`}
+          href={page.href}
+          hreflang={tagOf(page)}
+          aria-labelledby={`${id}-page ${id}-title`}
+        >
           <span>
             {copy.features.more}
             {hintOf(page) && (
@@ -134,10 +140,14 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainia
     gap: 12px;
   }
 
+  /* On the narrowest phones its words may take two lines. */
   .feature__page {
-    height: 44px;
+    height: auto;
+    min-height: 44px;
+    max-width: 100%;
     margin-top: 20px;
-    padding: 0 20px;
+    padding: 8px 20px;
+    white-space: normal;
   }
 
   .feature__hint {

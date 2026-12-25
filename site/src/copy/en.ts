@@ -252,7 +252,7 @@ export const en = {
         { name: 'Keyboard Cleaning', icon: 'keyboard' },
         { name: 'Screen Text', icon: 'textViewfinder' },
         { name: 'Agents', icon: 'chat' },
-        { name: 'Air Alerts', icon: 'megaphone' },
+        { name: 'Air Alerts', icon: 'megaphoneLine' },
         { name: 'Power Outages', icon: 'bolt' },
         { name: 'Stay Awake', icon: 'cup' },
       ],

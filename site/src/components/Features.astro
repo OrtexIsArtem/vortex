@@ -1,7 +1,7 @@
 ---
 // The landing's features (lib/features.ts), two in a row, all in one form: first those with a page of their own.
-import clip from '../assets/ukraine/home.mp4?url';
-import poster from '../assets/ukraine/home.webp';
+import homeClip from '../assets/ukraine/home.mp4?url';
+import homePoster from '../assets/ukraine/home.webp';
 import { copyFor } from '../copy';
 import { headingGap, localeOf } from '../copy/locales';
 import { featureGuides, featurePage } from '../lib/content';
@@ -26,7 +26,7 @@ const features = await Promise.all(
 );
 
 /** In Ukrainian Ukraine's card shows the app in Ukrainian: the clip of the page it leads to. */
-const film = (id: FeatureId): Film => (id === 'ukraine' && code === 'uk' ? { clip, poster } : filmOf(id));
+const film = (id: FeatureId): Film => (id === 'ukraine' && code === 'uk' ? { clip: homeClip, poster: homePoster } : filmOf(id));
 
 /** On a phone a film is cut to what it is about, so the app's words are larger: the frame's shape, and how far along the
  * film's width it stands. */
