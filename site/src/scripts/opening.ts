@@ -52,7 +52,7 @@ class Show {
 
   /** Puts it where it is whole: with Reduce Motion, or for one who comes back to the page's middle. */
   settle(): void {
-    this.time = 12;
+    this.time = galaxy.still;
   }
 
   /** Where the pointer is on the screen, or null once it has left. */

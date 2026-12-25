@@ -1,11 +1,14 @@
 // Every word on the page, in one place, so a translation can sit next to it.
 
+/** The line under the name, on the page and in the social preview (og/card.mjs), whose alt text says it too. */
+const tagline = "Your MacBook's notch, put to work.";
+
 export const en = {
   meta: {
     title: 'Vortex — Free, Open-Source Notch App for Mac',
     description:
       'Free, open-source notch app for MacBook: a focus timer, clipboard history, a shelf for .ipa and .apk builds, OCR screen tasks and text, keys for Claude Code.',
-    imageAlt: 'The Vortex wordmark under a MacBook notch, with streaks of light spiralling into it',
+    imageAlt: `A galaxy of white dots with two eyes in its middle hangs from a MacBook notch, and under it, “Vortex” and “${tagline}”`,
   },
   skip: 'Skip to content',
   menu: {
@@ -33,7 +36,7 @@ export const en = {
     /** What it is, then what it runs on. */
     about: 'Free, open-source notch app for\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: 'Vortex',
-    tagline: "Your MacBook's notch, put to work.",
+    tagline,
     lead: 'A timer, clipboard history, a shelf for files, tasks and text from your screen, and keys Claude Code can use without seeing them. Add only what you need and lay out Home your way. One hover away.',
     download: 'Download for Mac',
     star: 'Star on GitHub',

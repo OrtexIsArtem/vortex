@@ -7,7 +7,7 @@ export const ptBr: Copy = {
     title: 'Vortex — App grátis e de código aberto para o notch do Mac',
     description:
       'Timer, histórico da área de transferência, prateleira de arquivos, tarefas e texto da tela (OCR) e chaves do Claude Code no notch do MacBook. Grátis e de código aberto.',
-    imageAlt: 'O nome Vortex sob o notch de um MacBook, com rastros de luz entrando em espiral',
+    imageAlt: `Uma galáxia de pontos brancos com dois olhos no centro, sob o notch de um MacBook; abaixo, lê-se “Vortex” e “${en.hero.tagline}”`,
   },
   skip: 'Pular para o conteúdo',
   menu: {

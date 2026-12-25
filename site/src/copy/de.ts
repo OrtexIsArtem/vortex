@@ -7,7 +7,7 @@ export const de: Copy = {
     title: 'Vortex – Notch-App für den Mac, kostenlos und Open Source',
     description:
       'Timer, Zwischenablage-Verlauf, Dateiablage, Aufgaben und Text vom Bildschirm (OCR) und Schlüssel für Claude Code in deiner MacBook-Notch. Kostenlos und Open Source.',
-    imageAlt: 'Der Schriftzug Vortex unter der Notch eines MacBook, in die Lichtstreifen spiralförmig fließen',
+    imageAlt: `Unter der Notch eines MacBook schwebt eine Galaxie aus weißen Punkten mit zwei Augen in der Mitte, darunter steht „Vortex“ und „${en.hero.tagline}“`,
   },
   skip: 'Zum Inhalt springen',
   menu: {

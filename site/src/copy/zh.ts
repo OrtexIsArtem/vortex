@@ -7,7 +7,7 @@ export const zh: Copy = {
     title: 'Vortex：免费开源的 Mac 刘海软件（灵动岛风格）',
     description:
       'Vortex 把 MacBook 的刘海变成工具箱：计时器、剪贴板历史、文件暂存架、带 OCR 文字识别的截屏任务和屏幕文字复制，以及给 Claude Code 用的密钥。免费开源。',
-    imageAlt: 'MacBook 的刘海，光线以螺旋状汇入其中，下方是 Vortex 字标',
+    imageAlt: `MacBook 刘海下方悬着一个由白点组成的星系，中心有两只眼睛，下面写着“Vortex”和“${en.hero.tagline}”`,
   },
   skip: '跳到主要内容',
   menu: {

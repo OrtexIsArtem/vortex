@@ -7,7 +7,7 @@ export const fr: Copy = {
     title: 'Vortex — app gratuite et open source pour l’encoche du Mac',
     description:
       'Minuteur, historique du presse-papiers, étagère à fichiers, tâches et texte de l’écran (OCR), clés pour Claude Code dans l’encoche (notch). Gratuit et open source.',
-    imageAlt: 'Le nom Vortex sous l’encoche d’un MacBook, vers laquelle des traits de lumière tourbillonnent',
+    imageAlt: `Sous l’encoche d’un MacBook, une galaxie de points blancs avec deux yeux en son centre, puis les mots «\u00a0Vortex\u00a0» et «\u00a0${en.hero.tagline}\u00a0»`,
   },
   skip: 'Aller au contenu',
   menu: {

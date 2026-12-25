@@ -7,7 +7,7 @@ export const ja: Copy = {
     title: 'Vortex — 無料・オープンソースのMacBookノッチ活用アプリ',
     description:
       'VortexはMacBookのノッチを道具箱に変えるMacアプリです。タイマー、クリップボード履歴、ファイルの一時置き場、OCRで画面から作るタスクと文字のコピー、Claude Code用のキー管理を備えています。無料のオープンソースです。',
-    imageAlt: 'MacBookのノッチと、そこへ渦を巻いて流れ込む光の筋。その下にVortexのロゴ',
+    imageAlt: `MacBookのノッチの下に浮かぶ、白い点でできた銀河。中心には二つの目があり、その下に「Vortex」「${en.hero.tagline}」の文字`,
   },
   skip: '本文へスキップ',
   menu: {

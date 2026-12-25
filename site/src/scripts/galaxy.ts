@@ -24,6 +24,8 @@ export const galaxy = {
   gap: 4.4,
   /** So many seconds a dot goes along its arm from the line to its place in an eye, no faster than the stars. */
   inward: 5,
+  /** The moment it stands still at, with everything in it: with Reduce Motion, and in the social preview (og/card.mjs). */
+  still: 12,
 } as const;
 
 const TAU = Math.PI * 2;
