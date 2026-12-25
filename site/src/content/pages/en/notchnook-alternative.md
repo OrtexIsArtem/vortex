@@ -66,7 +66,7 @@ As checked on 24 November 2026: NotchNook’s facts are from its official page a
 | Camera mirror | No | Yes | Yes |
 | Tasks from a screenshot, with OCR | Yes, on your Mac | Not listed; Pro lists to-dos | Not listed |
 | Copying text off the screen, with OCR | Yes, on your Mac: Screen Text | Not listed | Not listed |
-| Claude Code | Answer it from the notch, in beta; it uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
+| Claude Code | [Answer it from the notch](../claude-code-notch/), in beta; it uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
 | Keyboard-cleaning lock | Yes | Not listed | Not listed |
 | Macs without a notch | Yes, under the menu bar icon | Yes, external displays too | Yes, at a height you set |
 
@@ -81,7 +81,7 @@ Sources:
 - **You want music in the notch.** NotchNook has music controls with artwork, and synced lyrics in Pro. Vortex has no media controls.
 - **You want your calendar there.** NotchNook shows your next meeting, with join buttons for Meet, Zoom, Teams and Webex. Vortex has no calendar.
 - **You want more in the notch:** notes, a camera mirror, your Shortcuts, AirDrop from the Tray and, in Pro, a file converter. Vortex has none of these.
-- **You want to approve Codex from the notch.** NotchNook Pro lists it, with Claude Code. Vortex answers Claude Code there, in beta, but not Codex.
+- **You want to approve Codex from the notch.** NotchNook Pro lists it, with Claude Code. As a [notch app for Claude Code](../claude-code-notch/), in beta, Vortex answers its questions there, but not Codex’s.
 - **You have an Intel Mac.** NotchNook Classic runs on Intel too; Vortex needs Apple silicon.
 
 NotchNook is paid: a monthly plan or a lifetime license, each for 2 Macs, after a free trial of 48 hours.
