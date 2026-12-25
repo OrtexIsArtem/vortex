@@ -11,7 +11,7 @@ export const thresholds = { fiveHours: 70, week: 90 } as const;
 export const stays = { card: 20, done: 3 } as const;
 
 /** The account of the page's examples, in percent: past the first threshold, not past the second. */
-export const example = { fiveHours: 72, week: 61, context: 48 } as const;
+export const example = { fiveHours: 72, week: 61 } as const;
 
 /** A command that takes a line of its own for each step: eleven, where a card has room for eight. The last one is why it is
  * worth reading to the end. */

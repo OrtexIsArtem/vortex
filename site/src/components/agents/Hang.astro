@@ -12,6 +12,7 @@ type Props = ComponentProps<typeof Card> & {
   plays?: 'read' | 'pick' | 'look';
   /** Its place in the row, from 0: the cards come out one after another. */
   turn?: number;
+  class?: string;
 };
 
 const { gets, plays, turn = 0, class: className, ...card } = Astro.props;
@@ -19,8 +20,8 @@ const t = agentsCopyFor(Astro.url).gets;
 ---
 
 <div class:list={['hang', className]} data-hang data-plays={plays} data-turn={turn}>
-  <Card {...card} gets={card.lines ? undefined : { open: t.open, allow: t.allow, deny: t.deny, ...gets }} />
-  {!card.lines && <Gets />}
+  <Card {...card} gets={card.line ? undefined : { open: t.open, allow: t.allow, deny: t.deny, ...gets }} />
+  {!card.line && <Gets />}
 </div>
 
 <style>

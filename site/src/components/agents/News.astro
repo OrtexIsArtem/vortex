@@ -9,7 +9,7 @@ import Say from './Say.astro';
 const words = agentsCopyFor(Astro.url);
 const t = words.news;
 const lines = linesOf(words);
-const rows = (['done', 'stopped', 'limit'] as const).map((name) => ({ lines: { [name]: lines[name] }, ...t[name] }));
+const rows = (['done', 'stopped', 'limit'] as const).map((name) => ({ line: lines[name], ...t[name] }));
 ---
 
 <section class="news" id="news" aria-labelledby="news-title">
@@ -18,10 +18,10 @@ const rows = (['done', 'stopped', 'limit'] as const).map((name) => ({ lines: { [
     <Say text={t.text} />
   </div>
   {
-    rows.map(({ title, text, ...line }) => (
+    rows.map(({ line, title, text }) => (
       <div class="edge">
         <div class="container news__row">
-          <Hang lines={line.lines} />
+          <Hang line={line} />
           <div class="news__words">
             <h3 class="agents-h3">{title}</h3>
             <Say text={text} />

@@ -4,10 +4,9 @@ import { inlineHtml } from '../../lib/inline';
 
 interface Props {
   text: string;
-  class?: string;
 }
 
-const { text, class: className } = Astro.props;
+const { text } = Astro.props;
 ---
 
-<p class:list={['agents-text', 'rich', className]} set:html={inlineHtml(text)} />
+<p class="agents-text rich" set:html={inlineHtml(text)} />

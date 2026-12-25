@@ -13,8 +13,8 @@ import Eyes from './Eyes.astro';
 interface Props {
   /** The cards by name, the first one out. */
   cards?: Record<string, NotchCard>;
-  /** Lines of news, by name: after the cards, or the first is out where there are none. */
-  lines?: Record<string, NotchLine>;
+  /** A line of news, in the place of cards. */
+  line?: NotchLine;
   /** The closed notch it comes from is somebody else's. */
   isBudless?: boolean;
   /** What the page says once it is answered, by the answer's id, and `hide-` with a card's name for its Hide: beside the
@@ -22,14 +22,12 @@ interface Props {
   gets?: Record<string, string>;
   /** Words the visitor finds written in the line for his own. */
   draft?: string;
-  class?: string;
 }
 
-const { cards = {}, lines = {}, isBudless = false, gets, draft, class: className } = Astro.props;
+const { cards = {}, line, isBudless = false, gets, draft } = Astro.props;
 const copy = agentsCopyFor(Astro.url);
 const { app } = copy;
 const pages = Object.entries(cards);
-const news = Object.entries(lines);
 
 /** What the chat gets, for the page to say: words of its own for some answers, else the answer itself. */
 const said = (id: string, title: string) => gets?.[id] ?? (gets && copy.gets.answer(title));
@@ -43,7 +41,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 ---
 
 <div
-  class:list={['nc', className, { 'nc--budless': isBudless, 'nc--line': news.length > 0 && pages.length === 0 }]}
+  class:list={['nc', { 'nc--budless': isBudless, 'nc--line': line }]}
   data-nc
   data-nosnippet
   data-gets={gets && copy.gets.answer('%')}
@@ -179,20 +177,17 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     })
   }
   {
-    news.map(([name, line], index) => {
-      const isOut = pages.length + index === 0;
-      return (
-        <div class:list={['nc__page', 'nc__page--line', { 'is-in': isOut }]} data-page={name} data-line role="group" aria-label={copy.cards.line} hidden={!isOut}>
-          <button class="nc__news" type="button" data-answer="open">
-            <span class="nc__row nc__news-title" style="--turn: 0">{line.title}</span>
-            <span class="nc__row nc__news-text" style="--turn: 1">{line.text}</span>
-          </button>
-        </div>
-      );
-    })
+    line && (
+      <div class="nc__page is-in" data-page="line" data-line role="group" aria-label={copy.cards.line}>
+        <button class="nc__news" type="button" data-answer="open">
+          <span class="nc__row nc__news-title" style="--turn: 0">{line.title}</span>
+          <span class="nc__row nc__news-text" style="--turn: 1">{line.text}</span>
+        </button>
+      </div>
+    )
   }
   {
-    pages.length + news.length === 0 && (
+    pages.length === 0 && !line && (
       <div class="nc__page is-in" data-page="own">
         <slot />
       </div>
