@@ -114,6 +114,8 @@ const { push } = cardsOf(words);
   /* The card the eyes bring back comes out of the page's own notch, wherever the page stands. */
   .called {
     --u: clamp(1px, 0.082vw, 1.25px);
+    /* It may hang over the huge notch, black on black. */
+    --edge: rgb(255 255 255 / 0.3);
     position: fixed;
     top: 0;
     left: 50%;
