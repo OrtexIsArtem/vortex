@@ -16,7 +16,7 @@ const o = copy.openSource;
 const f = o.figure;
 ---
 
-<section class="section oss" id="open-source" aria-labelledby="oss-title">
+<section class="section" id="open-source" aria-labelledby="oss-title">
   <div class="container oss__grid">
     <div class="oss__copy" data-reveal>
       <h2 class="h2" id="oss-title">{o.title}{gap}<span>{o.titleQuiet}</span></h2>
@@ -55,7 +55,7 @@ const f = o.figure;
         <p class="mods__status">
           <span class="mods__command"><span class="mods__prompt">$</span> {f.build}</span>
           <span class="mods__spin"></span>
-          <span class="mods__result" data-mods-result>
+          <span class="mods__result">
             <Icon name="check" size={13} />
             <span data-mods-text>{f.built(f.modules.length)}</span>
           </span>
@@ -149,7 +149,7 @@ const f = o.figure;
     font: 12px var(--mono);
   }
 
-  /* The eight modules: four a row where the frame has room for their names, two where it hasn't. */
+  /* The modules: four a row where the frame has room for their names, two where it hasn't. */
   .mods__grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

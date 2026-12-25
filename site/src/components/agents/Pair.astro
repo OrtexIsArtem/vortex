@@ -14,7 +14,7 @@ interface Props {
 const { id, head, items } = Astro.props;
 ---
 
-<section class="pair" id={id} aria-labelledby={`${id}-title`}>
+<section id={id} aria-labelledby={`${id}-title`}>
   <div class="container agents-section agents-head pair__head">
     <h2 class="h2 agents-title" id={`${id}-title`}>{head.title} <span>{head.titleQuiet}</span></h2>
     <Say text={head.text} />

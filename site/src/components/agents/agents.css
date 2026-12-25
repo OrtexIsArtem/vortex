@@ -210,8 +210,6 @@
 
   .section.dl .dl__perm dt {
     display: inline;
-    font-size: inherit;
-    font-weight: inherit;
   }
 
   .section.dl .dl__perm:not(:last-child) dt::after {

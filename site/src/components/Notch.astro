@@ -57,14 +57,13 @@ const outline = hangingPath(notch, false);
     </svg>
   </svg>
 
-  <div class="vx-drop" aria-hidden="true" data-state="off">
+  <div class="vx-drop" aria-hidden="true">
     <div class="vx-drop__frame">
       <Icon name="tray" size={17} />
       <span class="vx-drop__idle">{copy.demo.dropHere}</span>
       <span class="vx-drop__over">{copy.demo.release}</span>
     </div>
   </div>
-
 
   <p class="vx-hint" aria-hidden="true">
     <Icon name="arrowUp" size={12} />
@@ -364,25 +363,6 @@ const outline = hangingPath(notch, false);
   :global(html:not(.is-scrolled)) .vx.is-ready:not(.hint-seen):not(.is-open) .vx-hint {
     opacity: 1;
     transition-delay: 900ms;
-  }
-
-  /* It nudges twice, and only while it shows: under opacity 0 the animation would still draw a frame every refresh,
-     and nothing on the page moves by itself for long. */
-  @media (prefers-reduced-motion: no-preference) {
-    :global(html:not(.is-scrolled)) .vx.is-ready:not(.hint-seen):not(.is-open) .vx-hint svg {
-      animation: vx-nudge 2.4s var(--ease-in-out) 2;
-    }
-  }
-
-  @keyframes vx-nudge {
-    0%,
-    60%,
-    100% {
-      transform: translateY(0);
-    }
-    30% {
-      transform: translateY(-3px);
-    }
   }
 
   @media (hover: none) {
