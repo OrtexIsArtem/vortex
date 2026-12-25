@@ -189,10 +189,6 @@ html:has(.hour.is-pinned) {
   gap: 24px clamp(32px, 5vw, 72px);
 }
 
-.beside--end {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
 .beside__words {
   position: relative;
   /* Over the light of the card beside them. */
@@ -303,7 +299,7 @@ html:has(.hour.is-pinned) {
   }
 
   .section.dl .dl__perm:not(:last-child) dt::after {
-    content: ', ';
+    content: ' · ';
   }
 
   .section.dl :is(.dl__perm dd, .dl__note) {

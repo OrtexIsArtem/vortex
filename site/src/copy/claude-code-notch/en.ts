@@ -154,7 +154,7 @@ export const en = {
     again: 'Play it again',
     minutes: (count: number) => `${count} min`,
     /** Under the hour, for whoever only scrolled past it: its sums, from the same data. */
-    result: (before: number, after: number) => `${before} minutes of waiting. Answered at the notch, ${after}.`,
+    result: (before: number, after: number) => `${before} minutes of waiting. Answered at the notch,\u00a0${after}.`,
     resultQuiet: (after: string, before: string) => `The same work is done at ${after}, not at ${before}.`,
     note: 'An example hour, drawn by hand, with half a minute for each answer at the notch. Yours depends on how often it asks and how soon you answer.',
     /** The strip in words, for those who don’t see it. */
