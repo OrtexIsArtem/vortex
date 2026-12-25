@@ -535,6 +535,13 @@ export function endIntro(): void {
   root!.classList.add('is-ready');
 }
 
+/** The closed notch gives a little, as the opening's spark leaves it: `gulp` from -1 to 1. */
+export function setGulp(gulp: number): void {
+  if (isOpen || dropState !== 'off') return;
+  const closed = closedOutline();
+  outline.set({ ...closed, width: closed.width + 9 * gulp, height: closed.height + 5 * gulp });
+}
+
 function scheduleLeave(): void {
   if (!isOpen || openedBy !== 'hover') return;
   window.clearTimeout(leaveTimer);
