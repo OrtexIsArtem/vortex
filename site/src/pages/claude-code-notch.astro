@@ -1,0 +1,136 @@
+---
+// Claude Code's page, a landing of its own: the app's Agents, which bring Claude Code's questions and permissions to the
+// notch. Its head, its questions and the links to it come from its file in the guides' collection
+// (src/content/pages/en/claude-code-notch.md); its words are in src/copy/claude-code-notch, its sections in
+// components/agents. What its cards ask and its hour are examples, and say so.
+import { getEntry } from 'astro:content';
+import '../components/agents/agents.css';
+import Answers from '../components/agents/Answers.astro';
+import Chats from '../components/agents/Chats.astro';
+import Hero from '../components/agents/Hero.astro';
+import Hour from '../components/agents/Hour.astro';
+import Later from '../components/agents/Later.astro';
+import News from '../components/agents/News.astro';
+import Notices from '../components/agents/Notices.astro';
+import Setup from '../components/agents/Setup.astro';
+import Stays from '../components/agents/Stays.astro';
+import Download from '../components/Download.astro';
+import Footer from '../components/Footer.astro';
+import MenuBar from '../components/MenuBar.astro';
+import Questions from '../components/Questions.astro';
+import { copyFor } from '../copy';
+import { agentsCopyFor } from '../copy/claude-code-notch';
+import { basePath, defaultLocale, localeByCode, locales, urlFor } from '../copy/locales';
+import Base from '../layouts/Base.astro';
+import { appVersion, downloadUrl, licenseUrl, repoUrl } from '../lib/app';
+import { featureList } from '../lib/features';
+import { absolute, alternatesOf, pageKey, pagePath } from '../lib/pages';
+import { productGraph } from '../lib/structured';
+
+const entry = await getEntry('pages', 'en/claude-code-notch');
+const preview = entry?.data.preview;
+if (!preview || entry.body) {
+  throw new Error('[pages] en/claude-code-notch: the page needs its file in src/content/pages, with a `preview` and without text');
+}
+const { data } = entry;
+const { lang, slug } = pageKey(entry.id);
+const copy = copyFor(Astro.url);
+const words = agentsCopyFor(Astro.url);
+
+const head = alternatesOf([lang], (code) => absolute(pagePath(code, slug), Astro.site));
+const paths = alternatesOf([lang], (code) => pagePath(code, slug)).links;
+const image = { href: absolute(`${basePath}${preview.image}`, Astro.site), alt: preview.alt };
+
+const graph = productGraph({
+  home: urlFor(defaultLocale, Astro.site),
+  landing: urlFor(lang, Astro.site),
+  page: head.xDefault,
+  title: data.title,
+  description: data.description,
+  label: data.label,
+  tag: localeByCode(lang).tag,
+  tags: locales.map((locale) => locale.tag),
+  picture: { url: image.href, width: 1200, height: 630, caption: image.alt },
+  published: data.published,
+  modified: data.updated,
+  faq: data.faq,
+  app: {
+    description: copy.meta.description,
+    image: image.href,
+    appVersion,
+    downloadUrl,
+    licenseUrl,
+    repoUrl,
+    features: [`${words.app.agents}: ${words.app.summary}.`, ...featureList(copy)],
+  },
+});
+---
+
+<Base title={data.title} description={data.description} guide={{ canonical: head.xDefault, alternates: head.links, xDefault: head.xDefault, image, graph }}>
+  <MenuBar alternates={paths} sections={words.sections} />
+  <div class="page-notch" aria-hidden="true"></div>
+  <main id="main" tabindex="-1">
+    <Hero heading={data.heading} />
+    <Hour />
+    <Answers />
+    <Later />
+    <Chats />
+    <News />
+    <Notices />
+    <Stays />
+    <Setup />
+    <section class="container agents-section questions" id="faq" aria-labelledby="faq-title">
+      <h2 class="h2 agents-title questions__title" id="faq-title">{copy.faq.title} <span>{copy.faq.titleQuiet}</span></h2>
+      <Questions items={data.faq} />
+    </section>
+    <Download />
+  </main>
+  <Footer alternates={paths} />
+</Base>
+
+<style>
+  /* The page's own closed notch, over whatever hangs under it. */
+  .page-notch {
+    position: fixed;
+    top: 0;
+    left: calc(50% - var(--notch-w) / 2);
+    z-index: 50;
+    width: var(--notch-w);
+    height: var(--notch-h);
+    border: 1px solid var(--edge);
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+    background: var(--notch);
+    pointer-events: none;
+  }
+
+  .page-notch::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--lens);
+    box-shadow: 0 0 0 0.5px #1a2132;
+    transform: translate(-50%, -50%);
+  }
+
+  .questions {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    align-items: start;
+    gap: 32px 40px;
+  }
+
+  .h2.questions__title {
+    font-size: clamp(30px, 3.2vw, 44px);
+  }
+
+  @media (max-width: 899px) {
+    .questions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

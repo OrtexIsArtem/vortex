@@ -1,0 +1,425 @@
+---
+// The first screen: a chat has stopped to ask, and its card hangs from the page's own notch. Under it runs the chat itself:
+// code while Claude works, a bare line while it waits. Without scripts it stands at the question; with them the chat works,
+// stops, the card comes out, and an answer sets it going again, the visitor's own or, after a while, a drawn pointer's
+// (scripts/agents/hero.ts).
+import { copyFor } from '../../copy';
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import { cardsOf } from '../../lib/agents-page';
+import Icon from '../Icon.astro';
+import Card from './Card.astro';
+import Code from './Code.astro';
+
+interface Props {
+  heading: string;
+}
+
+const { heading } = Astro.props;
+const { download } = copyFor(Astro.url);
+const words = agentsCopyFor(Astro.url);
+const t = words.hero;
+const { push, run, theme } = cardsOf(words);
+// The heading's first sentence, the quieter one, and the answer to it.
+const [asks, answer] = heading.split(/(?<=\.)\s/);
+
+/** What has been before the page opened, from right to left: the wait of now, work, a wait nobody saw, work. In pixels. */
+const waited = 172;
+const past = [
+  { works: 356, seed: 11 },
+  { waits: 148 },
+  { works: 520, seed: 23 },
+  { waits: 96 },
+  { works: 780, seed: 5 },
+];
+let x = waited;
+const strip = past.map((part) => {
+  const long = part.works ?? part.waits ?? 0;
+  x += long;
+  return { ...part, long, left: -x };
+});
+---
+
+<section class="hero" id="top" data-hero>
+  {/* Where scripts run and motion is welcome, the chat still works at first, and the card is on its way. If the script never
+      comes, the card shows by itself. */}
+  <script is:inline>
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.currentScript.parentElement.classList.add('is-live', 'is-coming');
+  </script>
+  <div class="hero__sky">
+    <div class="hero__card">
+      <Card cards={{ push, run, theme }} isBudless />
+    </div>
+    <div class="hero__pointer" data-pointer aria-hidden="true">
+      <svg viewBox="0 0 20 26"><path d="M2.4 1.7v18.6l4.5-4.1 2.9 6.6 3.3-1.5-2.8-6.4h6.3z"></path></svg>
+    </div>
+  </div>
+  <div class="hero__chat">
+    <div class="tape" data-tape aria-hidden="true">
+      <div class="tape__strip" data-strip style={`--waited: ${waited}px`}>
+        <div class="tape__wait" style={`left: ${-waited}px; width: ${waited}px`}><i class="dots"></i></div>
+        {
+          strip.map(({ seed, long, left }) =>
+            seed === undefined ? (
+              <div class="tape__wait" style={`left: ${left}px; width: ${long}px`}><i class="dots" /></div>
+            ) : (
+              <div class="tape__work" style={`left: ${left}px; width: ${long}px`}><Code seed={seed} width={long} rows={12} /></div>
+            ),
+          )
+        }
+      </div>
+    </div>
+    <div class="container hero__below">
+      <p class="hero__note">{t.note}</p>
+      <p class="hero__status" data-status data-works={t.works} data-waits={t.waits} data-seconds={t.seconds('%')} data-after={JSON.stringify(t.after)} aria-hidden="true">
+        <span data-says>{t.waits}</span> <span class="hero__seconds" data-counts></span>
+      </p>
+      <button class="orb hero__pause" type="button" data-pause data-play-label={t.play} aria-label={t.pause} hidden>
+        <span class="orb__disc">
+          <Icon name="pause" size={14} class="hero__pause-on" />
+          <Icon name="play" size={14} class="hero__pause-off" />
+        </span>
+      </button>
+    </div>
+  </div>
+  <div class="container hero__words">
+    <h1 class="hero__title"><span>{asks}</span> {answer}</h1>
+    <div class="hero__side">
+      <p class="hero__sub">{t.sub}</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary hero__download" href="#download" data-page-action>
+          <Icon name="download" size={17} />
+          {copyFor(Astro.url).hero.download}
+        </a>
+        {/* A phone can't run it: the page goes to the visitor's Mac instead, as in the Download section. */}
+        <button class="btn btn--primary hero__share" type="button" data-share data-page-action>
+          <Icon name="share" size={17} />
+          <span data-share-label>{download.phone.share}</span>
+        </button>
+        <p class="hero__meta">{t.meta}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    --u: var(--hero-u);
+    /* The words' two columns; the chat is written where the second one begins, and says there what it does. */
+    --side: 372px;
+    --gap: 56px;
+    --now: calc(max(var(--gutter), (100% - var(--max)) / 2) + var(--side) + var(--gap) / 2);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: max(100svh, 620px);
+    padding-bottom: clamp(28px, 6svh, 60px);
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: min(900px, 96svh);
+    background: radial-gradient(64% 78% at 50% 0, rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.09) 48%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .hero__sky {
+    position: relative;
+    /* The highest of its cards may reach a little over the chat below. */
+    height: calc(var(--notch-h) + 214 * var(--u));
+  }
+
+  .hero__card {
+    --bud-w: var(--notch-w);
+    --bud-h: var(--notch-h);
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 45;
+    width: max-content;
+    transform: translateX(-50%);
+  }
+
+  .hero__card :global(.nc) {
+    --bud-w: var(--notch-w);
+    --bud-h: var(--notch-h);
+  }
+
+  /* The pointer that shows the click, over the card it clicks. */
+  .hero__pointer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 46;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms linear;
+  }
+
+  .hero__pointer.is-on {
+    opacity: 1;
+  }
+
+  .hero__pointer svg {
+    width: 26px;
+    height: 34px;
+    overflow: visible;
+    fill: #000;
+    stroke: #fff;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
+    transform-origin: 2px 2px;
+    transition: transform 110ms ease-out;
+  }
+
+  .hero__pointer.is-down svg {
+    transform: scale(0.84);
+  }
+
+  .hero__chat {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 110px;
+    margin-bottom: clamp(10px, 4svh, 44px);
+  }
+
+  .hero__below {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-inline: auto;
+  }
+
+  /* The line it is all written on. */
+  .hero__below::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 100vw;
+    height: var(--hair);
+    background: var(--rim);
+    transform: translateX(-50%);
+  }
+
+  .hero__note {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  /* Where the writing is: what Claude does right now. */
+  .hero__status {
+    position: absolute;
+    bottom: calc(100% + 14px);
+    left: calc(100% - var(--gutter) - var(--side));
+    margin: 0;
+    font: 600 clamp(20px, 1.7vw, 24px) / 1.2 var(--font-display);
+    letter-spacing: -0.018em;
+    white-space: nowrap;
+  }
+
+  .hero__seconds {
+    margin-left: 0.3em;
+    color: var(--text-2);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hero__pause {
+    margin: 0 calc((var(--hit) - 28px) / -2) 0 auto;
+  }
+
+  .hero__pause:not(.is-paused) :global(.hero__pause-off),
+  .hero__pause.is-paused :global(.hero__pause-on) {
+    display: none;
+  }
+
+  .hero__words {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--side);
+    align-items: end;
+    gap: 24px var(--gap);
+  }
+
+  .hero__title {
+    margin: 0 0 -0.06em;
+    font: 600 clamp(38px, 5.4vw, 80px) / 1.02 var(--font-display);
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .hero__title span {
+    display: block;
+    color: var(--text-2);
+  }
+
+  .hero__sub {
+    margin: 0;
+    color: var(--text-2);
+    font-size: clamp(17px, 1.3vw, 19px);
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 20px;
+  }
+
+  .hero__share {
+    display: none;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .hero__download {
+      display: none;
+    }
+
+    .hero__share {
+      display: inline-flex;
+    }
+  }
+
+  .hero__meta {
+    margin: 0;
+    color: var(--text-3);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 899px) {
+    .hero {
+      --now: 0px;
+    }
+
+    .hero__words {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .hero__title {
+      font-size: clamp(36px, 10.4vw, 72px);
+    }
+
+    .hero__sub {
+      max-width: 34em;
+    }
+
+    /* No room beside the writing: it says so under its end. */
+    .hero__status {
+      position: static;
+      margin-left: auto;
+      font-size: 17px;
+    }
+
+    .hero__pause {
+      margin-left: 6px;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .hero__sky {
+      height: calc(var(--notch-h) + 206px);
+    }
+
+    .hero__chat {
+      min-height: 84px;
+    }
+
+    .hero__note {
+      display: none;
+    }
+  }
+
+  /* The first card's answers stand one under another here, as in the app: it needs the room. */
+  @media (max-width: 349px) {
+    .hero__sky {
+      height: calc(var(--notch-h) + 262px);
+    }
+  }
+</style>
+
+<script>
+  import '../../scripts/agents/hero';
+</script>
+
+<style is:global>
+  /* The chat, on a strip that moves as time goes: what is new comes in at its right end. scripts/agents/tape.ts adds to it. */
+  .tape {
+    --rows: 12;
+    --row: 9px;
+    --pen: 2px;
+    position: relative;
+    height: calc(var(--rows) * var(--row) + 6px);
+    margin-right: var(--now);
+    overflow: hidden;
+    /* What is long ago is dimmer. */
+    -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.08), #000 74%);
+    mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.08), #000 74%);
+  }
+
+  .tape__strip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 0;
+  }
+
+  /* As the page opens the wait of now is still to come, and so is the card: that shows by itself if the script that brings it
+     out never does. */
+  .is-live .tape__strip {
+    transform: translateX(calc(var(--waited) + 40px));
+  }
+
+  .is-coming .hero__card {
+    animation: hero-anyway 1ms linear 4s both;
+  }
+
+  @keyframes hero-anyway {
+    from {
+      visibility: hidden;
+    }
+    to {
+      visibility: visible;
+    }
+  }
+
+  .tape__work,
+  .tape__wait {
+    position: absolute;
+    bottom: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .tape__work .code {
+    height: calc(var(--rows) * var(--row));
+  }
+
+  .tape__wait .dots {
+    bottom: 0;
+  }
+
+  @media (max-width: 599px), (max-height: 760px) {
+    .tape {
+      --row: 7px;
+      --pen: 1.5px;
+    }
+  }
+</style>

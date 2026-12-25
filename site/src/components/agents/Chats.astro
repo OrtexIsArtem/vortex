@@ -1,0 +1,45 @@
+---
+// All open chats on one card: who waits, who works, who is done.
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import { cardsOf } from '../../lib/agents-page';
+import Hang from './Hang.astro';
+
+const words = agentsCopyFor(Astro.url);
+const t = words.chats;
+const { chats } = cardsOf(words);
+// A click on a chat brings out its card, or opens the chat.
+const leads = Object.fromEntries(chats.rows.map(({ id }) => [id, words.gets.open]));
+---
+
+<section class="chats agents-section" id="chats" aria-labelledby="chats-title">
+  <div class="edge chats__edge">
+    <div class="container beside">
+      <Hang cards={{ chats }} gets={leads} />
+      <div class="beside__words">
+        <h2 class="h2 agents-title chats__title" id="chats-title">{t.title} <span>{t.titleQuiet}</span></h2>
+        <p class="agents-text">{t.text}</p>
+        <p class="agents-text">{t.open(words.app.claudesChats)}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .chats {
+    padding-top: clamp(100px, 13vw, 190px);
+  }
+
+  .chats__edge {
+    --u: clamp(1px, 0.1085vw, 1.5625px);
+  }
+
+  .h2.chats__title {
+    font-size: clamp(30px, 3.2vw, 44px);
+  }
+
+  @media (max-width: 1023px) {
+    .chats__edge {
+      --u: clamp(1px, 0.16vw, 1.5px);
+    }
+  }
+</style>

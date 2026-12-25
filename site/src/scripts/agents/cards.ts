@@ -1,0 +1,55 @@
+// The cards that hang on Claude Code's page (components/agents/Hang.astro): each comes out of its notch as it comes into view,
+// can be answered, says what the chat gets, and comes out again.
+import { onSight, reduced, wait } from './calm';
+import { LiveCard } from './card';
+
+for (const hang of document.querySelectorAll<HTMLElement>('[data-hang]')) {
+  const root = hang.querySelector<HTMLElement>('[data-nc]');
+  if (!root) continue;
+  const card = new LiveCard(root);
+  const says = hang.querySelector<HTMLElement>('[data-says-here]');
+
+  /** The visitor's own words come after the ones the page writes. */
+  const write = async (): Promise<void> => {
+    await wait(reduced.matches ? 0 : 1100);
+    const field = card.field();
+    if (!field || field.isOpen || !card.isOut) return;
+    card.write(true, { focus: false });
+    const { words } = field;
+    const draft = words.dataset.draft ?? '';
+    if (!reduced.matches) await wait(500);
+    for (let length = reduced.matches ? draft.length : 1; length <= draft.length; length++) {
+      if (document.activeElement === words || !card.isOut || !field.isOpen) return;
+      words.value = draft.slice(0, length);
+      card.typed();
+      await wait(34 + Math.random() * 46 + (draft[length - 1] === '.' ? 260 : 0));
+    }
+  };
+
+  const come = (): void => {
+    says?.classList.remove('is-on');
+    card.show();
+    if ('writes' in hang.dataset) void write();
+  };
+
+  card.onAnswer = ({ id, says: words }) => {
+    if (says && words) {
+      says.textContent = words;
+      says.classList.add('is-on');
+    }
+    window.setTimeout(come, reduced.matches ? 1600 : id === 'hide' ? 1500 : 2300);
+  };
+
+  // What the visitor has in front of him as the script comes stays as it is.
+  if (hang.getBoundingClientRect().top < window.innerHeight) continue;
+  card.home();
+  onSight(
+    hang,
+    (is, observer) => {
+      if (!is) return;
+      observer.disconnect();
+      come();
+    },
+    { rootMargin: '0px 0px -22% 0px' },
+  );
+}

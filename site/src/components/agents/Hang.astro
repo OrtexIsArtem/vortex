@@ -1,0 +1,81 @@
+---
+// A card that hangs from an edge of the page, in the light that falls there, and what the chat gets once it is answered. It
+// comes out as it comes into view, and once more after an answer (scripts/agents/cards.ts).
+import type { ComponentProps } from 'astro/types';
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import Card from './Card.astro';
+
+type Props = ComponentProps<typeof Card> & {
+  /** The page writes the visitor's own words there once, for the eyes to read along. */
+  writes?: boolean;
+};
+
+const { gets, writes, class: className, ...card } = Astro.props;
+const t = agentsCopyFor(Astro.url).gets;
+---
+
+<div class:list={['hang', className]} data-hang data-writes={writes && ''}>
+  <Card {...card} gets={card.lines ? undefined : { open: t.open, allow: t.allow, deny: t.deny, reject: t.reject, ...gets }} />
+  {!card.lines && <p class="hang__gets" data-says-here aria-live="polite" />}
+</div>
+
+<style>
+  .hang {
+    position: relative;
+    align-self: start;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  /* The light, wide enough to end before anyone sees where. */
+  .hang::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: -1;
+    width: 190%;
+    height: 150%;
+    background: radial-gradient(50% 100% at 50% 0, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.13) 44%, rgb(255 255 255 / 0.03) 74%, transparent);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .hang__gets {
+    position: absolute;
+    top: 42%;
+    right: 0;
+    left: 0;
+    margin: 0;
+    padding: 0 12%;
+    color: var(--text-1);
+    font-size: clamp(16px, 1.5vw, 21px);
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+    opacity: 0;
+    transition: opacity 120ms linear;
+    pointer-events: none;
+  }
+
+  .hang__gets:global(.is-on) {
+    opacity: 1;
+    transition: opacity 300ms linear 320ms;
+  }
+
+  @media (max-width: 899px) {
+    .hang {
+      margin-inline: auto;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .hang {
+      left: 50%;
+      width: max-content;
+      max-width: none;
+      margin: 0;
+      transform: translateX(-50%);
+    }
+  }
+</style>

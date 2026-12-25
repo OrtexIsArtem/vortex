@@ -1,0 +1,47 @@
+---
+// The one who waits (lib/notch-eyes.ts), a still picture of it: eyes in the dark over the bright edge that they stand on, at 0
+// of the drawing, and the paws over that edge. Where its edge and its middle are, whoever holds it says; how large it is,
+// `--eyes`: from the top of its open eyes to the tips of its paws. scripts/agents/eyes.ts makes it blink, look and leap.
+import { pictureOf, still, type Mood } from '../../lib/notch-eyes';
+
+interface Props {
+  mood?: Mood;
+  class?: string;
+}
+
+const { mood = 'waiting', class: className } = Astro.props;
+const picture = pictureOf(still(mood));
+---
+
+<svg class:list={['eyes', className]} viewBox="-44 -66 88 72" aria-hidden="true" data-eyes data-mood={mood}>
+  {picture.paws.map((y, index) => <ellipse class="eyes__paw" cx={index ? 10.1 : -10.1} cy={y} rx="4.5" ry="4.4" />)}
+  {/* The edge is in front of it: a black rim keeps its eyes off a white button. */}
+  <svg x="-44" y="-66" width="88" height="64.5" viewBox="-44 -66 88 64.5">
+    <g transform={picture.head}>
+      {picture.eyes.map((eye) => <path class="eyes__ink" transform={eye.transform} d={eye.d} />)}
+    </g>
+  </svg>
+</svg>
+
+<style>
+  .eyes {
+    position: absolute;
+    width: calc(var(--eyes) * 88 / 22);
+    height: calc(var(--eyes) * 72 / 22);
+    margin: calc(var(--eyes) * -66 / 22) 0 0 calc(var(--eyes) * -44 / 22);
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .eyes__ink {
+    fill: #f5f5f5;
+    stroke: #f5f5f5;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .eyes__paw {
+    fill: var(--notch);
+  }
+</style>

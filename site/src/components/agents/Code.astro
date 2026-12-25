@@ -1,0 +1,15 @@
+---
+// Claude at work, drawn: `width` units of code, stretched to whatever holds it (lib/code-lines.ts).
+import { codeLines } from '../../lib/code-lines';
+
+interface Props {
+  seed: number;
+  width: number;
+  rows: number;
+}
+
+const { seed, width, rows } = Astro.props;
+const { bright, plain, dim } = codeLines(seed, width, rows);
+---
+
+<svg class="code" viewBox={`0 0 ${width} ${rows}`} preserveAspectRatio="none" aria-hidden="true"><path d={bright}></path><path d={plain}></path><path d={dim}></path></svg>

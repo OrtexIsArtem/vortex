@@ -1,0 +1,92 @@
+---
+// What Claude Code tells by itself, and what a card adds to it. True as of the month it names.
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import { inlineHtml } from '../../lib/inline';
+
+const t = agentsCopyFor(Astro.url).notices;
+---
+
+<section class="container agents-section notices" id="notifications" aria-labelledby="notices-title">
+  <h2 class="h2 agents-title notices__title" id="notices-title">{t.title} <span>{t.titleQuiet}</span></h2>
+  <div>
+    <dl class="notices__list">
+      {
+        t.rows.map(({ name, text }) => (
+          <div>
+            <dt>{name}</dt>
+            <dd class="rich" set:html={inlineHtml(text)} />
+          </div>
+        ))
+      }
+      <div class="notices__ours">
+        <dt>{t.ours.name}</dt>
+        <dd>{t.ours.text}</dd>
+      </div>
+    </dl>
+    <p class="agents-small">{t.note}</p>
+  </div>
+</section>
+
+<style>
+  .notices {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    align-items: start;
+    gap: 32px 40px;
+  }
+
+  .h2.notices__title {
+    font-size: clamp(30px, 3.2vw, 44px);
+  }
+
+  .notices__list {
+    margin: 0;
+  }
+
+  .notices__list > div {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 4px 28px;
+    padding: 17px 0;
+    box-shadow: inset 0 var(--hair) 0 var(--track);
+  }
+
+  .notices__list dt {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .notices__list dd {
+    margin: 0;
+    color: var(--text-2);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  /* A finger's target, in a line of text. */
+  .notices__list :global(a) {
+    padding: 10px 0;
+  }
+
+  .notices__list .notices__ours {
+    box-shadow:
+      inset 0 var(--hair) 0 var(--text-1),
+      inset 0 calc(var(--hair) * -1) 0 var(--track);
+  }
+
+  .notices__ours dd {
+    color: var(--text-1);
+  }
+
+  @media (max-width: 899px) {
+    .notices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 599px) {
+    .notices__list > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

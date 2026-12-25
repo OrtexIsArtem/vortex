@@ -1,0 +1,977 @@
+---
+// The card at the notch, drawn after the app's own sources (Packages/Shell/Sources/Cards: NotchCardView, CardAnswers, CardBoxView,
+// CardList, CardField, CardMeters, NotchLineView) in its points: `--u` is what a point is worth where the card hangs, so it
+// can be drawn at any size and stays sharp. It hangs from the top edge of whatever holds it, out of its own closed notch or,
+// with `isBudless`, out of the page's. All of it is here without scripts; scripts/agents/card.ts moves and answers it.
+//
+// Where several cards come one after another, all of them are here, and the ones to come are hidden. Without any, what is put
+// into it stands on the black (Setup.astro).
+import { inOrder, isLong, type CardButton, type NotchCard, type NotchLine } from '../../lib/notch-card';
+import { agentsCopyFor } from '../../copy/claude-code-notch';
+import Eyes from './Eyes.astro';
+
+interface Props {
+  /** The cards by name, the first one out. */
+  cards?: Record<string, NotchCard>;
+  /** Lines of news, by name: after the cards, or the first is out where there are none. */
+  lines?: Record<string, NotchLine>;
+  /** The closed notch it comes from is somebody else's. */
+  isBudless?: boolean;
+  /** What the page says once it is answered, by the answer's id: beside the answers' own words. */
+  gets?: Record<string, string>;
+  /** Words the visitor finds written in the line for his own. */
+  draft?: string;
+  class?: string;
+}
+
+const { cards = {}, lines = {}, isBudless = false, gets, draft, class: className } = Astro.props;
+const copy = agentsCopyFor(Astro.url);
+const { app } = copy;
+const pages = Object.entries(cards);
+const news = Object.entries(lines);
+
+/** What the chat gets, for the page to say: words of its own for some answers, else the answer itself. */
+const said = (id: string, title: string) => gets?.[id] ?? (gets && copy.gets.answer(title));
+
+const look = (button: CardButton, main: CardButton | undefined) =>
+  button === main ? 'white' : button.kind === 'other' ? 'quiet' : button.kind;
+
+const marks = { removed: '−', added: '+' };
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+---
+
+<div
+  class:list={['nc', className, { 'nc--budless': isBudless, 'nc--line': news.length > 0 && pages.length === 0 }]}
+  data-nc
+  data-gets={gets && copy.gets.answer('%')}
+  data-and={gets && copy.gets.and}
+>
+  <div class="nc__black" data-black>
+    <svg class="nc__shoulder" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path><path d="M0 0A10 10 0 0 1 10 10"></path></svg>
+    <svg class="nc__shoulder nc__shoulder--right" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path><path d="M0 0A10 10 0 0 1 10 10"></path></svg>
+  </div>
+  <i class="nc__lens"></i>
+  {
+    pages.map(([name, card], index) => {
+      const { main, others, write, open } = inOrder(card);
+      const order = [open, write, ...others, main].filter((button) => button !== undefined);
+      const isResets = card.meters?.some((meter) => meter.note);
+      const samples = card.rows?.flatMap((row) => (row.sample ? [row.sample] : [])) ?? [];
+      const isAsleep = isLong(card) || (card.takesSeveral && !card.rows?.some((row) => row.isOn));
+      return (
+        <div class:list={['nc__page', { 'is-in': index === 0 }]} data-page={name} role="group" aria-label={copy.cards.label(card.title)} hidden={index > 0}>
+          <div class="nc__row nc__head" style="--turn: 0">
+            <p class="nc__who">
+              <span>{app.sender}</span>
+              {card.topic && <span class="nc__topic"> · {card.topic}</span>}
+              {card.place && <span> · {card.place}</span>}
+            </p>
+            <button class="nc__hide" type="button" data-answer="hide" data-says={gets && copy.gets.hide}>{app.hide}</button>
+          </div>
+          <div class="nc__row nc__question" style="--turn: 1">
+            <p class="nc__title">{card.title}</p>
+            {card.text && <p class="nc__text">{card.text}</p>}
+            {card.box && (
+              <div class="nc__box" style={card.box.rows && `--rows: ${card.box.rows}`}>
+                <div class="nc__frame">
+                  <div class:list={['nc__scroll', { 'is-long': isLong(card) }]} data-box={isLong(card) ? 'long' : ''} tabindex={isLong(card) ? 0 : undefined} role={isLong(card) ? 'region' : undefined} aria-label={isLong(card) ? card.title : undefined}>
+                    {card.box.lines.map(({ kind, text }) => (
+                      <p class:list={['nc__line', kind && `nc__line--${kind}`]}>
+                        {kind ? <i>{marks[kind]}</i> : card.box!.lines.length > 1 && <i class="nc__bar" />}
+                        <code>{text}</code>
+                      </p>
+                    ))}
+                  </div>
+                </div>
+                {isLong(card) && <p class="nc__more">{app.scroll}</p>}
+              </div>
+            )}
+          </div>
+          <div class="nc__row nc__row--answers" style="--turn: 2">
+            {card.rows && (
+              <div class="nc__list">
+                {card.rows.map((row, place) => (
+                  <button
+                    class:list={['nc__option', { 'is-shown': row.sample && place === 0 }]}
+                    type="button"
+                    data-answer={row.id}
+                    data-says={card.takesSeveral ? undefined : said(row.id, row.title)}
+                    data-sample={row.sample}
+                    role={card.takesSeveral ? 'checkbox' : undefined}
+                    aria-checked={card.takesSeveral ? (row.isOn ? 'true' : 'false') : undefined}
+                    data-on={row.isOn && ''}
+                  >
+                    {card.takesSeveral && (
+                      <span class="nc__tick">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.6 8.6 3 3 5.8-6.6" /></svg>
+                      </span>
+                    )}
+                    <span class="nc__said">
+                      <b>{row.title}</b>
+                      {row.place && <span>{row.place}</span>}
+                      {row.note && <span class="nc__note">{row.note}</span>}
+                      {row.detail && <span class="nc__detail">{row.detail}</span>}
+                    </span>
+                  </button>
+                ))}
+                {samples[0] && (
+                  <pre class="nc__sample" data-shows aria-live="polite" style={`--lines: ${Math.max(...samples.map((sample) => sample.split('\n').length))}`}>{samples[0]}</pre>
+                )}
+              </div>
+            )}
+            {order.length > 0 && (
+              <div class:list={['nc__place', { 'nc__place--bare': card.rows && !main }]} data-answers>
+                <div class:list={['nc__answers', { 'nc__answers--four': order.length > 3 }]}>
+                  {order.map((button) => (
+                    <button
+                      class={`nc__button nc__button--${look(button, main)}`}
+                      type="button"
+                      data-answer={button.id}
+                      data-kind={button.kind}
+                      data-says={button.kind === 'write' || card.takesSeveral ? undefined : said(button.id, button.title)}
+                      disabled={button.kind === 'main' && isAsleep}
+                    >
+                      <span>{button.title}</span>
+                      {button === main && <Eyes class="nc__eyes" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {order.some((button) => button.kind === 'write') && (
+              <div class="nc__place nc__place--field" data-field hidden>
+                <button class="nc__back" type="button" data-back aria-label={app.back}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+                </button>
+                <div class="nc__input">
+                  <textarea rows="1" placeholder={app.yourAnswer} aria-label={app.yourAnswer} spellcheck="false" data-words data-draft={draft} />
+                  <button class="nc__send" type="button" data-send aria-label={app.send} disabled>
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3.4M3.8 7.4 8 3.2l4.2 4.2" /></svg>
+                  </button>
+                  <Eyes class="nc__eyes nc__eyes--field" />
+                </div>
+              </div>
+            )}
+          </div>
+          {card.meters && (
+            <div class:list={['nc__row', 'nc__meters', { 'nc__meters--rows': isResets }]} style="--turn: 3">
+              {card.meters.map((meter) => (
+                <span class="nc__meter">
+                  <span>{meter.title}</span>
+                  <i style={`--value: ${meter.value}`} />
+                  <span class="nc__percent">{percent(meter.value)}</span>
+                  {meter.note && <span class="nc__reset">{meter.note}</span>}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    })
+  }
+  {
+    news.map(([name, line], index) => {
+      const isOut = pages.length + index === 0;
+      return (
+        <div class:list={['nc__page', 'nc__page--line', { 'is-in': isOut }]} data-page={name} data-line hidden={!isOut}>
+          <button class="nc__news" type="button" data-answer="open">
+            <span class="nc__row nc__news-title" style="--turn: 0">{line.title}</span>
+            <span class="nc__row nc__news-text" style="--turn: 1">{line.text}</span>
+          </button>
+        </div>
+      );
+    })
+  }
+  {
+    pages.length + news.length === 0 && (
+      <div class="nc__page is-in" data-page="own">
+        <slot />
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .nc {
+    --card-w: calc(440 * var(--u));
+    --bud-w: calc(186 * var(--u));
+    --bud-h: calc(32 * var(--u));
+    --pad: calc(16 * var(--u));
+    position: relative;
+    width: var(--card-w);
+    color: var(--text-1);
+    font: 400 calc(13 * var(--u)) / calc(16 * var(--u)) var(--font);
+    text-align: left;
+  }
+
+  /* A line of news is narrower. */
+  .nc--line {
+    --card-w: calc(400 * var(--u));
+  }
+
+  /* The card takes a phone's width, and keeps the app's own sizes; its closed notch is a phone's. */
+  @media (max-width: 599px) {
+    .nc {
+      --card-w: min(440px, 100vw - 16px);
+      --bud-w: 124px;
+      --bud-h: 30px;
+    }
+
+    .nc--line {
+      --card-w: min(400px, 100vw - 32px);
+    }
+  }
+
+  .nc p {
+    margin: 0;
+  }
+
+  .nc:focus {
+    outline: none;
+  }
+
+  /* MARK: The black. On its way from the closed notch (--p 0) to the card (1) its sides are ahead of its lower edge (--sides);
+     --more is what the last card had over this one. Without scripts it is out. */
+  .nc__black {
+    --at: var(--p, 1);
+    --wide: var(--sides, 1);
+    --w: calc(var(--bud-w) + (var(--card-w) - var(--bud-w)) * var(--wide));
+    --s: calc(10 * var(--u) * var(--wide));
+    --r: calc(10px + (var(--round, 30) * var(--u) - 10px) * var(--wide));
+    position: absolute;
+    top: 0;
+    left: calc(50% - var(--w) / 2);
+    width: var(--w);
+    height: calc(var(--bud-h) + (100% + var(--more, 0px) - var(--bud-h)) * var(--at));
+    border: 1px solid var(--edge);
+    border-top: 0;
+    border-radius: 0 0 var(--r) var(--r);
+    background: var(--notch);
+    pointer-events: none;
+  }
+
+  .nc--line .nc__black {
+    --round: 19;
+  }
+
+  /* Between its shoulders it has no edge at its sides. */
+  .nc__black::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -1px;
+    right: -1px;
+    height: var(--s);
+    background: var(--notch);
+  }
+
+  .nc__shoulder {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    width: var(--s);
+    height: var(--s);
+    margin-right: 0.5px;
+    overflow: visible;
+  }
+
+  .nc__shoulder--right {
+    right: auto;
+    left: 100%;
+    margin: 0 0 0 0.5px;
+    transform: scaleX(-1);
+  }
+
+  .nc__shoulder path:first-child {
+    fill: var(--notch);
+  }
+
+  .nc__shoulder path:last-child {
+    fill: none;
+    stroke: var(--edge);
+    vector-effect: non-scaling-stroke;
+  }
+
+  .nc__lens {
+    position: absolute;
+    top: calc(var(--bud-h) / 2);
+    left: 50%;
+    width: calc(var(--bud-h) * 6 / 32);
+    height: calc(var(--bud-h) * 6 / 32);
+    border-radius: 50%;
+    background: var(--lens);
+    box-shadow: 0 0 0 0.5px #1a2132;
+    transform: translate(-50%, -50%);
+  }
+
+  /* The page's own notch is there: this one is seen only as it grows. */
+  .nc--budless .nc__lens,
+  .nc--budless.is-home .nc__black {
+    display: none;
+  }
+
+  .nc__page {
+    position: relative;
+    padding-top: var(--bud-h);
+    transform-origin: 50% 0;
+  }
+
+  /* One goes as the next one comes. */
+  .nc__page.is-leaving {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
+  }
+
+  /* MARK: How the rows come and go. The black is there first, and each row starts a little after the one above it; on the way
+     back they go first (CardMotion.swift). */
+  .nc__row {
+    opacity: 0;
+  }
+
+  .is-in > .nc__row,
+  .is-in > .nc__news > .nc__row {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nc__row {
+      transition: opacity 120ms linear;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .nc__row {
+      filter: blur(calc(3 * var(--u)));
+      transform: translateY(calc(-10 * var(--u)));
+      transition:
+        opacity 80ms ease-out,
+        transform 80ms ease-out,
+        filter 80ms ease-out;
+    }
+
+    .is-in > .nc__row,
+    .is-in > .nc__news > .nc__row {
+      --after: calc(70ms + 30ms * var(--turn));
+      filter: none;
+      transform: none;
+      transition:
+        opacity 300ms cubic-bezier(0.2, 0.7, 0.3, 1) var(--after),
+        transform 420ms var(--ease-out) var(--after),
+        filter 260ms linear var(--after);
+    }
+
+    /* The answer just given stays, alone and lit, and goes home into the notch with the black. */
+    .is-answered > .nc__row--answers {
+      filter: none;
+      transform: none;
+      transition: opacity 120ms ease-out 230ms;
+    }
+
+    .nc.is-still :is(.nc__row, .nc__meter i::after) {
+      transition: none;
+    }
+  }
+
+  .is-answered .nc__row--answers :is(.nc__button, .nc__option, .nc__back, .nc__input, .nc__sample):not(.is-taken) {
+    opacity: 0;
+    transition: opacity 80ms ease-out;
+  }
+
+  /* MARK: Who asks, and Hide */
+  .nc__head {
+    display: flex;
+    align-items: center;
+    height: calc(40 * var(--u));
+    padding: calc(8 * var(--u)) 0 0 var(--pad);
+    color: var(--text-2);
+    font-size: calc(12 * var(--u));
+  }
+
+  .nc__who {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    white-space: pre;
+  }
+
+  .nc__topic {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nc__hide {
+    position: relative;
+    flex: none;
+    align-self: stretch;
+    min-width: calc(64 * var(--u));
+    margin-top: calc(-8 * var(--u));
+    padding: calc(8 * var(--u)) var(--pad) 0 calc(12 * var(--u));
+    text-align: right;
+  }
+
+  .nc button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nc__hide:hover,
+  .nc__button--open:hover,
+  .nc__button--write:hover {
+    color: var(--text-1);
+  }
+
+  /* MARK: The question */
+  .nc__question {
+    padding: calc(3 * var(--u)) var(--pad) 0;
+  }
+
+  .nc__title {
+    padding-right: calc(40 * var(--u));
+    font-size: calc(15 * var(--u));
+    font-weight: 600;
+    line-height: calc(18 * var(--u));
+  }
+
+  .nc .nc__text {
+    margin-top: calc(4 * var(--u));
+    padding-right: calc(40 * var(--u));
+    color: var(--text-2);
+  }
+
+  /* Word for word, in a frame: all of it, or it scrolls and says so. */
+  .nc__box {
+    padding: calc(11 * var(--u)) 0 calc(4 * var(--u));
+  }
+
+  .nc__frame {
+    overflow: hidden;
+    border-radius: calc(8 * var(--u));
+    background: var(--raised);
+  }
+
+  .nc__scroll {
+    max-height: calc(var(--rows, 99) * 14 * var(--u) + 7 * var(--u));
+    overflow-y: auto;
+    padding: calc(7 * var(--u)) calc(10 * var(--u));
+    scrollbar-width: none;
+  }
+
+  .nc__scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nc__scroll.is-long {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 22 * var(--u)), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 22 * var(--u)), transparent);
+  }
+
+  .nc__scroll:focus-visible {
+    outline-offset: -2px;
+    border-radius: calc(8 * var(--u));
+  }
+
+  .nc__line {
+    display: flex;
+    gap: calc(6 * var(--u));
+    color: var(--text-2);
+    font: 400 calc(11.5 * var(--u)) / calc(14 * var(--u)) var(--mono);
+  }
+
+  .nc__line i {
+    flex: none;
+    font-style: normal;
+  }
+
+  /* A dim bar before each line; the rest of a long one has none. */
+  .nc__line .nc__bar {
+    width: 1ch;
+    height: calc(14 * var(--u));
+    background: linear-gradient(var(--text-3), var(--text-3)) 50% 0 / max(1px, var(--u)) 100% no-repeat;
+  }
+
+  .nc__line code {
+    min-width: 0;
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .nc__line--removed {
+    color: var(--text-3);
+  }
+
+  .nc__line--added {
+    color: var(--text-1);
+  }
+
+  .nc .nc__more {
+    margin-top: calc(6 * var(--u));
+    color: var(--text-3);
+    font-size: calc(11.5 * var(--u));
+    line-height: calc(14 * var(--u));
+  }
+
+  /* MARK: The answers */
+  .nc__place {
+    padding: calc(8 * var(--u)) var(--pad);
+  }
+
+  /* Bare words under rows stand close to them. */
+  .nc__place--bare {
+    padding-block: 0;
+  }
+
+  .nc__answers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0 calc(8 * var(--u));
+  }
+
+  .nc__button {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: calc(44 * var(--u));
+    height: calc(44 * var(--u));
+    color: var(--text-2);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      opacity 80ms ease-out,
+      color 120ms linear;
+  }
+
+  .nc__button > span {
+    display: grid;
+    place-items: center;
+    transition:
+      transform 200ms var(--ease-out),
+      background-color 200ms linear,
+      opacity 300ms ease-in;
+  }
+
+  .nc__button--open {
+    margin-right: auto;
+    justify-items: start;
+  }
+
+  .nc__button:is(.nc__button--quiet, .nc__button--white) > span {
+    min-width: calc(56 * var(--u));
+    height: calc(36 * var(--u));
+    padding: 0 calc(14 * var(--u));
+    border-radius: calc(18 * var(--u));
+    background: var(--raised);
+    color: var(--text-1);
+  }
+
+  .nc__button--quiet:hover > span {
+    background: var(--track);
+  }
+
+  .nc__button.nc__button--white > span {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+
+  .nc__button--white:hover > span {
+    background: #fff;
+  }
+
+  .nc__button:active > span {
+    transform: scale(0.95);
+  }
+
+  .nc__button:disabled {
+    cursor: default;
+  }
+
+  .nc__button:disabled > span {
+    opacity: 0.45;
+  }
+
+  .nc__button.is-taken > span {
+    background: #fff;
+    color: var(--on-accent);
+  }
+
+  .nc :is(.nc__button, .nc__hide):focus-visible {
+    outline-offset: calc(-3 * var(--u));
+    border-radius: calc(20 * var(--u));
+  }
+
+  /* Four don't fit beside each other on a narrow phone: there they stand one under another, as the app has them. */
+  @media (max-width: 349px) {
+    .nc__answers--four :is(.nc__button--white, .nc__button--quiet) {
+      flex: 1 0 100%;
+      order: -1;
+    }
+
+    .nc__answers--four .nc__button--white {
+      order: -2;
+    }
+
+    .nc__answers--four :is(.nc__button--white, .nc__button--quiet) > span {
+      width: 100%;
+    }
+  }
+
+  /* The one who waits stands on the white button's middle, or on a wide one near its end. */
+  .nc__button :global(.nc__eyes) {
+    --eyes: calc(15 * var(--u));
+    top: calc(4 * var(--u));
+    left: max(50%, 100% - 61 * var(--u));
+  }
+
+  /* On the line to write in it stands left of the arrow. */
+  .nc__input :global(.nc__eyes) {
+    --eyes: calc(15 * var(--u));
+    top: 0;
+    left: calc(100% - 50 * var(--u));
+  }
+
+  /* MARK: Options, a row each */
+  .nc__list {
+    padding-top: calc(8 * var(--u));
+  }
+
+  .nc__option {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    gap: calc(10 * var(--u));
+    width: 100%;
+    min-height: calc(44 * var(--u));
+    padding: calc(6 * var(--u)) var(--pad);
+    color: var(--text-2);
+    font-size: calc(12 * var(--u));
+    line-height: calc(15 * var(--u));
+    text-align: left;
+  }
+
+  .nc__option + .nc__option::before {
+    content: '';
+    position: absolute;
+    inset: 0 var(--pad) auto;
+    height: var(--hair);
+    background: var(--track);
+  }
+
+  .nc__option::after {
+    content: '';
+    position: absolute;
+    inset: calc(2 * var(--u)) calc(8 * var(--u));
+    z-index: -1;
+    border-radius: calc(10 * var(--u));
+    background: var(--raised);
+    opacity: 0;
+  }
+
+  .nc__option:is(:hover, .is-shown, .is-taken)::after {
+    opacity: 1;
+  }
+
+  .nc__option.is-taken::after {
+    background: var(--track);
+  }
+
+  .nc__option:focus-visible {
+    outline: none;
+  }
+
+  .nc__option:focus-visible::after {
+    opacity: 1;
+    outline: 2px solid var(--text-1);
+    outline-offset: -2px;
+  }
+
+  .nc__said {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: baseline;
+    align-self: center;
+    min-width: 0;
+    column-gap: calc(8 * var(--u));
+  }
+
+  .nc__said b {
+    color: var(--text-1);
+    font-size: calc(13 * var(--u));
+    font-weight: 500;
+    line-height: calc(16 * var(--u));
+  }
+
+  .nc__detail {
+    flex-basis: 100%;
+  }
+
+  .nc__note {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nc__tick {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: calc(16 * var(--u));
+    height: calc(16 * var(--u));
+    border: calc(1.5 * var(--u)) solid var(--text-3);
+    border-radius: calc(5 * var(--u));
+  }
+
+  .nc__tick svg {
+    width: calc(14 * var(--u));
+    height: calc(14 * var(--u));
+    fill: none;
+    stroke: var(--on-accent);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+  }
+
+  [aria-checked='true'] > .nc__tick {
+    border-color: transparent;
+    background: var(--accent);
+  }
+
+  [aria-checked='true'] > .nc__tick svg {
+    opacity: 1;
+  }
+
+  /* What Claude has drawn of the row under the pointer. */
+  .nc__sample {
+    height: calc((var(--lines) * 14 + 14) * var(--u));
+    margin: calc(6 * var(--u)) var(--pad) 0;
+    padding: calc(7 * var(--u)) calc(10 * var(--u));
+    overflow: hidden;
+    border-radius: calc(8 * var(--u));
+    background: var(--raised);
+    color: var(--text-2);
+    font: 400 calc(11.5 * var(--u)) / calc(14 * var(--u)) var(--mono);
+  }
+
+  /* MARK: The person's own words */
+  .nc__place--field {
+    display: flex;
+    align-items: flex-end;
+    padding-block: calc(12 * var(--u));
+  }
+
+  .nc__back {
+    flex: none;
+    width: calc(48 * var(--u));
+    height: calc(44 * var(--u));
+    margin: calc(-4 * var(--u)) 0 calc(-4 * var(--u)) calc(-16 * var(--u));
+    padding-left: calc(16 * var(--u));
+    color: var(--text-2);
+  }
+
+  .nc :is(.nc__back, .nc__send) svg {
+    width: calc(16 * var(--u));
+    height: calc(16 * var(--u));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .nc__input {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    min-width: 0;
+    border-radius: calc(18 * var(--u));
+    background: var(--raised);
+  }
+
+  .nc__input textarea {
+    flex: 1;
+    min-width: 0;
+    height: calc(36 * var(--u));
+    max-height: calc(84 * var(--u));
+    padding: calc(10 * var(--u)) 0 calc(10 * var(--u)) calc(14 * var(--u));
+    border: 0;
+    background: none;
+    color: var(--text-1);
+    font: 400 calc(13 * var(--u)) / calc(16 * var(--u)) var(--font);
+    resize: none;
+  }
+
+  .nc__input textarea::placeholder {
+    color: var(--text-2);
+  }
+
+  .nc__input textarea:focus {
+    outline: none;
+  }
+
+  .nc__input:has(textarea:focus-visible) {
+    box-shadow: 0 0 0 1px var(--text-3);
+  }
+
+  .nc__send {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: calc(36 * var(--u));
+    height: calc(36 * var(--u));
+    color: var(--on-accent);
+  }
+
+  .nc .nc__send svg {
+    width: calc(28 * var(--u));
+    height: calc(28 * var(--u));
+    padding: calc(7 * var(--u));
+    border-radius: 50%;
+    background: var(--accent);
+    stroke-width: 2.4;
+  }
+
+  .nc__send:disabled {
+    color: var(--text-3);
+  }
+
+  .nc .nc__send:disabled svg {
+    background: var(--track);
+  }
+
+  /* For a finger they are larger than they look, and a phone doesn't zoom in to write. */
+  @media (pointer: coarse) {
+    .nc :is(.nc__hide, .nc__send)::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
+
+    .nc__input textarea {
+      padding-block: 8px;
+      font-size: 16px;
+      line-height: 20px;
+    }
+  }
+
+  /* MARK: The limits */
+  .nc__meters {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    min-height: calc(34 * var(--u));
+    padding: 0 var(--pad);
+    color: var(--text-2);
+    font-size: calc(11 * var(--u));
+    line-height: calc(14 * var(--u));
+    white-space: nowrap;
+  }
+
+  .nc__meters::before {
+    content: '';
+    position: absolute;
+    inset: 0 1px auto;
+    height: var(--hair);
+    background: var(--track);
+  }
+
+  .nc__meter {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: calc(6 * var(--u));
+  }
+
+  .nc__meter i {
+    position: relative;
+    flex: 1;
+    min-width: calc(12 * var(--u));
+    height: calc(3 * var(--u));
+    overflow: hidden;
+    border-radius: 9px;
+    background: var(--track);
+  }
+
+  .nc__meter i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #f5f5f5;
+    transform: scaleX(var(--value));
+    transform-origin: 0 50%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .nc__meter i::after {
+      transition: transform 520ms var(--ease-out) 140ms;
+    }
+
+    .nc__page:not(.is-in) .nc__meter i::after {
+      transform: scaleX(0);
+    }
+  }
+
+  .nc__percent {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* On the chats' card each limit has a row, with its reset. */
+  .nc__meters--rows {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: calc(4 * var(--u)) calc(6 * var(--u));
+    padding-block: calc(9 * var(--u));
+  }
+
+  .nc__meters--rows .nc__meter {
+    display: contents;
+  }
+
+  .nc__meters--rows i {
+    align-self: center;
+  }
+
+  .nc__reset {
+    padding-left: calc(10 * var(--u));
+    text-align: right;
+  }
+
+  /* MARK: A line of news, all of it one button */
+  .nc__news {
+    display: grid;
+    align-content: center;
+    width: 100%;
+    min-height: calc(44 * var(--u));
+    padding: calc(6 * var(--u)) calc(24 * var(--u));
+    text-align: center;
+  }
+
+  .nc__news > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nc__news-title {
+    font-weight: 500;
+  }
+
+  .nc__news-text {
+    padding-top: calc(2 * var(--u));
+    color: var(--text-2);
+    font-size: calc(11.5 * var(--u));
+    line-height: calc(14 * var(--u));
+  }
+
+  .nc__news:focus-visible {
+    outline-offset: -6px;
+    border-radius: calc(20 * var(--u));
+  }
+</style>

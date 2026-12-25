@@ -1,0 +1,160 @@
+/* What the sections of Claude Code's page share (src/pages/claude-code-notch.astro). Its idea: everything hangs from one edge,
+   the top of the screen, and light falls from there. The site's own styles come after these, so what overrides one of them
+   names its class too. */
+:root:root {
+  /* What a point of the first screen's card is worth: it fills the top of the screen, whatever that is. */
+  --hero-u: clamp(1px, min(0.115vw, 0.19vh), 2px);
+  /* The bar's items keep clear of that card, as they do of the notch's ears (MenuBar.astro). */
+  --ear-w: calc(230 * var(--hero-u) - var(--notch-w) / 2);
+  /* The edge things hang from. */
+  --rim: #3a3a40;
+}
+
+/* On a phone the open card covers the bar, as it does on a Mac. */
+@media (max-width: 599px) {
+  :root:root {
+    --hero-u: 1px;
+    --ear-w: 0px;
+  }
+}
+
+/* At the top of the page the bar lets the light through, as macOS's does. */
+html:not(.is-scrolled) .menubar::before {
+  opacity: 0;
+}
+
+/* The bar's own menu comes over an open card. */
+.menubar:has(.menubar__menu[open]) {
+  z-index: 60;
+}
+
+.container.agents-section {
+  padding-top: clamp(100px, 13vw, 190px);
+}
+
+/* A step larger than the landing's headings: the page has fewer. */
+.h2.agents-title {
+  font-size: clamp(32px, 3.6vw, 52px);
+  line-height: 1.07;
+}
+
+.agents-title span {
+  display: block;
+}
+
+.agents-h3 {
+  margin: 0;
+  font: 600 clamp(22px, 2vw, 28px) / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.agents-text {
+  margin: 14px 0 0;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.agents-small {
+  margin: 14px 0 0;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* A heading at the left, and what it means beside its last line. */
+.agents-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 372px);
+  align-items: end;
+  gap: 22px 56px;
+}
+
+.agents-head .agents-text {
+  margin: 0;
+}
+
+@media (max-width: 899px) {
+  .agents-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The edge, from one side of the screen to the other, and the light around what hangs from it. */
+.edge {
+  position: relative;
+  isolation: isolate;
+}
+
+.edge::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--hair);
+  background: var(--rim);
+}
+
+/* MARK: Claude at work, drawn (lib/code-lines.ts) */
+.code {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.code path {
+  fill: none;
+  stroke: #f5f5f7;
+  stroke-width: var(--pen, 2px);
+  vector-effect: non-scaling-stroke;
+}
+
+.code path:nth-child(2) {
+  stroke-opacity: 0.6;
+}
+
+.code path:nth-child(3) {
+  stroke-opacity: 0.32;
+}
+
+/* While it waits nothing is written: a dot for each moment, on the bare line. */
+.dots {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  background: radial-gradient(circle at center, rgb(245 245 247 / 0.72) 0.9px, transparent 1.4px) 0 0 / var(--pitch, 10px) 3px;
+}
+
+/* A card at one side, and what it means at the other. */
+.beside {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 32px clamp(32px, 5vw, 72px);
+}
+
+.beside--end {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.beside__words {
+  position: relative;
+  /* Over the light of the card beside them. */
+  z-index: 2;
+  padding-top: clamp(48px, 7vw, 100px);
+}
+
+@media (max-width: 1023px) {
+  .beside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .beside .hang {
+    order: -1;
+    margin-inline: auto;
+  }
+
+  .beside__words {
+    padding-top: 8px;
+  }
+}
