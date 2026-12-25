@@ -104,14 +104,14 @@ export const en = {
   open: {
     title: 'Point at the notch.',
     titleQuiet: 'Vortex\u00a0opens.',
-    body: 'It grows out of the notch when your pointer gets there: the timer up top, your copies and files below. Move on, and it tucks itself back in.',
+    body: 'It grows out of the notch when your pointer gets there: the timer up top, your clipboard and files below. Move on, and it tucks itself back in.',
   },
   /** The landing's features, two in a row: the section's heading and line, a card each, and what its film shows, for whoever
    * doesn't see it. A label is the feature's name in the app, in the app's language; only Ukraine's is the page's own. */
   features: {
     title: 'Only what you need.',
-    titleQuiet: 'Change it any time.',
-    text: "You pick your features when you set Vortex up, and add or remove them later. **One you haven't added doesn't run**, and Vortex asks for no permission on its behalf.",
+    titleQuiet: 'Change it anytime.',
+    text: "You pick your features when you set Vortex up, and can add or remove any later. **A feature you haven't added doesn't run**, and Vortex asks for no permission on its behalf.",
     /** From a card to the feature's own page. */
     more: 'See how it works',
     agents: {
@@ -127,7 +127,7 @@ export const en = {
     timer: {
       label: 'Timer',
       title: 'A focus timer in your notch.',
-      body: 'Turn the drum, press Start, and the countdown stays in the notch while you work. When time is up, Vortex plays a sound and flashes the notch until you look.',
+      body: 'Set the minutes, press Start, and the countdown stays in the notch while you work. When time is up, Vortex plays a sound and flashes the notch until you point at it.',
     },
     shelf: {
       label: 'Shelf',
@@ -142,7 +142,7 @@ export const en = {
     screentext: {
       label: 'Screen Text',
       title: "Copy text you can't select.",
-      body: "A screenshot in a chat, a video frame, an error: press Copy Text, frame it, and it's on your clipboard. A QR code gives its link or text. Apple Vision reads it all on your Mac.",
+      body: "A screenshot in a chat, a video frame, an error: press Copy Text, frame it, and the text is on your clipboard. A QR code gives its link or text. It's all read on your Mac, by Apple Vision.",
     },
     tasks: {
       label: 'Tasks',
@@ -157,7 +157,7 @@ export const en = {
     keyboard: {
       label: 'Keyboard cleaning',
       title: 'Lock the keyboard to clean it.',
-      body: "One button locks the letters, Esc, the function row, brightness and sound. The mouse and trackpad keep working, so a click brings the keyboard back. Only Touch ID and Caps Lock stay on: macOS doesn't let any app lock them.",
+      body: "One button locks the letters, Esc, the function row, brightness and sound. The mouse and trackpad keep working, so a click brings the keyboard back. Only Touch ID and Caps Lock stay unlocked: macOS doesn't let any app lock them.",
     },
     home: {
       label: 'Home',
@@ -283,7 +283,7 @@ export const en = {
     permissionsTitle: 'Every permission is optional',
     permissions: [
       { name: 'Notifications', use: "the timer's end, air alerts and power outages in Ukraine" },
-      { name: 'Accessibility', use: 'keyboard cleaning' },
+      { name: 'Accessibility, called Device Control and Data Access on macOS\u00a027.0–\u206027.2', use: 'keyboard cleaning' },
       { name: 'Screen Recording', use: 'tasks from the screen, and Screen Text' },
       { name: 'Automation, per browser', use: "a task's page address; macOS asks the first time" },
       { name: 'Paste from Other Apps', use: 'clipboard history, only on macOS versions that ask' },
@@ -372,6 +372,6 @@ export const en = {
     updated: (date: string) => `Updated ${date}`,
     questions: 'Questions',
     /** Beside a guide's download button: its feature on film, on the landing. */
-    film: 'See it at work',
+    film: 'See it in action',
   },
 } as const;

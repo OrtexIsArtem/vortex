@@ -56,12 +56,12 @@ export const de: Copy = {
   open: {
     title: 'Zeige auf die Notch.',
     titleQuiet: 'Vortex öffnet sich.',
-    body: 'Das Fenster wächst aus der Notch, sobald dein Zeiger dort ankommt: oben der Timer, darunter deine Kopien und Dateien. Machst du weiter, verschwindet es wieder darin.',
+    body: 'Das Fenster wächst aus der Notch, sobald dein Zeiger dort ankommt: oben der Timer, darunter Zwischenablage und Dateien. Bewegst du den Zeiger weg, schließt es sich wieder.',
   },
   features: {
     title: 'Nur, was du brauchst.',
     titleQuiet: 'Jederzeit änderbar.',
-    text: 'Deine Funktionen wählst du bei der Einrichtung, und später fügst du welche hinzu oder entfernst sie. **Was du nicht hinzugefügt hast, läuft nicht**, und Vortex fragt dafür nach keiner Berechtigung.',
+    text: 'Deine Funktionen wählst du bei der Einrichtung, später kannst du welche hinzufügen oder entfernen. **Was du nicht hinzugefügt hast, läuft nicht**, und Vortex fragt dafür nach keiner Berechtigung.',
     more: 'So funktioniert’s',
     agents: {
       ...en.features.agents,
@@ -76,7 +76,7 @@ export const de: Copy = {
     timer: {
       ...en.features.timer,
       title: 'Ein Fokus-Timer in deiner Notch.',
-      body: 'Drehe die Trommel, drücke „Start“, und der Countdown bleibt in der Notch, während du arbeitest. Ist die Zeit um, spielt Vortex einen Ton ab und lässt die Notch blinken, bis du hinsiehst.',
+      body: 'Stelle die Minuten ein, drücke „Start“, und der Countdown bleibt in der Notch, während du arbeitest. Ist die Zeit um, spielt Vortex einen Ton ab und lässt die Notch blinken, bis du darauf zeigst.',
     },
     shelf: {
       ...en.features.shelf,
@@ -91,7 +91,7 @@ export const de: Copy = {
     screentext: {
       ...en.features.screentext,
       title: 'Kopiere Text, den du nicht markieren kannst.',
-      body: 'Ein Screenshot im Chat, ein Standbild aus einem Video, eine Fehlermeldung: Drücke „Copy Text“, ziehe einen Rahmen darum, und der Text liegt in deiner Zwischenablage. Ein QR-Code liefert seinen Link oder Text. Apple Vision liest alles direkt auf deinem Mac.',
+      body: 'Ein Screenshot im Chat, ein Standbild aus einem Video, eine Fehlermeldung: Drücke „Copy Text“, ziehe einen Rahmen darum, und der Text liegt in deiner Zwischenablage. Ein QR-Code liefert seinen Link oder Text. Die Erkennung läuft direkt auf deinem Mac, mit Apple Vision.',
     },
     tasks: {
       ...en.features.tasks,
@@ -106,7 +106,7 @@ export const de: Copy = {
     keyboard: {
       ...en.features.keyboard,
       title: 'Sperre die Tastatur zum Reinigen.',
-      body: 'Ein Button sperrt Buchstaben, Esc, die Funktionstasten, Helligkeit und Lautstärke. Maus und Trackpad funktionieren weiter, also holt ein Klick die Tastatur zurück. Nur Touch ID und Caps Lock bleiben aktiv: Die lässt macOS keine App sperren.',
+      body: 'Ein Button sperrt Buchstaben, Esc, die Funktionstasten, Helligkeit und Lautstärke. Maus und Trackpad funktionieren weiter, also holt ein Klick die Tastatur zurück. Nur Touch ID und Caps Lock bleiben aktiv: macOS erlaubt keiner App, sie zu sperren.',
     },
     home: {
       ...en.features.home,
@@ -118,7 +118,7 @@ export const de: Copy = {
       agents: 'Claudes Frage kommt als Karte mit drei Antworten aus der Notch, und ein Klick wählt eine davon. Dann möchte Claude einen Befehl ausführen, und ein Klick auf „Allow“ erlaubt es.',
       ukraine: 'Eine Karte der Ukraine zeigt die Rajons mit Luftalarm, danach zeigt ein Plan die Stromabschaltungen Stunde für Stunde.',
       timer: 'Der Zeiger startet einen Timer über fünf Minuten, Vortex schließt sich, und die Restzeit läuft neben der Notch ab.',
-      shelf: 'Ein Bild wird vom Schreibtisch auf die Notch gezogen. Vortex öffnet sich mit der Ablage, und dort losgelassen, liegt das Bild als Kachel darin.',
+      shelf: 'Ein Bild wird vom Schreibtisch auf die Notch gezogen. Vortex öffnet sich mit der Ablage, und dort losgelassen wird das Bild zur Kachel.',
       clipboard: 'Der Zwischenablage-Verlauf: Text, Befehle und ein Screenshot. Die Suche nach „build“ findet eine Notiz und die Wörter im Screenshot.',
       screentext: 'Auf dem eingefrorenen Bildschirm legt sich ein Rahmen um eine Fehlermeldung in einem Screenshot, und die Notch meldet drei kopierte Zeilen.',
       tasks: 'Ein Rahmen legt sich um eine Nachricht im Chat, sie wird zur Aufgabe, und die Suche nach „ipad“ findet sie.',
@@ -213,7 +213,7 @@ export const de: Copy = {
     permissionsTitle: 'Jede Berechtigung ist optional',
     permissions: [
       { name: 'Mitteilungen', use: 'das Ende des Timers, Luftalarme und Stromabschaltungen in der Ukraine' },
-      { name: 'Bedienungshilfen', use: 'die Tastaturreinigung' },
+      { name: 'Bedienungshilfen, unter macOS\u00a027.0–\u206027.2 „Gerätesteuerung und Datenzugriff“', use: 'die Tastaturreinigung' },
       { name: 'Bildschirmaufnahme', use: 'Aufgaben vom Bildschirm und Screen Text' },
       { name: 'Automation, pro Browser', use: 'die Seitenadresse einer Aufgabe; macOS fragt beim ersten Mal' },
       { name: 'Aus anderen Apps einsetzen', use: 'der Zwischenablage-Verlauf, nur unter macOS-Versionen, die danach fragen' },
@@ -262,7 +262,7 @@ export const de: Copy = {
       },
       {
         q: 'Was unterscheidet Vortex von NotchNook, Boring Notch und anderen Dynamic-Island-Apps?',
-        a: 'Vortex ist auf die Arbeit ausgelegt: Antworten an Claude Code direkt in der Notch, Schlüssel, die es nutzt, ohne sie zu sehen, eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, ein Timer und ein Zwischenablage-Verlauf. Vortex ist Open Source unter der GPLv3. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
+        a: 'Vortex ist auf die Arbeit ausgelegt: Antworten an Claude Code direkt in der Notch, Schlüssel, die Claude nutzt, ohne sie zu sehen, eine Ablage für Builds und Dateien, Aufgaben und Text vom Bildschirm, ein Timer und ein Zwischenablage-Verlauf. Vortex ist Open Source unter der GPLv3. Musiksteuerung und Kalender gibt es nicht. [Die drei im Vergleich](../notchnook-alternative/) (auf Englisch).',
       },
       {
         q: 'Wie aktualisiere ich Vortex?',

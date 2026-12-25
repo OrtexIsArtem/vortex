@@ -59,7 +59,7 @@ export const zh: Copy = {
     body: '指针一到刘海，窗口就从中展开：上方是计时器，下面是复制的内容和文件。指针移开，它又自己收回去。',
   },
   features: {
-    title: '只要你需要的。',
+    title: '只选你需要的。',
     titleQuiet: '随时可以更改。',
     text: '设置时由你挑选功能，之后还能添加或移除。**没有添加的功能不会运行**，Vortex 也不会为它请求任何权限。',
     more: '了解详情',
@@ -71,12 +71,12 @@ export const zh: Copy = {
     ukraine: {
       label: '面向乌克兰',
       title: '空袭警报与停电安排。',
-      body: '哪里正在发布警报，你所在的社区是否在内，按计划何时停电、何时来电。Vortex 不能代替警报器和官方 App。',
+      body: '哪里拉响了警报，你所在的地区是否在内，按计划何时停电、何时来电。Vortex 不能代替警报器和官方 App。',
     },
     timer: {
       ...en.features.timer,
       title: '刘海里的专注计时器。',
-      body: '拨动滚轮，点按“Start”，你工作时倒计时一直留在刘海里。时间一到，Vortex 会播放提示音，并让刘海闪烁，直到你看过来。',
+      body: '拨动滚轮，点按“Start”，你工作时倒计时一直留在刘海里。时间一到，Vortex 会播放提示音，并让刘海闪烁，直到你把指针移上去。',
     },
     shelf: {
       ...en.features.shelf,
@@ -86,17 +86,17 @@ export const zh: Copy = {
     clipboard: {
       ...en.features.clipboard,
       title: '剪贴板历史，悬停即见。',
-      body: '文本、链接、图片和文件，默认保存一个月，时长可以自己设定。点按一条即可再次复制，搜索还能找到截图里的文字。密码管理器标记为机密的内容，绝不会写入磁盘。',
+      body: '文本、链接、图片和文件，默认保存一个月，时长可以自己设定。点按一条即可再次复制，搜索还能找到截图里的英文。密码管理器标记为机密的内容，绝不会写入磁盘。',
     },
     screentext: {
       ...en.features.screentext,
       title: '无法选中的文字，也能复制。',
-      body: '聊天里的截图、视频画面、错误提示：点按“Copy Text”，框住它，文字就进了剪贴板。二维码则会给出其中的链接或文本。这一切都由 Apple Vision 在你的 Mac 上识别。',
+      body: '聊天里的截图、视频画面、错误提示：点按“Copy Text”，框住它，文字就进了剪贴板。二维码则会给出其中的链接或文本。识别在你的 Mac 上完成，支持英语、乌克兰语和俄语，不支持中文。',
     },
     tasks: {
       ...en.features.tasks,
       title: '把屏幕上的任何内容变成任务。',
-      body: '按下快捷键，框选重要的部分，再按 Return 键。Vortex 会保存图片，并记下 App、窗口标题和网页地址；搜索图中的任何字词，都能找到这个任务。',
+      body: '按下快捷键，框选重要的部分，再按 Return 键。Vortex 会保存图片，并记下 App、窗口标题和网页地址；搜索图中的英文字词，也能找到这个任务。',
     },
     keys: {
       ...en.features.keys,
@@ -106,7 +106,7 @@ export const zh: Copy = {
     keyboard: {
       ...en.features.keyboard,
       title: '锁定键盘，安心清洁。',
-      body: '一个按钮就能锁定字母键、Esc、功能键以及亮度和音量键。鼠标和触控板照常工作，点按一下就能恢复键盘。只有 Touch ID 和 Caps Lock 例外：macOS 不允许任何 App 锁定它们。',
+      body: '一个按钮就能锁定字母键、Esc、功能键以及亮度和音量键。鼠标和触控板照常工作，点按一下就能恢复键盘。只有触控 ID 和大写锁定键例外：macOS 不允许任何 App 锁定它们。',
     },
     home: {
       ...en.features.home,
@@ -116,7 +116,7 @@ export const zh: Copy = {
     films: {
       open: '指针移到 MacBook 的刘海，Vortex 在下方打开：上面是计时器，下面是剪贴板和暂存架。',
       agents: 'Claude 的问题以卡片形式从刘海里弹出，附有三个答案，点按即可选定一个。随后 Claude 请求运行一条命令，点按“Allow”予以允许。',
-      ukraine: '乌克兰地图显示正在发布空袭警报的地区，随后的时间表逐小时显示停电安排。',
+      ukraine: '乌克兰地图显示拉响空袭警报的地区，随后的时间表逐小时显示停电安排。',
       timer: '指针启动五分钟计时，Vortex 收起，剩余时间在刘海旁倒数。',
       shelf: '把桌面上的一张图片拖到刘海，Vortex 会打开暂存架；在那里松开，图片就成为架上的一个方块。',
       clipboard: '剪贴板历史：文本、命令和一张截图。搜索“build”，会找到一条笔记和截图里的文字。',
@@ -205,7 +205,7 @@ export const zh: Copy = {
     firstTitle: '首次打开',
     steps: [
       '解压后打开 Vortex。macOS 会拒绝打开：Vortex 未经 Apple 公证，而公证需要付费的开发者账户。点按“完成”；在 macOS 14 上则点按“取消”。',
-      '打开“系统设置”›“隐私与安全性”，滚动到“安全性”，点按 Vortex 相关提示旁边的“仍要打开”。在 macOS 14 上，也可以按住 Control 键点按 Vortex，然后选取“打开”。',
+      '打开“系统设置”›“隐私与安全性”（macOS 27 上为“隐私与安全”），滚动到“安全性”，点按 Vortex 相关提示旁边的“仍要打开”。在 macOS 14 上，也可以按住 Control 键点按 Vortex，然后选取“打开”。',
       'Vortex 会提议把自己移到“应用程序”文件夹，然后引导你完成设置。',
     ],
     terminal: '或者在“终端”中安装，无需这些步骤：',
@@ -213,7 +213,7 @@ export const zh: Copy = {
     permissionsTitle: '每项权限都是可选的',
     permissions: [
       { name: '通知', use: '计时结束，以及乌克兰的空袭警报和停电' },
-      { name: '辅助功能', use: '键盘清洁' },
+      { name: '辅助功能（在 macOS 27.0–\u206027.2 上名为“设备控制和数据访问”）', use: '键盘清洁' },
       { name: '录屏', use: '从屏幕截取任务，以及 Screen Text' },
       { name: '自动化（每个浏览器分别授权）', use: '获取任务的网页地址；macOS 会在首次使用时询问' },
       { name: '从其他App粘贴', use: '剪贴板历史；仅在会询问此权限的 macOS 版本上需要' },
@@ -250,7 +250,7 @@ export const zh: Copy = {
       },
       {
         q: '为什么 macOS 拒绝打开 Vortex？',
-        a: 'Vortex 未经 Apple 公证，因为公证需要付费的开发者账户。打开“系统设置”›“隐私与安全性”，点按 Vortex 相关提示旁边的“仍要打开”。在 macOS 14 上，也可以在“应用程序”中按住 Control 键点按 Vortex，然后选取“打开”。',
+        a: 'Vortex 未经 Apple 公证，因为公证需要付费的开发者账户。打开“系统设置”›“隐私与安全性”（macOS 27 上为“隐私与安全”），点按 Vortex 相关提示旁边的“仍要打开”。在 macOS 14 上，也可以在“应用程序”中按住 Control 键点按 Vortex，然后选取“打开”。',
       },
       {
         q: 'Claude Code 怎样在看不到密钥的情况下使用它？',
@@ -262,7 +262,7 @@ export const zh: Copy = {
       },
       {
         q: 'Vortex 和 NotchNook、Boring Notch 等 Mac 灵动岛应用有什么区别？',
-        a: 'Vortex 围绕工作而设计：在刘海上回复 Claude Code、它能用却看不到的密钥、存放安装包和文件的暂存架、从屏幕截取的任务和文字、计时器和剪贴板历史。它以 GPLv3 许可证开源，没有音乐控制，也没有日历。另见[三款应用的对比](../notchnook-alternative/)（英文）。',
+        a: 'Vortex 围绕工作而设计：在刘海上回复 Claude Code、Claude 能用却看不到的密钥、存放安装包和文件的暂存架、从屏幕截取的任务和文字、计时器和剪贴板历史。它以 GPLv3 许可证开源，没有音乐控制，也没有日历。另见[三款应用的对比](../notchnook-alternative/)（英文）。',
       },
       {
         q: '如何更新 Vortex？',
@@ -289,7 +289,7 @@ export const zh: Copy = {
     title: '指南',
     read: '阅读指南：',
     inEnglish: '（英文）',
-    inUkrainian: '（乌克兰语）',
+    inUkrainian: '（乌克兰文）',
     breadcrumb: '面包屑导航',
     contents: '本页内容',
     updated: (date: string) => `更新于 ${date}`,

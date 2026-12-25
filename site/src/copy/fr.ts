@@ -56,12 +56,12 @@ export const fr: Copy = {
   open: {
     title: 'Survolez l’encoche.',
     titleQuiet: 'Vortex s’ouvre.',
-    body: 'La fenêtre se déploie hors de l’encoche dès que votre pointeur l’atteint\u00a0: le minuteur en haut, vos copies et vos fichiers dessous. Passez à autre chose, et elle s’y replie.',
+    body: 'La fenêtre se déploie hors de l’encoche dès que votre pointeur l’atteint\u00a0: le minuteur en haut, le presse-papiers et vos fichiers dessous. Passez à autre chose, et elle s’y replie.',
   },
   features: {
     title: 'Seulement ce qu’il vous faut.',
     titleQuiet: 'Modifiable à tout moment.',
-    text: 'Vous choisissez vos fonctionnalités à la configuration, puis vous en ajoutez ou en retirez. **Celles que vous n’avez pas ajoutées ne tournent pas**, et Vortex ne demande aucune autorisation pour elles.',
+    text: 'Vous choisissez vos fonctionnalités lors de la configuration, puis vous pouvez en ajouter ou en retirer. **Une fonctionnalité non ajoutée ne tourne pas**, et Vortex ne demande aucune autorisation pour elle.',
     more: 'Voir comment ça marche',
     agents: {
       ...en.features.agents,
@@ -71,12 +71,12 @@ export const fr: Copy = {
     ukraine: {
       label: 'Pour l’Ukraine',
       title: 'Alertes aériennes et coupures de courant.',
-      body: 'Où une alerte est en cours, si votre commune est concernée, et quand le courant sera coupé puis rétabli, selon le planning. Vortex ne remplace ni les sirènes ni l’app officielle.',
+      body: 'Voyez où une alerte est en cours, si votre commune est concernée, et quand le courant sera coupé puis rétabli, selon le planning. Vortex ne remplace ni les sirènes ni l’app officielle.',
     },
     timer: {
       ...en.features.timer,
       title: 'Un minuteur de concentration dans l’encoche.',
-      body: 'Tournez la molette, appuyez sur «\u00a0Start\u00a0», et le compte à rebours reste dans l’encoche pendant que vous travaillez. Une fois le temps écoulé, Vortex joue un son et fait clignoter l’encoche jusqu’à ce que vous y jetiez un œil.',
+      body: 'Tournez la molette, appuyez sur «\u00a0Start\u00a0», et le compte à rebours reste dans l’encoche pendant que vous travaillez. Une fois le temps écoulé, Vortex joue un son et fait clignoter l’encoche jusqu’à ce que vous la survoliez.',
     },
     shelf: {
       ...en.features.shelf,
@@ -91,7 +91,7 @@ export const fr: Copy = {
     screentext: {
       ...en.features.screentext,
       title: 'Copiez le texte impossible à sélectionner.',
-      body: 'Une capture d’écran dans une discussion, une image de vidéo, une erreur\u00a0: appuyez sur «\u00a0Copy Text\u00a0», cadrez, et le texte est dans le presse-papiers. Un code QR donne son lien ou son texte. Apple Vision lit tout sur votre Mac.',
+      body: 'Une capture d’écran dans une discussion, une image de vidéo, une erreur\u00a0: appuyez sur «\u00a0Copy Text\u00a0», cadrez, et le texte est dans le presse-papiers. Un code QR donne son lien ou son texte. La lecture se fait sur votre Mac, avec Apple Vision.',
     },
     tasks: {
       ...en.features.tasks,
@@ -101,7 +101,7 @@ export const fr: Copy = {
     keys: {
       ...en.features.keys,
       title: 'Des clés que Claude Code peut utiliser sans jamais les voir.',
-      body: 'URL de bases de données, jetons d’API et mots de passe restent dans votre trousseau. Claude Code écrit {{name}} à la place de la valeur\u00a0; Vortex exécute la commande et retire la valeur de la sortie. La première fois qu’une session utilise une clé, vous l’autorisez depuis l’encoche.',
+      body: 'URL de bases de données, jetons d’API et mots de passe restent dans votre trousseau. Claude Code écrit {{name}} à la place de la valeur\u202f; Vortex exécute la commande et retire la valeur de la sortie. La première fois qu’une session utilise une clé, vous l’autorisez depuis l’encoche.',
     },
     keyboard: {
       ...en.features.keyboard,
@@ -166,7 +166,7 @@ export const fr: Copy = {
   privacy: {
     title: 'Fonctionne sans Internet.',
     titleQuiet: 'Vos données restent sur votre Mac.',
-    body: 'Les fonctions essentielles se passent d’Internet. Ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Une fonction qui a besoin d’Internet, comme Air Alerts, le signale avant que vous l’ajoutiez, et sa page indique où elle se connecte.',
+    body: 'Les fonctions essentielles se passent d’Internet. Ni statistiques d’utilisation, ni vérification des mises à jour, ni compte. Une fonctionnalité qui a besoin d’Internet, comme Air Alerts, le signale avant que vous l’ajoutiez, et sa page indique où elle se connecte.',
     facts: [
       { label: 'Vos données', text: en.privacy.facts[0].text },
       { label: 'Vos secrets', text: 'votre trousseau de session' },
@@ -205,7 +205,7 @@ export const fr: Copy = {
     meta: (version: string) => `Version ${version} · archive zip sur GitHub Releases · licence GPLv3`,
     firstTitle: 'Première ouverture',
     steps: [
-      'Décompressez l’archive et ouvrez Vortex. macOS refuse de l’ouvrir\u00a0: Vortex n’est pas notarisé par Apple, ce qui exige un compte développeur payant. Cliquez sur «\u00a0Terminé\u00a0», ou sur «\u00a0Annuler\u00a0» sous macOS\u00a014.',
+      'Décompressez l’archive et ouvrez Vortex. macOS refuse de l’ouvrir\u00a0: Vortex n’est pas authentifié par Apple, ce qui exige un compte développeur payant. Cliquez sur «\u00a0Terminé\u00a0», ou sur «\u00a0Annuler\u00a0» sous macOS\u00a014.',
       'Ouvrez Réglages Système › Confidentialité et sécurité, faites défiler jusqu’à Sécurité et cliquez sur «\u00a0Ouvrir quand même\u00a0» à côté du message concernant Vortex. Sous macOS\u00a014, vous pouvez plutôt cliquer sur Vortex en maintenant la touche Contrôle enfoncée, puis choisir «\u00a0Ouvrir\u00a0».',
       'Vortex propose de se placer lui-même dans le dossier Applications, puis vous guide dans sa configuration.',
     ],
@@ -214,7 +214,7 @@ export const fr: Copy = {
     permissionsTitle: 'Chaque autorisation est facultative',
     permissions: [
       { name: 'Notifications', use: 'la fin du minuteur, les alertes aériennes et les coupures de courant en Ukraine' },
-      { name: 'Accessibilité', use: 'le nettoyage du clavier' },
+      { name: 'Accessibilité, appelée Contrôle de l’appareil et accès aux données sous macOS\u00a027.0–\u206027.2', use: 'le nettoyage du clavier' },
       { name: 'Enregistrement de l’écran', use: 'les tâches tirées de l’écran, et Screen Text' },
       { name: 'Automatisation, par navigateur', use: 'l’adresse de la page d’une tâche\u202f; macOS demande votre accord la première fois' },
       { name: 'Coller depuis d’autres apps', use: 'l’historique du presse-papiers, uniquement sur les versions de macOS qui le demandent' },
@@ -252,7 +252,7 @@ export const fr: Copy = {
       },
       {
         q: 'Pourquoi macOS refuse-t-il d’ouvrir Vortex\u202f?',
-        a: 'Vortex n’est pas notarisé par Apple, ce qui exige un compte développeur payant. Ouvrez Réglages Système › Confidentialité et sécurité et cliquez sur «\u00a0Ouvrir quand même\u00a0» à côté du message concernant Vortex. Sous macOS\u00a014, vous pouvez aussi cliquer sur Vortex dans Applications en maintenant la touche Contrôle enfoncée, puis choisir «\u00a0Ouvrir\u00a0».',
+        a: 'Vortex n’est pas authentifié par Apple, ce qui exige un compte développeur payant. Ouvrez Réglages Système › Confidentialité et sécurité et cliquez sur «\u00a0Ouvrir quand même\u00a0» à côté du message concernant Vortex. Sous macOS\u00a014, vous pouvez aussi cliquer sur Vortex dans Applications en maintenant la touche Contrôle enfoncée, puis choisir «\u00a0Ouvrir\u00a0».',
       },
       {
         q: 'Comment Claude Code peut-il utiliser une clé sans la voir\u202f?',
@@ -264,7 +264,7 @@ export const fr: Copy = {
       },
       {
         q: 'En quoi Vortex diffère-t-il de NotchNook, de Boring Notch et des autres apps façon Dynamic Island\u202f?',
-        a: 'Vortex est pensé pour le travail\u00a0: des réponses à Claude Code depuis l’encoche, des clés qu’il utilise sans les voir, une étagère pour les builds et les fichiers, des tâches et du texte tirés de l’écran, un minuteur et l’historique du presse-papiers. Il est open source sous licence GPLv3. Il n’a ni commandes de musique ni calendrier. [Comparez les trois côte à côte](../notchnook-alternative/) (en anglais).',
+        a: 'Vortex est pensé pour le travail\u00a0: des réponses à Claude Code depuis l’encoche, des clés que Claude utilise sans les voir, une étagère pour les builds et les fichiers, des tâches et du texte tirés de l’écran, un minuteur et l’historique du presse-papiers. Il est open source sous licence GPLv3. Il n’a ni commandes de musique ni calendrier. [Comparez les trois côte à côte](../notchnook-alternative/) (en anglais).',
       },
       {
         q: 'Comment mettre à jour Vortex\u202f?',

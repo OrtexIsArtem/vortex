@@ -108,6 +108,6 @@ Of the three, only Vortex lists these:
 - **Keyboard cleaning.** Its button among Home’s utilities, or a shortcut you set, locks every key, media keys included, while the mouse and trackpad keep working.
 - **No analytics, no update checks, no account.** It listens in two places, both on this Mac only: an MCP server for Claude Code, with a token, and a socket file for Agents, which only your account can open.
 
-## See Vortex at work
+## See Vortex in action
 
 [The home page](../) shows it in short films: [the timer](../#timer), [shelf](../#shelf), [clipboard](../#clipboard), [Screen Text](../#screentext), [tasks](../#tasks), [keys](../#keys), [keyboard cleaning](../#keyboard) and [your own Home](../#home), and [Claude Code’s questions answered from the notch](../#agents). When you’re ready, [download Vortex](#download): it’s free, for macOS 14 or later on Apple silicon.

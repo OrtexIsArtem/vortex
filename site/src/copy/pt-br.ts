@@ -55,12 +55,12 @@ export const ptBr: Copy = {
   open: {
     title: 'Aponte para o notch.',
     titleQuiet: 'O Vortex se abre.',
-    body: 'A janela surge do notch quando o ponteiro chega lá: o timer em cima, suas cópias e arquivos logo abaixo. Afaste-se, e ela se recolhe.',
+    body: 'A janela surge do notch quando o ponteiro chega lá: o timer em cima, a área de transferência e seus arquivos logo abaixo. Afaste o ponteiro, e ela se recolhe.',
   },
   features: {
     title: 'Só o que você precisa.',
     titleQuiet: 'Mude quando quiser.',
-    text: 'Você escolhe seus recursos na configuração e, depois, adiciona ou remove qualquer um. **O que você não adicionou não roda**, e o Vortex não pede nenhuma permissão para ele.',
+    text: 'Você escolhe seus recursos na configuração e, depois, adiciona ou remove qualquer um. **O que você não adicionou não roda**, e o Vortex não pede nenhuma permissão para isso.',
     more: 'Veja como funciona',
     agents: {
       ...en.features.agents,
@@ -70,12 +70,12 @@ export const ptBr: Copy = {
     ukraine: {
       label: 'Para a Ucrânia',
       title: 'Alertas aéreos e cortes de energia.',
-      body: 'Onde há um alerta agora, se ele vale para o seu município e quando a energia será cortada e voltará, segundo a programação. O Vortex não substitui as sirenes nem o app oficial.',
+      body: 'Veja onde há um alerta agora, se ele inclui o seu município e quando a energia será cortada e voltará, segundo a programação. O Vortex não substitui as sirenes nem o app oficial.',
     },
     timer: {
       ...en.features.timer,
       title: 'Um timer de foco no seu notch.',
-      body: 'Gire o tambor, clique em Start, e a contagem regressiva fica no notch enquanto você trabalha. Quando o tempo acaba, o Vortex toca um som e faz o notch piscar até você olhar.',
+      body: 'Ajuste os minutos, clique em “Start”, e a contagem regressiva fica no notch enquanto você trabalha. Quando o tempo acaba, o Vortex toca um som e faz o notch piscar até você apontar para ele.',
     },
     shelf: {
       ...en.features.shelf,
@@ -90,7 +90,7 @@ export const ptBr: Copy = {
     screentext: {
       ...en.features.screentext,
       title: 'Copie o texto que não dá para selecionar.',
-      body: 'Um print no chat, um quadro de vídeo, um erro: clique em “Copy Text”, desenhe um retângulo em volta, e o texto já está na área de transferência. Um código QR dá o link ou o texto dele. O Apple Vision lê tudo no seu Mac.',
+      body: 'Um print no chat, um quadro de vídeo, um erro: clique em “Copy Text”, desenhe um retângulo em volta, e o texto já está na área de transferência. Um código QR dá o link ou o texto dele. A leitura é feita no próprio Mac, com o Apple Vision.',
     },
     tasks: {
       ...en.features.tasks,
@@ -215,7 +215,7 @@ export const ptBr: Copy = {
     permissionsTitle: 'Todas as permissões são opcionais',
     permissions: [
       { name: 'Notificações', use: 'o fim do timer, os alertas aéreos e os cortes de energia na Ucrânia' },
-      { name: 'Acessibilidade', use: 'limpeza do teclado' },
+      { name: 'Acessibilidade, chamada de Controle do Dispositivo e Acesso a Dados no macOS\u00a027.0–\u206027.2', use: 'limpeza do teclado' },
       { name: 'Gravação de Tela', use: 'tarefas a partir da tela e o Screen Text' },
       { name: 'Automação, por navegador', use: 'o endereço da página de uma tarefa; o macOS pergunta na primeira vez' },
       { name: 'Colar de Outros Apps', use: 'histórico da área de transferência, só nas versões do macOS que pedem' },
@@ -265,7 +265,7 @@ export const ptBr: Copy = {
       },
       {
         q: 'Qual a diferença entre o Vortex e o NotchNook, o Boring Notch e outros apps estilo Dynamic Island?',
-        a: 'O Vortex é pensado para o trabalho: respostas ao Claude Code direto do notch, chaves que ele usa sem ver, uma prateleira para builds e arquivos, tarefas e texto a partir da tela, um timer e histórico da área de transferência. Ele é de código aberto, sob a licença GPLv3. Não tem controles de música nem calendário. [Compare os três lado a lado](../notchnook-alternative/) (em inglês).',
+        a: 'O Vortex é pensado para o trabalho: respostas ao Claude Code direto do notch, chaves que o Claude usa sem ver, uma prateleira para builds e arquivos, tarefas e texto a partir da tela, um timer e histórico da área de transferência. Ele é de código aberto, sob a licença GPLv3. Não tem controles de música nem calendário. [Compare os três lado a lado](../notchnook-alternative/) (em inglês).',
       },
       {
         q: 'Como atualizar o Vortex?',

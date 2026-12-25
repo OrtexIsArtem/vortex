@@ -191,4 +191,4 @@ A command stops after 60 seconds, unless Claude asks for up to 180.
 - **The MCP token lives in `~/.claude.json`.** A program that reads it can send Vortex commands too; each key still waits for your Allow.
 - **Anyone at your unlocked Mac can see a value.** Showing it in Vortex asks for no Touch ID.
 
-To see it at work, watch [the short film on the home page](../#keys): Claude asks for a key at the notch, and one click allows it.
+To see it in action, watch [the short film on the home page](../#keys): Claude asks for a key at the notch, and one click allows it.
