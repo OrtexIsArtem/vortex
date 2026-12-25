@@ -6,6 +6,7 @@
 import { copyFor } from '../../copy';
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { cardsOf } from '../../lib/agents-page';
+import { inlineHtml } from '../../lib/inline';
 import Icon from '../Icon.astro';
 import Card from './Card.astro';
 import Code from './Code.astro';
@@ -99,7 +100,7 @@ const strip = past.map((part) => {
   <div class="container hero__words">
     <h1 class="hero__title"><span>{asks}</span> {answer}</h1>
     <div class="hero__side">
-      <p class="hero__sub">{t.sub}</p>
+      <p class="hero__sub" set:html={inlineHtml(t.sub)} />
       <div class="hero__actions">
         <a class="btn btn--primary hero__download" href="#download" data-page-action>
           <Icon name="download" size={17} />
@@ -348,6 +349,11 @@ const strip = past.map((part) => {
     line-height: 1.45;
     letter-spacing: -0.01em;
     text-wrap: pretty;
+  }
+
+  .hero__sub :global(b) {
+    color: var(--text-1);
+    font-weight: 500;
   }
 
   .hero__actions {

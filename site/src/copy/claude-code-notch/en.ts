@@ -109,7 +109,7 @@ export const en = {
   ],
 
   hero: {
-    sub: 'When a chat stops and waits for your input, a card comes out of your MacBook’s notch. Read it, click an answer, and Claude goes on.',
+    sub: 'When a chat stops and waits for your input, **a card comes out of your MacBook’s notch**. Read it, click an answer, and Claude goes on.',
     meta: 'For Claude Code in the Claude app and in a terminal. Part of Vortex, a free, open-source app that lives in the notch. macOS\u00a014 or later, Apple\u00a0silicon.',
     note: 'An example chat',
     works: 'Claude works',

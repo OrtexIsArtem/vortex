@@ -23,6 +23,7 @@ import { agentsCopyFor } from '../copy/claude-code-notch';
 import { basePath, defaultLocale, localeByCode, locales, urlFor } from '../copy/locales';
 import Base from '../layouts/Base.astro';
 import { appVersion, downloadUrl, licenseUrl, repoUrl } from '../lib/app';
+import { inlineText } from '../lib/inline';
 import { absolute, alternatesOf, pageKey, pagePath } from '../lib/pages';
 import { productGraph } from '../lib/structured';
 
@@ -54,7 +55,7 @@ const graph = productGraph({
   modified: data.updated,
   faq: data.faq,
   app: {
-    description: `${words.hero.sub} ${words.hero.meta}`.replaceAll('\u00a0', ' '),
+    description: inlineText(`${words.hero.sub} ${words.hero.meta}`).replaceAll('\u00a0', ' '),
     image: image.href,
     appVersion,
     downloadUrl,

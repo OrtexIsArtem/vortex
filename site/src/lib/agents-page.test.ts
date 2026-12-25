@@ -195,7 +195,7 @@ describe('the words', () => {
 
   it('have one white phrase in every longer paragraph', () => {
     const longer: string[] = [
-      ...[en.hour.text, en.answers.text, en.answers.read.text, en.answers.pick.text],
+      ...[en.hero.sub, en.hour.text, en.answers.text, en.answers.read.text, en.answers.pick.text],
       ...[en.chats.text, en.news.done.text, en.news.stopped.text, en.limits.ticks],
       ...[...en.later.facts, ...en.setup.facts('', '')].map(({ text }) => text),
     ];
