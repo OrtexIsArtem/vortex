@@ -2,18 +2,15 @@
 // Claude Code's page, a landing of its own: the app's Agents, which bring Claude Code's questions and permissions to the
 // notch. Its head, its questions and the links to it come from its file in the guides' collection
 // (src/content/pages/en/claude-code-notch.md); its words are in src/copy/claude-code-notch, its sections in
-// components/agents. What its cards ask and its hour are examples, and say so.
+// components/agents. What its cards ask are examples.
 import { getEntry } from 'astro:content';
 import '../components/agents/agents.css';
 import Answers from '../components/agents/Answers.astro';
 import Chats from '../components/agents/Chats.astro';
 import Hero from '../components/agents/Hero.astro';
-import Hour from '../components/agents/Hour.astro';
 import Later from '../components/agents/Later.astro';
 import News from '../components/agents/News.astro';
-import Notices from '../components/agents/Notices.astro';
 import Setup from '../components/agents/Setup.astro';
-import Stays from '../components/agents/Stays.astro';
 import Download from '../components/Download.astro';
 import Footer from '../components/Footer.astro';
 import MenuBar from '../components/MenuBar.astro';
@@ -72,15 +69,10 @@ const graph = productGraph({
   <i class="page-lens" aria-hidden="true"></i>
   <main id="main" tabindex="-1">
     <Hero heading={data.heading} />
-    <Hour />
     <Answers />
     <Later />
     <Chats />
     <News />
-    <div class="container agents-section quiet">
-      <Notices />
-      <Stays />
-    </div>
     <Setup />
     <section class="container agents-section questions" id="faq" aria-labelledby="faq-title">
       <h2 class="h2 agents-title questions__title" id="faq-title">{copy.faq.title} <span>{copy.faq.titleQuiet}</span></h2>

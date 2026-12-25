@@ -1,16 +1,11 @@
 ---
-// Not now: the visitor is inside the notch, beside the one who waits. Under its lower edge is the bright screen, and a click
-// on the eyes brings a card out of the page's own notch, as in the app. Answered, or put away once more, it is over, and the
-// eyes don't come back by themselves (scripts/agents/later.ts).
+// Not now: the visitor is inside the notch, beside the one who waits. Under its lower edge is the bright screen. The eyes climb
+// onto the edge as he comes there, and look where his pointer is (scripts/agents/later.ts).
 import { agentsCopyFor } from '../../copy/claude-code-notch';
-import { cardsOf } from '../../lib/agents-page';
-import Card from './Card.astro';
 import Eyes from './Eyes.astro';
 import Say from './Say.astro';
 
-const words = agentsCopyFor(Astro.url);
-const t = words.later;
-const { push } = cardsOf(words);
+const t = agentsCopyFor(Astro.url).later;
 ---
 
 <section class="later" id="later" aria-labelledby="later-title" data-later>
@@ -18,25 +13,20 @@ const { push } = cardsOf(words);
     <div class="later__notch">
       <svg class="later__shoulder" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path></svg>
       <svg class="later__shoulder later__shoulder--right" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path></svg>
-      <button class="later__eyes" type="button" aria-label={t.back} data-later-eyes><Eyes class="later__pair" /></button>
-      <div class="later__over" data-later-over data-hidden={t.hidden} data-opened={words.gets.open} data-answered={t.answered} hidden>
-        <p role="status" data-later-says></p>
-        <button type="button" data-later-again>{t.again}</button>
-      </div>
+      <div class="later__eyes"><Eyes class="later__pair" /></div>
       <h2 class="later__title" id="later-title">{t.title} <span>{t.titleRest}</span></h2>
     </div>
   </div>
   <div class="container later__facts">
     {
-      t.facts.map(({ title, text, ...fact }) => (
+      t.facts.map(({ title, text }) => (
         <div>
           <h3 class="agents-h3">{title}</h3>
-          <Say text={text} live={'tryIt' in fact ? fact.tryIt : undefined} />
+          <Say text={text} />
         </div>
       ))
     }
   </div>
-  <div class="called" data-called hidden><Card cards={{ push }} isBudless /></div>
 </section>
 
 <style>
@@ -96,40 +86,12 @@ const { push } = cardsOf(words);
     left: calc(10 * var(--k));
     width: calc(32 * var(--k));
     height: calc(28 * var(--k));
-    border-radius: 24px;
   }
 
   .later__eyes :global(.later__pair) {
     --eyes: calc(19 * var(--k));
     top: calc(100% - 5 * var(--k));
     left: 50%;
-  }
-
-  /* In the place of the eyes, once nobody waits there. */
-  .later__over {
-    position: absolute;
-    bottom: calc(6 * var(--k));
-    left: calc(12 * var(--k));
-    max-width: calc(64 * var(--k));
-    color: var(--text-2);
-    line-height: 1.4;
-  }
-
-  .later__over p {
-    margin: 0;
-  }
-
-  .later__over button {
-    height: 44px;
-    margin-bottom: -12px;
-    color: var(--text-1);
-    text-decoration: underline;
-    text-decoration-color: var(--track);
-    text-underline-offset: 3px;
-  }
-
-  .later__over button:hover {
-    text-decoration-color: var(--text-1);
   }
 
   .later__title {
@@ -142,29 +104,6 @@ const { push } = cardsOf(words);
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 26px 44px;
-  }
-
-  /* The card the eyes bring back comes out of the page's own notch, wherever the page stands. */
-  .called {
-    --u: clamp(1px, 0.082vw, 1.25px);
-    /* It may hang over the huge notch, black on black. */
-    --edge: rgb(255 255 255 / 0.3);
-    position: fixed;
-    top: 0;
-    left: 50%;
-    z-index: 46;
-    width: max-content;
-    transform: translateX(-50%);
-    pointer-events: none;
-  }
-
-  .called :global(.nc__page) {
-    pointer-events: auto;
-  }
-
-  .called :global(.nc) {
-    --bud-w: var(--notch-w);
-    --bud-h: var(--notch-h);
   }
 
   @media (max-width: 899px) {
@@ -204,13 +143,6 @@ const { push } = cardsOf(words);
       --eyes: 72px;
       top: calc(100% - 18.5px);
     }
-
-    .later__over {
-      bottom: 22px;
-      left: 24px;
-      max-width: 124px;
-      font-size: 14px;
-    }
   }
 
   /* On the narrowest phones the words keep clear of the eyes. */
@@ -221,11 +153,6 @@ const { push } = cardsOf(words);
 
     .later__eyes {
       left: 8px;
-    }
-
-    .later__over {
-      left: 18px;
-      max-width: 108px;
     }
   }
 </style>

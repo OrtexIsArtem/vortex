@@ -1,21 +1,23 @@
 ---
-// A card that hangs from an edge of the page, in the light that falls there, and what the chat gets once it is answered. It
-// comes out as it comes into view, and once more after an answer (scripts/agents/cards.ts). Of several cards the first one
-// hangs there, and its rows bring out the others.
+// A card that hangs from an edge of the page, in the light that falls there. As the visitor comes to it, it comes out and plays
+// once what one does with it (scripts/agents/cards.ts). Answered, it says what the chat gets, and comes out again. Of several
+// cards the first one hangs there, and its rows bring out the others.
 import type { ComponentProps } from 'astro/types';
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import Card from './Card.astro';
 
 type Props = ComponentProps<typeof Card> & {
-  /** The page writes the visitor's own words there once, for the eyes to read along. */
-  writes?: boolean;
+  /** What it plays: the command is read to its end, answers are ticked and words written, or one drawing follows another. */
+  plays?: 'read' | 'pick' | 'look';
+  /** Its place in the row, from 0: the cards come out one after another. */
+  turn?: number;
 };
 
-const { gets, writes, class: className, ...card } = Astro.props;
+const { gets, plays, turn = 0, class: className, ...card } = Astro.props;
 const t = agentsCopyFor(Astro.url).gets;
 ---
 
-<div class:list={['hang', className]} data-hang data-writes={writes && ''}>
+<div class:list={['hang', className]} data-hang data-plays={plays} data-turn={turn}>
   <Card {...card} gets={card.lines ? undefined : { open: t.open, allow: t.allow, deny: t.deny, ...gets }} />
   {!card.lines && <p class="hang__gets" data-says-here aria-live="polite" />}
 </div>

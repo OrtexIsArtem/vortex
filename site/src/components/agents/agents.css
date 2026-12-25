@@ -28,22 +28,6 @@
   }
 }
 
-/* What is true only where scripts run. */
-.live-only {
-  display: none;
-}
-
-@media (scripting: enabled) {
-  .live-only {
-    display: inline;
-  }
-}
-
-/* Pinned, all of the hour is in sight: the focus on its card mustn't move the page, or the card would fold under it. */
-html:has(.hour.is-pinned) {
-  scroll-padding-top: 0;
-}
-
 /* Over the light the bar's quiet links are a little brighter than elsewhere, to read as well. By their variable: the bar's own
  * rule for their colour is the stronger one. */
 .menubar--own .menubar__nav {
@@ -111,13 +95,6 @@ html:has(.hour.is-pinned) {
   }
 }
 
-.agents-small {
-  margin: 14px 0 0;
-  color: var(--text-3);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
 /* A heading at the left, and what it means beside its last line. */
 .agents-head {
   display: grid;
@@ -172,16 +149,6 @@ html:has(.hour.is-pinned) {
   stroke-opacity: 0.32;
 }
 
-/* While it waits nothing is written: a dot for each moment, on the bare line. */
-.dots {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 3px;
-  background: radial-gradient(circle at center, rgb(245 245 247 / 0.72) 0.9px, transparent 1.4px) 0 0 / var(--pitch, 10px) 3px;
-}
-
 /* A card at one side, and what it means at the other. */
 .beside {
   display: grid;
@@ -208,52 +175,6 @@ html:has(.hour.is-pinned) {
 
   .beside__words {
     padding-top: 8px;
-  }
-}
-
-/* MARK: Two quiet lists beside each other: what Claude Code tells by itself, and what only the chat can answer */
-.quiet {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 64px 56px;
-}
-
-.h2.quiet__title {
-  font-size: clamp(26px, 2.3vw, 33px);
-}
-
-.quiet__list {
-  margin: 22px 0 0;
-  font-size: 15.5px;
-  line-height: 1.45;
-}
-
-.quiet__list > div {
-  padding-block: 11px;
-  box-shadow: inset 0 var(--hair) 0 var(--track);
-}
-
-.quiet__list dt {
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.quiet__list dd {
-  margin: 1px 0 0;
-  color: var(--text-2);
-  text-wrap: pretty;
-}
-
-/* A finger's target, in a line of text. */
-.quiet__list a {
-  padding: 12px 0;
-}
-
-@media (max-width: 899px) {
-  .quiet {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 44px;
   }
 }
 

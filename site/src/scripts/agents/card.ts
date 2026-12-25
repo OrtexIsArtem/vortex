@@ -58,7 +58,15 @@ export class LiveCard {
     for (const row of root.querySelectorAll<HTMLElement>('[data-sample]')) {
       for (const type of ['pointerenter', 'focus']) row.addEventListener(type, () => this.point(row));
     }
-    for (const words of root.querySelectorAll('[data-words]')) words.addEventListener('input', () => this.typed());
+    for (const words of root.querySelectorAll<HTMLTextAreaElement>('[data-words]')) {
+      words.addEventListener('input', () => this.typed());
+      // What the page has written there makes room for his own.
+      words.addEventListener('focus', () => {
+        if (!words.value || words.value !== words.dataset.draft?.slice(0, words.value.length)) return;
+        words.value = '';
+        this.typed();
+      });
+    }
   }
 
   /** The card in sight, by its name. */
@@ -110,11 +118,6 @@ export class LiveCard {
     this.eyesOn(next)?.play('climb');
   }
 
-  /** It folds unanswered. */
-  fold(): void {
-    this.leave(null);
-  }
-
   /** The visitor's answer, or the page's own for him: the button or the row lights up, and the card goes home with it. */
   answer(id: string): void {
     const pressed = this.page.querySelector<HTMLElement>(`[data-answer="${id}"]`);
@@ -142,6 +145,28 @@ export class LiveCard {
     if (is) this.typed();
     else field.words.value = '';
     if (focus) (is ? field.words : answers.querySelector<HTMLElement>('[data-kind="write"]'))?.focus({ preventScroll: true });
+  }
+
+  /** The command or the change on the card, where it is longer than its box. */
+  get box(): HTMLElement | null {
+    return this.page.querySelector<HTMLElement>('[data-box="long"]');
+  }
+
+  rows(selector: string): HTMLElement[] {
+    return [...this.page.querySelectorAll<HTMLElement>(`.nc__option${selector}`)];
+  }
+
+  /** Of a question that takes several answers: once one is ticked, they can be sent. */
+  tick(row: HTMLElement, is: boolean): void {
+    row.setAttribute('aria-checked', String(is));
+    this.wake(this.page.querySelector('[aria-checked="true"]') !== null);
+  }
+
+  /** The frame under the rows shows what Claude has drawn of this one. */
+  point(row: HTMLElement): void {
+    for (const other of this.page.querySelectorAll('[data-sample]')) other.classList.toggle('is-shown', other === row);
+    const shows = this.page.querySelector('[data-shows]');
+    if (shows) shows.textContent = row.dataset.sample ?? '';
   }
 
   /** The line to write in, on a card that has one. */
@@ -185,8 +210,7 @@ export class LiveCard {
     if (pressed.dataset.kind === 'write') return this.write(true);
     if (pressed.dataset.opens) return this.show(pressed.dataset.opens);
     if (pressed.getAttribute('role') !== 'checkbox') return this.answer(pressed.dataset.answer ?? '');
-    pressed.setAttribute('aria-checked', String(pressed.getAttribute('aria-checked') !== 'true'));
-    this.wake(this.page.querySelector('[aria-checked="true"]') !== null);
+    this.tick(pressed, pressed.getAttribute('aria-checked') !== 'true');
   }
 
   private key(event: KeyboardEvent): void {
@@ -202,7 +226,7 @@ export class LiveCard {
 
   /** All that is asked was in sight once its end was: only then the main answer can be pressed. */
   private read(): void {
-    const box = this.page.querySelector<HTMLElement>('[data-box="long"]');
+    const { box } = this;
     if (!box) return;
     const isAtEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
     box.classList.toggle('is-long', !isAtEnd);
@@ -212,13 +236,6 @@ export class LiveCard {
   private wake(is: boolean): void {
     const main = this.page.querySelector<HTMLButtonElement>('[data-kind="main"]');
     if (main) main.disabled = !is;
-  }
-
-  /** The frame under the rows shows what Claude has drawn of this one. */
-  private point(row: HTMLElement): void {
-    for (const other of this.page.querySelectorAll('[data-sample]')) other.classList.toggle('is-shown', other === row);
-    const shows = this.page.querySelector('[data-shows]');
-    if (shows) shows.textContent = row.dataset.sample ?? '';
   }
 
   private ticked(): string[] {

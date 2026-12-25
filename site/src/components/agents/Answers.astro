@@ -1,114 +1,28 @@
 ---
-// What can be answered at the notch, on two cards that work: a permission, read to its last line, and a question that takes
-// several answers and the visitor's own words with them.
-import { inlineHtml } from '../../lib/inline';
+// What the cards look like, two in a row: a command to read to its end, a question that takes several answers and the visitor's
+// own words, a changed file, and a question with Claude's drawings.
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { cardsOf } from '../../lib/agents-page';
-import Hang from './Hang.astro';
-import Say from './Say.astro';
+import Pair from './Pair.astro';
 
 const words = agentsCopyFor(Astro.url);
 const t = words.answers;
-const { whole, checks } = cardsOf(words);
+const { whole, checks, edit, layout } = cardsOf(words);
 ---
 
-<section class="answers" id="answers" aria-labelledby="answers-title">
-  <div class="container agents-section agents-head answers__head">
-    <h2 class="h2 agents-title" id="answers-title">{t.title} <span>{t.titleQuiet}</span></h2>
-    <Say text={t.text} />
-  </div>
-
-  <div class="edge answers__edge">
-    <div class="container answers__two">
-      <div class="answers__one">
-        <Hang cards={{ whole }} />
-        <h3 class="agents-h3">{t.read.title}</h3>
-        <p class="agents-text rich">
-          <Fragment set:html={inlineHtml(t.read.text)} />{' '}
-          <span class="answers__pointer">{t.read.tryIt}</span><span class="answers__finger">{t.read.tryTouch}</span>{' '}
-          <Fragment set:html={inlineHtml(t.read.hint)} />
-        </p>
-      </div>
-      <div class="answers__one">
-        <Hang cards={{ checks }} draft={words.cards.checks.draft} writes />
-        <h3 class="agents-h3">{t.pick.title}</h3>
-        <Say text={t.pick.text} />
-      </div>
-    </div>
-  </div>
-</section>
-
-<style>
-  .answers__head {
-    padding-bottom: clamp(28px, 3.6vw, 52px);
-  }
-
-  /* Two cards share the page's width. */
-  .answers__edge {
-    --u: calc((min(100vw, 1248px) - 76px) / 880);
-  }
-
-  .answers__two {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 40px 28px;
-  }
-
-  /* Both cards have the room of the higher one, so the words under them stand in line. */
-  .answers__one {
-    display: grid;
-    grid-template-rows: subgrid;
-    grid-row: span 3;
-    row-gap: 0;
-  }
-
-  .answers__one > :global(:not(.hang)) {
-    position: relative;
-    z-index: 2;
-  }
-
-  .answers__one h3 {
-    margin-top: 28px;
-  }
-
-  .answers__one > :global(p) {
-    max-width: 33em;
-  }
-
-  .answers__pointer,
-  .answers__finger {
-    color: var(--text-1);
-  }
-
-  .answers__finger {
-    display: none;
-  }
-
-  @media (hover: none) and (pointer: coarse) {
-    .answers__pointer {
-      display: none;
-    }
-
-    .answers__finger {
-      display: inline;
-    }
-  }
-
-  @media (max-width: 899px) {
-    .answers__edge {
-      --u: 1px;
-    }
-
-    .answers__two {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .answers__one {
-      display: block;
-    }
-  }
-</style>
-
-<script>
-  import '../../scripts/agents/cards';
-</script>
+<Pair
+  id="cards"
+  head={t.whole}
+  items={[
+    { hang: { cards: { whole }, plays: 'read' }, ...t.read },
+    { hang: { cards: { checks }, plays: 'pick', draft: words.cards.checks.draft }, ...t.pick },
+  ]}
+/>
+<Pair
+  id="previews"
+  head={t.seen}
+  items={[
+    { hang: { cards: { layout }, plays: 'look' }, ...t.look },
+    { hang: { cards: { edit } }, ...t.change },
+  ]}
+/>

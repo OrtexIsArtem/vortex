@@ -1,68 +1,35 @@
 ---
-// What passes without an answer: a line for a task that is done, and one for an error, as large as there is room. Then the
-// limits, as large as they are small on a card, with a tick where the notch speaks up. That line no picture shows: as the bar
-// passes its tick the page's own notch says it, and keeps the small mark while the limits are in sight
-// (scripts/agents/limits.ts).
-import { inlineHtml } from '../../lib/inline';
+// What passes without an answer, each from an edge of its own: a line for a task that is done, one for an error, and one for a
+// limit, larger than they are, and beside them when they come.
 import { agentsCopyFor } from '../../copy/claude-code-notch';
-import { example, linesOf, thresholds } from '../../lib/agents-page';
-import Card from './Card.astro';
+import { linesOf } from '../../lib/agents-page';
 import Hang from './Hang.astro';
-import Mark from './Mark.astro';
 import Say from './Say.astro';
 
 const words = agentsCopyFor(Astro.url);
-const { app, news: t, limits } = words;
-const { done, stopped, limit } = linesOf(words);
-const meters = [
-  { title: app.fiveHours, value: example.fiveHours, tick: thresholds.fiveHours },
-  { title: app.week, value: example.week, tick: thresholds.week },
-  { title: app.context, value: example.context, tick: undefined },
-];
+const t = words.news;
+const lines = linesOf(words);
+const rows = (['done', 'stopped', 'limit'] as const).map((name) => ({ lines: { [name]: lines[name] }, ...t[name] }));
 ---
 
-<section class="news" id="limits" aria-labelledby="news-title">
+<section class="news" id="news" aria-labelledby="news-title">
   <div class="container agents-section agents-head news__head">
     <h2 class="h2 agents-title" id="news-title">{t.title} <span>{t.titleQuiet}</span></h2>
     <Say text={t.text} />
   </div>
-  <div class="edge news__edge">
-    <div class="container news__row">
-      <div class="news__one">
-        <Hang lines={{ done }} />
-        <h3 class="agents-h3">{t.done.title}</h3>
-        <Say text={t.done.text} />
-      </div>
-      <div class="news__one">
-        <Hang lines={{ stopped }} />
-        <h3 class="agents-h3">{t.stopped.title}</h3>
-        <Say text={t.stopped.text} />
-      </div>
-    </div>
-  </div>
-  <div class="container meters" data-meters>
-    <h3 class="agents-h3 meters__title">{limits.title}</h3>
-    <dl class="meters__row">
-      {
-        meters.map(({ title, value, tick }, index) => (
-          <div>
-            <dt>{title}</dt>
-            <dd data-climbs={index === 0 && ''}>{value}<small>%</small></dd>
-            <div class="meters__bar" style={`--value: ${value / 100}; --tick: ${(tick ?? 0) / 100}`} aria-hidden="true">
-              <i />
-              {tick && <span class:list={['meters__tick', { 'is-passed': value > tick }]}>{limits.tick(tick)}</span>}
-            </div>
+  {
+    rows.map(({ title, text, ...line }) => (
+      <div class="edge">
+        <div class="container news__row">
+          <Hang lines={line.lines} />
+          <div class="news__words">
+            <h3 class="agents-h3">{title}</h3>
+            <Say text={text} />
           </div>
-        ))
-      }
-    </dl>
-    <p class="agents-text meters__ticks"><i aria-hidden="true"></i><span set:html={inlineHtml(limits.ticks)} /></p>
-    <p class="agents-small">{limits.note}</p>
-  </div>
-  <div class="speaks" data-speaks aria-hidden="true" inert hidden>
-    <Mark ear={74}>{app.markFiveHours(example.fiveHours)}</Mark>
-    <Card lines={{ limit }} isBudless />
-  </div>
+        </div>
+      </div>
+    ))
+  }
 </section>
 
 <style>
@@ -70,183 +37,34 @@ const meters = [
     padding-bottom: clamp(28px, 3.6vw, 52px);
   }
 
-  .news__edge {
-    /* Two lines beside each other, each half of the page. */
-    --u: calc((min(100vw, 1248px) - 80px) / 800);
-  }
-
   .news__row {
+    /* A line is 400 points wide. */
+    --u: clamp(1px, 0.1vw, 1.45px);
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 36px 32px;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px clamp(32px, 5vw, 72px);
+    padding-bottom: clamp(30px, 3.4vw, 48px);
   }
 
-  .news__one > :global(:not(.hang)) {
+  .news__words {
     position: relative;
     z-index: 2;
+    padding-top: 22px;
   }
 
-  .news__one h3 {
-    margin-top: 26px;
-  }
-
-  .news__one > :global(p) {
-    max-width: 33em;
-  }
-
-  .meters {
-    margin-top: clamp(48px, 4.6vw, 66px);
-  }
-
-  .meters__row {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 40px 32px;
-    margin: 34px 0 0;
-  }
-
-  .meters__row dt {
-    color: var(--text-2);
-  }
-
-  .meters__row dd {
-    margin: 0 0 0 -0.04em;
-    font: 200 clamp(84px, 10.4vw, 150px) / 1 var(--font-display);
-    letter-spacing: -0.055em;
-  }
-
-  .meters__row dd[data-climbs] {
-    font-variant-numeric: tabular-nums;
-  }
-
-  .meters__row small {
-    margin-left: 0.08em;
-    color: var(--text-2);
-    font-size: 0.42em;
-    letter-spacing: 0;
-    vertical-align: 0.78em;
-  }
-
-  .meters__bar {
-    position: relative;
-    height: 4px;
-    margin-top: 18px;
-    border-radius: 9px;
-    background: linear-gradient(var(--track), var(--track));
-  }
-
-  .meters__bar > i {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: #f5f5f5;
-    clip-path: inset(0 calc((1 - var(--value)) * 100%) 0 0 round 9px);
-  }
-
-  /* Where the notch says so by itself: a tick through the bar, and its number under it. Passed, it is lit. */
-  .meters__tick {
-    position: absolute;
-    top: 18px;
-    left: calc(var(--tick) * 100%);
-    color: var(--text-2);
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.3;
-    transform: translateX(-50%);
-  }
-
-  .meters__tick::before {
-    content: '';
-    position: absolute;
-    bottom: calc(100% + 1px);
-    left: calc(50% - 1px);
-    width: 2px;
-    height: 24px;
-    border-radius: 2px;
-    background: var(--text-2);
-    box-shadow: 0 0 0 2px var(--bg);
-  }
-
-  .meters__tick.is-passed {
-    color: var(--text-1);
-  }
-
-  .meters__tick.is-passed::before {
-    background: var(--text-1);
-  }
-
-  .meters__ticks {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    margin-top: 62px;
-  }
-
-  /* The same tick, beside the words on it. */
-  .meters__ticks i {
-    flex: none;
-    width: 2px;
-    height: 16px;
-    border-radius: 2px;
-    background: var(--text-1);
-    transform: translateY(2px);
-  }
-
-  .meters .agents-small {
-    margin-top: 8px;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .meters__tick,
-    .meters__tick::before {
-      transition:
-        color 200ms linear,
-        background-color 200ms linear;
-    }
-  }
-
-  /* MARK: What the page's own notch says of it */
-  .speaks {
-    --u: 1px;
-    position: fixed;
-    top: 0;
-    left: 50%;
-    z-index: 46;
-    width: max-content;
-    transform: translateX(-50%);
-    pointer-events: none;
-  }
-
-  .speaks :global(.nc) {
-    --bud-w: var(--notch-w);
-    --bud-h: var(--notch-h);
+  .news__words :global(.agents-text) {
+    margin-top: 6px;
   }
 
   @media (max-width: 899px) {
-    .news__edge {
-      --u: 1px;
-    }
-
     .news__row {
+      --u: 1px;
       grid-template-columns: minmax(0, 1fr);
     }
-  }
 
-  @media (max-width: 599px) {
-    .meters__row {
-      gap: 24px 14px;
-    }
-
-    .meters__row dd {
-      font-size: clamp(54px, 18vw, 86px);
-    }
-
-    .meters__tick {
-      font-size: 12.5px;
+    .news__words {
+      padding-top: 6px;
     }
   }
 </style>
-
-<script>
-  import '../../scripts/agents/limits';
-</script>
