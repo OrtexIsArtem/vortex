@@ -60,17 +60,19 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
 
 <style>
   .lanes {
-    /* Of a lane: the room under its line for the words, and lines of code of whole pixels, so they stay sharp. */
+    /* Of a lane: the room under its line for the words, and what its code has to leave free for them and for its name. The code's
+       lines are of whole pixels, so they stay sharp. */
     --under: 26px;
+    --air: 43px;
     --rows: 8;
-    --row: clamp(5px, var(--lane) * 0.075, 9px);
+    --row: clamp(4.5px, min(var(--lane) * 0.075, (var(--lane) - var(--air)) / 8), 9px);
     position: relative;
     container-type: inline-size;
   }
 
   @supports (height: round(down, 1px, 1px)) {
     .lanes {
-      --row: clamp(5px, round(down, var(--lane) * 0.075, 1px), 9px);
+      --row: clamp(4.5px, round(down, min(var(--lane) * 0.075, (var(--lane) - var(--air)) / 8), var(--fine, 1px)), 9px);
     }
   }
 
@@ -92,7 +94,7 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
 
   .lane__name {
     position: absolute;
-    bottom: calc(var(--under) + var(--rows) * var(--row) + 6px);
+    bottom: calc(var(--under) + var(--rows) * var(--row) + var(--name-air, 6px));
     left: 0;
     z-index: 6;
     margin: 0;
@@ -257,9 +259,12 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
     }
   }
 
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (max-width: 899px) and (max-height: 760px) {
     .lanes {
-      --under: 21px;
+      --under: 19px;
+      --air: 36px;
+      --name-air: 4px;
+      --fine: 0.5px;
       --pen: 1.5px;
     }
 
@@ -270,11 +275,16 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
     }
 
     .lane__word {
-      top: calc(100% + 4px);
+      top: calc(100% + 3px);
     }
 
-    /* Room for the minutes that it waits alone. */
-    .lane__verb,
+    /* In a narrow gap the words begin with it, clear of the moment's line. */
+    .lane__gap .lane__word {
+      left: max(50%, 37px);
+    }
+
+    /* For the rest there is no room. */
+    .lane__done .lane__verb,
     .lane__work .lane__word {
       display: none;
     }

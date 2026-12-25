@@ -345,13 +345,19 @@ const strip = past.map((part) => {
     }
   }
 
+  /* The button stands on the first screen, between the bars of a phone's browser too: the lower that is, the closer all of it. */
   @media (max-width: 599px) {
     .hero__sky {
-      height: calc(var(--notch-h) + 206px);
+      height: calc(var(--notch-h) + clamp(194px, 100svh - 470px, 206px));
     }
 
     .hero__chat {
-      min-height: 84px;
+      min-height: 0;
+      margin-bottom: clamp(10px, 10svh - 56px, 44px);
+    }
+
+    .hero__actions {
+      margin-top: clamp(16px, 10svh - 50px, 20px);
     }
 
     .hero__note {
@@ -437,6 +443,18 @@ const strip = past.map((part) => {
     .tape {
       --row: 7px;
       --pen: 1.5px;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .tape {
+      --row: clamp(5px, 1.25svh - 3px, 7px);
+    }
+
+    @supports (height: round(down, 1px, 1px)) {
+      .tape {
+        --row: clamp(5px, round(down, 1.25svh - 3px, 0.5px), 7px);
+      }
     }
   }
 </style>

@@ -4,6 +4,7 @@
 // next card by itself, as at the notch.
 import { hourCards } from '../../lib/agents-page';
 import { asks, askTimes, canRide, clock, hourAt, momentAt, momentOf, quick, ride, wayTo, type HourMoment } from '../../lib/waiting-hour';
+import { reduced } from './calm';
 import { LiveCard } from './card';
 import { LiveEyes } from './eyes';
 
@@ -105,7 +106,8 @@ function show({ closed, out }: HourMoment, isGiven = false): void {
 
 // MARK: The scroll holds the state
 
-const isLive = window.matchMedia(canRide);
+const canBeLive = window.matchMedia(canRide);
+const isLive = () => root!.classList.contains('is-live');
 const top = () => track.getBoundingClientRect().top + window.scrollY;
 const length = () => track.offsetHeight - stage.offsetHeight;
 /** Where the page has to stand for the hour to show `way` steps of its way. */
@@ -119,7 +121,7 @@ let pull: { x: number; isOn: boolean } | null = null;
 function follow(): void {
   frame ||= requestAnimationFrame(() => {
     frame = 0;
-    if (!isLive.matches) return;
+    if (!isLive()) return;
     const way = window.scrollY - top();
     const isPinned = way > 1 && way < length() - 1;
     root!.classList.toggle('is-pinned', isPinned);
@@ -183,12 +185,19 @@ for (const type of ['pointerup', 'pointercancel'] as const) {
 
 // MARK: It begins
 
+let width = window.innerWidth;
+
+/** A phone's bars fold away as it scrolls and come back, and its height goes with them. The hour stays then what it was as the
+ * page opened, or the page would jump under the finger: only a turned phone, another window or Reduce Motion changes it. */
 function settle(): void {
-  root!.classList.toggle('is-live', isLive.matches);
-  if (isLive.matches) follow();
+  if (window.innerWidth === width && window.matchMedia('(pointer: coarse)').matches && !reduced.matches) return;
+  width = window.innerWidth;
+  root!.classList.toggle('is-live', canBeLive.matches);
+  if (isLive()) follow();
+  else root!.classList.remove('is-pinned');
 }
-if (isLive.matches) card.home(() => goTo(wayTo(Math.max(shown.closed, 0), false)));
-isLive.addEventListener('change', settle);
+if (isLive()) card.home(() => goTo(wayTo(Math.max(shown.closed, 0), false)));
+canBeLive.addEventListener('change', settle);
 window.addEventListener('scroll', follow, { passive: true });
 window.addEventListener('resize', follow);
 follow();

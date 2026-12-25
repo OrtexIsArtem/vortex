@@ -297,7 +297,7 @@ const told = [
     }
 
     .hour__number {
-      font-size: clamp(64px, 12.4svh, 120px);
+      font-size: clamp(64px, calc(22svh - 72px), 168px);
     }
 
     .hour__clock {
@@ -305,19 +305,25 @@ const told = [
     }
 
     .hour__what {
-      min-height: 5.6em;
       margin-top: 4px;
       font-size: clamp(13px, 2vw, 16px);
+    }
+
+    /* Under all it may say, and over the strip that begins there. */
+    .hour__again {
+      bottom: -34px;
+      z-index: 1;
     }
 
     .hour__small {
       font-size: clamp(13px, 2vw, 16px);
     }
 
-    /* Under the highest of its cards. The lanes share what is left of the screen: without the card (270 px), the number with its
-       words (48 px and 11.7svh), the scale and the note (62 px and 2.6svh). */
+    /* Under the highest of its cards. The lanes share what is left of the screen: without the card and its air (282 px), the
+       number with its words (45 px and 20.7svh - 68px) and the scale (20 px and 2.6svh). All in the unit of the smaller screen,
+       so nothing moves while a phone's bars fold away. */
     .hour.is-live {
-      --lane: clamp(56px, calc((85.7svh - 380px) / 3), 112px);
+      --lane: clamp(64px, calc((76.7svh - 279px) / 3), 118px);
     }
 
     .hour.is-live .hour__read {
@@ -327,11 +333,34 @@ const told = [
     .hour__note {
       font-size: 12px;
     }
+
+    /* No room for it on the screen: right under it, where a phone's bars were or as one goes on. */
+    .hour.is-live .hour__stage {
+      overflow: visible;
+      overflow-x: clip;
+    }
+
+    .hour.is-live .hour__note {
+      position: absolute;
+      inset: 100% var(--gutter) auto;
+    }
   }
 
   @media (max-width: 599px) {
     .hour {
       --u: 1px;
+    }
+
+    .hour__number {
+      font-size: clamp(64px, calc(22svh - 72px), 120px);
+    }
+
+    .hour.is-live {
+      --lane: clamp(68px, calc((79.3svh - 279px) / 3), 118px);
+    }
+
+    .hour.is-live .hour__strip {
+      padding-bottom: 8px;
     }
   }
 </style>
