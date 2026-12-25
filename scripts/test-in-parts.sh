@@ -1,7 +1,7 @@
 #!/bin/sh
-# The package tests, part after part, for GitHub's runners. In one process all tests share one main thread and one another's
-# time: on three slow cores each waits for all the others, past every time limit. A part has a process of its own.
-# What no part names runs in the last one, so a new module is never forgotten.
+# The package tests for GitHub's runners: one after another, in parts. All tests of a process share one main thread, so at
+# once, on three slow cores, each waits for all the others, past every time limit. A part has a process of its own, so a crash
+# ends only that. What no part names runs in the last one, so a new module is never forgotten.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -9,7 +9,7 @@ swift build --build-tests --package-path Packages
 
 part() {
   echo "=== swift test $*"
-  swift test --skip-build --package-path Packages "$@" > tests.log 2>&1 || failed=1
+  swift test --skip-build --no-parallel --package-path Packages "$@" > tests.log 2>&1 || failed=1
   # What failed, and the count. Without a count it crashed: its last words. One that ran nothing has a mistake in its name.
   grep -E '✘|↳|error:|Fatal|Test run with' tests.log || true
   grep -q 'Test run with' tests.log || tail -40 tests.log
