@@ -255,7 +255,7 @@ export const zh: Copy = {
       { label: '你的数据', text: en.privacy.facts[0].text },
       { label: '你的密钥', text: '你的登录钥匙串' },
       { label: '文字识别', text: '在你的 Mac 上完成' },
-      { label: '两处监听', text: '都仅限本机：供 Claude Code 使用的 MCP 服务器，需要令牌；供 Agents 使用的套接字文件，只有你的账户能打开' },
+      { label: '两处监听', text: '都仅限本机：供 Claude Code 使用的 MCP 服务器，需要令牌；供 Agents（在刘海处回复 Claude Code）使用的套接字文件，只有你的账户能打开' },
       { label: '规则', text: '除了上面两处和一个客户端，其他地方一旦出现网络代码，构建检查就会失败' },
       { label: 'Claude Code', text: 'Vortex 运行 `claude` 只为建立、检查或撤销连接，以及列出打开的对话' },
       { label: '本网站', text: '无 Cookie、无统计分析、无第三方请求' },

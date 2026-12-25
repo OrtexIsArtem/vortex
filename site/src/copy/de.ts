@@ -255,7 +255,7 @@ export const de: Copy = {
       { label: 'Deine Daten', text: en.privacy.facts[0].text },
       { label: 'Deine Zugangsdaten', text: 'dein Anmeldeschlüsselbund' },
       { label: 'Texterkennung', text: 'auf deinem Mac' },
-      { label: 'Zwei Zugänge', text: 'beide nur auf diesem Mac: ein MCP-Server für Claude Code, mit Token, und für Agents eine Socket-Datei, die nur dein Benutzerkonto öffnen kann' },
+      { label: 'Zwei Zugänge', text: 'beide nur auf diesem Mac: ein MCP-Server für Claude Code, mit Token, und eine Socket-Datei für Antworten an Claude Code aus der Notch (Agents), die nur dein Benutzerkonto öffnen kann' },
       { label: 'Die Regel', text: 'ein Build-Check schlägt fehl, sobald Netzwerkcode außerhalb dieser beiden Zugänge und eines einzigen Clients auftaucht' },
       { label: 'Claude Code', text: 'Vortex führt `claude` nur aus, um sich zu verbinden, das zu prüfen oder rückgängig zu machen und deine offenen Chats aufzulisten' },
       { label: 'Diese Website', text: 'keine Cookies, keine Analyse-Tools, keine Anfragen an Dritte' },

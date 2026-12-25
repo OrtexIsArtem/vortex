@@ -119,8 +119,11 @@ Add **Keys** for your keys in Claude's commands, **Agents** to answer Claude fro
 
 For Keys, Vortex adds its local server to Claude Code, which then lists your keys by name and can use them in commands. You can also add it by hand: open **Keys**, press **Copy**, and run the command once in Terminal.
 
-For Agents, it adds a small plugin of its own. Remove Agents in **Features**, and the plugin goes with it. If you have deleted Vortex already, run this in Terminal:
+For Agents, it adds a small plugin of its own.
+
+Remove Keys or Agents in **Features**, and it leaves Claude Code too. If you have deleted Vortex already, run these in Terminal:
 ```sh
+claude mcp remove --scope user vortex
 claude plugin marketplace remove vortex-local
 ```
 

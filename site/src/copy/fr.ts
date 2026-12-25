@@ -255,7 +255,7 @@ export const fr: Copy = {
       { label: 'Vos données', text: en.privacy.facts[0].text },
       { label: 'Vos secrets', text: 'votre trousseau de session' },
       { label: 'Texte reconnu', text: 'sur votre Mac' },
-      { label: 'Deux à l’écoute', text: 'uniquement sur ce Mac\u00a0: un serveur MCP pour Claude Code, avec jeton, et un fichier socket pour Agents, que seul votre compte peut ouvrir' },
+      { label: 'Deux à l’écoute', text: 'uniquement sur ce Mac\u00a0: un serveur MCP pour Claude Code, avec jeton, et un fichier socket pour répondre à Claude Code depuis l’encoche (Agents), que seul votre compte peut ouvrir' },
       { label: 'La règle', text: 'la compilation échoue si du code réseau apparaît ailleurs que dans ces deux-là et dans un seul client' },
       { label: 'Claude Code', text: 'Vortex n’exécute `claude` que pour se connecter, le vérifier ou l’annuler, et pour lister vos discussions ouvertes' },
       { label: 'Ce site', text: 'aucun cookie, aucune mesure d’audience, aucune requête vers des tiers' },
