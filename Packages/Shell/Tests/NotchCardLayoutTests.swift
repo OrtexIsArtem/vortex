@@ -66,10 +66,13 @@ struct NotchCardLayoutTests {
     /// What a click `x` points from the content's left edge and `y` from its top does.
     func click(_ x: CGFloat, _ y: CGFloat) -> Action? {
       sent.setValue([])
-      let shoulder = (panel.frame.width - size.width) / 2
+      let place = CGPoint(x: (panel.frame.width - size.width) / 2 + x, y: panel.frame.height - y)
+      // His line follows a press in a loop of its own, which on macOS 26 waits for the system's mouse-up for ever: its points
+      // aren't clicked, as no button sits there.
+      if panel.contentView?.hitTest(place) is NSTextView { return nil }
       for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         let event = NSEvent.mouseEvent(
-          with: type, location: CGPoint(x: shoulder + x, y: panel.frame.height - y), modifierFlags: [],
+          with: type, location: place, modifierFlags: [],
           timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
           eventNumber: 0, clickCount: 1, pressure: 1
         )
