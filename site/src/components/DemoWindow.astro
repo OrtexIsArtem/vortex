@@ -213,7 +213,7 @@ const utilities: { icon: IconName; label: string; href: string }[] = [
     white-space: nowrap;
   }
 
-  .dw-minutes b {
+  .dw-minutes :global(b) {
     color: var(--text-1);
     font-size: 15px;
     font-weight: 500;
@@ -298,7 +298,7 @@ const utilities: { icon: IconName; label: string; href: string }[] = [
     cursor: default;
   }
 
-  .dw-minutes.is-paused b {
+  .dw-minutes.is-paused :global(b) {
     color: var(--text-2);
   }
 
