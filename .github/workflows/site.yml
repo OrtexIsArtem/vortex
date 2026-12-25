@@ -14,7 +14,6 @@ on:
       - 'Packages/Features/Agents/**'
       - 'Packages/Shell/Sources/Cards/**'
       - 'Packages/Shell/Sources/Resources/Localizable.xcstrings'
-      - 'Packages/Core/Sources/WordForWord.swift'
   pull_request:
     paths:
       - 'site/**'
@@ -23,7 +22,6 @@ on:
       - 'Packages/Features/Agents/**'
       - 'Packages/Shell/Sources/Cards/**'
       - 'Packages/Shell/Sources/Resources/Localizable.xcstrings'
-      - 'Packages/Core/Sources/WordForWord.swift'
   release:
     types: [published]
   workflow_dispatch:
