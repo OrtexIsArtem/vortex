@@ -124,7 +124,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
                   </button>
                 ))}
                 {samples[0] && (
-                  <pre class="nc__sample" data-shows aria-live="polite" style={`--lines: ${Math.max(...samples.map((sample) => sample.split('\n').length))}`}>{samples[0]}</pre>
+                  <pre class="nc__sample" data-shows style={`--lines: ${Math.max(...samples.map((sample) => sample.split('\n').length))}`}>{samples[0]}</pre>
                 )}
               </div>
             )}
@@ -137,7 +137,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
                       type="button"
                       data-answer={button.id}
                       data-kind={button.kind}
-                      data-says={button.kind === 'write' || card.takesSeveral ? undefined : said(button.id, button.title)}
+                      data-says={button.kind === 'write' || (card.takesSeveral && button.kind === 'main') ? undefined : said(button.id, button.title)}
                       disabled={button.kind === 'main' && isAsleep}
                     >
                       <span>{button.title}</span>

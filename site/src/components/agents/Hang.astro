@@ -5,6 +5,7 @@
 import type { ComponentProps } from 'astro/types';
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import Card from './Card.astro';
+import Gets from './Gets.astro';
 
 type Props = ComponentProps<typeof Card> & {
   /** What it plays: the command is read to its end, answers are ticked and words written, or one drawing follows another. */
@@ -19,7 +20,7 @@ const t = agentsCopyFor(Astro.url).gets;
 
 <div class:list={['hang', className]} data-hang data-plays={plays} data-turn={turn}>
   <Card {...card} gets={card.lines ? undefined : { open: t.open, allow: t.allow, deny: t.deny, ...gets }} />
-  {!card.lines && <p class="hang__gets" data-says-here aria-live="polite" />}
+  {!card.lines && <Gets />}
 </div>
 
 <style>
@@ -42,28 +43,6 @@ const t = agentsCopyFor(Astro.url).gets;
     background: radial-gradient(50% 100% at 50% 0, rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.13) 44%, rgb(255 255 255 / 0.03) 74%, transparent);
     transform: translateX(-50%);
     pointer-events: none;
-  }
-
-  .hang__gets {
-    position: absolute;
-    top: 42%;
-    right: 0;
-    left: 0;
-    margin: 0;
-    padding: 0 12%;
-    color: var(--text-1);
-    font-size: clamp(16px, 1.5vw, 21px);
-    line-height: 1.4;
-    text-align: center;
-    text-wrap: balance;
-    opacity: 0;
-    transition: opacity 120ms linear;
-    pointer-events: none;
-  }
-
-  .hang__gets:global(.is-on) {
-    opacity: 1;
-    transition: opacity 300ms linear 320ms;
   }
 
   @media (max-width: 899px) {

@@ -7,6 +7,7 @@ import { cardsOf } from '../../lib/agents-page';
 import { inlineHtml } from '../../lib/inline';
 import Icon from '../Icon.astro';
 import Card from './Card.astro';
+import Gets from './Gets.astro';
 
 interface Props {
   heading: string;
@@ -27,7 +28,8 @@ const [asks, answer] = heading.split(/(?<=\.)\s/);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.currentScript.parentElement.classList.add('is-coming');
   </script>
   <div class="hero__card">
-    <Card cards={{ push }} isBudless />
+    <Card cards={{ push }} isBudless gets={{ open: words.gets.open }} />
+    <Gets />
   </div>
   <div class="container hero__words">
     <h1 class="hero__title"><span>{asks}</span> {answer}</h1>

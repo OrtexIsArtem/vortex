@@ -1,5 +1,5 @@
 // The one who waits, in the huge notch on Claude Code's page (components/agents/Later.astro): it climbs onto its edge as the visitor
-// comes there.
+// comes there, and winks at a click.
 import { onSight, reduced } from './calm';
 import { LiveEyes } from './eyes';
 
@@ -16,8 +16,9 @@ if (!isHere) {
     (is, observer) => {
       if (!is) return;
       observer.disconnect();
-      eyes.play('climb', { delay: 0.2 });
+      eyes.play('climb', 0.2);
     },
     { rootMargin: '0px 0px -30% 0px' },
   );
 }
+drawn.parentElement?.addEventListener('click', () => eyes.isOut && eyes.play('wink'));
