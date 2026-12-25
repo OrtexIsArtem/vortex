@@ -23,7 +23,6 @@ import { agentsCopyFor } from '../copy/claude-code-notch';
 import { basePath, defaultLocale, localeByCode, locales, urlFor } from '../copy/locales';
 import Base from '../layouts/Base.astro';
 import { appVersion, downloadUrl, licenseUrl, repoUrl } from '../lib/app';
-import { featureList } from '../lib/features';
 import { absolute, alternatesOf, pageKey, pagePath } from '../lib/pages';
 import { productGraph } from '../lib/structured';
 
@@ -55,13 +54,13 @@ const graph = productGraph({
   modified: data.updated,
   faq: data.faq,
   app: {
-    description: copy.meta.description,
+    description: `${words.hero.sub} ${words.hero.meta}`.replaceAll('\u00a0', ' '),
     image: image.href,
     appVersion,
     downloadUrl,
     licenseUrl,
     repoUrl,
-    features: [`${words.app.agents}: ${words.app.summary}.`, ...featureList(copy)],
+    features: [`${words.app.agents}: ${words.app.summary}`],
   },
 });
 ---
@@ -77,14 +76,16 @@ const graph = productGraph({
     <Later />
     <Chats />
     <News />
-    <Notices />
-    <Stays />
+    <div class="container agents-section quiet">
+      <Notices />
+      <Stays />
+    </div>
     <Setup />
     <section class="container agents-section questions" id="faq" aria-labelledby="faq-title">
       <h2 class="h2 agents-title questions__title" id="faq-title">{copy.faq.title} <span>{copy.faq.titleQuiet}</span></h2>
       <Questions items={data.faq} />
     </section>
-    <Download />
+    <Download feature={words.download} />
   </main>
   <Footer alternates={paths} />
 </Base>

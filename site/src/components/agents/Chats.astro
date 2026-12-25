@@ -1,24 +1,25 @@
 ---
-// All open chats on one card: who waits, who works, who is done.
+// All open chats on one card: who waits, who works, who is done. A click on one that waits brings out its card in the same
+// place, as in the app.
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { cardsOf } from '../../lib/agents-page';
 import Hang from './Hang.astro';
+import Say from './Say.astro';
 
 const words = agentsCopyFor(Astro.url);
 const t = words.chats;
-const { chats } = cardsOf(words);
-// A click on a chat brings out its card, or opens the chat.
+const { chats, layout, push } = cardsOf(words);
+// Any other opens the chat itself.
 const leads = Object.fromEntries(chats.rows.map(({ id }) => [id, words.gets.open]));
 ---
 
-<section class="chats agents-section" id="chats" aria-labelledby="chats-title">
+<section class="chats" id="chats" aria-labelledby="chats-title">
   <div class="edge chats__edge">
     <div class="container beside">
-      <Hang cards={{ chats }} gets={leads} />
+      <Hang class="chats__hang" cards={{ chats, layout, push }} gets={{ ...leads, 'hide-chats': words.gets.hideList }} />
       <div class="beside__words">
         <h2 class="h2 agents-title chats__title" id="chats-title">{t.title} <span>{t.titleQuiet}</span></h2>
-        <p class="agents-text">{t.text}</p>
-        <p class="agents-text">{t.open(words.app.claudesChats)}</p>
+        <Say text={t.text} />
       </div>
     </div>
   </div>
@@ -26,11 +27,16 @@ const leads = Object.fromEntries(chats.rows.map(({ id }) => [id, words.gets.open
 
 <style>
   .chats {
-    padding-top: clamp(100px, 13vw, 190px);
+    padding-top: var(--between);
   }
 
   .chats__edge {
-    --u: clamp(1px, 0.1085vw, 1.5625px);
+    --u: clamp(1px, 0.0872vw, 1.255px);
+  }
+
+  /* As high as the highest of its cards, so nothing under it moves as another one comes. */
+  .chats :global(.chats__hang) {
+    min-height: calc(388 * var(--u));
   }
 
   .h2.chats__title {
@@ -39,7 +45,7 @@ const leads = Object.fromEntries(chats.rows.map(({ id }) => [id, words.gets.open
 
   @media (max-width: 1023px) {
     .chats__edge {
-      --u: clamp(1px, 0.16vw, 1.5px);
+      --u: clamp(1px, 0.16vw, 1.3px);
     }
   }
 </style>

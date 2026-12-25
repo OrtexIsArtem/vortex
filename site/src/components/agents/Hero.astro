@@ -9,6 +9,8 @@ import { cardsOf } from '../../lib/agents-page';
 import Icon from '../Icon.astro';
 import Card from './Card.astro';
 import Code from './Code.astro';
+import Eyes from './Eyes.astro';
+import Mark from './Mark.astro';
 
 interface Props {
   heading: string;
@@ -46,6 +48,10 @@ const strip = past.map((part) => {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.currentScript.parentElement.classList.add('is-live', 'is-coming');
   </script>
   <div class="hero__sky">
+    {/* Once the card was put away, the one who waits stands in the notch. */}
+    <Mark class="hero__mark" ear={44}>
+      <button class="hero__eyes" type="button" aria-label={words.later.back} data-eyes-back><Eyes class="hero__pair" /></button>
+    </Mark>
     <div class="hero__card">
       <Card cards={{ push, run, theme }} isBudless />
     </div>
@@ -70,8 +76,17 @@ const strip = past.map((part) => {
     </div>
     <div class="container hero__below">
       <p class="hero__note">{t.note}</p>
-      <p class="hero__status" data-status data-works={t.works} data-waits={t.waits} data-seconds={t.seconds('%')} data-after={JSON.stringify(t.after)} aria-hidden="true">
-        <span data-says>{t.waits}</span> <span class="hero__seconds" data-counts></span>
+      <p
+        class="hero__status"
+        data-status
+        data-waits={t.waits}
+        data-seconds={t.seconds('%')}
+        data-hints={JSON.stringify(t.hints)}
+        data-after={JSON.stringify(t.after)}
+        aria-hidden="true"
+      >
+        <span class="hero__does" data-works={t.works}><span data-says>{t.waits}</span> <span class="hero__seconds" data-counts></span></span>
+        <span class="hero__hint"><span class="hero__example">{t.note}.</span> <span data-hint></span></span>
       </p>
       <button class="orb hero__pause" type="button" data-pause data-play-label={t.play} aria-label={t.pause} hidden>
         <span class="orb__disc">
@@ -144,6 +159,40 @@ const strip = past.map((part) => {
   .hero__card :global(.nc) {
     --bud-w: var(--notch-w);
     --bud-h: var(--notch-h);
+  }
+
+  /* Folded, it leaves the notch to the eyes. */
+  .hero__card:has(:global(.nc.is-home)) {
+    pointer-events: none;
+  }
+
+  /* Over the page's own notch, under the card. */
+  .hero__sky :global(.hero__mark) {
+    z-index: 45;
+  }
+
+  /* All of the ear, and as much under it as a finger needs. */
+  .hero__eyes {
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+  }
+
+  .hero__eyes::after {
+    content: '';
+    position: absolute;
+    inset: 0 -6px -14px;
+  }
+
+  .hero__eyes:focus-visible {
+    outline-offset: -3px;
+    border-radius: 12px;
+  }
+
+  .hero__eyes :global(.hero__pair) {
+    --eyes: 13.8px;
+    top: 100%;
+    left: 50%;
   }
 
   /* The pointer that shows the click, over the card it clicks. */
@@ -229,19 +278,38 @@ const strip = past.map((part) => {
   }
 
   /* Until the script is here the chat still works. */
-  .hero.is-coming .hero__status > span {
+  .hero.is-coming .hero__does > span {
     display: none;
   }
 
-  .hero.is-coming .hero__status::before {
+  .hero.is-coming .hero__does::before {
     content: attr(data-works);
   }
 
+  .hero__does,
+  .hero__hint {
+    display: block;
+  }
+
   .hero__seconds {
-    margin-left: 0.3em;
+    margin-left: 0.15em;
     color: var(--text-2);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* What there is to do; its line is there while it is empty, so nothing jumps. */
+  .hero__hint {
+    min-height: 1.4em;
+    margin-top: 0.15em;
+    color: var(--text-1);
+    font: 400 clamp(16px, 1.25vw, 18px) / 1.4 var(--font);
+    letter-spacing: -0.01em;
+  }
+
+  /* On a phone it says so beside that. */
+  .hero__example {
+    display: none;
   }
 
   .hero__pause {
@@ -306,9 +374,10 @@ const strip = past.map((part) => {
 
   .hero__meta {
     margin: 0;
-    color: var(--text-3);
-    font-size: 13px;
+    color: var(--text-2);
+    font-size: 15px;
     line-height: 1.5;
+    text-wrap: pretty;
   }
 
   @media (max-width: 899px) {
@@ -361,6 +430,21 @@ const strip = past.map((part) => {
     }
 
     .hero__note {
+      display: none;
+    }
+
+    .hero__hint {
+      margin-top: 0;
+      font-size: 14.5px;
+    }
+
+    .hero__example {
+      display: inline;
+      color: var(--text-2);
+    }
+
+    /* No room for both on one line. */
+    .hero__status:is([data-now='hide'], [data-now='open']) .hero__example {
       display: none;
     }
 

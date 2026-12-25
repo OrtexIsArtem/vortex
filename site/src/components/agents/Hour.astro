@@ -1,13 +1,15 @@
 ---
 // The page's one moment: an hour with three chats, and the gaps in it where Claude waits. While the hour is pinned, the scroll
 // goes through it (scripts/agents/hour.ts): the card of each question comes out of the notch, its gap snaps shut, all that
-// comes after it moves up, and the number falls. A click on the card does the same, and so does a finger on the strip.
+// comes after it moves up, and the number falls. A click on the card does the same, and so does a finger on the strip. Under
+// it stands what came of it, for whoever scrolled by too fast to see.
 //
-// Without scripts, with Reduce Motion or on a very low screen the hour stands twice, one under the other: as it went, and with
-// every question answered at the notch.
+// Without scripts, with Reduce Motion or where its words have no room the hour stands twice, one under the other: as it went,
+// and with every question answered at the notch.
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { cardsOf, linesOf } from '../../lib/agents-page';
-import { asks, askTimes, canRide, clock, hourAt, ride } from '../../lib/waiting-hour';
+import { inlineHtml } from '../../lib/inline';
+import { asks, askTimes, canRide, clock, hourAt, ride, sooner } from '../../lib/waiting-hour';
 import Card from './Card.astro';
 import Lanes from './Lanes.astro';
 
@@ -18,12 +20,11 @@ const { last } = linesOf(words);
 const [before, after] = [hourAt(0), hourAt(asks.length)];
 const names = [words.cards.login.topic, words.cards.dark.topic, words.cards.docs.topic];
 
-const told = [
-  ...before.lanes.map(({ parts, end }, chat) =>
+const told = before.lanes
+  .map(({ parts, end }, chat) =>
     t.told.chat(names[chat] ?? '', parts.map(({ isWait, minutes }) => (isWait ? t.told.waits(minutes) : t.told.works(minutes))).join(', '), clock(end)),
-  ),
-  t.told.sum(before.waits, after.waits, clock(after.end)),
-].join(' ');
+  )
+  .join(' ');
 ---
 
 <section class="hour" id="hour" aria-labelledby="hour-title" style={`--steps: ${ride.steps}; --step: ${ride.step}svh`} data-hour>
@@ -31,28 +32,27 @@ const told = [
   <script is:inline set:html={`if (matchMedia('${canRide}').matches) document.currentScript.parentElement.classList.add('is-live');`} />
   <div class="container agents-section agents-head hour__head">
     <h2 class="h2 agents-title" id="hour-title">{t.title} <span>{t.titleQuiet}</span></h2>
-    <p class="agents-text">{t.text} <span class="hour__if-live">{t.textLive}</span><span class="hour__if-still">{t.textStill}</span></p>
+    <p class="agents-text rich"><Fragment set:html={inlineHtml(t.text)} /> <span class="hour__if-live">{t.textLive}</span><span class="hour__if-still">{t.textStill}</span></p>
   </div>
   <div class="hour__track" data-track>
     <div class="hour__stage" data-stage>
       <div class="hour__card">
         <Card cards={{ run, theme, push, edit }} lines={{ last }} />
       </div>
-      <div class="container hour__read">
+      <div class="container hour__read" data-read>
         <div class="hour__wait">
-          <p class="hour__small">{t.waits}</p>
-          <p class="hour__number" data-number>{before.waits}</p>
+          <p class="hour__small" data-label>{t.waits}</p>
+          <div class="hour__number" data-number>{before.waits}</div>
           <p class="hour__small">{t.unit}</p>
         </div>
-        <div class="hour__now">
-          <p class="hour__clock" data-time>{clock(0)}</p>
-          <p class="hour__what" data-what data-start={t.start} data-asks={JSON.stringify(t.asks)} data-answered={t.answered} data-over={t.over(clock(before.end))}>{t.start}</p>
+        <div class="hour__now" data-now>
+          <div class="hour__clock" data-time>{clock(0)}</div>
+          <p class="hour__what" data-what data-start={t.start} data-asks={JSON.stringify(t.asks)} data-answered={t.answered} data-over={t.over(sooner)}>{t.start}</p>
           <button class="hour__again" type="button" data-again hidden>{t.again}</button>
         </div>
       </div>
       <div class="container hour__strip" data-strip>
         <Lanes><div class="hour__mark"><span data-mark-time>{clock(askTimes[0] ?? 0)}</span></div></Lanes>
-        <p class="hour__note">{t.note}</p>
       </div>
     </div>
   </div>
@@ -60,11 +60,15 @@ const told = [
     <div class="container hour__read">
       <div class="hour__wait">
         <p class="hour__small">{t.waits}</p>
-        <p class="hour__number">{after.waits}</p>
+        <div class="hour__number">{after.waits}</div>
         <p class="hour__small">{t.unitStill}</p>
       </div>
     </div>
     <div class="container hour__strip"><Lanes closed={asks.length} /></div>
+  </div>
+  <div class="container hour__result">
+    <p class="h2 agents-title">{t.result(before.waits, after.waits)} <span>{t.resultQuiet(clock(after.end), clock(before.end))}</span></p>
+    <p class="agents-small">{t.note}</p>
   </div>
   <p class="visually-hidden">{told}</p>
   <p class="visually-hidden" aria-live="polite" data-live data-answered={t.told.answered('%')}></p>
@@ -83,7 +87,7 @@ const told = [
   }
 
   .hour__head {
-    padding-bottom: clamp(36px, 5vw, 70px);
+    padding-bottom: clamp(28px, 3.6vw, 52px);
   }
 
   .hour__stage {
@@ -180,15 +184,16 @@ const told = [
     padding-bottom: clamp(12px, 2.6svh, 26px);
   }
 
-  .hour__note {
-    margin: 8px 0 0;
-    color: var(--text-3);
-    font-size: 13px;
-    line-height: 1.45;
-  }
-
   .hour__after {
     margin-top: 48px;
+  }
+
+  .hour__result {
+    padding-top: clamp(24px, 2.8vw, 40px);
+  }
+
+  .hour .hour__result p {
+    margin-bottom: 0;
   }
 
   /* MARK: The moment */
@@ -292,7 +297,17 @@ const told = [
       gap: 0 18px;
     }
 
+    /* Its first words over both columns, or they would leave the clock no room. */
+    .hour__wait {
+      display: contents;
+    }
+
+    .hour__wait > p:first-child {
+      grid-column: 1 / -1;
+    }
+
     .hour__now {
+      grid-row: 2 / span 2;
       grid-column: 2;
     }
 
@@ -330,20 +345,6 @@ const told = [
       padding-block: calc(var(--notch-h) + 240px) 12px;
     }
 
-    .hour__note {
-      font-size: 12px;
-    }
-
-    /* No room for it on the screen: right under it, where a phone's bars were or as one goes on. */
-    .hour.is-live .hour__stage {
-      overflow: visible;
-      overflow-x: clip;
-    }
-
-    .hour.is-live .hour__note {
-      position: absolute;
-      inset: 100% var(--gutter) auto;
-    }
   }
 
   @media (max-width: 599px) {

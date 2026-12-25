@@ -1,71 +1,38 @@
 ---
-// What can be answered at the notch, on cards that work: a permission read to its end, one answer of some, several, and the
-// visitor's own words.
+// What can be answered at the notch, on two cards that work: a permission, read to its last line, and a question that takes
+// several answers and the visitor's own words with them.
+import { inlineHtml } from '../../lib/inline';
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { cardsOf } from '../../lib/agents-page';
 import Hang from './Hang.astro';
+import Say from './Say.astro';
 
 const words = agentsCopyFor(Astro.url);
 const t = words.answers;
-const { whole, layout, checks, words: naming } = cardsOf(words);
-const { hints } = words.app;
-/** What the app looks for in a command (CommandHint.swift), and what the card says of it. */
-const warnings = [
-  { code: 'rm', says: hints.deletes },
-  { code: 'sudo', says: hints.administrator },
-  { code: '--force', says: hints.skipsChecks },
-  { code: 'reset --hard', says: hints.discards },
-  { code: 'curl … | sh', says: hints.runsDownload },
-];
+const { whole, checks } = cardsOf(words);
 ---
 
 <section class="answers" id="answers" aria-labelledby="answers-title">
   <div class="container agents-section agents-head answers__head">
     <h2 class="h2 agents-title" id="answers-title">{t.title} <span>{t.titleQuiet}</span></h2>
-    <p class="agents-text">{t.text}</p>
+    <Say text={t.text} />
   </div>
 
-  <div class="edge answers__read">
-    <div class="container beside beside--end">
-      <div class="beside__words">
-        <h3 class="agents-h3">{t.read.title}</h3>
-        <p class="agents-text">{t.read.text}</p>
-        <p class="agents-text answers__try">{t.read.tryIt}</p>
-        <p class="agents-text">{t.read.hints}</p>
-        <dl class="hints">
-          {warnings.map(({ code, says }) => (
-            <div>
-              <dt><code>{code}</code></dt>
-              <dd><svg viewBox="0 0 16 14" aria-hidden="true"><path d="M6.7 1.1a1.5 1.5 0 0 1 2.6 0l5.6 9.9a1.5 1.5 0 0 1-1.3 2.3H2.4A1.5 1.5 0 0 1 1.1 11z" /><path d="M8 4.6v3.9M8 10.9v.05" /></svg>{says}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <Hang cards={{ whole }} />
-    </div>
-  </div>
-
-  <div class="edge answers__pair">
+  <div class="edge answers__edge">
     <div class="container answers__two">
       <div class="answers__one">
-        <Hang cards={{ layout }} />
-        <h3 class="agents-h3">{t.pick.title}</h3>
-        <p class="agents-text">{t.pick.text}</p>
+        <Hang cards={{ whole }} />
+        <h3 class="agents-h3">{t.read.title}</h3>
+        <p class="agents-text rich">
+          <Fragment set:html={inlineHtml(t.read.text)} />{' '}
+          <span class="answers__pointer">{t.read.tryIt}</span><span class="answers__finger">{t.read.tryTouch}</span>{' '}
+          <Fragment set:html={inlineHtml(t.read.hint)} />
+        </p>
       </div>
       <div class="answers__one">
-        <Hang cards={{ checks }} />
-        <h3 class="agents-h3">{t.several.title}</h3>
-        <p class="agents-text">{t.several.text}</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="edge answers__say">
-    <div class="container beside">
-      <Hang cards={{ words: naming }} draft={words.cards.words.draft} writes />
-      <div class="beside__words">
-        <h3 class="agents-h3">{t.say.title}</h3>
-        <p class="agents-text">{t.say.text}</p>
+        <Hang cards={{ checks }} draft={words.cards.checks.draft} writes />
+        <h3 class="agents-h3">{t.pick.title}</h3>
+        <Say text={t.pick.text} />
       </div>
     </div>
   </div>
@@ -73,75 +40,18 @@ const warnings = [
 
 <style>
   .answers__head {
-    padding-bottom: clamp(40px, 5.4vw, 76px);
-  }
-
-  .answers__read,
-  .answers__say {
-    --u: clamp(1px, 0.1085vw, 1.5625px);
-  }
-
-  .answers__read,
-  .answers__pair {
-    padding-bottom: clamp(72px, 8vw, 120px);
-  }
-
-  .answers .answers__try {
-    color: var(--text-1);
-  }
-
-  /* What is dangerous about a command, and what the card says of it. */
-  .hints {
-    margin: 16px 0 0;
-    box-shadow: inset 0 var(--hair) 0 var(--track);
-    font-size: 15px;
-    line-height: 1.4;
-  }
-
-  .hints > div {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
-    align-items: baseline;
-    gap: 14px;
-    padding: 9px 0;
-    box-shadow: inset 0 calc(var(--hair) * -1) 0 var(--track);
-  }
-
-  .hints code {
-    color: var(--text-2);
-    font: 13px var(--mono);
-    white-space: nowrap;
-  }
-
-  .hints dd {
-    margin: 0;
-  }
-
-  .hints svg {
-    display: inline-block;
-    width: 14px;
-    height: 12.4px;
-    margin-right: 8px;
-    fill: #ffd60a;
-    vertical-align: -1px;
-  }
-
-  .hints path:last-child {
-    fill: none;
-    stroke: #0a0a0a;
-    stroke-width: 1.7;
-    stroke-linecap: round;
+    padding-bottom: clamp(28px, 3.6vw, 52px);
   }
 
   /* Two cards share the page's width. */
-  .answers__pair {
+  .answers__edge {
     --u: calc((min(100vw, 1248px) - 76px) / 880);
   }
 
   .answers__two {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 48px 28px;
+    gap: 40px 28px;
   }
 
   /* Both cards have the room of the higher one, so the words under them stand in line. */
@@ -158,22 +68,34 @@ const warnings = [
   }
 
   .answers__one h3 {
-    margin-top: 32px;
+    margin-top: 28px;
   }
 
-  .answers__one > p {
-    max-width: 30em;
+  .answers__one > :global(p) {
+    max-width: 33em;
   }
 
-  @media (max-width: 1023px) {
-    .answers__read,
-    .answers__say {
-      --u: clamp(1px, 0.16vw, 1.5px);
+  .answers__pointer,
+  .answers__finger {
+    color: var(--text-1);
+  }
+
+  .answers__finger {
+    display: none;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .answers__pointer {
+      display: none;
+    }
+
+    .answers__finger {
+      display: inline;
     }
   }
 
   @media (max-width: 899px) {
-    .answers__pair {
+    .answers__edge {
       --u: 1px;
     }
 

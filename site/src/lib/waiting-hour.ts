@@ -63,6 +63,9 @@ export function hourAt(closed: number): { lanes: HourLane[]; waits: number; end:
   return { lanes, waits: Math.round(waits), end: Math.max(...lanes.map(({ end }) => end)) };
 }
 
+/** By how many minutes the same work is done sooner once every question is answered at the notch, as the clock shows it. */
+export const sooner = Math.floor(hourAt(0).end) - Math.floor(hourAt(asks.length).end);
+
 /** When each question comes, those before it answered. */
 export const askTimes: readonly number[] = asks.map(({ chat, part }, index) => hourAt(index).lanes[chat]?.parts[part]?.now ?? 0);
 
@@ -72,8 +75,9 @@ export const clock = (minute: number) => `14:${String(Math.floor(minute)).padSta
 // MARK: The way through it, as the page scrolls
 
 /** While the hour is pinned, the scroll goes through it, a step for each question: its card is out for the first part of the
- * step, then its gap is closed for the rest. Two screens at most, `step` percent of one for a question. */
-export const ride = { lead: 0.16, out: 0.6, steps: 4.6, step: 38 } as const;
+ * step, then its gap is closed for the rest. Little more than a screen in all, `step` percent of one for a question: what came
+ * of it stands right under it. */
+export const ride = { lead: 0.16, out: 0.7, steps: 4.4, step: 22 } as const;
 
 /** Where the hour can be pinned: motion is welcome, and the card, the number and the three chats fit on one screen, beside each
  * other or, on a narrow one, under each other: also between the bars of a phone's browser, which leave 635 px of an iPhone's

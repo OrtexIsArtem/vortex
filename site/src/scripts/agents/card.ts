@@ -51,7 +51,10 @@ export class LiveCard {
     this.outline = new SpringGroup({ out: 1000, more: 0 }, (values) => this.draw(values));
     root.addEventListener('click', (event) => this.click(event));
     root.addEventListener('keydown', (event) => this.key(event));
-    for (const box of root.querySelectorAll('[data-box="long"]')) box.addEventListener('scroll', () => this.read(), { passive: true });
+    for (const box of root.querySelectorAll<HTMLElement>('[data-box="long"]')) {
+      box.addEventListener('scroll', () => this.read(), { passive: true });
+      keepOutOfTheWay(box);
+    }
     for (const row of root.querySelectorAll<HTMLElement>('[data-sample]')) {
       for (const type of ['pointerenter', 'focus']) row.addEventListener(type, () => this.point(row));
     }
@@ -84,6 +87,7 @@ export class LiveCard {
     window.clearTimeout(this.timer);
     const old = this.page;
     const before = old.offsetHeight;
+    if (next !== old) this.keepFocus(old);
     this.letGo();
     if (this.isOut) {
       old.classList.add('is-leaving');
@@ -115,7 +119,9 @@ export class LiveCard {
   answer(id: string): void {
     const pressed = this.page.querySelector<HTMLElement>(`[data-answer="${id}"]`);
     if (!this.isOut || !pressed) return;
-    const words = id === 'write' ? this.field()?.words.value.trim() : this.ticked();
+    // His own words go with what he has ticked; Hide and the way to the chat send nothing.
+    const own = id === 'write' ? (this.field()?.words.value.trim() ?? '') : '';
+    const words = own || pressed.dataset.kind === 'main' ? [...this.ticked(), own].filter(Boolean).join(', ') : '';
     const says = words ? this.root.dataset.gets?.replace('%', words) : pressed.dataset.says;
     const answer = { card: this.name, id, says };
     this.leave(id === 'write' ? (this.field()?.input ?? null) : id === 'hide' || 'line' in this.page.dataset ? null : pressed);
@@ -177,6 +183,7 @@ export class LiveCard {
     const pressed = at('answer');
     if (!pressed) return;
     if (pressed.dataset.kind === 'write') return this.write(true);
+    if (pressed.dataset.opens) return this.show(pressed.dataset.opens);
     if (pressed.getAttribute('role') !== 'checkbox') return this.answer(pressed.dataset.answer ?? '');
     pressed.setAttribute('aria-checked', String(pressed.getAttribute('aria-checked') !== 'true'));
     this.wake(this.page.querySelector('[aria-checked="true"]') !== null);
@@ -214,9 +221,8 @@ export class LiveCard {
     if (shows) shows.textContent = row.dataset.sample ?? '';
   }
 
-  private ticked(): string {
-    const titles = [...this.page.querySelectorAll('[aria-checked="true"] b')].map((title) => title.textContent ?? '');
-    return titles.join(this.root.dataset.and);
+  private ticked(): string[] {
+    return [...this.page.querySelectorAll('[aria-checked="true"] b')].map((title) => title.textContent ?? '');
   }
 
   // MARK: How it moves
@@ -225,11 +231,7 @@ export class LiveCard {
     if (!this.isOut) return;
     const { page } = this;
     this.isOut = false;
-    // The keyboard stays where the card was: the next one's buttons come right after it.
-    if (page.contains(document.activeElement)) {
-      this.root.tabIndex = -1;
-      this.root.focus({ preventScroll: true });
-    }
+    this.keepFocus(page);
     page.inert = true;
     const eyes = this.eyesOn(page);
     if (answer) {
@@ -245,6 +247,13 @@ export class LiveCard {
     page.classList.remove('is-in');
     eyes?.play(answer ? 'leave' : 'sink');
     this.timer = window.setTimeout(() => this.move({ out: 0, more: 0 }, springs.home), answer ? joy : 50);
+  }
+
+  /** The keyboard stays where the card was: the next one's buttons come right after it. */
+  private keepFocus(page: HTMLElement): void {
+    if (!page.contains(document.activeElement)) return;
+    this.root.tabIndex = -1;
+    this.root.focus({ preventScroll: true });
   }
 
   /** The black moves on a spring, or is there at once. */
@@ -305,4 +314,16 @@ export class LiveCard {
     const own = field ?? page.querySelector('[data-answers] [data-eyes]');
     return own ? this.eyes.get(own) : undefined;
   }
+}
+
+/** A long command lies in the way of whoever scrolls past it: it takes the wheel only once the pointer has moved over it since
+ * the page last scrolled, and a finger once it was tapped. The keyboard has it as soon as it is there. */
+function keepOutOfTheWay(box: HTMLElement): void {
+  const rest = () => box.classList.toggle('is-resting', !box.matches(':focus-visible'));
+  const wake = () => box.classList.remove('is-resting');
+  rest();
+  window.addEventListener('scroll', rest, { passive: true });
+  box.addEventListener('pointermove', (event) => event.pointerType === 'mouse' && (event.movementX || event.movementY) && wake());
+  box.addEventListener('click', wake);
+  box.addEventListener('focus', wake);
 }

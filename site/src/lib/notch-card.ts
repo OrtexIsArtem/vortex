@@ -18,6 +18,8 @@ export interface CardRow {
   note?: string;
   /** What Claude has drawn of it. */
   sample?: string;
+  /** The card that a click on it brings out, in the place of this one: a chat's, in the list of chats. */
+  opens?: string;
   /** Ticked from the start, on a card that takes several. */
   isOn?: boolean;
 }
@@ -39,8 +41,9 @@ export interface NotchCard {
   place?: string;
   title: string;
   text?: string;
-  /** What is asked, word for word: more than `rows` lines scroll. */
-  box?: { lines: readonly CardLine[]; rows?: number };
+  /** What is asked, word for word: more than `rows` lines scroll. Under it stands what is dangerous about it; the main answer
+   * isn't white then, and the one who waits is worried. */
+  box?: { lines: readonly CardLine[]; rows?: number; warning?: string };
   rows?: readonly CardRow[];
   takesSeveral?: boolean;
   buttons?: readonly CardButton[];

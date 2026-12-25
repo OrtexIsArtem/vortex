@@ -4,7 +4,7 @@
 // next card by itself, as at the notch.
 import { hourCards } from '../../lib/agents-page';
 import { asks, askTimes, canRide, clock, hourAt, momentAt, momentOf, quick, ride, wayTo, type HourMoment } from '../../lib/waiting-hour';
-import { reduced } from './calm';
+import { calm, reduced } from './calm';
 import { LiveCard } from './card';
 import { LiveEyes } from './eyes';
 
@@ -17,7 +17,7 @@ function part<T extends HTMLElement = HTMLElement>(name: string): T {
   return element;
 }
 
-const [track, stage, strip] = [part('track'), part('stage'), part('strip')];
+const [track, stage, strip, read, label] = [part('track'), part('stage'), part('strip'), part('read'), part('label')];
 const lanes = strip.querySelector<HTMLElement>('[data-lanes]')!;
 const [number, time, what, markTime, again, live] = [part('number'), part('time'), part('what'), part('mark-time'), part('again'), part('live')];
 const marks = [...part('scale').children];
@@ -86,8 +86,8 @@ function show({ closed, out }: HourMoment, isGiven = false): void {
   const minute = out !== null ? askTimes[out]! : isOver ? answered.end : closed > 0 ? askTimes[closed - 1]! + quick : 0;
   lanes.style.setProperty('--at', String(minute));
   time.textContent = markTime.textContent = clock(minute);
-  const near = (40 / lanes.clientWidth) * 60;
-  marks.forEach((mark, index) => mark.classList.toggle('is-near', (closed > 0 || out !== null) && Math.abs(index * 15 - minute) < near));
+  const near = (46 / lanes.clientWidth) * 60;
+  marks.forEach((mark, index) => mark.classList.toggle('is-near', (closed > 0 || out !== null) && Math.abs(index * 15 - minute) <= near));
   what.textContent = (out !== null ? saysOf[out] : isOver ? what.dataset.over : closed > 0 ? what.dataset.answered : what.dataset.start) ?? '';
   again.hidden = !isOver;
 
@@ -133,7 +133,7 @@ function follow(): void {
 /** Whoever stops between two questions gets the next one all the same: it comes by itself, as at the notch. */
 function next(isPinned: boolean): void {
   window.clearTimeout(idle);
-  if (!isPinned || shown.out !== null || shown.closed === asks.length) return;
+  if (!isPinned || calm.isPaused || shown.out !== null || shown.closed === asks.length) return;
   idle = window.setTimeout(() => {
     if (!pull && !document.hidden) goTo(wayTo(shown.closed, false));
   }, 1300);
@@ -187,17 +187,40 @@ for (const type of ['pointerup', 'pointercancel'] as const) {
 
 let width = window.innerWidth;
 
-/** A phone's bars fold away as it scrolls and come back, and its height goes with them. The hour stays then what it was as the
- * page opened, or the page would jump under the finger: only a turned phone, another window or Reduce Motion changes it. */
-function settle(): void {
-  if (window.innerWidth === width && window.matchMedia('(pointer: coarse)').matches && !reduced.matches) return;
+/** Whether its words have room on the screen, whichever of them stand there: the visitor may have set them wider or larger. */
+function fits(): boolean {
+  const room = read.getBoundingClientRect().top + parseFloat(getComputedStyle(read).paddingTop);
+  const said = what.textContent;
+  const all = [what.dataset.start, what.dataset.answered, what.dataset.over, ...saysOf];
+  const tops = all.map((words) => {
+    what.textContent = words ?? '';
+    return Math.min(label.getBoundingClientRect().top, part('now').getBoundingClientRect().top);
+  });
+  what.textContent = said;
+  return Math.min(...tops) > room - 6;
+}
+
+/** It moves where it may and has the room. Otherwise it stands there as it went, and under it once more, answered. */
+function decide(): void {
   width = window.innerWidth;
   root!.classList.toggle('is-live', canBeLive.matches);
-  if (isLive()) follow();
-  else root!.classList.remove('is-pinned');
+  if (isLive() && !fits()) root!.classList.remove('is-live');
+  if (isLive()) return follow();
+  show({ closed: 0, out: null });
+  root!.classList.remove('is-pinned');
 }
+
+/** A phone's bars fold away as it scrolls and come back, and its height goes with them. The hour stays then what it was as the
+ * page opened, or the page would jump under the finger: only a turned phone, another window or Reduce Motion changes it. */
+canBeLive.addEventListener('change', () => {
+  if (window.innerWidth === width && window.matchMedia('(pointer: coarse)').matches && !reduced.matches) return;
+  decide();
+});
+// Its first words never change by themselves: if they do, their letters or the room for them have.
+new ResizeObserver(() => isLive() && !fits() && decide()).observe(label);
 if (isLive()) card.home(() => goTo(wayTo(Math.max(shown.closed, 0), false)));
-canBeLive.addEventListener('change', settle);
 window.addEventListener('scroll', follow, { passive: true });
-window.addEventListener('resize', follow);
+window.addEventListener('resize', () => (window.innerWidth === width ? follow() : decide()));
+// Back from another tab, the next question still comes by itself.
+document.addEventListener('visibilitychange', follow);
 follow();

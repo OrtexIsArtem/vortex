@@ -1,6 +1,7 @@
 ---
 // A card that hangs from an edge of the page, in the light that falls there, and what the chat gets once it is answered. It
-// comes out as it comes into view, and once more after an answer (scripts/agents/cards.ts).
+// comes out as it comes into view, and once more after an answer (scripts/agents/cards.ts). Of several cards the first one
+// hangs there, and its rows bring out the others.
 import type { ComponentProps } from 'astro/types';
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import Card from './Card.astro';
@@ -15,7 +16,7 @@ const t = agentsCopyFor(Astro.url).gets;
 ---
 
 <div class:list={['hang', className]} data-hang data-writes={writes && ''}>
-  <Card {...card} gets={card.lines ? undefined : { open: t.open, allow: t.allow, deny: t.deny, reject: t.reject, ...gets }} />
+  <Card {...card} gets={card.lines ? undefined : { open: t.open, allow: t.allow, deny: t.deny, ...gets }} />
   {!card.lines && <p class="hang__gets" data-says-here aria-live="polite" />}
 </div>
 

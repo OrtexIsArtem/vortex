@@ -17,7 +17,8 @@ interface Props {
   lines?: Record<string, NotchLine>;
   /** The closed notch it comes from is somebody else's. */
   isBudless?: boolean;
-  /** What the page says once it is answered, by the answer's id: beside the answers' own words. */
+  /** What the page says once it is answered, by the answer's id, and `hide-` with a card's name for its Hide: beside the
+   * answers' own words. */
   gets?: Record<string, string>;
   /** Words the visitor finds written in the line for his own. */
   draft?: string;
@@ -33,8 +34,9 @@ const news = Object.entries(lines);
 /** What the chat gets, for the page to say: words of its own for some answers, else the answer itself. */
 const said = (id: string, title: string) => gets?.[id] ?? (gets && copy.gets.answer(title));
 
-const look = (button: CardButton, main: CardButton | undefined) =>
-  button === main ? 'white' : button.kind === 'other' ? 'quiet' : button.kind;
+/** Beside a warning the main answer isn't white (CardAnswers.swift). */
+const look = (button: CardButton, main: CardButton | undefined, warning: string | undefined) =>
+  button === main && !warning ? 'white' : button.kind === 'other' || button === main ? 'quiet' : button.kind;
 
 const marks = { removed: '−', added: '+' };
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -45,7 +47,6 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
   data-nc
   data-nosnippet
   data-gets={gets && copy.gets.answer('%')}
-  data-and={gets && copy.gets.and}
 >
   <div class="nc__black" data-black>
     <svg class="nc__shoulder" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path><path d="M0 0A10 10 0 0 1 10 10"></path></svg>
@@ -67,7 +68,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
               {card.topic && <span class="nc__topic"> · {card.topic}</span>}
               {card.place && <span> · {card.place}</span>}
             </p>
-            <button class="nc__hide" type="button" data-answer="hide" data-says={gets && copy.gets.hide}>{app.hide}</button>
+            <button class="nc__hide" type="button" data-answer="hide" data-says={gets && (gets[`hide-${name}`] ?? copy.gets.hide)}>{app.hide}</button>
           </div>
           <div class="nc__row nc__question" style="--turn: 1">
             <p class="nc__title">{card.title}</p>
@@ -85,6 +86,12 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
                   </div>
                 </div>
                 {isLong(card) && <p class="nc__more">{app.scroll}</p>}
+                {card.box.warning && (
+                  <p class="nc__warning">
+                    <svg viewBox="0 0 16 14" aria-hidden="true"><path d="M6.7 1.1a1.5 1.5 0 0 1 2.6 0l5.6 9.9a1.5 1.5 0 0 1-1.3 2.3H2.4A1.5 1.5 0 0 1 1.1 11z" /><path d="M8 4.6v3.9M8 10.9v.05" /></svg>
+                    {card.box.warning}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -96,8 +103,9 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
                     class:list={['nc__option', { 'is-shown': row.sample && place === 0 }]}
                     type="button"
                     data-answer={row.id}
-                    data-says={card.takesSeveral ? undefined : said(row.id, row.title)}
+                    data-says={card.takesSeveral || row.opens ? undefined : said(row.id, row.title)}
                     data-sample={row.sample}
+                    data-opens={row.opens}
                     role={card.takesSeveral ? 'checkbox' : undefined}
                     aria-checked={card.takesSeveral ? (row.isOn ? 'true' : 'false') : undefined}
                     data-on={row.isOn && ''}
@@ -125,7 +133,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
                 <div class:list={['nc__answers', { 'nc__answers--four': order.length > 3 }]}>
                   {order.map((button) => (
                     <button
-                      class={`nc__button nc__button--${look(button, main)}`}
+                      class={`nc__button nc__button--${look(button, main, card.box?.warning)}`}
                       type="button"
                       data-answer={button.id}
                       data-kind={button.kind}
@@ -133,7 +141,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
                       disabled={button.kind === 'main' && isAsleep}
                     >
                       <span>{button.title}</span>
-                      {button === main && <Eyes class="nc__eyes" />}
+                      {button === main && <Eyes class="nc__eyes" mood={card.box?.warning ? 'worried' : 'waiting'} />}
                     </button>
                   ))}
                 </div>
@@ -174,7 +182,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     news.map(([name, line], index) => {
       const isOut = pages.length + index === 0;
       return (
-        <div class:list={['nc__page', 'nc__page--line', { 'is-in': isOut }]} data-page={name} data-line hidden={!isOut}>
+        <div class:list={['nc__page', 'nc__page--line', { 'is-in': isOut }]} data-page={name} data-line role="group" aria-label={copy.cards.line} hidden={!isOut}>
           <button class="nc__news" type="button" data-answer="open">
             <span class="nc__row nc__news-title" style="--turn: 0">{line.title}</span>
             <span class="nc__row nc__news-text" style="--turn: 1">{line.text}</span>
@@ -313,7 +321,8 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     display: none;
   }
 
-  /* Nobody clicks what he can't see. */
+  /* Nobody clicks what he can't see, and it takes no click from what is under it. */
+  .nc.is-home,
   .nc.is-home .nc__page {
     pointer-events: none;
   }
@@ -468,6 +477,11 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     display: none;
   }
 
+  /* The page scrolls over it (scripts/agents/card.ts). */
+  .nc__scroll:global(.is-resting) {
+    overflow-y: hidden;
+  }
+
   .nc__scroll.is-long {
     -webkit-mask-image: linear-gradient(#000 calc(100% - 22 * var(--u)), transparent);
     mask-image: linear-gradient(#000 calc(100% - 22 * var(--u)), transparent);
@@ -504,8 +518,9 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     overflow-wrap: anywhere;
   }
 
+  /* A little brighter than the app's grey, to read as well on the web. */
   .nc__line--removed {
-    color: var(--text-3);
+    color: #828288;
   }
 
   .nc__line--added {
@@ -517,6 +532,30 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     color: var(--text-3);
     font-size: calc(11.5 * var(--u));
     line-height: calc(14 * var(--u));
+  }
+
+  /* What is dangerous about it. */
+  .nc .nc__warning {
+    display: flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
+    margin-top: calc(6 * var(--u));
+    font-size: calc(12 * var(--u));
+    line-height: calc(15 * var(--u));
+  }
+
+  .nc__warning svg {
+    flex: none;
+    width: calc(13.5 * var(--u));
+    height: calc(12 * var(--u));
+    fill: #ffd60a;
+  }
+
+  .nc__warning path:last-child {
+    fill: none;
+    stroke: #0a0a0a;
+    stroke-width: 1.7;
+    stroke-linecap: round;
   }
 
   /* MARK: The answers */
@@ -861,10 +900,21 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
       inset: -4px;
     }
 
+    .nc__input {
+      border-radius: 22px;
+    }
+
     .nc__input textarea {
-      padding-block: 8px;
+      height: 44px;
+      max-height: 92px;
+      padding-block: 12px;
       font-size: 16px;
       line-height: 20px;
+    }
+
+    .nc__send {
+      width: 44px;
+      height: 44px;
     }
   }
 

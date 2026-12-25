@@ -7,10 +7,15 @@ import { hourAt, asks, chats } from './waiting-hour';
 /** From how much on the notch speaks up by itself, unless the person sets it (AgentsSettings.swift). */
 export const thresholds = { fiveHours: 70, week: 90 } as const;
 
+/** For how many seconds each stays, unless one points at it: a card, and a line on a task that is done, on an error and on a
+ * limit (NotchCardsFeature.swift, ChatCards.swift, LimitCards.swift). */
+export const stays = { card: 20, done: 3, stopped: 10, limit: 6 } as const;
+
 /** The account of the page's examples, in percent: past the first threshold, not past the second. */
 export const example = { fiveHours: 72, week: 61, context: 48 } as const;
 
-/** A command that takes a line of its own for each step: eleven, where a card has room for eight. */
+/** A command that takes a line of its own for each step: eleven, where a card has room for eight. The last one is why it is
+ * worth reading to the end. */
 const longCommand = [
   'cd ~/weather-app',
   'npm ci',
@@ -20,9 +25,9 @@ const longCommand = [
   'node scripts/check-size.mjs --max 180',
   'git add -A',
   'git commit -m "Wait for the session before the redirect"',
-  'git push origin fix/login-tests',
-  'gh pr create --fill --base main',
-  'gh pr merge --squash --delete-branch',
+  'git fetch origin main',
+  'git rebase origin/main',
+  'git push --force',
 ];
 
 /** What Claude has drawn of each layout. */
@@ -85,7 +90,7 @@ export function cardsOf({ app, cards, hour }: AgentsCopy) {
       ...cards.login,
       title: app.runCommand,
       text: cards.whole.text,
-      box: { rows: 8, lines: longCommand.map((text) => ({ text })) },
+      box: { rows: 8, lines: longCommand.map((text) => ({ text })), warning: app.skipsChecks },
       buttons: permission,
       meters: limits(38, 62, 51),
     },
@@ -114,50 +119,15 @@ export function cardsOf({ app, cards, hour }: AgentsCopy) {
       buttons: [open, other, { id: 'answer', kind: 'main', title: app.answer }],
       meters: limits(33, 60, 19),
     },
-    words: {
-      topic: cards.words.topic,
-      place: cards.words.place,
-      title: cards.words.title,
-      buttons: [
-        open,
-        other,
-        { id: 'preferences', kind: 'other', title: cards.words.preferences },
-        { id: 'settings', kind: 'main', title: cards.words.settings },
-      ],
-      meters: limits(37, 62, 44),
-    },
-    plan: {
-      topic: cards.plan.topic,
-      place: cards.plan.place,
-      title: app.planReady,
-      text: cards.plan.text,
-      buttons: [open, { id: 'reject', kind: 'other', title: app.reject }],
-      meters: limits(39, 62, 28),
-    },
-    /** Too much to show whole: no Allow, and no box. */
-    long: {
-      ...cards.dark,
-      title: app.runCommand,
-      text: cards.long.text,
-      buttons: [open, { id: 'deny', kind: 'other', title: app.deny }],
-      meters: limits(39, 62, 74),
-    },
-    signIn: {
-      ...cards.docs,
-      title: app.signIn(cards.signIn.server),
-      text: cards.signIn.text,
-      buttons: [open],
-      meters: limits(40, 62, 33),
-    },
-    /** Who waits stands first, the latest above; then who works, then the rest. */
+    /** Who waits stands first, the latest above; then who works, then the rest. A click on one that waits brings its card. */
     chats: {
       title: app.chats,
       rows: [
-        { id: 'release', title: cards.checks.topic, place: cards.checks.place, note: app.waits },
-        { id: 'login', title: cards.login.topic, place: cards.login.place, note: app.waitsFor(hour.minutes(3)) },
+        { id: 'week', title: cards.layout.topic, place: cards.layout.place, note: app.waits, opens: 'layout' },
+        { id: 'login', title: cards.login.topic, place: cards.login.place, note: app.waitsFor(hour.minutes(3)), opens: 'push' },
         { id: 'dark', title: cards.dark.topic, place: cards.dark.place, note: app.worksFor(hour.minutes(12)) },
         { id: 'docs', title: cards.docs.topic, place: cards.docs.place, note: app.doneAt('14:05') },
-        { id: 'search', title: cards.plan.topic, place: cards.plan.place, note: app.stoppedAt('13:52') },
+        { id: 'search', title: cards.search.topic, place: cards.search.place, note: app.stoppedAt('13:52') },
       ],
       meters: [
         { title: app.fiveHours, value: example.fiveHours / 100, note: app.resetsAt('16:27') },

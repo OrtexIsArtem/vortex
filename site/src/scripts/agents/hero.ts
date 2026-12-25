@@ -3,6 +3,7 @@
 // stops all of it, and it stands still while nobody sees it.
 import { calm, onSight, reduced, Steps } from './calm';
 import { LiveCard } from './card';
+import { LiveEyes } from './eyes';
 import { DrawnPointer } from './pointer';
 import { Tape } from './tape';
 
@@ -18,14 +19,22 @@ function part<T extends HTMLElement = HTMLElement>(name: string): T {
 const card = new LiveCard(part('nc'));
 const pointer = new DrawnPointer(part('pointer'));
 const tape = new Tape(part('tape'));
-const [status, says, counts] = [part('status'), part('says'), part('counts')];
+const [status, says, counts, hints] = [part('status'), part('says'), part('counts'), part('hint')];
+const works = part('works').dataset.works;
 const after = JSON.parse(status.dataset.after ?? '{}') as Record<string, string>;
+const hintOf = JSON.parse(status.dataset.hints ?? '{}') as Record<string, string>;
 /** What the chat asks, one after another. */
 const turns = [...card.root.querySelectorAll<HTMLElement>('[data-page]')].map(({ dataset }) => dataset.page ?? '');
+/** The closed notch with the one who waits in its ear, once the card was put away. */
+const mark = part('mark');
+const back = part('eyes-back');
+const eyes = new LiveEyes(back.querySelector<SVGSVGElement>('[data-eyes]')!, { isOut: false });
 
 /** What comes next, and the seconds that Claude has waited. */
 const [steps, seconds] = [new Steps(), new Steps()];
 let turn = 0;
+/** Grows as a card comes and as it goes: what was on its way for an older one stops there. */
+let round = 0;
 let isWaiting = false;
 let waited = 0;
 let isSeen = true;
@@ -43,30 +52,40 @@ function run(): void {
   tape.run(is && !isStill());
 }
 
-function tell(words: string | undefined): void {
+/** What Claude does and, while it waits, for how long already, and what there is to do. */
+function tell(words: string | undefined, hint = ''): void {
   says.textContent = words ?? '';
-  counts.textContent = isWaiting && waited > 0 ? (status.dataset.seconds ?? '').replace('%', String(waited)) : '';
+  counts.textContent = isWaiting && !reduced.matches ? (status.dataset.seconds ?? '').replace('%', String(waited)) : '';
+  hints.textContent = hintOf[hint] ?? '';
+  status.dataset.now = hint;
 }
 
+/** The next question, or once more the one that was put away: Claude has waited for that one all the while. */
 function ask(): void {
-  isWaiting = true;
-  waited = 0;
-  tape.waits();
+  round += 1;
+  if (!isWaiting) {
+    isWaiting = true;
+    waited = 0;
+    tape.waits();
+    seconds.then(1000, count);
+  }
+  if (eyes.isOut) eyes.play('sink');
+  mark.classList.remove('is-on');
   card.show(turns[turn]);
-  tell(status.dataset.waits);
-  seconds.then(1000, count);
-  steps.then(2100, answerForHim);
+  tell(status.dataset.waits, 'ask');
+  steps.then(4600, answerForHim);
 }
 
 function count(): void {
   waited += 1;
-  tell(status.dataset.waits);
+  counts.textContent = (status.dataset.seconds ?? '').replace('%', String(waited));
   seconds.then(1000, count);
 }
 
 /** The drawn pointer goes to the first answer and clicks it, unless the visitor is at the card himself. */
 async function answerForHim(): Promise<void> {
   const target = card.root.querySelector<HTMLElement>('[data-page].is-in :is([data-kind="main"], .nc__option)');
+  const mine = round;
   const mayNot = () => !card.isOut || isHis || isStill() || !isSeen;
   const again = () => {
     pointer.leave();
@@ -74,6 +93,8 @@ async function answerForHim(): Promise<void> {
   };
   if (!target || mayNot()) return again();
   await pointer.goTo(target);
+  // Answered meanwhile by the visitor himself: what comes next is on its way already.
+  if (mine !== round) return;
   steps.then(360, () => {
     if (mayNot()) return again();
     pointer.press(true);
@@ -86,15 +107,38 @@ async function answerForHim(): Promise<void> {
 }
 
 card.onAnswer = ({ id }) => {
+  const mine = (round += 1);
+  window.setTimeout(() => pointer.leave(), 500);
+  if (id === 'hide' || id === 'open') {
+    // Nobody has answered: the line stays bare, and the seconds go on.
+    tell(status.dataset.waits, id);
+    steps.stop();
+    if (id === 'open') return steps.then(isStill() ? 1400 : 3400, ask);
+    window.setTimeout(() => mine === round && stand(), reduced.matches ? 0 : 280);
+    return;
+  }
   isWaiting = false;
   seconds.stop();
-  window.setTimeout(() => pointer.leave(), 500);
   tape.works();
-  tell(after[id] ?? status.dataset.works);
-  // The one put away comes back; an answered one is followed by the next.
-  if (id !== 'hide' && id !== 'open') turn = (turn + 1) % turns.length;
-  steps.then(isStill() ? 1400 : 3400, ask);
+  tell(after[id] ?? works);
+  turn = (turn + 1) % turns.length;
+  steps.then(isStill() ? 1400 : 1300, ask);
 };
+
+/** Put away, the card is in the notch, with the one who waits: a click on it brings the card back, or after a while it comes by
+ * itself, for whoever has gone on reading. */
+function stand(): void {
+  mark.classList.add('is-on');
+  eyes.play('climb', { delay: 0.16 });
+  if (!isStill()) steps.then(7000, ask);
+}
+
+back.addEventListener('click', () => {
+  if (card.isOut) return;
+  const isByKey = document.activeElement === back;
+  ask();
+  if (isByKey) card.root.querySelector<HTMLElement>('[data-page].is-in [data-answer="hide"]')?.focus({ preventScroll: true });
+});
 
 for (const [type, is] of [
   ['pointerenter', true],
@@ -119,6 +163,8 @@ pause.addEventListener('click', () => {
   pause.setAttribute('aria-label', labels[calm.isPaused ? 1 : 0]);
   if (calm.isPaused) pointer.leave();
   run();
+  // Between two questions there is nothing to look at: the next one comes at once, and stays.
+  if (calm.isPaused && !card.isOut && !mark.classList.contains('is-on')) ask();
 });
 const offer = () => (pause.hidden = reduced.matches);
 offer();
@@ -136,9 +182,12 @@ onSight(hero, (is) => {
 document.addEventListener('visibilitychange', run);
 
 // With Reduce Motion it stands at the first question, as it was built.
-if (!reduced.matches) {
+if (reduced.matches) {
+  isWaiting = true;
+  tell(status.dataset.waits, 'ask');
+} else {
   // The chat works for a moment, and then its first question comes.
-  tell(status.dataset.works);
+  tell(works);
   card.home();
   hero.classList.remove('is-coming');
   steps.then(tape.lead, ask);

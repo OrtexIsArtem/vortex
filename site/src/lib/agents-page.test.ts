@@ -1,14 +1,21 @@
-// What Claude Code's page promises, held to the app: its words, its numbers and its limits. An app that changes one of them
-// fails here, and the page is mended with it.
+// What Claude Code's page promises, held to the app: its words and its numbers. An app that changes one of them fails here, in
+// the very change (.github/workflows/site.yml runs for all that is read here), and the page is mended with it. Only code and
+// the app's strings are read: how a doc says a thing is its own affair.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { en } from '../copy/claude-code-notch/en';
-import { cardsOf, example, hourCards, linesOf, thresholds } from './agents-page';
-import { inOrder } from './notch-card';
-import { asks } from './waiting-hour';
+import { cardsOf, example, hourCards, linesOf, stays, thresholds } from './agents-page';
+import { inlineText } from './inline';
+import { asks, quick } from './waiting-hour';
 
-const app = (path: string) => readFileSync(resolve(process.cwd(), '../Packages', path), 'utf8');
+const root = resolve(process.cwd(), '..');
+/** What of the app is read here, from the repository's root on. */
+const read = new Set<string>();
+const app = (path: string) => {
+  read.add(`Packages/${path}`);
+  return readFileSync(resolve(root, 'Packages', path), 'utf8');
+};
 const wordsOf = (path: string) => Object.keys((JSON.parse(app(path)) as { strings: Record<string, unknown> }).strings);
 const catalogs = new Set([
   ...wordsOf('Features/Agents/Sources/Resources/Localizable.xcstrings'),
@@ -25,7 +32,7 @@ function stringsOf(value: unknown): string[] {
 /** The page's file among the guides, without its comments. */
 const guide = readFileSync(resolve(process.cwd(), 'src/content/pages/en/claude-code-notch.md'), 'utf8').replace(/^#.*\n/gm, '');
 const { app: appWords, ...pageWords } = en;
-const all = [...stringsOf(en), guide];
+const all = [...stringsOf(en), guide].map(inlineText);
 /** The page's sentences, for what may never stand in one. */
 const sentences = all.flatMap((text) => text.replace(/\s+/g, ' ').split(/(?<=[.?!;])\s/));
 
@@ -34,12 +41,11 @@ const lines = linesOf(en);
 
 describe('the cards', () => {
   it('say the app’s own words, letter for letter', () => {
-    const { sender, hints, limitUsed, markFiveHours, ...rest } = appWords;
+    const { sender, limitUsed, markFiveHours, ...rest } = appWords;
     expect(sender).toBe('Claude');
     expect(app('Features/Agents/Sources/LimitCards.swift')).toContain(`"${markFiveHours('\\(percent)')}"`);
     const keys = [
       ...Object.values(rest).map((word) => (typeof word === 'string' ? word : word('%@'))),
-      ...Object.values(hints),
       limitUsed('%lld%'),
     ];
     for (const key of keys) expect(catalogs, key).toContain(key);
@@ -51,18 +57,38 @@ describe('the cards', () => {
     expect(en.hour.asks).toHaveLength(asks.length);
   });
 
-  it('take the first screen’s answers to words on what Claude does then', () => {
+  it('take the first screen’s answers to words on what Claude does then, or on what the visitor can do', () => {
     for (const name of ['push', 'run', 'theme'] as const) {
       const card = cards[name];
       const answers = [...card.buttons, ...('rows' in card ? card.rows : [])].map(({ id }) => id);
-      for (const id of answers) expect(Object.keys(en.hero.after), `${name}: ${id}`).toContain(id);
+      for (const id of answers) expect(Object.keys({ ...en.hero.after, ...en.hero.hints }), `${name}: ${id}`).toContain(id);
     }
   });
 
-  it('never offer to approve what only the chat can: a plan, a form, too much to show', () => {
-    for (const name of ['plan', 'long', 'signIn'] as const) {
-      expect(inOrder(cards[name]).main?.kind, name).toBe('open');
-      expect(cards[name].buttons.map(({ title }) => title), name).not.toContain(appWords.allow);
+  it('warn of the long command as the app does, and only of that', () => {
+    const { box } = cards.whole;
+    const commands = box.lines.map(({ text }) => text);
+    expect(app('Features/Agents/Sources/CommandHint.swift')).toMatch(/words\.contains\("--force"\)/);
+    expect(commands.filter((command) => command.split(' ').includes('--force'))).toEqual([commands.at(-1)]);
+    expect(box.warning).toBe(appWords.skipsChecks);
+    // None of what the app also looks for, or it would say more.
+    for (const command of commands) expect(command).not.toMatch(/\brm\b|\bsudo\b|--hard|\bcurl\b|\bwget\b/);
+  });
+
+  it('name what the app looks for in a command, all of it and nothing else', () => {
+    const hint = app('Features/Agents/Sources/CommandHint.swift');
+    for (const word of ['"rm"', '"sudo"', '"--force"', '"reset"', '"--hard"', '"curl"']) expect(hint, word).toContain(word);
+    expect(hint.match(/^  case ([\w, ]+)$/m)?.[1]?.split(', ')).toHaveLength(5);
+    for (const word of ['`rm`', '`sudo`', '`--force`', '`reset --hard`', 'download']) expect(en.answers.read.hint).toContain(word);
+  });
+
+  it('bring out, in the list of chats, the card of the very chat one clicks', () => {
+    const { rows } = cards.chats;
+    expect(rows.filter((row) => 'opens' in row).map(({ note }) => note.startsWith(appWords.waits))).toEqual([true, true]);
+    for (const row of rows) {
+      if (!('opens' in row)) continue;
+      const card = cards[row.opens as 'layout' | 'push'];
+      expect([card.topic, card.place]).toEqual([row.title, row.place]);
     }
   });
 
@@ -73,7 +99,6 @@ describe('the cards', () => {
 
 describe('the numbers', () => {
   const settings = app('Features/Agents/Sources/AgentsSettings.swift');
-  const behavior = app('Features/Agents/docs/behavior.md');
 
   it('are the app’s: from how much on the notch speaks up, and where that can be set', () => {
     expect(settings).toContain(`fiveHour = Limit(threshold: ${thresholds.fiveHours})`);
@@ -83,48 +108,66 @@ describe('the numbers', () => {
     expect(en.limits.ticks).toContain('from 50% to 95%');
   });
 
-  it('show one limit past its tick, as the line beside it says, and one before', () => {
+  it('show one limit past its tick, as the notch says then, and one before', () => {
     expect(example.fiveHours).toBeGreaterThan(thresholds.fiveHours);
     expect(example.week).toBeLessThan(thresholds.week);
     expect(lines.limit.title).toContain(`${example.fiveHours}%`);
   });
 
-  it('are the app’s: how long a card, a line and a number stay as they are', () => {
-    expect(app('Shell/Sources/Cards/NotchCardsFeature.swift')).toContain('length = Duration.seconds(20)');
-    expect(en.later.facts[0].text).toContain('After 20 seconds');
-    expect(behavior).toMatch(/passes for 3 s /);
-    expect(en.news.done.text).toContain('for 3 seconds');
-    expect(settings).toContain('finishedTasks = FinishedTasks.over5Minutes');
-    expect(en.news.done.text).toContain('over 5 minutes');
-    expect(behavior).toMatch(/An error passes for 10 s/);
-    expect(en.news.stopped.text).toContain('for 10 seconds');
-    expect(behavior).toMatch(/reaches its threshold \(settings\.md\) a line says so for 6 s/);
-    expect(en.news.limit.text).toContain('for 6 seconds');
-    expect(behavior).toMatch(/From 10 minutes on the card says "as of/);
-    expect(en.limits.note).toContain('over 10 minutes old');
+  it('are the app’s: how long a card and a line stay', () => {
+    const cardsCode = app('Features/Agents/Sources/ChatCards.swift');
+    const limitsCode = app('Features/Agents/Sources/LimitCards.swift');
+    const line = (code: string, id: string) => Number(new RegExp(`id: ${id}[^\\n]*?staysFor: \\.seconds\\((\\d+)\\)`).exec(code)?.[1]);
+    expect(Number(/length = Duration\.seconds\((\d+)\)/.exec(app('Shell/Sources/Cards/NotchCardsFeature.swift'))?.[1])).toBe(stays.card);
+    expect(line(cardsCode, 'Self\\.doneLine')).toBe(stays.done);
+    expect(line(cardsCode, 'failed\\.card')).toBe(stays.stopped);
+    expect(line(limitsCode, 'Self\\.limitLine')).toBe(stays.limit);
+    expect(en.later.facts[0].text).toContain(`After ${stays.card} seconds`);
+    expect(en.news.done.text).toContain(`for ${stays.done} seconds`);
+    expect(en.news.stopped.text).toContain(`for ${stays.stopped} seconds`);
+    expect(en.limits.ticks).toContain(`for ${stays.limit} seconds`);
+    expect(guide).toContain(`at the notch for ${stays.done} seconds`);
   });
 
-  it('are the app’s: what a card can show whole, how many questions come together, and which Claude Code it takes', () => {
-    expect(app('Core/Sources/WordForWord.swift')).toContain('lines.count <= 200');
-    expect(en.stays.long.text).toContain('Over 200 lines');
-    expect(app('Features/Agents/docs/waits.md')).toContain('up to four asked together');
+  it('are the app’s: after which tasks it says so, and when a number is old', () => {
+    const minutes = Number(/finishedTasks = FinishedTasks\.over(\d+)Minutes/.exec(settings)?.[1]);
+    expect(en.news.done.text).toContain(`over ${minutes} minutes`);
+    expect(guide).toContain(`over ${minutes} minutes`);
+    expect(settings).toContain('case any, over1Minute, over5Minutes, over10Minutes, never');
+    for (const text of [en.news.done.text, guide]) expect(text).toContain('any task, 1 or 10 minutes, or never');
+    const old = Number(/oldAge: TimeInterval = (\d+) \* 60/.exec(app('Features/Agents/Sources/LimitCards.swift'))?.[1]);
+    expect(en.limits.note).toContain(`over ${old} minutes old`);
+  });
+
+  it('are the app’s: what a card can show whole, and how many questions come together', () => {
+    const lines = Number(/lines\.count <= (\d+)/.exec(app('Core/Sources/WordForWord.swift'))?.[1]);
+    expect(en.stays.cases.find(({ name }) => name === 'Too much for a card')?.text).toContain(`Over ${lines} lines`);
+    expect(app('Features/Agents/Sources/Bridge/Ask.swift')).toContain('(1...4).contains(questions.count)');
     expect(en.answers.pick.text).toContain('Up to four questions at once');
-    expect(app('Features/Agents/docs/contracts.md')).toContain('from 2.1.287 on');
-    expect(guide).toContain('Claude Code 2.1.287 or later');
   });
 
   it('are none for macOS’s permissions: the feature declares no need of one', () => {
     expect(app('Features/Agents/Sources/AgentsModule.swift')).not.toContain('permissionNeeds');
     expect(en.setup.facts('', '')[0]?.text).toContain('needs no macOS permission');
+    expect(en.download.needs).toBe('Agents needs none of these.');
+  });
+
+  it('are the hour’s own: half a minute for an answer', () => {
+    expect(quick).toBe(0.5);
+    expect(en.hour.note).toContain('half a minute for each answer');
   });
 });
 
-describe('the rules', () => {
-  it('say no more than the app does of when a card stays in, and of what Claude hears after Deny', () => {
-    expect(app('Shell/docs/cards.md')).toMatch(/Its app \(`app`\) is in front \| after 30 s, .* doesn't come out by itself any more/);
-    expect(en.later.facts[2].text).toContain('While the chat’s app is in front, it doesn’t come out by itself.');
-    expect(app('Features/Agents/docs/waits.md')).toContain('Deny tells Claude that the person refused, not to try another way, and to ask what he wants.');
-    expect(en.gets.deny).toBe('Denied. Claude is told not to try another way, and to ask what you want.');
+describe('the tests of the page', () => {
+  it('run whenever something changes in the app that they read', () => {
+    const workflow = readFileSync(resolve(root, '.github/workflows/site.yml'), 'utf8');
+    const paths = [...workflow.matchAll(/^    paths:\n((?:      [-#] .*\n)+)/gm)].map(([, list]) =>
+      [...(list ?? '').matchAll(/- '([^']+)'/g)].map(([, path]) => path ?? ''),
+    );
+    expect(paths).toHaveLength(2);
+    expect(paths[0]).toEqual(paths[1]);
+    const covers = (path: string, file: string) => (path.endsWith('/**') ? file.startsWith(path.slice(0, -2)) : path === file);
+    for (const file of read) expect(paths[0]?.some((path) => covers(path, file)), file).toBe(true);
   });
 });
 
@@ -139,6 +182,24 @@ describe('the words', () => {
   it('say of VS Code that Vortex hears it, never that one can answer there: nobody has tried', () => {
     const named = sentences.filter((sentence) => /VS\sCode/.test(sentence) && /\banswer/i.test(sentence));
     expect(named).toEqual([]);
+  });
+
+  it('say of Vortex what it keeps and sends, never of the chats: Claude Code goes online', () => {
+    for (const sentence of sentences) expect(sentence).not.toMatch(/nothing leaves|never leaves|stays? (?:on|with) (?:your Mac|you)\b/i);
+    expect(sentences).toContain('Claude Code itself goes online, as it does without Vortex.');
+  });
+
+  it('give no share of the permissions that can be answered here: nobody has counted', () => {
+    for (const sentence of sentences) expect(sentence).not.toMatch(/\bmost of them\b|\bnearly all\b/i);
+  });
+
+  it('have one white phrase in every longer paragraph', () => {
+    const longer: string[] = [
+      ...[en.hour.text, en.answers.text, en.answers.read.text, en.answers.pick.text],
+      ...[en.chats.text, en.news.done.text, en.news.stopped.text, en.limits.ticks],
+      ...[...en.later.facts, ...en.setup.facts('', '')].map(({ text }) => text),
+    ];
+    for (const text of longer) expect(text.match(/\*\*[^*]+\*\*/g), text).toHaveLength(1);
   });
 
   it('name Anthropic once as its maker, who isn’t ours, and otherwise only its docs', () => {

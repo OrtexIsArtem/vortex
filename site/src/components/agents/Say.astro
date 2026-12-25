@@ -1,0 +1,14 @@
+---
+// A paragraph of the page's: what matters in it is white. A phrase that is true only where scripts run stands only there.
+import { inlineHtml } from '../../lib/inline';
+
+interface Props {
+  text: string;
+  live?: string | undefined;
+  class?: string;
+}
+
+const { text, live, class: className } = Astro.props;
+---
+
+<p class:list={['agents-text', 'rich', className]}><Fragment set:html={inlineHtml(text)} />{live && <span class="live-only"> {live}</span>}</p>

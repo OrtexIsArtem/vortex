@@ -3,8 +3,9 @@
 // built goes on from there. The browser moves it by itself, without a frame of this script's.
 import { codeLines } from '../../lib/code-lines';
 
-/** Pixels a second. */
+/** Pixels a second while Claude waits; while it works the strip runs faster, or it would show little but waiting. */
 const speed = 66;
+const faster = 3;
 /** Enough for hours. */
 const far = 1_000_000;
 /** How much code is written ahead: more than one stretch of work ever takes. */
@@ -41,11 +42,13 @@ export class Tape {
 
   /** Claude stops to ask: from here on the line is bare. */
   waits(): void {
+    this.motion.updatePlaybackRate(1);
     this.begin('tape__wait', far, '<i class="dots"></i>');
   }
 
   /** It goes on. */
   works(): void {
+    this.motion.updatePlaybackRate(faster);
     const { bright, plain, dim } = codeLines(this.seed++, ahead, rows);
     const code = `<svg class="code" style="width: ${ahead}px" viewBox="0 0 ${ahead} ${rows}" preserveAspectRatio="none"><path d="${bright}"/><path d="${plain}"/><path d="${dim}"/></svg>`;
     this.begin('tape__work', ahead, code);

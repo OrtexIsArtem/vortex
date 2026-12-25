@@ -1,14 +1,16 @@
 ---
 // How it connects: the edge that everything on the page hangs from closes to a whole screen, the visitor's Mac. On it are the
-// chats, in their three homes, and the feature's page in Vortex with the app's own words. One press of its button, and a line
-// goes up from each chat to the notch, through a file on the Mac; no line leaves the screen. Drawn connected; as it comes into
-// view the button is pressed once, and then it is the visitor's (scripts/agents/setup.ts).
+// chats, in their three homes, and the feature's page in Vortex, short, but as it is before Add and after it
+// (FeaturePageView.swift). One press of its button, and a line goes up from each chat to the notch, through a file on the Mac;
+// no line leaves the screen. Drawn connected; as it comes into view the button is pressed once, and then it is the visitor's
+// (scripts/agents/setup.ts).
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { pathFor, localeOf } from '../../copy/locales';
 import { issuesUrl, repoUrl } from '../../lib/app';
 import { inlineHtml } from '../../lib/inline';
 import Card from './Card.astro';
 import Code from './Code.astro';
+import Say from './Say.astro';
 
 const words = agentsCopyFor(Astro.url);
 const { app, setup: t } = words;
@@ -33,7 +35,10 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
               </span>
               <p class="add__name"><b>{app.agents}</b><br /><small>{app.beta}&ensp;{app.forClaude}</small></p>
             </div>
-            <p class="add__text">{app.plugin}</p>
+            <p class="add__keeps">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9.2h12M3.5 4.2 2 9.2v2.6A1.2 1.2 0 0 0 3.2 13h9.6a1.2 1.2 0 0 0 1.2-1.2V9.2l-1.5-5a1.2 1.2 0 0 0-1.15-.9h-6.7a1.2 1.2 0 0 0-1.15.9Z"></path><path d="M11.5 11.1h.01"></path></svg>
+              {app.keeps}
+            </p>
             <div class="add__act">
               <button class="add__button" type="button" data-add data-remove={app.remove} data-add-label={app.add}><span data-label>{app.remove}</span></button>
               <p class="add__state" role="status" data-state data-off={app.addsTo(program)} data-connecting={app.connecting(program)} data-connected={app.connected}>{app.connected}</p>
@@ -67,7 +72,7 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
         facts.map(({ title, text }) => (
           <div>
             <h3 class="agents-h3">{title}</h3>
-            <p class="agents-text rich" set:html={inlineHtml(text)} />
+            <Say text={text} />
           </div>
         ))
       }
@@ -78,7 +83,7 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
 
 <style>
   .setup__head {
-    padding-bottom: clamp(36px, 4.6vw, 64px);
+    padding-bottom: clamp(28px, 3.4vw, 48px);
   }
 
   .mac {
@@ -153,18 +158,33 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
     font-weight: 600;
   }
 
-  .add .add__text {
+  /* What Vortex keeps of it, in the app's own words. */
+  .add .add__keeps {
+    display: flex;
+    align-items: center;
+    gap: calc(7 * var(--u));
     margin-top: calc(14 * var(--u));
     color: var(--text-2);
-    font-size: calc(12.5 * var(--u));
-    line-height: calc(17 * var(--u));
+    font-size: calc(12 * var(--u));
+    line-height: calc(16 * var(--u));
+  }
+
+  .add__keeps svg {
+    flex: none;
+    width: calc(15 * var(--u));
+    height: calc(15 * var(--u));
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .add__act {
     display: flex;
     align-items: center;
     gap: calc(14 * var(--u));
-    margin-top: calc(10 * var(--u));
+    margin-top: calc(8 * var(--u));
   }
 
   .add__button {
@@ -223,7 +243,7 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
   /* MARK: The lines, from each chat up to the notch */
   .mac__wires {
     position: relative;
-    height: clamp(64px, 8vw, 104px);
+    height: clamp(64px, 6vw, 84px);
   }
 
   .wire {
@@ -390,12 +410,12 @@ const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${h
   .setup__facts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 34px 44px;
-    margin-top: clamp(40px, 4.4vw, 60px);
+    gap: 24px 44px;
+    margin-top: clamp(34px, 3.2vw, 46px);
   }
 
   .setup__note {
-    margin: 34px 0 0;
+    margin: 28px 0 0;
     color: var(--text-3);
     font-size: 15px;
   }

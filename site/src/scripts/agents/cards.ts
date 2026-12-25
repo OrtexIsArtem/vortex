@@ -1,5 +1,6 @@
 // The cards that hang on Claude Code's page (components/agents/Hang.astro): each comes out of its notch as it comes into view,
-// can be answered, says what the chat gets, and comes out again.
+// can be answered, says what the chat gets, and comes out again. With Reduce Motion they are out from the start, as they were
+// drawn.
 import { onSight, reduced, wait } from './calm';
 import { LiveCard } from './card';
 
@@ -7,18 +8,19 @@ for (const hang of document.querySelectorAll<HTMLElement>('[data-hang]')) {
   const root = hang.querySelector<HTMLElement>('[data-nc]');
   if (!root) continue;
   const card = new LiveCard(root);
+  const first = card.name;
   const says = hang.querySelector<HTMLElement>('[data-says-here]');
 
   /** The page writes there itself, unless the visitor is at the card already. */
   const write = async (): Promise<void> => {
-    await wait(reduced.matches ? 0 : 1100);
+    await wait(1100);
     const field = card.field();
     if (!field || field.isOpen || !card.isOut || root.contains(document.activeElement)) return;
     card.write(true, { focus: false });
     const { words } = field;
     const draft = words.dataset.draft ?? '';
-    if (!reduced.matches) await wait(500);
-    for (let length = reduced.matches ? draft.length : 1; length <= draft.length; length++) {
+    await wait(500);
+    for (let length = 1; length <= draft.length; length++) {
       if (document.activeElement === words || !card.isOut || !field.isOpen) return;
       words.value = draft.slice(0, length);
       card.typed();
@@ -29,8 +31,8 @@ for (const hang of document.querySelectorAll<HTMLElement>('[data-hang]')) {
   const come = (): void => {
     if (card.isOut) return;
     says?.classList.remove('is-on');
-    card.show();
-    if ('writes' in hang.dataset) void write();
+    card.show(first);
+    if ('writes' in hang.dataset && !reduced.matches) void write();
   };
 
   card.onAnswer = ({ id, says: words }) => {
@@ -42,7 +44,7 @@ for (const hang of document.querySelectorAll<HTMLElement>('[data-hang]')) {
   };
 
   // What the visitor has in front of him as the script comes stays as it is.
-  if (hang.getBoundingClientRect().top < window.innerHeight) continue;
+  if (reduced.matches || hang.getBoundingClientRect().top < window.innerHeight) continue;
   card.home(come);
   onSight(
     hang,

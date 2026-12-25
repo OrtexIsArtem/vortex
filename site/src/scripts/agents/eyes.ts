@@ -42,7 +42,7 @@ export class LiveEyes {
     onSight(root, (is) => (this.isSeen = is));
   }
 
-  /** One movement at a time; one that interrupts another goes on from where it is. */
+  /** One movement at a time, `delay` seconds from now; one that interrupts another goes on from where it is. */
   play(name: MovementName, { delay = 0, mood = this.mood } = {}): void {
     this.mood = mood;
     this.isOut = name !== 'leave' && name !== 'sink';
