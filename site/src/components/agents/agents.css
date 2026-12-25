@@ -23,6 +23,11 @@ html:not(.is-scrolled) .menubar::before {
   opacity: 0;
 }
 
+/* Over the light the bar's quiet links are a little brighter than elsewhere, to read as well. */
+html .menubar--own .menubar__nav .menubar__item:not(:hover, [aria-current]) {
+  color: #a1a1a6;
+}
+
 /* No room for the time beside the card. */
 @media (max-width: 1439px) {
   .menubar .menubar__clock {

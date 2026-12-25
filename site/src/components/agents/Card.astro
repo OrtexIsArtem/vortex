@@ -43,6 +43,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 <div
   class:list={['nc', className, { 'nc--budless': isBudless, 'nc--line': news.length > 0 && pages.length === 0 }]}
   data-nc
+  data-nosnippet
   data-gets={gets && copy.gets.answer('%')}
   data-and={gets && copy.gets.and}
 >
@@ -310,6 +311,11 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
   .nc--budless .nc__lens,
   .nc--budless.is-home .nc__black {
     display: none;
+  }
+
+  /* Nobody clicks what he can't see. */
+  .nc.is-home .nc__page {
+    pointer-events: none;
   }
 
   .nc__page {

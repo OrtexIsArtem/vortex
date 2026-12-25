@@ -187,7 +187,7 @@ function settle(): void {
   root!.classList.toggle('is-live', isLive.matches);
   if (isLive.matches) follow();
 }
-if (isLive.matches) card.home();
+if (isLive.matches) card.home(() => goTo(wayTo(Math.max(shown.closed, 0), false)));
 isLive.addEventListener('change', settle);
 window.addEventListener('scroll', follow, { passive: true });
 window.addEventListener('resize', follow);

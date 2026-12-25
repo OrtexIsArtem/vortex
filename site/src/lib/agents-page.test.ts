@@ -112,6 +112,11 @@ describe('the numbers', () => {
     expect(app('Features/Agents/docs/contracts.md')).toContain('from 2.1.287 on');
     expect(guide).toContain('Claude Code 2.1.287 or later');
   });
+
+  it('are none for macOS’s permissions: the feature declares no need of one', () => {
+    expect(app('Features/Agents/Sources/AgentsModule.swift')).not.toContain('permissionNeeds');
+    expect(en.setup.facts('', '')[0]?.text).toContain('needs no macOS permission');
+  });
 });
 
 describe('the words', () => {

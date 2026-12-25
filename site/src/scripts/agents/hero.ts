@@ -112,11 +112,11 @@ for (const [type, is] of [
 // MARK: Pause
 
 const pause = part('pause');
-const labels = [pause.ariaLabel ?? '', pause.dataset.playLabel ?? ''] as const;
+const labels = [pause.getAttribute('aria-label') ?? '', pause.dataset.playLabel ?? ''] as const;
 pause.addEventListener('click', () => {
   calm.isPaused = !calm.isPaused;
   pause.classList.toggle('is-paused', calm.isPaused);
-  pause.ariaLabel = labels[calm.isPaused ? 1 : 0];
+  pause.setAttribute('aria-label', labels[calm.isPaused ? 1 : 0]);
   if (calm.isPaused) pointer.leave();
   run();
 });

@@ -228,6 +228,15 @@ const strip = past.map((part) => {
     white-space: nowrap;
   }
 
+  /* Until the script is here the chat still works. */
+  .hero.is-coming .hero__status > span {
+    display: none;
+  }
+
+  .hero.is-coming .hero__status::before {
+    content: attr(data-works);
+  }
+
   .hero__seconds {
     margin-left: 0.3em;
     color: var(--text-2);

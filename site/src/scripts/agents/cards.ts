@@ -9,11 +9,11 @@ for (const hang of document.querySelectorAll<HTMLElement>('[data-hang]')) {
   const card = new LiveCard(root);
   const says = hang.querySelector<HTMLElement>('[data-says-here]');
 
-  /** The visitor's own words come after the ones the page writes. */
+  /** The page writes there itself, unless the visitor is at the card already. */
   const write = async (): Promise<void> => {
     await wait(reduced.matches ? 0 : 1100);
     const field = card.field();
-    if (!field || field.isOpen || !card.isOut) return;
+    if (!field || field.isOpen || !card.isOut || root.contains(document.activeElement)) return;
     card.write(true, { focus: false });
     const { words } = field;
     const draft = words.dataset.draft ?? '';
@@ -27,6 +27,7 @@ for (const hang of document.querySelectorAll<HTMLElement>('[data-hang]')) {
   };
 
   const come = (): void => {
+    if (card.isOut) return;
     says?.classList.remove('is-on');
     card.show();
     if ('writes' in hang.dataset) void write();
@@ -42,7 +43,7 @@ for (const hang of document.querySelectorAll<HTMLElement>('[data-hang]')) {
 
   // What the visitor has in front of him as the script comes stays as it is.
   if (hang.getBoundingClientRect().top < window.innerHeight) continue;
-  card.home();
+  card.home(come);
   onSight(
     hang,
     (is, observer) => {

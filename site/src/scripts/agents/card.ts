@@ -63,12 +63,14 @@ export class LiveCard {
     return this.page.dataset.page ?? '';
   }
 
-  /** At home in the notch, at once: it hasn't come out yet. */
-  home(): void {
+  /** At home in the notch, at once: it hasn't come out yet. The keyboard and a screen reader reach it all the same, and
+   * `onReach` brings it out for them; without that nobody does before it comes. */
+  home(onReach?: () => void): void {
     this.isOut = false;
     this.root.classList.add('is-still');
     this.page.classList.remove('is-in');
-    this.page.inert = true;
+    if (onReach) this.root.addEventListener('focusin', () => !this.isOut && !this.page.inert && onReach(), { once: true });
+    else this.page.inert = true;
     this.outline.set({ out: 0, more: 0 });
     for (const eyes of this.eyes.values()) if (eyes.isOut) eyes.play('sink');
     // Two frames later that is drawn, and it may move.
@@ -175,8 +177,8 @@ export class LiveCard {
     const pressed = at('answer');
     if (!pressed) return;
     if (pressed.dataset.kind === 'write') return this.write(true);
-    if (pressed.role !== 'checkbox') return this.answer(pressed.dataset.answer ?? '');
-    pressed.ariaChecked = String(pressed.ariaChecked !== 'true');
+    if (pressed.getAttribute('role') !== 'checkbox') return this.answer(pressed.dataset.answer ?? '');
+    pressed.setAttribute('aria-checked', String(pressed.getAttribute('aria-checked') !== 'true'));
     this.wake(this.page.querySelector('[aria-checked="true"]') !== null);
   }
 
@@ -279,7 +281,7 @@ export class LiveCard {
     page.inert = false;
     page.classList.remove('is-leaving', 'is-answered');
     for (const taken of page.querySelectorAll('.is-taken')) taken.classList.remove('is-taken');
-    for (const row of page.querySelectorAll<HTMLElement>('[role="checkbox"]')) row.ariaChecked = String('on' in row.dataset);
+    for (const row of page.querySelectorAll<HTMLElement>('[role="checkbox"]')) row.setAttribute('aria-checked', String('on' in row.dataset));
     const answers = page.querySelector<HTMLElement>('[data-answers]');
     const field = this.field();
     if (answers) answers.hidden = false;

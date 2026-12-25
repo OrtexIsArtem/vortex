@@ -230,7 +230,7 @@ export const en = {
   chats: {
     title: 'Which chat is waiting?',
     titleQuiet: 'One card lists your open chats.',
-    text: 'Several Claude Code sessions at once: the ones that wait for you stand first, then who works, then who is done.',
+    text: 'Several Claude Code sessions at once? The ones that wait for you stand first, then the ones at work, then the rest.',
     /** `button`: its name in the app. */
     open: (button: string) =>
       `The button “${button}” among Home’s utilities brings the list out, or a shortcut you set. A click on a chat brings out its card. If it has none, the chat opens in the Claude app, or your terminal or VS\u00a0Code comes forward.`,
@@ -272,7 +272,7 @@ export const en = {
         text: 'Nothing, or a flash. [A hook you write yourself](https://code.claude.com/docs/en/hooks-guide) can show a notification.',
       },
       { name: 'VS\u00a0Code', text: 'A notification, once you turn on a setting that is off by default.' },
-      { name: 'The Claude app', text: 'Its own notifications for questions, permissions and finished tasks.' },
+      { name: 'The Claude app', text: 'Its own notifications for questions, permissions and finished tasks. A permission’s has Allow once.' },
     ],
     ours: {
       name: 'With Vortex',
@@ -305,7 +305,7 @@ export const en = {
     facts: (docs: string, privacy: string) => [
       {
         title: 'Add Agents',
-        text: 'That’s its name in Vortex. Choose it during setup, or later in Features. Vortex connects itself. Chats that were open before may join only after Claude restarts.',
+        text: 'That’s its name in Vortex. Choose it during setup, or later in Features. Vortex connects itself, and needs no macOS permission for it. Chats that were open before may join only after Claude restarts.',
       },
       {
         title: 'It stays with you',

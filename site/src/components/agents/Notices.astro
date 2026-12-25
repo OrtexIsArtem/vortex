@@ -1,9 +1,12 @@
 ---
-// What Claude Code tells by itself, and what a card adds to it. True as of the month it names.
+// What Claude Code tells by itself, and what a card adds to it. True as of the month it names. Beside each stands what one gets
+// to see, small: a notice, nothing at all, a notice that is off, one with a button, and a card with its answer.
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { inlineHtml } from '../../lib/inline';
 
 const t = agentsCopyFor(Astro.url).notices;
+/** What the rows show, in their order. */
+const shows = ['notice', 'nothing', 'off', 'button'] as const;
 ---
 
 <section class="container agents-section notices" id="notifications" aria-labelledby="notices-title">
@@ -11,15 +14,42 @@ const t = agentsCopyFor(Astro.url).notices;
   <div>
     <dl class="notices__list">
       {
-        t.rows.map(({ name, text }) => (
+        t.rows.map(({ name, text }, index) => (
           <div>
-            <dt>{name}</dt>
+            <dt>
+              <svg class={`seen seen--${shows[index]}`} viewBox="0 0 96 40" aria-hidden="true">
+                {shows[index] === 'nothing' ? (
+                  <path class="seen__dots" d="M4 20.5h88" />
+                ) : (
+                  <>
+                    <rect class="seen__notice" x="0.5" y="4.5" width="95" height="31" rx="8.5" />
+                    <rect class="seen__app" x="9" y="13" width="14" height="14" rx="4" />
+                    <path class="seen__bright" d="M31 16h30" />
+                    <path class="seen__dim" d={shows[index] === 'button' ? 'M31 24h9M45 24h14' : 'M31 24h13M49 24h27'} />
+                    {shows[index] === 'button' && <rect class="seen__button" x="67" y="14.5" width="20" height="11" rx="5.5" />}
+                  </>
+                )}
+              </svg>
+              {name}
+            </dt>
             <dd class="rich" set:html={inlineHtml(text)} />
           </div>
         ))
       }
       <div class="notices__ours">
-        <dt>{t.ours.name}</dt>
+        <dt>
+          <svg class="seen" viewBox="0 0 96 40" aria-hidden="true">
+            <path class="seen__card" d="M0 0.5h4a4 4 0 0 1 4 4V31a9 9 0 0 0 9 9h62a9 9 0 0 0 9-9V4.5a4 4 0 0 1 4-4h4"></path>
+            <path class="seen__bright" d="M17 11h24"></path>
+            <path class="seen__dim" d="M17 18h11M33 18h17"></path>
+            <rect class="seen__answer" x="55" y="22.5" width="25" height="11" rx="5.5"></rect>
+            <circle class="seen__paw" cx="64.5" cy="22.5" r="1.5"></circle>
+            <circle class="seen__paw" cx="70.5" cy="22.5" r="1.5"></circle>
+            <ellipse class="seen__eye" cx="65.7" cy="19" rx="1.5" ry="2.4"></ellipse>
+            <ellipse class="seen__eye" cx="69.3" cy="19" rx="1.5" ry="2.4"></ellipse>
+          </svg>
+          {t.ours.name}
+        </dt>
         <dd>{t.ours.text}</dd>
       </div>
     </dl>
@@ -30,7 +60,7 @@ const t = agentsCopyFor(Astro.url).notices;
 <style>
   .notices {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
     align-items: start;
     gap: 32px 40px;
   }
@@ -45,14 +75,19 @@ const t = agentsCopyFor(Astro.url).notices;
 
   .notices__list > div {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+    align-items: center;
     gap: 4px 28px;
-    padding: 17px 0;
+    padding: 18px 0;
     box-shadow: inset 0 var(--hair) 0 var(--track);
   }
 
   .notices__list dt {
+    display: flex;
+    align-items: center;
+    gap: 24px;
     font-weight: 600;
+    line-height: 1.35;
     letter-spacing: -0.01em;
   }
 
@@ -69,6 +104,7 @@ const t = agentsCopyFor(Astro.url).notices;
   }
 
   .notices__list .notices__ours {
+    padding-block: 26px;
     box-shadow:
       inset 0 var(--hair) 0 var(--text-1),
       inset 0 calc(var(--hair) * -1) 0 var(--track);
@@ -76,6 +112,73 @@ const t = agentsCopyFor(Astro.url).notices;
 
   .notices__ours dd {
     color: var(--text-1);
+  }
+
+  /* MARK: What one gets to see */
+  .seen {
+    flex: none;
+    width: 96px;
+    height: 40px;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: butt;
+  }
+
+  .seen__notice {
+    fill: var(--raised);
+    stroke: rgb(255 255 255 / 0.14);
+  }
+
+  .seen__app {
+    fill: #3a3a40;
+  }
+
+  .seen__button {
+    fill: #5a5a61;
+  }
+
+  .seen :is(.seen__bright, .seen__dim) {
+    stroke: #f5f5f7;
+    stroke-width: 2;
+  }
+
+  .seen .seen__dim {
+    stroke-opacity: 0.45;
+  }
+
+  .seen--off > :global(*) {
+    opacity: 0.4;
+  }
+
+  .seen--off .seen__notice {
+    fill: none;
+    stroke: #fff;
+    stroke-dasharray: 3 3;
+  }
+
+  /* The page's own sign for it: the line stays bare. */
+  .seen__dots {
+    stroke: rgb(245 245 247 / 0.7);
+    stroke-width: 1.8;
+    stroke-dasharray: 0.01 8;
+    stroke-linecap: round;
+  }
+
+  .seen__card {
+    fill: var(--notch);
+    stroke: rgb(255 255 255 / 0.4);
+  }
+
+  .seen__answer {
+    fill: #f5f5f7;
+  }
+
+  .seen__eye {
+    fill: #f5f5f7;
+  }
+
+  .seen__paw {
+    fill: var(--notch);
   }
 
   @media (max-width: 899px) {
@@ -87,6 +190,11 @@ const t = agentsCopyFor(Astro.url).notices;
   @media (max-width: 599px) {
     .notices__list > div {
       grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .notices__list dt {
+      gap: 18px;
     }
   }
 </style>
