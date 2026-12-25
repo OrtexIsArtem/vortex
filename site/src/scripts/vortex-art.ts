@@ -49,15 +49,19 @@ export interface StreakOptions {
   phase: number;
   /** The widest a spiral starts, in px. */
   reach: number;
+  /** In how many pieces each is drawn: the more, the smoother. */
+  pieces?: number;
 }
 
 /** A streak's length along its spiral, and the pieces it is drawn in, fading towards its tail. */
 const streakLength = 0.24;
-const streakPieces = 10;
+const fewPieces = 10;
 
 /** Streaks running down spirals into the notch, each fading in far out and slipping under the notch. */
 export function drawStreaks(context: CanvasRenderingContext2D, funnel: Funnel, options: StreakOptions): void {
-  context.lineCap = 'round';
+  const streakPieces = options.pieces ?? fewPieces;
+  // Round ends of many short pieces would lie over one another as a row of brighter dots.
+  context.lineCap = options.pieces ? 'butt' : 'round';
   context.lineWidth = 1.25;
   for (let index = 0; index < options.count; index++) {
     const jitter = (index * 0.381966) % 1;

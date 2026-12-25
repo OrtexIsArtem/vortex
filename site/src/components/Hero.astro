@@ -16,7 +16,12 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
 ---
 
 <section class="hero" id="top" data-hero>
-  <canvas class="hero__swirl" data-swirl aria-hidden="true"></canvas>
+  {/* Two ways to open the page, until one is chosen: the galaxy, and the lines at ?opening=lines. Without scripts neither:
+      the words then stand in the middle of the screen. */}
+  <script is:inline>
+    document.currentScript.parentElement.dataset.opening = new URLSearchParams(location.search).get('opening') === 'lines' ? 'lines' : 'galaxy';
+  </script>
+  <canvas class="hero__art" data-opening-art aria-hidden="true"></canvas>
   <div class="hero__content">
     <p class="hero__eyebrow">
       <span class="hero__what">{what}</span><span class="hero__dot"> · </span><span class="hero__runs">{runsOn.join(' · ')}</span>
@@ -54,6 +59,19 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
       ))
     }
   </div>
+  <button
+    class="orb hero__toggle"
+    type="button"
+    data-opening-toggle
+    data-label-pause={copy.chapter.pause}
+    data-label-play={copy.chapter.play}
+    hidden
+  >
+    <span class="orb__disc">
+      <Icon name="pause" size={14} class="hero__pause" />
+      <Icon name="play" size={14} class="hero__play" />
+    </span>
+  </button>
 </section>
 
 <style>
@@ -86,13 +104,49 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     opacity: 1;
   }
 
-  .hero__swirl {
-    position: fixed;
-    inset: 0;
+  .hero__art {
+    position: absolute;
+    top: 0;
+    left: 50%;
     z-index: 0;
-    width: 100%;
-    height: 100%;
+    width: min(100%, calc(var(--galaxy) * 2));
+    height: var(--galaxy);
+    transform: translateX(-50%);
+    opacity: var(--fade, 1);
     pointer-events: none;
+    transition: opacity 240ms linear;
+  }
+
+  /* The lines run into the notch, which stays, so they stay with it and fade as the page moves on. */
+  .hero[data-opening='lines'] .hero__art {
+    position: fixed;
+    left: 0;
+    width: 100%;
+    height: min(100%, 480px);
+    transform: none;
+  }
+
+  /* Behind the open window. */
+  .hero.is-behind .hero__art {
+    opacity: 0;
+  }
+
+  /* The picture moves for as long as it is in sight: a quiet button in the first screen's corner stops it. */
+  .hero__toggle {
+    position: absolute;
+    top: calc(max(100svh, 640px) - var(--hit) - 10px);
+    right: 10px;
+    z-index: 1;
+    color: var(--text-3);
+  }
+
+  .hero__toggle:not(:hover, :focus-visible) .orb__disc {
+    background: none;
+  }
+
+  .hero__toggle.is-paused :global(.hero__pause),
+  .hero__toggle:not(.is-paused) :global(.hero__play) {
+    display: none;
   }
 
   .hero__content {
@@ -190,57 +244,33 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
     color: var(--text-1);
   }
 
-  /* Before the light comes on the text is already painted, only nearly black; then it lights up from the top.
-     If the script never runs, `intro-done` lights it after a few seconds. */
+  /* The words are there with the page and light up from the top, in half a second: nobody waits for the picture. */
   @media (prefers-reduced-motion: no-preference) {
-    :global(.js:not(.intro-done)) .hero:not(.is-lit) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide) {
-      color: var(--text-dim);
-    }
-
-    :global(.js:not(.intro-done)) .hero:not(.is-lit) .btn--primary {
-      background: var(--text-dim);
-      color: var(--bg);
-    }
-
-    :global(.js:not(.intro-done)) .hero:not(.is-lit) .btn--quiet {
-      color: var(--text-dim);
-      box-shadow: inset 0 0 0 1px var(--text-dim);
+    :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide, .hero__actions) {
+      animation: hero-light 500ms var(--ease-out) var(--light-delay, 0ms) backwards;
     }
   }
 
-  .hero.is-lit:not(.is-settled) :is(.hero__eyebrow, .hero__wordmark, .hero__tagline, .hero__lead, .hero__note, .hero__guide, .btn) {
-    transition:
-      color 1100ms var(--ease-out) var(--light-delay, 0ms),
-      background-color 1100ms var(--ease-out) var(--light-delay, 0ms),
-      box-shadow 1100ms var(--ease-out) var(--light-delay, 0ms);
-  }
-
-  .hero__eyebrow {
-    --light-delay: 0ms;
-  }
-
-  .hero__wordmark {
-    --light-delay: 90ms;
+  @keyframes hero-light {
+    from {
+      opacity: 0.12;
+    }
   }
 
   .hero__tagline {
-    --light-delay: 220ms;
+    --light-delay: 60ms;
   }
 
   .hero__lead {
-    --light-delay: 340ms;
+    --light-delay: 110ms;
   }
 
-  .hero__actions .btn {
-    --light-delay: 460ms;
+  .hero__actions {
+    --light-delay: 150ms;
   }
 
-  .hero__note {
-    --light-delay: 560ms;
-  }
-
-  .hero__guide {
-    --light-delay: 640ms;
+  :is(.hero__eyebrow, .hero__note, .hero__guide) {
+    --light-delay: 190ms;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -275,20 +305,75 @@ const [what, ...runsOn] = h.eyebrow.split(' · ');
       max-width: 340px;
     }
   }
+
+  /* With the galaxy: it hangs from the notch, and the word stands right under it, as on the app's first page. What it runs on
+     goes down to the small print. */
+  .hero[data-opening='galaxy'] {
+    --galaxy: min(44svh, 560px);
+    place-items: start center;
+    padding-top: var(--galaxy);
+    padding-bottom: 44px;
+  }
+
+  .hero[data-opening='galaxy'] .hero__eyebrow {
+    order: 1;
+    margin: 22px 0 0;
+  }
+
+  .hero[data-opening='galaxy'] .hero__wordmark {
+    font-size: clamp(76px, min(8.4vw, 13.4svh), 140px);
+  }
+
+  .hero[data-opening='galaxy'] .hero__title {
+    gap: 12px;
+  }
+
+  .hero[data-opening='galaxy'] .hero__tagline {
+    font-size: clamp(26px, min(3.1vw, 4.9svh), 46px);
+  }
+
+  .hero[data-opening='galaxy'] .hero__lead {
+    margin-top: 18px;
+    font-size: clamp(17px, min(1.32vw, 2.15svh), 21px);
+  }
+
+  .hero[data-opening='galaxy'] .hero__actions {
+    margin-top: 28px;
+  }
+
+  .hero[data-opening='galaxy'] .hero__note {
+    order: 1;
+    margin-top: 6px;
+  }
+
+  .hero[data-opening='galaxy'] .hero__guide {
+    order: 2;
+    margin-top: 16px;
+  }
+
+  @media (max-width: 767px) {
+    /* A little lower, clear of the hint under the notch, and as wide as the screen. */
+    .hero[data-opening='galaxy'] {
+      --galaxy: min(44svh, 64vw);
+      padding-top: calc(var(--galaxy) + 18px);
+    }
+
+    .hero[data-opening='galaxy'] .hero__art {
+      top: 18px;
+    }
+
+    /* The buttons are as wide as the screen here: this one stands under the menu bar, or in the galaxy's empty corner. */
+    .hero__toggle {
+      top: calc(var(--menubar-h) + 2px);
+      right: 2px;
+    }
+
+    .hero[data-opening='galaxy'] .hero__toggle {
+      top: calc(var(--galaxy) + 18px - var(--hit));
+    }
+  }
 </style>
 
 <script>
-  import '../scripts/swirl';
-
-  // Long light-up transitions only for the intro; afterwards hover feedback is quick again.
-  const hero = document.querySelector<HTMLElement>('[data-hero]');
-  const settle = () => window.setTimeout(() => hero?.classList.add('is-settled'), 1800);
-  if (hero?.classList.contains('is-lit')) settle();
-  else if (hero) {
-    new MutationObserver((_, observer) => {
-      if (!hero.classList.contains('is-lit')) return;
-      observer.disconnect();
-      settle();
-    }).observe(hero, { attributes: true, attributeFilter: ['class'] });
-  }
+  import '../scripts/opening';
 </script>
