@@ -514,6 +514,11 @@ win.addEventListener('pointerleave', (event) => {
   if (event.pointerType === 'mouse') scheduleLeave();
 });
 
+// A link to a feature leads out of the window, which would hang over the film.
+win.addEventListener('click', ({ target }) => {
+  if ((target as Element).closest('a[href^="#"]:not([href="#top"])')) close();
+});
+
 button.addEventListener('click', () => {
   if (dropState !== 'off') return;
   if (!isOpen) open('click');

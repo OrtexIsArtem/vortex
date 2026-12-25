@@ -113,14 +113,14 @@ const near: Partial<Record<FeatureId, [frame: string, along: string]>> = {
   };
 
   document.addEventListener('pointermove', ({ target }) => {
-    if (!grid?.classList.contains('is-led')) return;
+    if (!meant && !grid?.classList.contains('is-led')) return;
     const card = (target as Element).closest('.feature');
     if (rest === undefined && card !== meant) rest = card;
     if (meant && card === rest) return;
     rest = null;
     if (!card) return;
     if (card !== meant) letGo();
-    grid.classList.remove('is-led');
+    grid?.classList.remove('is-led');
   });
 
   window.addEventListener('hashchange', arrive);
