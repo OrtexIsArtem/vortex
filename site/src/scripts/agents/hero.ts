@@ -52,10 +52,16 @@ function run(): void {
   tape.run(is && !isStill());
 }
 
+/** For how long it has waited, in minutes from one on. */
+function waitedFor(): string {
+  const [form, count] = waited < 60 ? [status.dataset.seconds, waited] : [status.dataset.minutes, Math.floor(waited / 60)];
+  return (form ?? '').replace('%', String(count));
+}
+
 /** What Claude does and, while it waits, for how long already, and what there is to do. */
 function tell(words: string | undefined, hint = ''): void {
   says.textContent = words ?? '';
-  counts.textContent = isWaiting && !reduced.matches ? (status.dataset.seconds ?? '').replace('%', String(waited)) : '';
+  counts.textContent = isWaiting && !reduced.matches ? waitedFor() : '';
   hints.textContent = hintOf[hint] ?? '';
   status.dataset.now = hint;
 }
@@ -78,7 +84,7 @@ function ask(): void {
 
 function count(): void {
   waited += 1;
-  counts.textContent = (status.dataset.seconds ?? '').replace('%', String(waited));
+  counts.textContent = waitedFor();
   seconds.then(1000, count);
 }
 

@@ -115,6 +115,7 @@ export const en = {
     works: 'Claude works',
     waits: 'Claude waits for you',
     seconds: (count: number | string) => `${count} sec.`,
+    minutes: (count: number | string) => `${count} min.`,
     /** Beside the seconds: what there is to do. After Hide the eyes stand at the notch, and Claude still waits. */
     hints: { ask: 'Click an answer.', hide: 'The card is in the notch. Click the eyes.', open: 'This opens the chat.' },
     /** What Claude does after each answer. */

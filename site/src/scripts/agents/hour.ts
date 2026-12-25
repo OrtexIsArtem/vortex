@@ -40,12 +40,16 @@ const [asItWent, answered] = [hourAt(0), hourAt(asks.length)];
 
 /** Closed −1: nothing yet. */
 let shown: HourMoment = { closed: -1, out: null };
+/** The number on the page, and the one it is on its way to. */
 let count = asItWent.waits;
+let target = count;
 let counting = 0;
 let finale = 0;
 
 /** The number falls, or climbs back, for as long as a gap takes to close. */
-function countTo(target: number): void {
+function countTo(minutes: number): void {
+  if (minutes === target) return;
+  target = minutes;
   cancelAnimationFrame(counting);
   const [from, start] = [count, performance.now()];
   const step = (now: number) => {
@@ -82,7 +86,7 @@ function show({ closed, out }: HourMoment, isGiven = false): void {
     lane.classList.toggle('is-asked', out !== null && asks[out]?.chat === chat);
   });
 
-  if (hour.waits !== Math.round(count)) countTo(hour.waits);
+  countTo(hour.waits);
   const minute = out !== null ? askTimes[out]! : isOver ? answered.end : closed > 0 ? askTimes[closed - 1]! + quick : 0;
   lanes.style.setProperty('--at', String(minute));
   time.textContent = markTime.textContent = clock(minute);
