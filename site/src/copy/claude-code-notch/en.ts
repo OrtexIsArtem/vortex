@@ -111,7 +111,7 @@ export const en = {
   gets: {
     answer: (words: string) => `The chat gets “${words}” and goes on.`,
     allow: 'Allowed, this once. Claude runs it.',
-    deny: 'Denied. Claude doesn’t look for another way, and asks what you want.',
+    deny: 'Denied. Claude is told not to try another way, and to ask what you want.',
     reject: 'Rejected. Claude stops, still in plan mode.',
     open: 'This opens the chat.',
     openPlan: 'This opens the chat. You approve the plan there.',
@@ -221,7 +221,7 @@ export const en = {
       },
       {
         title: 'It comes when you’re there.',
-        text: 'Away from the Mac, the card waits until you’re back. Already in that chat? Then it doesn’t come out at all.',
+        text: 'Away from the Mac, the card waits until you’re back. While the chat’s app is in front, it doesn’t come out by itself.',
       },
     ],
   },

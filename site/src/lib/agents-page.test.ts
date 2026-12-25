@@ -119,6 +119,15 @@ describe('the numbers', () => {
   });
 });
 
+describe('the rules', () => {
+  it('say no more than the app does of when a card stays in, and of what Claude hears after Deny', () => {
+    expect(app('Shell/docs/cards.md')).toMatch(/Its app \(`app`\) is in front \| after 30 s, .* doesn't come out by itself any more/);
+    expect(en.later.facts[2].text).toContain('While the chat’s app is in front, it doesn’t come out by itself.');
+    expect(app('Features/Agents/docs/waits.md')).toContain('Deny tells Claude that the person refused, not to try another way, and to ask what he wants.');
+    expect(en.gets.deny).toBe('Denied. Claude is told not to try another way, and to ask what you want.');
+  });
+});
+
 describe('the words', () => {
   it('have no em dash, and promise nothing nobody measured', () => {
     for (const text of [...stringsOf(pageWords), guide]) {
