@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { behind, gone, lengthOf, movement, pictureOf, poseAt, still, type MovementName } from './notch-eyes';
 
-const names: MovementName[] = ['climb', 'sink', 'leave', 'blink', 'glance', 'doze', 'wake'];
+const names: MovementName[] = ['climb', 'sink', 'leave', 'blink', 'glance', 'wink'];
 
 describe('pictureOf', () => {
   it('draws it awake: two open eyes 10 above the edge, and a paw at each side over it', () => {
@@ -12,8 +12,7 @@ describe('pictureOf', () => {
     expect(picture.isSeen).toBe(true);
   });
 
-  it('draws it asleep: both eyes shut, and nothing of it at home in the notch', () => {
-    expect(pictureOf(still('asleep')).eyes[0]?.d).not.toBe(pictureOf(still('waiting')).eyes[0]?.d);
+  it('draws nothing of it at home in the notch, and no paws behind its edge', () => {
     expect(pictureOf(gone)).toMatchObject({ isSeen: false, paws: [null, null] });
     expect(pictureOf(behind).paws).toEqual([null, null]);
   });
@@ -41,6 +40,13 @@ describe('a movement', () => {
       if (name === 'leave') expect(pictureOf(end).isSeen).toBe(false);
       else expect(end, name).toEqual(name === 'sink' ? behind : still('waiting'));
     }
+  });
+
+  it('winks with its right eye alone', () => {
+    const [left, right] = pictureOf(poseAt(movement('wink', 'waiting', still('waiting')), 0.15)).eyes;
+    const awake = pictureOf(still('waiting')).eyes;
+    expect(left?.d).toBe(awake[0]?.d);
+    expect(right?.d).not.toBe(awake[1]?.d);
   });
 
   it('goes through its poses in between, and waits for its delay first', () => {

@@ -79,10 +79,6 @@
   font-weight: 500;
 }
 
-.agents-text code {
-  white-space: nowrap;
-}
-
 @media (max-width: 599px) {
   .agents-text {
     margin-top: 10px;
@@ -169,7 +165,6 @@
   }
 
   .beside .hang {
-    order: -1;
     margin-inline: auto;
   }
 

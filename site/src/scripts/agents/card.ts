@@ -16,23 +16,14 @@ const springs = {
 /** How long the answer just given stays alone before the card goes home, in milliseconds. */
 const joy = 180;
 
-/** What an answer is: `hide` puts the card away, `open` leads to the chat, `write` is the visitor's own words, anything else is
- * the id of a button or a row. */
-export interface Answer {
-  /** The card's name on the page. */
-  card: string;
-  id: string;
-  /** What the page says of it, if it says anything. */
-  says: string | undefined;
-}
-
 export class LiveCard {
-  onAnswer: (answer: Answer) => void = () => {};
   /** The card is out, or on its way. */
   isOut = true;
   private page: HTMLElement;
   private readonly pages: HTMLElement[];
   private readonly black: HTMLElement;
+  /** Where the page says what the chat gets (components/agents/Gets.astro). */
+  private readonly gets: HTMLElement | null;
   private readonly eyes = new Map<Element, LiveEyes>();
   /** The black: how far it is out, in thousandths, and by how many pixels it is still higher than its card. */
   private readonly outline: SpringGroup<'out' | 'more'>;
@@ -47,6 +38,7 @@ export class LiveCard {
     if (!black || !first) throw new Error('The card is empty');
     this.black = black;
     this.page = first;
+    this.gets = root.parentElement?.querySelector<HTMLElement>('[data-says-here]') ?? null;
     for (const eyes of root.querySelectorAll<SVGSVGElement>('[data-eyes]')) this.eyes.set(eyes, new LiveEyes(eyes));
     this.outline = new SpringGroup({ out: 1000, more: 0 }, (values) => this.draw(values));
     root.addEventListener('click', (event) => this.click(event));
@@ -69,11 +61,6 @@ export class LiveCard {
     }
   }
 
-  /** The card in sight, by its name. */
-  get name(): string {
-    return this.page.dataset.page ?? '';
-  }
-
   /** At home in the notch, at once: it hasn't come out yet. The keyboard and a screen reader reach it all the same, and
    * `onReach` brings it out for them; without that nobody does before it comes. */
   home(onReach?: () => void): void {
@@ -88,11 +75,12 @@ export class LiveCard {
     requestAnimationFrame(() => requestAnimationFrame(() => this.root.classList.remove('is-still')));
   }
 
-  /** The card `name` comes out of the notch, or takes the place of the one that is out. */
-  show(name: string = this.name): void {
-    const next = this.pages.find(({ dataset }) => dataset.page === name);
+  /** The card `name`, or the first one, comes out of the notch, or takes the place of the one that is out. */
+  show(name?: string): void {
+    const next = name ? this.pages.find(({ dataset }) => dataset.page === name) : this.pages[0];
     if (!next || (this.isOut && next === this.page)) return;
     window.clearTimeout(this.timer);
+    this.gets?.classList.remove('is-on');
     const old = this.page;
     const before = old.offsetHeight;
     if (next !== old) this.keepFocus(old);
@@ -108,7 +96,6 @@ export class LiveCard {
     this.page = next;
     next.hidden = false;
     this.reset(next);
-    this.root.classList.toggle('nc--line', 'line' in next.dataset);
     void next.offsetWidth;
     next.classList.add('is-in');
     const { out } = this.outline.values;
@@ -118,17 +105,22 @@ export class LiveCard {
     this.eyesOn(next)?.play('climb');
   }
 
-  /** The visitor's answer, or the page's own for him: the button or the row lights up, and the card goes home with it. */
-  answer(id: string): void {
+  /** The visitor's answer: `hide` puts the card away, `open` leads to the chat, `write` is his own words, anything else is the id
+   * of a button or a row. It lights up, the card goes home with it, the page says what the chat gets, and once one has read
+   * that, the first card comes out again. */
+  private answer(id: string): void {
     const pressed = this.page.querySelector<HTMLElement>(`[data-answer="${id}"]`);
     if (!this.isOut || !pressed) return;
     // His own words go with what he has ticked; Hide and the way to the chat send nothing.
     const own = id === 'write' ? (this.field()?.words.value.trim() ?? '') : '';
     const words = own || pressed.dataset.kind === 'main' ? [...this.ticked(), own].filter(Boolean).join(', ') : '';
     const says = words ? this.root.dataset.gets?.replace('%', words) : pressed.dataset.says;
-    const answer = { card: this.name, id, says };
     this.leave(id === 'write' ? (this.field()?.input ?? null) : id === 'hide' || 'line' in this.page.dataset ? null : pressed);
-    this.onAnswer(answer);
+    if (this.gets && says) {
+      this.gets.textContent = says;
+      this.gets.classList.add('is-on');
+    }
+    window.setTimeout(() => this.show(), reduced.matches ? 1600 : id === 'hide' ? 1500 : 2300);
   }
 
   /** "Other…" puts a line in the place of the answers, to write in; `focus` is off when the page writes there itself. */
@@ -170,18 +162,10 @@ export class LiveCard {
   }
 
   /** The line to write in, on a card that has one. */
-  field(): { place: HTMLElement; input: HTMLElement; words: HTMLTextAreaElement; isOpen: boolean } | null {
+  field(): { place: HTMLElement; input: HTMLElement; words: HTMLTextAreaElement } | null {
     const place = this.page.querySelector<HTMLElement>('[data-field]');
     const words = place?.querySelector<HTMLTextAreaElement>('[data-words]');
-    if (!place || !words?.parentElement) return null;
-    return {
-      place,
-      input: words.parentElement,
-      words,
-      get isOpen() {
-        return !place.hidden;
-      },
-    };
+    return place && words?.parentElement ? { place, input: words.parentElement, words } : null;
   }
 
   /** After every letter: the line grows with the words, and the one who waits reads along. */
@@ -189,8 +173,8 @@ export class LiveCard {
     const field = this.field();
     if (!field) return;
     const { place, input, words } = field;
-    words.style.height = 'auto';
-    words.style.height = `${words.scrollHeight}px`;
+    words.style.height = '';
+    if (words.scrollHeight > words.clientHeight) words.style.height = `${words.scrollHeight}px`;
     const send = place.querySelector<HTMLButtonElement>('[data-send]');
     if (send) send.disabled = !words.value.trim();
     // About where the next letter goes.

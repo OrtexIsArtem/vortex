@@ -6,7 +6,7 @@ import { mayMove, onPointer, onSight, reduced, type Point } from './calm';
 const f = (n: number) => n.toFixed(1);
 
 export class LiveEyes {
-  mood: Mood;
+  private readonly mood: Mood;
   /** It stands on its edge, or is on its way there. */
   isOut: boolean;
   /** The way from its edge to the notch: it leaps home there. */
@@ -43,23 +43,22 @@ export class LiveEyes {
   }
 
   /** One movement at a time, `delay` seconds from now; one that interrupts another goes on from where it is. */
-  play(name: MovementName, { delay = 0, mood = this.mood } = {}): void {
-    this.mood = mood;
+  play(name: MovementName, delay = 0): void {
     this.isOut = name !== 'leave' && name !== 'sink';
     if (reduced.matches) {
       this.run = null;
-      this.pose = this.isOut ? still(mood) : gone;
+      this.pose = this.isOut ? still(this.mood) : gone;
       this.draw();
       return;
     }
     this.stirsAt = performance.now() + 2600 + Math.random() * 1800;
-    this.run = { moves: movement(name, mood, this.pose, delay), start: performance.now() };
+    this.run = { moves: movement(name, this.mood, this.pose, delay), start: performance.now() };
     this.kick();
   }
 
   /** Looks at a point on the screen, more to the side the farther it is; ahead at none. */
   lookAt(point: Point | null): void {
-    if (!this.isOut || this.mood === 'asleep' || !point || reduced.matches) this.aim = { x: 0, y: 0 };
+    if (!this.isOut || !point || reduced.matches) this.aim = { x: 0, y: 0 };
     else {
       const { left, top, width, height } = this.root.getBoundingClientRect();
       const [x, y] = [point.x - (left + width / 2), point.y - (top + height * 0.77)];

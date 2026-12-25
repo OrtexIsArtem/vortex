@@ -3,14 +3,14 @@
 // height of 22, from the top of the open eyes to the tips of the paws, with the edge at 0. Pure: the server draws a still
 // picture (components/agents/Eyes.astro), and the script plays the movements (scripts/agents/eyes.ts).
 
-export type Mood = 'waiting' | 'asleep' | 'worried';
+export type Mood = 'waiting' | 'worried';
 
 /** How it holds itself. */
 export interface EyesPose {
   /** How far the eyes are shut, and the right one alone. */
   shut: number;
   wink: number;
-  /** Which way the shut eyes bend: 0 down, asleep; 1 up, glad. */
+  /** Which way the shut eyes bend: 0 down; 1 up, glad. */
   smile: number;
   /** The eyes get smaller and the brows come out of them. */
   worry: number;
@@ -43,14 +43,12 @@ export function still(mood: Mood): EyesPose {
   switch (mood) {
     case 'waiting':
       return awake;
-    case 'asleep':
-      return { ...awake, shut: 1, lift: 6.6, lean: 9, right: 1.3 };
     case 'worried':
       return { ...awake, worry: 1, lift: 7.5, left: 0.85, right: 0.85 };
   }
 }
 
-export type MovementName = 'climb' | 'sink' | 'leave' | 'blink' | 'glance' | 'doze' | 'wake';
+export type MovementName = 'climb' | 'sink' | 'leave' | 'blink' | 'glance' | 'wink';
 
 /** A movement's poses, each with its second. */
 export type Movement = readonly { at: number; pose: EyesPose }[];
@@ -88,18 +86,11 @@ const steps: Record<MovementName, (s: EyesPose) => [number, Partial<EyesPose>][]
     [0.05, { shut: 0.6, glance: -0.4 }],
     [0.08, {}],
   ],
-  doze: (s) => [
-    [0.16, { shut: 0.55, lift: 8.8, lean: 0, right: 1 }],
-    [0.09, { shut: 0.3, lift: 9.5, lean: 0, right: 1 }],
-    [0.17, { lift: s.lift + 0.2, lean: 6, right: 1 }],
-    [0.18, {}],
-  ],
-  wake: (s) => [
-    [0.08, { shut: 0.35, wink: 1, lift: 6.8, lean: 7 }],
-    [0.08, { shut: 0.25, wink: 1, lift: 6.8, lean: 6 }],
-    [0.12, { lift: s.lift + 2.2, lean: -2, stretch: 1.1 }],
-    [0.08, { lift: s.lift - 0.7, stretch: 0.96 }],
-    [0.08, {}],
+  /** The page's own: the app has none. */
+  wink: (s) => [
+    [0.08, { wink: 1, smile: 1, lift: s.lift - 0.8, lean: 5 }],
+    [0.18, { wink: 1, smile: 1, lift: s.lift - 0.8, lean: 5 }],
+    [0.14, {}],
   ],
 };
 
@@ -187,7 +178,7 @@ function eye(side: number, shut: number, pose: EyesPose): string {
   const worry = clamp(pose.worry);
   const half = 3.8 + 0.8 * shut - 0.7 * worry;
   const open = 8.2 - 2.5 * worry;
-  // Where the lids meet: a little down in sleep, up in a smile. Shut, they bend softer.
+  // Where the lids meet: a little down, or up in a smile. Shut, they bend softer.
   const line = 2.4 - 6.9 * pose.smile;
   const soft = half * (1 - 0.5 * shut);
   const upper = shut * (line + open) - open;

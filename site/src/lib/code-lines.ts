@@ -1,6 +1,5 @@
-// Claude at work, drawn on Claude Code's page: lines of code as one sees them from afar, in columns as wide as a step of the
-// work, one after another. While it waits nothing is written. Always the same for the same `seed`, so the server and the
-// browser draw one picture. Pure: components/agents/ and scripts/agents/tape.ts put it on the page.
+// Claude at work, drawn on Claude Code's page: lines of code as one sees them from afar, in columns, one after another. Always
+// the same for the same `seed`. Pure: components/agents/Code.astro puts it on the page.
 
 export interface CodeLines {
   /** Paths for a round pen, from the brightest to the dimmest: what a glance catches, the rest, and the punctuation. */
@@ -9,23 +8,16 @@ export interface CodeLines {
   dim: string;
 }
 
-/** A column's width, in units: a step of the work. */
+/** A column's width, in units. */
 const column = { least: 84, most: 150, gap: 20 };
 /** How far a line is in, how long its words are, and what is between them. */
 const indent = 11;
 const word = { least: 8, most: 36, gap: 7 };
 
-/** Work that stops after `long` of its `width` units ends there, or where its last column did, if a new one has only just
- * begun: two units of that look like a post, not like code. */
-export function endOfWork(seed: number, width: number, long: number): number {
-  const begun = columnsOf(width, betweenFrom(randomFrom(seed))).findLast(({ left }) => left < long);
-  return begun && begun.left > 0 && long - begun.left < column.gap ? begun.left - column.gap : long;
-}
-
 /** `width` units of work, `rows` lines high, a line a unit of height: a line's middle is at a half. */
 export function codeLines(seed: number, width: number, rows: number): CodeLines {
   const random = randomFrom(seed);
-  const between = betweenFrom(random);
+  const between = (least: number, most: number) => least + random() * (most - least);
   const lines: CodeLines = { bright: '', plain: '', dim: '' };
   for (const { left, right } of columnsOf(width, between)) {
     let depth = 0;
@@ -63,8 +55,6 @@ function columnsOf(width: number, between: (least: number, most: number) => numb
   }
   return columns;
 }
-
-const betweenFrom = (random: () => number) => (least: number, most: number) => least + random() * (most - least);
 
 /** Numbers from 0 to 1 that look random, the same ones for the same seed. */
 function randomFrom(seed: number): () => number {

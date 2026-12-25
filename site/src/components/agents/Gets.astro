@@ -1,0 +1,30 @@
+---
+// What the chat gets, in the place of a card that has gone home with an answer (scripts/agents/card.ts). It stands in whatever
+// holds the card.
+---
+
+<p class="gets" data-says-here aria-live="polite"></p>
+
+<style>
+  .gets {
+    position: absolute;
+    top: 42%;
+    right: 0;
+    left: 0;
+    margin: 0;
+    padding: 0 12%;
+    color: var(--text-1);
+    font-size: clamp(16px, 1.5vw, 21px);
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+    opacity: 0;
+    transition: opacity 120ms linear;
+    pointer-events: none;
+  }
+
+  .gets:global(.is-on) {
+    opacity: 1;
+    transition: opacity 300ms linear 320ms;
+  }
+</style>
