@@ -93,17 +93,24 @@
 
       init(_ state: NotchCardsFeature.State) {
         requests = state.requests.map { request in
-          "\(request.id.card) \(request.phase)"
-            + (request.phase == .waiting ? request.held.map { " held=\($0.by)" } ?? "" : "")
-            + (request.phase == .waiting && request.isMarked ? " marked" : "")
+          var words = ["\(request.id.card) \(request.phase)"]
+          if request.phase == .waiting {
+            if let held = request.held { words.append("held=\(held.by)") }
+            if request.isMarked { words.append("marked") }
+          }
+          return words.joined(separator: " ")
         }
         card = state.open.flatMap { open in
-          state.position.map { "\(open.inSight.card) \($0.index) of \($0.count)" }
-            .map { $0 + (open.isCalled ? " called" : "") + (state.isOver ? " over" : "") }
-            .map { $0 + (state.requests[id: open.inSight]?.isRead == false ? " unread" : "") }
-            .map { $0 + (state.requests[id: open.inSight].flatMap { $0.chosen.isEmpty ? nil : " chosen=" + $0.chosen.joined(separator: ",") } ?? "") }
-            .map { $0 + (open.isWriting ? " writing" : "") }
-            .map { $0 + (state.requests[id: open.inSight].flatMap { $0.keepsWords ? " draft=\($0.draft.count)" : nil } ?? "") }
+          guard let position = state.position else { return nil }
+          let request = state.requests[id: open.inSight]
+          var words = ["\(open.inSight.card) \(position.index) of \(position.count)"]
+          if open.isCalled { words.append("called") }
+          if state.isOver { words.append("over") }
+          if let request, !request.isRead { words.append("unread") }
+          if let request, !request.chosen.isEmpty { words.append("chosen=" + request.chosen.joined(separator: ",")) }
+          if open.isWriting { words.append("writing") }
+          if let request, request.keepsWords { words.append("draft=\(request.draft.count)") }
+          return words.joined(separator: " ")
         }
         isDeaf = state.isDeaf
         mark = state.mark.map { "\($0.count)" + ($0.isProblem ? "!" : "") }
