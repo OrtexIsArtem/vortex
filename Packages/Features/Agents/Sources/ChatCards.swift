@@ -14,11 +14,12 @@ extension AgentsFeature.State {
     let asked = chats.flatMap { chat in
       cards(of: chat).map { withLimits($0, context: chat.measure.context, at: now.date) }
     }
-    let cards = asked + [calledCard(at: now)].compactMap { $0 }
+    // Not named `cards`: Xcode 26's compiler takes the call above for it.
+    let all = asked + [calledCard(at: now)].compactMap { $0 }
     // The word at a threshold waits for the one that says more.
     let ofLimits = usedUpLine(at: now.date) ?? limitLine(at: now.date)
     let lines = chats.compactMap { errorLine(of: $0) } + [doneLine, ofLimits].compactMap { $0 }
-    return cards.isEmpty && lines.isEmpty ? nil : NotchCards(cards: cards, lines: lines)
+    return all.isEmpty && lines.isEmpty ? nil : NotchCards(cards: all, lines: lines)
   }
 
   // MARK: Cards
