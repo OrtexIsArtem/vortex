@@ -1,6 +1,5 @@
 ---
 // The landing page, in the language of its URL: every component reads its words from the page's path.
-import DevStates from './DevStates.astro';
 import Download from './Download.astro';
 import Faq from './Faq.astro';
 import Features from './Features.astro';
@@ -17,6 +16,8 @@ import { copyFor } from '../copy';
 import Base from '../layouts/Base.astro';
 
 const copy = copyFor(Astro.url);
+// Loaded here, so that a build leaves nothing of it.
+const DevStates = import.meta.env.DEV && (await import('./DevStates.astro')).default;
 ---
 
 <Base title={copy.meta.title} description={copy.meta.description}>
@@ -34,5 +35,5 @@ const copy = copyFor(Astro.url);
     <Faq />
   </main>
   <Footer />
-  {import.meta.env.DEV && <DevStates />}
+  {DevStates && <DevStates />}
 </Base>

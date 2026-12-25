@@ -104,10 +104,12 @@ describe('levelOf', () => {
 
 describe('the map of Ukraine', () => {
   const map = ukraineMap(loadTopology());
+  // The raions as drawn, before their alerts gather them into areas, as the page draws them.
+  const drawn = drawMap(loadTopology(), { width: 2400, tolerance: 2 });
 
   it('has all 139 raions, each in one area', () => {
     const rings = (d: string) => walk(d).length;
-    expect(map.raions).toBe(139);
+    expect(drawn.raions).toHaveLength(139);
     expect(rings(map.calm) + map.areas.reduce((sum, area) => sum + rings(area.d), 0)).toBeGreaterThanOrEqual(139);
   });
 
@@ -130,9 +132,6 @@ describe('the map of Ukraine', () => {
     expect(wave('UA44')).toBeLessThan(wave('UA5308'));
     expect(wave('UA5308')).toBeLessThan(wave('UA7102'));
   });
-
-  // The raions as drawn, before their alerts gather them into areas, as the page draws them.
-  const drawn = drawMap(loadTopology(), { width: 2400, tolerance: 2 });
 
   it('has no cracks: an edge of a raion is another raion’s too, but on the country’s border', () => {
     const count = [...owners(drawn.raions.map((raion) => raion.d)).values()];

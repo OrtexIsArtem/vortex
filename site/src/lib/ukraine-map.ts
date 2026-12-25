@@ -201,7 +201,6 @@ export function ukraineMap(topology: Topology) {
   });
   return {
     ...map,
-    raions: raions.length,
     calm: raions.filter((raion) => levelOf(raion.id) === null).map((raion) => raion.d).join(''),
     areas,
     own: outline(ownOblast),
