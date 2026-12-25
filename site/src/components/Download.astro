@@ -11,16 +11,19 @@ import Icon from './Icon.astro';
 interface Props {
   /** On a guide: its feature's demo on the landing, offered beside the download. */
   demo?: { href: string; label: string } | undefined;
+  /** On a page for people at home in a terminal, about one feature: the one-line install stands first, and over the
+   * permissions what the feature needs of them. The words over the line, over the steps and over the permissions. */
+  feature?: { terminal: string; byHand: string; needs: string } | undefined;
 }
 
-const { demo } = Astro.props;
+const { demo, feature } = Astro.props;
 const copy = copyFor(Astro.url);
 const gap = headingGap(Astro.url.pathname);
 
 const d = copy.download;
 ---
 
-<section class="section dl" id="download" aria-labelledby="dl-title">
+<section class:list={['section dl', { 'dl--feature': feature }]} id="download" aria-labelledby="dl-title">
   <div class="container">
     <div class="dl__head" data-reveal>
       <h2 class="h2" id="dl-title">{d.title}{gap}<span>{d.titleQuiet}</span></h2>
@@ -70,15 +73,32 @@ const d = copy.download;
 
     <div class="dl__grid">
       <div class="dl__card" data-reveal>
-        <h3 class="dl__title">{d.firstTitle}</h3>
+        <h3 class="dl__title">{feature ? feature.terminal : d.firstTitle}</h3>
+        {
+          feature && (
+            <>
+              <div class="dl__first">
+                <CopyCommand lines={[d.install]} />
+              </div>
+              <p class="dl__or">{feature.byHand}</p>
+            </>
+          )
+        }
         <ol class="dl__steps">
           {d.steps.map((step) => <li>{step}</li>)}
         </ol>
-        <p class="dl__or">{d.terminal}</p>
-        <CopyCommand lines={[d.install]} />
+        {
+          !feature && (
+            <>
+              <p class="dl__or">{d.terminal}</p>
+              <CopyCommand lines={[d.install]} />
+            </>
+          )
+        }
       </div>
       <div class="dl__card" data-reveal="later">
         <h3 class="dl__title">{d.permissionsTitle}</h3>
+        {feature && <p class="dl__needs">{feature.needs}</p>}
         <dl class="dl__perms">
           {
             d.permissions.map((permission) => (
@@ -228,6 +248,16 @@ const d = copy.download;
     font-size: 13.5px;
   }
 
+  .dl__first {
+    margin-top: 18px;
+  }
+
+  .dl__needs {
+    margin: 10px 0 0;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
   .dl__perms {
     margin: 14px 0 0;
   }
@@ -269,6 +299,34 @@ const d = copy.download;
 
     .dl__card {
       padding: 22px;
+    }
+
+    /* None of them is this feature's: their names are enough on a phone. */
+    .dl--feature .dl__perms {
+      margin-top: 8px;
+      color: var(--text-2);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .dl--feature .dl__perm {
+      display: inline;
+      padding: 0;
+      box-shadow: none;
+    }
+
+    .dl--feature .dl__perm dt {
+      display: inline;
+      font-size: inherit;
+      font-weight: inherit;
+    }
+
+    .dl--feature .dl__perm:not(:last-child) dt::after {
+      content: ', ';
+    }
+
+    .dl--feature :is(.dl__perm dd, .dl__note) {
+      display: none;
     }
   }
 </style>
