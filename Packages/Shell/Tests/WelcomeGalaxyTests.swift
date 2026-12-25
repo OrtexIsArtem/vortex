@@ -37,12 +37,16 @@ struct WelcomeGalaxyTests {
       for dot in moment.eyes.dots.joined() {
         there[SIMD2(Int(dot.midX / 4), Int(dot.midY / 4)), default: []].append(CGPoint(x: dot.midX, y: dot.midY))
       }
-      let holes = WelcomeGalaxy.shared.eyes.count { dot in
-        let place = moment.places.place(of: dot), cell = SIMD2(Int(place.x / 4), Int(place.y / 4))
-        let near = (-1...1).flatMap { x in (-1...1).flatMap { y in there[cell &+ SIMD2(x, y)] ?? [] } }
-        return !near.contains { hypot($0.x - place.x, $0.y - place.y) < 4 }
+      func isThere(_ place: CGPoint) -> Bool {
+        for x in Int(place.x / 4) - 1...Int(place.x / 4) + 1 {
+          for y in Int(place.y / 4) - 1...Int(place.y / 4) + 1 {
+            for dot in there[SIMD2(x, y)] ?? [] where hypot(dot.x - place.x, dot.y - place.y) < 4 { return true }
+          }
+        }
+        return false
       }
-      #expect(holes == 0, "at \(time) s")
+      let holes = WelcomeGalaxy.shared.eyes.filter { !isThere(moment.places.place(of: $0)) }
+      #expect(holes.isEmpty, "at \(time) s")
     }
   }
 
@@ -240,7 +244,7 @@ struct WelcomePageTests {
   func withReduceMotionItIsAStillPicture() async throws {
     let page = Shown(reduceMotion: true)
     defer { page.window.close() }
-    let bitmap = try #require(NSBitmapImageRep(data: page.picture())), data = try #require(bitmap.bitmapData)
+    let picture = try page.picture(), bitmap = try #require(NSBitmapImageRep(data: picture)), data = try #require(bitmap.bitmapData)
     let light = UnsafeBufferPointer(start: data, count: bitmap.bytesPerPlane).count { $0 > 150 && $0 < 255 }
     #expect(light > 5_000, "\(light) points of light")
     #expect(try await page.standsStill())

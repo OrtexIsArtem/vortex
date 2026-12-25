@@ -484,7 +484,7 @@ struct LiveBridgeTests {
     let isFirst = LockIsolated(true)
     let bridge = makeBridge(lists: "[\(listed.joined(separator: ","))]", plugins: plugins, meanwhile: { command in
       // The list has been read by now.
-      guard command == .plugins, isFirst.withValue({ defer { $0 = false }; return $0 }) else { return }
+      guard command == .plugins, isFirst.withValue({ isFirst in defer { isFirst = false }; return isFirst }) else { return }
       await say("/mod/state", ["status": "busy", "at": 1_000_000])
       await say("/hook", ["hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": ["command": "ls"]], chat: Self.b, pid: 2)
       await say("/hook", ["hook_event_name": "SessionEnd", "reason": "other"], chat: ended, pid: 3)
