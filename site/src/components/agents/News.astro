@@ -1,8 +1,11 @@
 ---
 // What passes without an answer: a line for a task that is done, for an error and for a limit. Then the limits themselves, as
-// large as they are small on a card, with a tick where the notch speaks up by itself.
+// large as they are small on a card, with a tick where the notch speaks up by itself. It does so here too, once: as the bar
+// passes its tick the page's own notch says the line, and keeps the small mark while the limits are in sight
+// (scripts/agents/limits.ts).
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { example, linesOf, thresholds } from '../../lib/agents-page';
+import Card from './Card.astro';
 import Hang from './Hang.astro';
 
 const words = agentsCopyFor(Astro.url);
@@ -58,6 +61,14 @@ const meters = [
     <p class="agents-text meters__ticks"><i aria-hidden="true"></i>{limits.ticks}</p>
     <p class="agents-small">{limits.note}</p>
   </div>
+  <div class="speaks" data-speaks aria-hidden="true" inert hidden>
+    <div class="speaks__mark">
+      <svg viewBox="0 0 10 10"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path></svg>
+      <svg viewBox="0 0 10 10"><path d="M0 0A10 10 0 0 1 10 10V0Z"></path></svg>
+      <span>{app.markFiveHours(example.fiveHours)}</span>
+    </div>
+    <Card lines={{ limit }} isBudless />
+  </div>
 </section>
 
 <style>
@@ -107,7 +118,6 @@ const meters = [
   .meters__row dd {
     margin: 0 0 0 -0.04em;
     font: 200 clamp(84px, 12.6vw, 180px) / 1 var(--font-display);
-    font-variant-numeric: tabular-nums;
     letter-spacing: -0.055em;
   }
 
@@ -196,6 +206,95 @@ const meters = [
     .meters:global(.is-waiting) .meters__bar > i {
       clip-path: inset(0 100% 0 0 round 9px);
     }
+
+    .meters__tick,
+    .meters__tick::before {
+      transition:
+        color 200ms linear,
+        background-color 200ms linear;
+    }
+
+    .meters:is(:global(.is-waiting), :global(.is-running)) .meters__tick {
+      color: var(--text-2);
+    }
+
+    .meters:is(:global(.is-waiting), :global(.is-running)) .meters__tick::before {
+      background: var(--text-2);
+    }
+  }
+
+  /* MARK: What the page's own notch says of it */
+  .speaks {
+    --u: 1px;
+    position: fixed;
+    top: 0;
+    left: 50%;
+    z-index: 46;
+    width: max-content;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .speaks :global(.nc) {
+    --bud-w: var(--notch-w);
+    --bud-h: var(--notch-h);
+  }
+
+  /* The notch with its ears (NotchEarsView.swift): both as wide, the word in the left one. */
+  .speaks__mark {
+    --ear: 74px;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--notch-w);
+    height: var(--notch-h);
+    border: 1px solid var(--edge);
+    border-top: 0;
+    border-radius: 0 0 14px 14px;
+    background: var(--notch);
+    opacity: 0;
+    transform: translateX(-50%);
+    transition:
+      width 260ms var(--ease-out),
+      opacity 0ms linear 260ms;
+  }
+
+  .speaks__mark:global(.is-on) {
+    width: calc(var(--notch-w) + 2 * var(--ear));
+    opacity: 1;
+    transition: width 420ms linear(0, 0.2 12%, 0.62 28%, 0.93 45%, 1.02 60%, 1.015 75%, 1);
+  }
+
+  .speaks__mark svg {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    width: 10px;
+    height: 10px;
+    fill: var(--notch);
+  }
+
+  .speaks__mark svg + svg {
+    right: auto;
+    left: 100%;
+    transform: scaleX(-1);
+  }
+
+  .speaks__mark span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--ear);
+    font: 500 13px / calc(var(--notch-h) - 1px) var(--font);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 80ms linear;
+  }
+
+  .speaks__mark:global(.is-on) span {
+    opacity: 1;
+    transition: opacity 200ms linear 180ms;
   }
 
   @media (max-width: 899px) {
@@ -224,20 +323,5 @@ const meters = [
 </style>
 
 <script>
-  import { onSight, reduced } from '../../scripts/agents/calm';
-
-  // The bars run up to their values once, as they come into view.
-  const meters = document.querySelector<HTMLElement>('[data-meters]');
-  if (meters && !reduced.matches && meters.getBoundingClientRect().top > window.innerHeight) {
-    meters.classList.add('is-waiting');
-    onSight(
-      meters,
-      (is, observer) => {
-        if (!is) return;
-        meters.classList.remove('is-waiting');
-        observer.disconnect();
-      },
-      { rootMargin: '0px 0px -30% 0px' },
-    );
-  }
+  import '../../scripts/agents/limits';
 </script>

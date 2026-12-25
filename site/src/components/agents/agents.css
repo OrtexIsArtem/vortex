@@ -23,6 +23,13 @@ html:not(.is-scrolled) .menubar::before {
   opacity: 0;
 }
 
+/* No room for the time beside the card. */
+@media (max-width: 1439px) {
+  .menubar .menubar__clock {
+    display: none;
+  }
+}
+
 /* The bar's own menu comes over an open card. */
 .menubar:has(.menubar__menu[open]) {
   z-index: 60;

@@ -320,15 +320,19 @@ const strip = past.map((part) => {
       max-width: 34em;
     }
 
-    /* No room beside the writing: it says so under its end. */
+    /* No room beside the writing: it says so under it. */
     .hero__status {
       position: static;
-      margin-left: auto;
+      order: -1;
       font-size: 17px;
     }
 
+    .hero__note {
+      margin-left: auto;
+    }
+
     .hero__pause {
-      margin-left: 6px;
+      margin-left: 10px;
     }
   }
 
@@ -344,12 +348,16 @@ const strip = past.map((part) => {
     .hero__note {
       display: none;
     }
+
+    .hero__pause {
+      margin-left: auto;
+    }
   }
 
   /* The first card's answers stand one under another here, as in the app: it needs the room. */
   @media (max-width: 349px) {
     .hero__sky {
-      height: calc(var(--notch-h) + 262px);
+      height: calc(var(--notch-h) + 284px);
     }
   }
 </style>

@@ -34,8 +34,9 @@ const lines = linesOf(en);
 
 describe('the cards', () => {
   it('say the app’s own words, letter for letter', () => {
-    const { sender, hints, limitUsed, ...rest } = appWords;
+    const { sender, hints, limitUsed, markFiveHours, ...rest } = appWords;
     expect(sender).toBe('Claude');
+    expect(app('Features/Agents/Sources/LimitCards.swift')).toContain(`"${markFiveHours('\\(percent)')}"`);
     const keys = [
       ...Object.values(rest).map((word) => (typeof word === 'string' ? word : word('%@'))),
       ...Object.values(hints),

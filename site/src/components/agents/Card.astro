@@ -240,13 +240,15 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
     --r: calc(10px + (var(--round, 30) * var(--u) - 10px) * var(--wide));
     position: absolute;
     top: 0;
-    left: calc(50% - var(--w) / 2);
+    left: 0;
     width: var(--w);
     height: calc(var(--bud-h) + (100% + var(--more, 0px) - var(--bud-h)) * var(--at));
     border: 1px solid var(--edge);
     border-top: 0;
     border-radius: 0 0 var(--r) var(--r);
     background: var(--notch);
+    /* In the middle, by a transform: a change of its place would count as the page's layout shifting. */
+    transform: translateX(calc((var(--card-w) - var(--w)) / 2));
     pointer-events: none;
   }
 

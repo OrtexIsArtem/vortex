@@ -5,7 +5,7 @@
 // view the button is pressed once, and then it is the visitor's (scripts/agents/setup.ts).
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { pathFor, localeOf } from '../../copy/locales';
-import { issuesUrl } from '../../lib/app';
+import { issuesUrl, repoUrl } from '../../lib/app';
 import { inlineHtml } from '../../lib/inline';
 import Card from './Card.astro';
 import Code from './Code.astro';
@@ -14,6 +14,7 @@ const words = agentsCopyFor(Astro.url);
 const { app, setup: t } = words;
 const program = 'Claude Code';
 const home = pathFor(localeOf(Astro.url.pathname));
+const facts = t.facts(`${repoUrl}/tree/main/Packages/Features/Agents/docs`, `${home}#privacy`);
 ---
 
 <section class="setup" id="setup" aria-labelledby="setup-title">
@@ -63,10 +64,10 @@ const home = pathFor(localeOf(Astro.url.pathname));
     </figure>
     <div class="setup__facts">
       {
-        t.facts.map(({ title, text }) => (
+        facts.map(({ title, text }) => (
           <div>
             <h3 class="agents-h3">{title}</h3>
-            <p class="agents-text">{text}</p>
+            <p class="agents-text rich" set:html={inlineHtml(text)} />
           </div>
         ))
       }
@@ -399,8 +400,12 @@ const home = pathFor(localeOf(Astro.url.pathname));
     font-size: 15px;
   }
 
-  .setup__note :global(a) {
+  /* A finger's target, in a line of text. */
+  .setup :is(.setup__facts, .setup__note) :global(a) {
     padding: 13px 0;
+  }
+
+  .setup__note :global(a) {
     color: var(--text-2);
   }
 

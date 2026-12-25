@@ -39,10 +39,8 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
           ) : (
             <div class="lane__part lane__work" style={place} data-part>
               <Code seed={31 + chat * 17 + part * 5} width={minutes * 20} rows={8} />
-              <span class="lane__word">
-                <span class="lane__verb">{app.worksFor('')}</span>
-                {hour.minutes(minutes)}
-              </span>
+              {/* Said once: what the lines are. */}
+              {chat + part === 0 && <span class="lane__word">{app.worksFor(hour.minutes(minutes))}</span>}
             </div>
           );
         })}
@@ -96,15 +94,18 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
     position: absolute;
     bottom: calc(var(--under) + var(--rows) * var(--row) + 6px);
     left: 0;
-    /* Over the moment's line, which breaks behind it. */
     z-index: 6;
     margin: 0;
     padding-right: 6px;
-    background: var(--bg);
     color: var(--text-2);
     font-size: 13px;
     line-height: 1.2;
     transition: color 300ms linear;
+  }
+
+  /* The moment's line breaks behind it. */
+  :global(.is-going) .lane__name {
+    background: var(--bg);
   }
 
   .lane.is-asked .lane__name {
@@ -139,7 +140,7 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
     position: absolute;
     top: calc(100% + 5px);
     left: 50%;
-    color: var(--text-3);
+    color: var(--text-2);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
@@ -272,7 +273,7 @@ const askOf = (chat: number, part: number) => asks.findIndex((ask) => ask.chat =
       top: calc(100% + 4px);
     }
 
-    /* Room for the minutes alone, and only those that it waits. */
+    /* Room for the minutes that it waits alone. */
     .lane__verb,
     .lane__work .lane__word {
       display: none;

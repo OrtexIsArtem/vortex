@@ -3,7 +3,7 @@
 // can go out of step. Whoever only scrolls through sees each gap close and the number fall; whoever stops and clicks gets the
 // next card by itself, as at the notch.
 import { hourCards } from '../../lib/agents-page';
-import { asks, askTimes, clock, hourAt, momentAt, momentOf, quick, ride, wayTo, type HourMoment } from '../../lib/waiting-hour';
+import { asks, askTimes, canRide, clock, hourAt, momentAt, momentOf, quick, ride, wayTo, type HourMoment } from '../../lib/waiting-hour';
 import { LiveCard } from './card';
 import { LiveEyes } from './eyes';
 
@@ -105,7 +105,7 @@ function show({ closed, out }: HourMoment, isGiven = false): void {
 
 // MARK: The scroll holds the state
 
-const isLive = window.matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 560px)');
+const isLive = window.matchMedia(canRide);
 const top = () => track.getBoundingClientRect().top + window.scrollY;
 const length = () => track.offsetHeight - stage.offsetHeight;
 /** Where the page has to stand for the hour to show `way` steps of its way. */

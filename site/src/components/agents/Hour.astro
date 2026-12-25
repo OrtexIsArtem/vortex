@@ -7,7 +7,7 @@
 // every question answered at the notch.
 import { agentsCopyFor } from '../../copy/claude-code-notch';
 import { cardsOf, linesOf } from '../../lib/agents-page';
-import { asks, askTimes, clock, hourAt, ride } from '../../lib/waiting-hour';
+import { asks, askTimes, canRide, clock, hourAt, ride } from '../../lib/waiting-hour';
 import Card from './Card.astro';
 import Lanes from './Lanes.astro';
 
@@ -28,9 +28,7 @@ const told = [
 
 <section class="hour" id="hour" aria-labelledby="hour-title" style={`--steps: ${ride.steps}; --step: ${ride.step}svh`} data-hour>
   {/* Here, before it is laid out, so nothing under it moves. */}
-  <script is:inline>
-    if (matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 560px)').matches) document.currentScript.parentElement.classList.add('is-live');
-  </script>
+  <script is:inline set:html={`if (matchMedia('${canRide}').matches) document.currentScript.parentElement.classList.add('is-live');`} />
   <div class="container agents-section agents-head hour__head">
     <h2 class="h2 agents-title" id="hour-title">{t.title} <span>{t.titleQuiet}</span></h2>
     <p class="agents-text">{t.text} <span class="hour__if-live">{t.textLive}</span><span class="hour__if-still">{t.textStill}</span></p>
@@ -75,9 +73,13 @@ const told = [
 <style>
   .hour {
     --u: clamp(1px, min(0.082vw, 0.128vh), 1.35px);
-    /* A chat's lane: the three share what the numbers above them leave. */
-    --lane: clamp(64px, 13.2svh, 124px);
+    /* A chat's lane; pinned, the three share what the numbers above them leave. */
+    --lane: 116px;
     position: relative;
+  }
+
+  .hour.is-live {
+    --lane: clamp(64px, 13.2svh, 124px);
   }
 
   .hour__head {

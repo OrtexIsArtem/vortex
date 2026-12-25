@@ -75,6 +75,11 @@ export const clock = (minute: number) => `14:${String(Math.floor(minute)).padSta
  * step, then its gap is closed for the rest. Two screens at most, `step` percent of one for a question. */
 export const ride = { lead: 0.16, out: 0.6, steps: 4.6, step: 38 } as const;
 
+/** Where the hour can be pinned: motion is welcome, and the card, the number and the three chats fit on one screen, beside each
+ * other or, on a narrow one, under each other. Elsewhere it stands still. */
+export const canRide =
+  '(prefers-reduced-motion: no-preference) and (min-width: 900px) and (min-height: 560px), (prefers-reduced-motion: no-preference) and (min-height: 640px)';
+
 export interface HourMoment {
   /** How many questions are answered. */
   closed: number;

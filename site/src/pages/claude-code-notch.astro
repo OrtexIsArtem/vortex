@@ -69,6 +69,7 @@ const graph = productGraph({
 <Base title={data.title} description={data.description} guide={{ canonical: head.xDefault, alternates: head.links, xDefault: head.xDefault, image, graph }}>
   <MenuBar alternates={paths} sections={words.sections} />
   <div class="page-notch" aria-hidden="true"></div>
+  <i class="page-lens" aria-hidden="true"></i>
   <main id="main" tabindex="-1">
     <Hero heading={data.heading} />
     <Hour />
@@ -89,12 +90,13 @@ const graph = productGraph({
 </Base>
 
 <style>
-  /* The page's own closed notch, over whatever hangs under it. */
+  /* The page's own closed notch, over the bar. What comes out of it is as black and covers its edge (45 and 46); only the lens
+     is always there. */
   .page-notch {
     position: fixed;
     top: 0;
     left: calc(50% - var(--notch-w) / 2);
-    z-index: 50;
+    z-index: 44;
     width: var(--notch-w);
     height: var(--notch-h);
     border: 1px solid var(--edge);
@@ -104,17 +106,18 @@ const graph = productGraph({
     pointer-events: none;
   }
 
-  .page-notch::after {
-    content: '';
-    position: absolute;
-    top: 50%;
+  .page-lens {
+    position: fixed;
+    top: calc(var(--notch-h) / 2);
     left: 50%;
+    z-index: 50;
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: var(--lens);
     box-shadow: 0 0 0 0.5px #1a2132;
     transform: translate(-50%, -50%);
+    pointer-events: none;
   }
 
   .questions {

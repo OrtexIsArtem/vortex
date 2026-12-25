@@ -38,6 +38,8 @@ export const en = {
     doneIn: (time: string) => `Done in ${time}`,
     signInAgain: 'Claude stopped: sign in again',
     limitUsed: (percent: number | string) => `${percent}% of the 5-hour limit used`,
+    /** Beside the closed notch, the same in every language (LimitCards.swift). */
+    markFiveHours: (percent: number | string) => `5h ${percent}%`,
     /** What it says under a command that does one of these. */
     hints: {
       deletes: 'Deletes files',
@@ -256,7 +258,7 @@ export const en = {
     title: 'At the bottom of every card: how much of your limits is used, and how full this chat is.',
     /** At a tick on the bar: where the notch says so by itself. */
     tick: (percent: number) => `${percent}%`,
-    ticks: 'At the tick the notch says so by itself. Set it anywhere from 50% to 95%.',
+    ticks: 'At the tick the notch says so by itself. You can move both, from 50% to 95%.',
     note: 'Example numbers. The real ones come from Claude Code itself, and when they are over 10 minutes old the card says so.',
   },
 
@@ -299,18 +301,19 @@ export const en = {
     socket: 'a file only your account can open',
     mac: 'Your Mac',
     figure: 'Your Mac: chats in the Claude app, in a terminal and in VS Code reach Vortex at the notch through a file on the Mac. No line leaves it.',
-    facts: [
+    /** `docs`: the feature's own, among its source; `privacy`: the landing's section on it. */
+    facts: (docs: string, privacy: string) => [
       {
         title: 'Add Agents',
         text: 'That’s its name in Vortex. Choose it during setup, or later in Features. Vortex connects itself. Chats that were open before may join only after Claude restarts.',
       },
       {
         title: 'It stays with you',
-        text: 'What your chats say stays in memory, never in a file or a log. No account, no analytics.',
+        text: `What your chats say stays in memory, never in a file or a log. No account, no analytics. [More on privacy](${privacy}).`,
       },
       {
         title: 'Take it out',
-        text: 'Remove Agents in Features, and its plugin goes with it. The source is open under GPL\u20113.0, so you can read what it does.',
+        text: `Remove Agents in Features, and its plugin goes with it. The source is open under GPL\u20113.0, so you can [read what it does](${docs}).`,
       },
     ],
     /** `keys`: the guide on keys that Claude uses without seeing them. */

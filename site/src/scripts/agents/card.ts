@@ -71,8 +71,8 @@ export class LiveCard {
     this.page.inert = true;
     this.outline.set({ out: 0, more: 0 });
     for (const eyes of this.eyes.values()) if (eyes.isOut) eyes.play('sink');
-    void this.root.offsetWidth;
-    this.root.classList.remove('is-still');
+    // Two frames later that is drawn, and it may move.
+    requestAnimationFrame(() => requestAnimationFrame(() => this.root.classList.remove('is-still')));
   }
 
   /** The card `name` comes out of the notch, or takes the place of the one that is out. */

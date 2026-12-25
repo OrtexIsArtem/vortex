@@ -133,8 +133,9 @@ const warnings = [
     stroke-linecap: round;
   }
 
+  /* Two cards share the page's width. */
   .answers__pair {
-    --u: clamp(1px, 0.0902vw, 1.3px);
+    --u: calc((min(100vw, 1248px) - 76px) / 880);
   }
 
   .answers__two {
