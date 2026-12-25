@@ -18,7 +18,7 @@ describe('windowScale', () => {
     expect(windowScale(375, 812, 56)).toBeLessThan(windowScale(375, 812));
   });
 
-  it('leaves room for the text under it on a short screen, but no less than 0.55', () => {
+  it('leaves the page room under it on a short screen, but is no less than 0.55', () => {
     expect(windowScale(1440, 600)).toBeCloseTo(260 / 440);
     expect(windowScale(1440, 400)).toBe(0.55);
     expect(windowScale(1440, 400, 56)).toBe(0.55);

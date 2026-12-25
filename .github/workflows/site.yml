@@ -14,6 +14,8 @@ on:
       - 'Packages/Features/Agents/**'
       - 'Packages/Shell/Sources/Cards/**'
       - 'Packages/Shell/Sources/Resources/Localizable.xcstrings'
+      # Which features the app ships, as the landing counts them (site/src/lib/features.test.ts).
+      - 'Packages/Package.swift'
   pull_request:
     paths:
       - 'site/**'
@@ -22,6 +24,8 @@ on:
       - 'Packages/Features/Agents/**'
       - 'Packages/Shell/Sources/Cards/**'
       - 'Packages/Shell/Sources/Resources/Localizable.xcstrings'
+      # Which features the app ships, as the landing counts them (site/src/lib/features.test.ts).
+      - 'Packages/Package.swift'
   release:
     types: [published]
   workflow_dispatch:

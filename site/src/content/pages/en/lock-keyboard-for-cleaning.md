@@ -5,7 +5,7 @@ heading: How to lock a MacBook keyboard for cleaning
 label: MacBook keyboard cleaning
 published: 2026-11-01
 updated: 2026-12-03
-chapter: keyboard
+feature: keyboard
 faq:
   - q: Can I clean my MacBook keyboard without turning it off?
     a: >-
@@ -100,4 +100,4 @@ If all you need is the lock, small apps that do only that exist too.
 5. **Clean.** Unplug the power adapter and other cables, as Apple advises, and wipe the keys with a dry, soft, lint-free cloth.
 6. **Turn the keys back on.** Click **Turn the keyboard back on** with the trackpad or mouse. The keys work again at once, in the app you were using.
 
-You can try it in your browser first: [the keyboard demo](../#keyboard) on the home page lights up the keys you press, then locks them while you wipe with the pointer. It never holds back your real keys.
+To see it first, watch [the short film on the home page](../#keyboard): the keys are locked, they light up as they’re wiped, and one click turns the keyboard back on.

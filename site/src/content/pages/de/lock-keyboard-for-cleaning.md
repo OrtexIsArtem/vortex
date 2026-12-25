@@ -5,7 +5,7 @@ heading: So sperrst du die MacBook-Tastatur zum Reinigen
 label: MacBook-Tastatur reinigen
 published: 2026-11-01
 updated: 2026-12-03
-chapter: keyboard
+feature: keyboard
 faq:
   - q: Kann ich die MacBook-Tastatur reinigen, ohne den Mac auszuschalten?
     a: >-
@@ -101,4 +101,4 @@ Brauchst du nur die Sperre, gibt es auch kleine Apps, die nichts anderes tun.
 5. **Reinige die Tastatur.** Trenne Netzteil und andere Kabel, wie Apple es empfiehlt, und wische die Tasten mit einem trockenen, weichen, fusselfreien Tuch ab.
 6. **Schalte die Tasten wieder ein.** Klicke mit Trackpad oder Maus auf „Turn the keyboard back on“. Die Tasten funktionieren sofort wieder, in der App, in der du gerade warst.
 
-Probier es vorher im Browser aus: [Die Tastatur-Demo](../#keyboard) auf der Startseite lässt die Tasten aufleuchten, die du drückst, und sperrt sie dann, sodass du mit dem Zeiger darüberwischen kannst. Deine echten Tasten hält sie nie zurück.
+Vorab ansehen kannst du es in [dem kurzen Film auf der Startseite](../#keyboard): Die Tasten sind gesperrt, sie leuchten auf, während sie abgewischt werden, und ein Klick schaltet die Tastatur wieder ein.

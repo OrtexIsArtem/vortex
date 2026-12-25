@@ -20,10 +20,6 @@ export const icons = {
   utilities: '<path d="M5.63 3.37 10.63 8.37 8.37 10.63 3.37 5.63zM9.5 9.5l9 9M5 19l8.8-8.8M19.91 6.79a3.6 3.6 0 1 1-2.7-2.7"/>',
   /** Edit Home, the strip's last button: pencil. */
   pencil: '<path d="M5 19l1.34-3.46L15.94 5.94a1.5 1.5 0 0 1 2.12 2.12L8.46 17.66zM13.94 7.94l2.12 2.12"/>',
-  /** The editor's search of widgets: magnifyingglass. */
-  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/>',
-  /** A widget's "−" in Home's editor. */
-  minus: '<path d="M6 12h12"/>',
   timer: '<circle cx="12" cy="13.5" r="7.2"/><path d="M12 13.5V9.6M9.8 3.2h4.4M18.6 6.6l1.3-1.3"/>',
   clipboard: '<rect x="5.5" y="5" width="13" height="16" rx="2.6"/><path d="M9 5v-.4A1.6 1.6 0 0 1 10.6 3h2.8A1.6 1.6 0 0 1 15 4.6V5M9 11h6M9 15h4"/>',
   tray: '<path d="M3.5 13.5 6 5.5h12l2.5 8V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M3.5 13.5h5a3.5 3.5 0 0 0 7 0h5"/>',
@@ -35,31 +31,26 @@ export const icons = {
   pause: '<path d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z" fill="currentColor" stroke="none"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor" stroke="none"/>',
   check: '<path d="m5.5 12.5 4 4 9-9"/>',
-  eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-  pin: '<path d="M9 3.5h6M10 3.5v6l-3 3.5h10l-3-3.5v-6M12 13v7.5"/>',
   terminal: '<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15H17"/>',
-  upload: '<path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 19.5h14"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  retake: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
-  lockKey: '<rect x="6" y="11" width="12" height="9" rx="2.2"/><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11"/>',
   close: '<path d="M7 7l10 10M17 7 7 17"/>',
   download: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>',
   arrowUp: '<path d="M12 19V5m0 0-5 5m5-5 5 5"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
   text: '<path d="M5 6.5h14M5 10.5h14M5 14.5h10M5 18.5h7"/>',
-  image: '<rect x="3.5" y="5" width="17" height="14" rx="2.6"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 2.5-2 5 4"/>',
-  file: '<path d="M13.5 3.5H7.6A1.6 1.6 0 0 0 6 5.1v13.8a1.6 1.6 0 0 0 1.6 1.6h8.8a1.6 1.6 0 0 0 1.6-1.6V8z"/><path d="M13.5 3.5V8H18"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   menu: '<path d="M4.5 8.5h15M4.5 15.5h15"/>',
   menubar: '<rect x="2.5" y="4" width="19" height="16" rx="2.6"/><path d="M2.5 8.5h19"/><rect x="12.5" y="11" width="6.5" height="5.5" rx="1.4"/>',
   command: '<path d="M9 9V6.5A2.5 2.5 0 1 0 6.5 9zM15 9V6.5A2.5 2.5 0 1 1 17.5 9zM15 15v2.5a2.5 2.5 0 1 0 2.5-2.5zM9 15v2.5A2.5 2.5 0 1 1 6.5 15zM9 9h6v6H9z"/>',
-  toggle: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="7.5" cy="12" r="2.6"/>',
   appearance: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
   /** Agents: ellipsis.bubble. */
   chat: '<path d="M7 4.5h10A3.5 3.5 0 0 1 20.5 8v6a3.5 3.5 0 0 1-3.5 3.5h-5.4l-3.8 3a.6.6 0 0 1-1-.5v-2.5A3.5 3.5 0 0 1 3.5 14V8A3.5 3.5 0 0 1 7 4.5z"/><path d="M8.3 11h.01M12 11h.01M15.7 11h.01" stroke-width="2.2"/>',
   /** Air Alerts: megaphone.fill. */
   megaphone:
     '<g transform="translate(1 1)" fill="currentColor" stroke="none"><path d="M6 5.25H4.5a4.5 4.5 0 0 0 0 9H6zM7.4 5.25Q12 4.8 16.4 2.9V17Q12 14.7 7.4 14.25zM4.2 15.9h3.7a1.9 1.9 0 0 1 1.85 1.9v1.6a1.9 1.9 0 0 1-3.7.7z"/><rect x="17.5" width="4.2" height="19.5" rx="2.1"/></g>',
+  /** Power Outages: bolt. */
+  bolt: '<path d="M13.4 2.8 5 13.4h5.6L9.4 21.2 19 10.4h-6z"/>',
+  /** Stay Awake: cup.and.saucer. */
+  cup: '<path d="M5 6.5h11.5v5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM16.5 8H18a2.25 2.25 0 0 1 0 4.5h-1.6M4 19.8h13.5"/>',
   /** The power off, in the notch: bolt.slash. The wider line under the slash, in the notch's black, parts it from the bolt. */
   boltSlash:
     '<g transform="translate(1 1)"><path d="M13.4 1 3.8 12.4h5.8L7.2 21.2l9.9-11.6h-5.9z"/><path d="m3 3.6 15.6 15.8" stroke="var(--notch)" stroke-width="5"/><path d="m3 3.6 15.6 15.8"/></g>',

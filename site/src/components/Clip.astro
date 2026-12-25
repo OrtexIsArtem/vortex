@@ -3,6 +3,9 @@
 // clip has loaded, without scripts and with Reduce Motion, and it is what search engines see. The clip loads only near
 // the screen, plays only there, and stops when the visitor presses Pause, in its corner. One of many on its page (`quiet`)
 // waits until most of it is in view, and shows its button only under the pointer, to the keyboard and while it stands.
+//
+// Around it these say how it is framed: --clip-frame, its shape, else the film's own; and for a phone --clip-near, a higher
+// frame that cuts the film's sides, so what is in it is larger, and --clip-along, where it stands along the film's width.
 import type { ImageMetadata } from 'astro';
 import { copyFor } from '../copy';
 import Icon from './Icon.astro';
@@ -13,10 +16,12 @@ interface Props {
   /** Its first frame, the page's largest picture on its first screen. */
   poster: ImageMetadata;
   alt: string;
-  quiet?: boolean;
+  /** One of many: the id of the heading that says which, as its button's name does after "Pause". */
+  quiet?: string;
 }
 
-const { clip, poster, alt, quiet = false } = Astro.props;
+const { clip, poster, alt, quiet } = Astro.props;
+const toggleId = quiet && `${quiet}-film`;
 const { width, height } = poster;
 const copy = copyFor(Astro.url);
 ---
@@ -46,6 +51,8 @@ const copy = copyFor(Astro.url);
   <button
     class="orb clip__toggle"
     type="button"
+    id={toggleId}
+    aria-labelledby={quiet && `${toggleId} ${quiet}`}
     data-clip-toggle
     data-label-pause={copy.chapter.pause}
     data-label-play={copy.chapter.play}
@@ -59,7 +66,7 @@ const copy = copyFor(Astro.url);
 </div>
 
 <style>
-  /* The app's window, in the panel the landing's scenes sit in; its corners shrink with it on a phone. */
+  /* A panel around the app's window; its corners shrink with it on a phone. */
   .clip {
     position: relative;
     overflow: hidden;
@@ -80,6 +87,13 @@ const copy = copyFor(Astro.url);
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: var(--clip-frame);
+  }
+
+  .clip__poster,
+  .clip__video {
+    object-fit: cover;
+    object-position: 50% 0;
   }
 
   /* Over the picture once it plays: both start with the same frame, so nothing jumps. */
@@ -104,6 +118,15 @@ const copy = copyFor(Astro.url);
 
   /* On a phone those lines come close: the disc goes right into the corner, and its target stays whole. */
   @media (max-width: 599px) {
+    .clip__poster {
+      aspect-ratio: var(--clip-near, var(--clip-frame));
+    }
+
+    .clip__poster,
+    .clip__video {
+      object-position: var(--clip-along, 50%) 0;
+    }
+
     .clip__toggle {
       right: 0;
       bottom: 0;

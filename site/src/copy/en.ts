@@ -66,9 +66,14 @@ export const en = {
     copy: 'Copy',
     /** A copied secret, read out instead of its dots. */
     hiddenItem: 'Hidden item',
-    ago: (minutes: number) => (minutes < 1 ? 'now' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`),
     shelf: 'Shelf',
     clipboard: 'Clipboard',
+    /** The first of the visitor's copies there, and the app's word for a picture. */
+    note: 'Ship the build before the standup',
+    image: 'Image',
+    /** The shelf's last tile, where files go; and the notch while one is dragged over it. */
+    dropHere: 'Drop here',
+    release: 'Release to put it on the shelf',
     /** Home's utilities button, at the end of its top row, and the strip it puts out at the window's right. */
     utilities: 'Utilities',
     /** The strip's buttons, by their names in the app; on the site each leads to its chapter. */
@@ -83,260 +88,25 @@ export const en = {
     ],
   },
   chapter: {
-    tryIt: 'Try it',
     /** Stops a demo that plays over and over by itself; its place then offers to play it once more. */
     pause: 'Pause the demo',
     /** Plays a clip of the app (components/Clip.astro), paused before. */
     play: 'Play the demo',
   },
-  timerChapter: {
-    label: 'Timer',
-    title: 'A focus timer in your notch.',
-    titleQuiet: 'Set the minutes on a drum. Watch them count down.',
-    body: 'Turn the drum, press Start, and the countdown stays in the notch while you work. When time is up, Vortex plays a sound and flashes the notch until you look.',
-    facts: ['1 to 120 minutes', 'Quick starts: 5, 10, 15, 30, 60', 'Keeps running if Vortex restarts'],
-    tryIt: 'Drag the drum, then press Start.',
-    minutes: 'min',
-    of: (minutes: number) => `of ${minutes} min`,
-    until: (time: string) => `until ${time}`,
-    paused: 'Paused',
-    start: 'Start',
-    quickStart: (minutes: number) => `Start a ${minutes}-minute timer`,
-    alarm: 'Try the alarm',
-    alarmSoon: 'Look at the notch…',
+  /** The first film: the notch opens. */
+  open: {
+    title: 'Point at the notch.',
+    titleQuiet: 'Vortex\u00a0opens.',
+    body: 'It grows out of the notch when your pointer gets there: the timer up top, your copies and files below. Move on, and it tucks itself back in.',
   },
-  clipboardChapter: {
-    label: 'Clipboard',
-    title: 'Clipboard history, one hover away.',
-    titleQuiet: 'Everything you copied this month, plus the ones you pin.',
-    body: 'Text, links, images and files, kept for a month or as long as you choose. Click one to copy it again, or search: it finds the words in screenshots too. What password managers mark as secret is never saved to disk.',
-    facts: ['Search, even the text in screenshots', 'Text, links, images, files', 'Apps you exclude are never recorded'],
-    tryIt: 'Copy any sentence on this page.',
-    copied: 'Copied',
-    /** A card's buttons name the card they act on; a secret's is never spoken (null). */
-    pin: (item: string | null) => (item === null ? 'Pin the hidden item' : `Pin “${item}”`),
-    remove: (item: string | null) => (item === null ? 'Delete the hidden item' : `Delete “${item}”`),
-    show: 'Show the hidden item',
-    image: 'Image',
-    thisPage: 'This page',
-    now: 'now',
-    copyHidden: 'Copy the hidden item',
-    copyItem: (text: string) => `Copy “${text}”`,
-    samples: {
-      note: 'Ship the build before the standup',
-      notes: 'Notes',
-      safari: 'Safari',
-      screenshot: 'Screenshot',
-      passwords: 'Passwords',
-      terminal: 'Terminal',
-    },
-  },
-  shelfChapter: {
-    label: 'Shelf',
-    title: 'A shelf for files.',
-    titleQuiet: 'Drop them on the notch. Drag them into any app.',
-    body: 'Drop files on the notch and drag them out later: into a browser, a chat or an uploader. Point Vortex at your build folder, and every new .ipa, .apk or .aab lands on the shelf by itself.',
-    facts: ['Files stay where they are', 'Watched folders for builds', 'Unpinned files leave after a day'],
-    tryIt: 'Drag a file from your desktop onto the notch. Your files stay on your Mac.',
-    /** The same on a touch screen, where a tap sends a file to the notch. */
-    tryItTouch: 'Tap a file to send it to the notch.',
-    desktop: 'Desktop',
-    shelf: 'Shelf',
-    empty: 'Drag a file up to the notch',
-    emptyTouch: 'Tap a file to put it on the shelf',
-    /** For a screen reader, once a file is on the shelf. */
-    landed: (name: string) => `${name} is on the shelf`,
-    dropHere: 'Drop here',
-    release: 'Release to put it on the shelf',
-    /** The visitor's own uploader, a browser window apart from the shelf: Vortex hands files over and uploads nothing. */
-    uploader: 'Your uploader',
-    upload: 'Drop a build to upload',
-    added: (name: string) => `Added ${name}`,
-    /** A shelf tile's button: it hands the file to the uploader, as a drag there does. */
-    toUploader: (name: string) => `Drop ${name} into the uploader`,
-    command: './gradlew bundleRelease && open -a Vortex app-release.aab',
-    built: 'BUILD SUCCESSFUL in 41s',
-    run: 'Run',
-    folder: 'Folder',
-    putOnShelf: (name: string) => `Put ${name} on the shelf`,
-    takeOff: (name: string) => `Remove ${name} from the shelf`,
-  },
-  tasksChapter: {
-    label: 'Tasks',
-    title: 'Turn anything on screen into a task.',
-    titleQuiet: 'Shortcut, frame, Return.',
-    body: 'Press your shortcut, frame what matters and press Return. Vortex saves the picture with the app, the window title and the page address, and search finds the task by any word in it.',
-    facts: ['Freeze frame, so nothing moves', 'Source: app, window, page', 'On-device OCR: search by any word'],
-    tryIt: 'Press +, then draw a frame around the message or choose Frame for me.',
-    capture: 'New task from the screen',
-    frameForMe: 'Frame for me',
-    freeze: 'Freeze frame',
-    newTask: 'New task',
-    esc: 'Esc',
-    frameHint: 'Frame an area · Esc to cancel',
-    title_: 'Name',
-    task: (number: number) => `Task ${number}`,
-    use: 'Use',
-    priority: 'Priority',
-    priorities: ['Low', 'Medium', 'High'],
-    retake: 'Frame again',
-    cancel: 'Cancel',
-    save: 'Save',
-    tasks: 'Tasks',
-    search: 'Search',
-    app: 'Chat',
-    channel: 'Mobile team',
-    source: 'Chat · Mobile team',
-    messages: [
-      { who: 'Dana', text: 'Login button is cut off on iPad mini. Screenshot:', shot: true },
-      { who: 'Sam', text: 'Also, the keyboard covers the password field in landscape.', shot: false },
-    ],
-    replay: 'Again',
-    /** For a screen reader: what the visitor's own Save did. */
-    saved: 'Task saved',
-    /** For a screen reader: what the visitor's own search found. */
-    found: (count: number) => (count === 0 ? 'No tasks found' : count === 1 ? '1 task found' : `${count} tasks found`),
-    sample: {
-      title: 'Update the release notes',
-      text: 'Release checklist: notes, screenshots, build',
-      source: 'Notes · Release checklist',
-    },
-  },
-  screenTextChapter: {
-    label: 'Screen Text',
-    title: "Copy text you can't select.",
-    titleQuiet: 'Freeze the screen, frame it, paste it anywhere.',
-    body: "A screenshot in a chat, a video frame, an error: press Copy Text, frame it, and it's on your clipboard. A QR code gives its link or text. Apple Vision reads it all on your Mac.",
-    facts: ['Needs Screen Recording', 'On-device OCR, nothing kept', 'QR codes give their link or text'],
-    note: 'Reads text in English, Ukrainian and Russian.',
-    tryIt: 'Press Copy Text, then draw a frame around the log.',
-    /** The app's words: the button among Home's utilities, the frozen screen's hint and the notch's message. */
-    button: 'Copy Text',
-    esc: 'Esc',
-    frameHint: 'Frame the text',
-    escHint: 'Esc to cancel',
-    reading: 'Reading the text…',
-    copied: 'Copied',
-    lines: (count: number) => (count === 1 ? '1 line' : `${count} lines`),
-    noText: 'No text found',
-    /** The frame drawn for a visitor who doesn't drag: the keyboard's way, and a touch screen's other one. */
-    frameForMe: 'Frame the log for me',
-    replay: 'Again',
-    /** The chat on the frozen screen, in the page's language; the build log in its screenshot stays English. */
-    shot: "A screenshot of a failed build's log",
-    /** Where the copy came from, in the page's clipboard history. */
-    app: 'Chat',
-    dana: "CI is red again, here's the log:",
-    sam: 'On it. Copying the error from your screenshot.',
-  },
-  keysChapter: {
-    label: 'Keys',
-    title: 'Keys Claude Code can use but never see.',
-    titleQuiet: 'Database URLs, API tokens and passwords stay in your keychain.',
-    body: 'Database URLs, API tokens and passwords stay in your keychain. Claude Code writes {{name}} where a value goes, and Vortex runs the command and takes the value back out of the output. The first time a session uses a key, you allow it from the notch.',
-    facts: ['Values in the macOS keychain', 'Local MCP server with a token', 'Allow once per key, per session'],
-    /** Keys isn't added on a fresh install: the README's words. */
-    note: 'Add Keys first: check it during setup, or add it later in Features.',
-    kindsTitle: 'Tells Claude what each key is',
-    kinds: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'GitHub', 'Anthropic', 'OpenAI', 'Slack', 'AWS', 'Stripe', 'JWT', 'Private keys'],
-    kindsRest: 'and any other token or password',
-    limitsTitle: "What it doesn't stop",
-    limits: [
-      'Claude sees what a command returns: your data, not the key.',
-      "A value encoded on purpose, or a part of it, isn't caught in the output.",
-      'While a command runs, your other programs can see the value in its arguments or environment.',
-    ],
-    tryIt: 'Press Allow when Claude asks for the key.',
-    ask: 'List my private repos',
-    command: 'curl -sv -H "Authorization: Bearer {{github}}" https://api.github.com/user/repos?visibility=private',
-    waiting: 'Waiting for you to allow the key in Vortex…',
-    request: 'Claude Code wants to use github',
-    folder: '~/projects/shop',
-    allow: 'Allow',
-    deny: 'Deny',
-    denied: "Not allowed: Vortex told Claude the key wasn't allowed.",
-    caption: 'Values stay in the keychain; Claude gets the output with them taken out.',
-    flow: ['Claude Code', 'MCP · 127.0.0.1', 'Vortex', 'Keychain', 'Your shell'],
-    flowLabel: 'How a command with a key runs',
-    /** The demo terminal, for screen readers: it scrolls, so it takes focus. */
-    terminalLabel: 'Terminal',
-    claudeAsk: "I'll ask the GitHub API, with your key from Vortex.",
-    claudeDenied: "I can't use that key without your OK.",
-    claudeAnswer: 'You have two private repos: shop-ios and shop-android.',
-    replay: 'Again',
-  },
-  keyboardChapter: {
-    label: 'Keyboard cleaning',
-    title: 'Lock the keyboard to clean it.',
-    titleQuiet: 'Every key stops until you turn it back on.',
-    body: "One button locks the letters, Esc, the function row, brightness and sound. The mouse and trackpad keep working, so a click brings the keyboard back. Only Touch ID and Caps Lock stay on: macOS doesn't let any app lock them.",
-    facts: ['Needs Accessibility', 'Mouse and trackpad keep working', 'The keyboard unlocks if Vortex quits'],
-    note: "macOS doesn't let any app lock Touch ID or Caps Lock.",
-    tryIt: 'Press a few keys, then Lock Keyboard.',
-    mode: 'Keyboard cleaning mode',
-    locked: 'All keys are locked',
-    unlock: 'Turn the keyboard back on',
-    ear: 'Locked',
-  },
-  homeChapter: {
-    label: 'Home',
-    title: 'Lay out Home your way.',
-    titleQuiet: 'Drag a widget, and the others make room.',
-    body: 'Home is a grid of widgets, with room for one more next to the notch. Drag a widget, and the others make room. Pick its size, add what you use, remove the rest.',
-    facts: ['A 4×2 grid, plus the notch row', 'Up to three sizes per widget', 'Done keeps it, Cancel puts it back'],
-    tryIt: 'Press the pencil among the utilities, then drag a widget.',
-    /** The same on a touch screen, where a tap on a widget, then on a cell, moves it. */
-    tryItTouch: 'Tap the pencil among the utilities, then a widget and the cell for it.',
-    replay: 'Again',
-    /** For a screen reader, on a widget or the utilities button in the editor: the keys that stand in for a drag. */
-    widgetKeys: 'Arrow keys move it, Delete removes it.',
-    buttonKeys: 'Arrow keys move it.',
-    /** The notch row's widget stays in its row: only Delete does anything to it. */
-    rowKeys: 'Delete removes it.',
-    /** For a screen reader: what the visitor's own edits did; the demo playing by itself stays silent. */
-    moved: (name: string) => `${name} moved`,
-    resized: (name: string, size: string) => `${name}: ${size}`,
-    removed: (name: string) => `${name} removed`,
-    added: (name: string) => `${name} added`,
-    kept: 'Changes kept',
-    putBack: 'Home is as it was',
-    /** The editor's own words, in the app's language. */
-    app: {
-      done: 'Done',
-      cancel: 'Cancel',
-      search: 'Search widgets',
-      clearSearch: 'Clear search',
-      onHome: 'On Home',
-      more: 'More',
-      nothingFound: 'Nothing found',
-      inNotchRow: 'In the notch row',
-      widgets: (count: number) => (count === 1 ? '1 widget' : `${count} widgets`),
-      /** After a feature's widget count: "1 widget · on Home", "2 widgets · 1 on Home". */
-      onHomeOne: 'on Home',
-      onHomeCount: (count: number) => `${count} on Home`,
-      back: 'Widgets',
-      add: 'Add',
-      noRoom: 'No room',
-      noRoomHint: 'Remove a widget or choose a smaller size.',
-      moreWidgets: 'More widgets in Features',
-      remove: 'Remove from Home',
-      home: 'Home',
-      empty: 'No widgets on Home',
-      emptyGrid: "No widgets on Home's grid",
-      /** The widgets' names: the clipboard's and the shelf's. */
-      history: 'History',
-      files: 'Files',
-      dropHere: 'Drop here',
-    },
-  },
-  /** The landing's features, each on film: the line under the section's heading, the cards of those with a page of their
-   * own, and what each film shows, for whoever doesn't see it. The other cards are the chapters above. */
+  /** The landing's features, two in a row: the section's heading and line, a card each, and what its film shows, for whoever
+   * doesn't see it. A label is the feature's name in the app, in the app's language; only Ukraine's is the page's own. */
   features: {
+    title: 'Only what you need.',
+    titleQuiet: 'Change it any time.',
     text: "You pick your features when you set Vortex up, and add or remove them later. **One you haven't added doesn't run**, and Vortex asks for no permission on its behalf.",
     /** From a card to the feature's own page. */
     more: 'See how it works',
-    /** After it, where that page is in Ukrainian only. */
-    inUkrainian: '(in Ukrainian)',
     agents: {
       label: 'Agents · Beta',
       title: 'Answer Claude Code from the notch.',
@@ -345,42 +115,61 @@ export const en = {
     ukraine: {
       label: 'For Ukraine',
       title: 'Air alerts and power outages.',
-      body: "Where there's an alert right now, whether your community is under one, and when your power goes off and comes back. Vortex doesn't replace the sirens or the official app.",
+      body: "See where there's an alert right now, whether your community is under one, and when your power is due to go off and come back. Vortex doesn't replace the sirens or the official app.",
+    },
+    timer: {
+      label: 'Timer',
+      title: 'A focus timer in your notch.',
+      body: 'Turn the drum, press Start, and the countdown stays in the notch while you work. When time is up, Vortex plays a sound and flashes the notch until you look.',
+    },
+    shelf: {
+      label: 'Shelf',
+      title: 'A shelf for files.',
+      body: 'Drop files on the notch and drag them out later: into a browser, a chat or an uploader. Point Vortex at your build folder, and every new .ipa, .apk or .aab lands on the shelf by itself.',
+    },
+    clipboard: {
+      label: 'Clipboard',
+      title: 'Clipboard history, one hover away.',
+      body: 'Text, links, images and files, kept for a month or as long as you choose. Click one to copy it again, or search: it finds the words in screenshots too. What password managers mark as secret is never saved to disk.',
+    },
+    screentext: {
+      label: 'Screen Text',
+      title: "Copy text you can't select.",
+      body: "A screenshot in a chat, a video frame, an error: press Copy Text, frame it, and it's on your clipboard. A QR code gives its link or text. Apple Vision reads it all on your Mac.",
+    },
+    tasks: {
+      label: 'Tasks',
+      title: 'Turn anything on screen into a task.',
+      body: 'Press your shortcut, frame what matters and press Return. Vortex saves the picture with the app, the window title and the page address, and search finds the task by any word in it.',
+    },
+    keys: {
+      label: 'Keys',
+      title: 'Keys Claude Code can use but never see.',
+      body: 'Database URLs, API tokens and passwords stay in your keychain. Claude Code writes {{name}} where a value goes, and Vortex runs the command and takes the value back out of the output. The first time a session uses a key, you allow it from the notch.',
+    },
+    keyboard: {
+      label: 'Keyboard cleaning',
+      title: 'Lock the keyboard to clean it.',
+      body: "One button locks the letters, Esc, the function row, brightness and sound. The mouse and trackpad keep working, so a click brings the keyboard back. Only Touch ID and Caps Lock stay on: macOS doesn't let any app lock them.",
+    },
+    home: {
+      label: 'Home',
+      title: 'Lay out Home your way.',
+      body: 'Home is a grid of widgets, with room for one more next to the notch. Drag a widget, and the others make room. Pick its size, add what you use, remove the rest.',
     },
     films: {
-      open: 'A pointer moves to the notch of a MacBook, and Vortex opens under it: a timer on top, the clipboard and the shelf below.',
-      agents: 'Under the notch hangs a card from Claude: “Push two commits? The tests pass, everything is ready.” The pointer clicks “Yes, push”, and the card goes.',
-      ukraine: 'Vortex shows a map of Ukraine with the raions under an air alert, then the schedule of power outages for one queue, hour by hour.',
-      timer: 'The pointer presses Start on a five-minute timer, Vortex closes, and the time left counts down beside the notch.',
-      shelf: 'Two builds land on the shelf: the notch flashes blue, then green, and shows how many there are. Vortex opens on them.',
-      clipboard: 'The clipboard history in Vortex: text, commands and a screenshot. A search for “build” finds a note and the words in the screenshot.',
-      screentext: 'On a frozen screen a frame goes around an error in a chat’s screenshot; the notch says “Copied”, “3 lines”.',
-      tasks: 'A frame goes around a message in a chat, the message is saved as a task, and a search for “ipad” finds it.',
-      keys: 'Under the notch hangs a card: “Use the key github?”, with the command under it. The pointer clicks “Allow”.',
-      keyboard: 'Vortex says “Keyboard cleaning mode. All keys are locked”; keys light up on a drawn keyboard as they are wiped. A click on “Turn the keyboard back on” ends it.',
-      home: 'In Home’s editor the clipboard and the shelf change places, and the shelf gets smaller.',
+      open: 'The pointer moves to the notch of a MacBook, and Vortex opens under it: a timer on top, the clipboard and the shelf below.',
+      agents: "Claude's question comes out of the notch as a card with three answers, and a click picks one. Then Claude asks to run a command, and a click on “Allow” lets it.",
+      ukraine: 'A map of Ukraine shows the raions under an air alert, then a schedule shows power outages hour by hour.',
+      timer: 'The pointer starts a five-minute timer, Vortex closes, and the time left counts down beside the notch.',
+      shelf: 'A picture is dragged from the desktop to the notch. Vortex opens on the shelf, and dropped there, the picture stands on it as a tile.',
+      clipboard: 'The clipboard history: text, commands and a screenshot. A search for “build” finds a note and the words in the screenshot.',
+      screentext: 'On a frozen screen, a frame goes around an error in a screenshot, and the notch says that three lines were copied.',
+      tasks: 'A frame goes around a message in a chat, it becomes a task, and a search for “ipad” finds it.',
+      keys: 'A card comes out of the notch: “Use the key deploy-token?”, with the whole command under it. The pointer clicks “Allow”, and the card goes.',
+      keyboard: 'All keys are locked. The drawn ones light up as the real ones are wiped, and a click turns the keyboard back on.',
+      home: "In Home's editor the clipboard and the shelf change places, and the shelf gets smaller.",
     },
-  },
-  /** Only what you need: the features a visitor chooses, as the README's "Features and Home" says. */
-  choose: {
-    /** The catalog's name in the app, beside its puzzle piece, as a chapter's label. */
-    label: 'Features',
-    title: 'Only what you need.',
-    titleQuiet: 'Change it any time.',
-    /** The app's own words on its Features page. */
-    body: "Everything is built into Vortex. Add what you need, remove what you don't.",
-    facts: [
-      { label: 'During setup', text: 'you choose your features, with the recommended ones checked' },
-      { label: 'Later', text: 'add or remove any of them in Features, the puzzle piece in the sidebar' },
-      { label: 'Not added', text: "a feature doesn't run, and Vortex asks for no permission on its behalf" },
-      { label: 'Removed', text: 'it keeps its data until you erase it with Erase Data… on its page' },
-    ],
-  },
-  open: {
-    title: 'Point at the notch.',
-    titleQuiet: 'Vortex\u00a0opens.',
-    body: 'It grows out of the notch when your pointer gets there: the timer up top, your copies and files below. Move on, and it tucks itself back in.',
-    noNotch: 'No notch? Vortex lives in the menu bar.',
   },
   copyCommand: {
     copy: 'Copy',
@@ -408,7 +197,7 @@ export const en = {
       {
         icon: 'utilities',
         title: 'Tools that do one thing.',
-        text: 'Keyboard cleaning and Screen Text wait behind the utilities button on Home, and each can have its own shortcut.',
+        text: 'Behind the utilities button on Home: keyboard cleaning, Screen Text, and Stay Awake, which keeps your Mac awake even with the lid closed.',
       },
       { icon: 'appearance', title: 'Light and dark.', text: "Vortex follows your Mac's appearance, or keeps the one you pick." },
       {
@@ -444,7 +233,7 @@ export const en = {
   openSource: {
     title: 'Free and open source.',
     titleQuiet: 'GPLv3. Read it, build it, change it. What you share stays open.',
-    body: "Vortex is a native Mac app in Swift 6 and SwiftUI, built on The Composable Architecture. Each feature is a module with everything of its own: its tab or its button among Home's utilities, widgets, settings, tables and docs. Delete a feature's folder and the lines that list it, and the rest still builds.",
+    body: (features: number) => `Vortex is a native Mac app in Swift 6 and SwiftUI, built on The Composable Architecture. Each of its ${features} features is a module with everything of its own: its tab or its button among Home's utilities, widgets, settings, tables and docs. Delete a feature's folder and the lines that list it, and the rest still builds.`,
     commands: ['brew install xcodegen', 'git clone https://github.com/OrtexIsArtem/vortex.git', 'cd vortex', 'make install'],
     note: (readme: string) => `You need Xcode. [The README](${readme}) shows how to keep the permissions across rebuilds.`,
     code: 'Read the code on GitHub',
@@ -462,6 +251,10 @@ export const en = {
         { name: 'Keys', icon: 'key' },
         { name: 'Keyboard Cleaning', icon: 'keyboard' },
         { name: 'Screen Text', icon: 'textViewfinder' },
+        { name: 'Agents', icon: 'chat' },
+        { name: 'Air Alerts', icon: 'megaphone' },
+        { name: 'Power Outages', icon: 'bolt' },
+        { name: 'Stay Awake', icon: 'cup' },
       ],
       build: 'make build',
       built: (features: number) => `Build succeeded, ${features} features`,
@@ -533,7 +326,7 @@ export const en = {
       },
       {
         q: 'How is Vortex different from NotchNook, Boring Notch and other Dynamic Island apps?',
-        a: "Vortex is built around work: a shelf for builds and files, tasks and text from your screen, keys for Claude Code, a timer and clipboard history. It's open source under GPLv3. It has no music controls or calendar. [Compare the three side by side](notchnook-alternative/).",
+        a: "Vortex is built around work: Claude Code's questions answered from the notch, keys it can use without seeing them, a shelf for builds and files, tasks and text from your screen, a timer and clipboard history. It's open source under GPLv3. It has no music controls or calendar. [Compare the three side by side](notchnook-alternative/).",
       },
       {
         q: 'How do I update Vortex?',
@@ -563,13 +356,15 @@ export const en = {
     read: 'Read the guide:',
     /** After a guide's title where the guide exists only in English so far. */
     inEnglish: '(in English)',
+    /** The same for the page made for Ukraine. */
+    inUkrainian: '(in Ukrainian)',
     /** A guide's way back to the landing, for screen readers. */
     breadcrumb: 'Breadcrumb',
     /** Above a guide's list of sections. */
     contents: 'On this page',
     updated: (date: string) => `Updated ${date}`,
     questions: 'Questions',
-    /** Beside a guide's download button: its feature's demo, on the landing. */
-    demo: 'Try it in your browser',
+    /** Beside a guide's download button: its feature on film, on the landing. */
+    film: 'See it at work',
   },
 } as const;

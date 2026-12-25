@@ -60,8 +60,8 @@ const outline = hangingPath(notch, false);
   <div class="vx-drop" aria-hidden="true" data-state="off">
     <div class="vx-drop__frame">
       <Icon name="tray" size={17} />
-      <span class="vx-drop__idle">{copy.shelfChapter.dropHere}</span>
-      <span class="vx-drop__over">{copy.shelfChapter.release}</span>
+      <span class="vx-drop__idle">{copy.demo.dropHere}</span>
+      <span class="vx-drop__over">{copy.demo.release}</span>
     </div>
   </div>
 
@@ -205,7 +205,6 @@ const outline = hangingPath(notch, false);
     width: 680px;
     height: 440px;
     margin-left: -340px;
-    transform: scale(var(--window-scale));
     transform-origin: 50% 0;
     opacity: 0;
     visibility: hidden;
@@ -285,10 +284,6 @@ const outline = hangingPath(notch, false);
   .vx-ear :global(.vx-ear__item) {
     display: inline-flex;
     align-items: center;
-  }
-
-  .vx-ear :global(.is-mono) {
-    font: 500 11.5px/1 var(--mono);
   }
 
   .vx-ear :global(.vx-ear__dot) {

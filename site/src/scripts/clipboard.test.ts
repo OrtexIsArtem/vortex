@@ -110,7 +110,7 @@ describe('the page’s clipboard history', () => {
   it('records the address of the picture, copied as text, as text', async () => {
     const clipboard = await load();
     const image = itemsOf(clipboard).find((item) => item.kind === 'image');
-    clipboard.record(image!.value, 'This page');
+    clipboard.record(image!.value);
     const [newest] = itemsOf(clipboard);
     expect(newest).toMatchObject({ kind: 'text', value: image!.value });
     expect(itemsOf(clipboard).filter((item) => item.kind === 'image')).toHaveLength(1);

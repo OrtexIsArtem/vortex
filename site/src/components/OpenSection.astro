@@ -1,7 +1,6 @@
 ---
 // What Vortex is, in one film: the pointer comes to the notch, and Vortex opens out of it.
 import { copyFor } from '../copy';
-import { en } from '../copy/en';
 import { headingGap } from '../copy/locales';
 import { filmOf } from '../lib/films';
 import Clip from './Clip.astro';
@@ -10,7 +9,6 @@ const copy = copyFor(Astro.url);
 const gap = headingGap(Astro.url.pathname);
 
 const o = copy.open;
-const { films } = copy.features ?? en.features;
 ---
 
 <section class="open" aria-labelledby="open-title">
@@ -20,7 +18,7 @@ const { films } = copy.features ?? en.features;
       <p>{o.body}</p>
     </header>
     <div class="open__film" data-reveal="later">
-      <Clip {...filmOf('open')} alt={films.open} quiet />
+      <Clip {...filmOf('open')} alt={copy.features.films.open} quiet="open-title" />
     </div>
   </div>
 </section>
@@ -33,5 +31,7 @@ const { films } = copy.features ?? en.features;
 
   .open__film {
     --clip-radius: clamp(18px, 2.4vw, 32px);
+    --clip-near: 1 / 1;
+    --clip-along: 46%;
   }
 </style>

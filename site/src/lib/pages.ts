@@ -11,7 +11,8 @@ const reservedSlugs: ReadonlySet<string> = new Set(['404', ...localeCodes]);
 
 /**
  * The countries a page can be made for (`country` in its frontmatter), each with its language. Such a page, as the one
- * on Ukraine's air alerts and power outages, exists in that language alone, and pages in the others don't link to it.
+ * on Ukraine's air alerts and power outages, exists in that language alone, and pages in the others don't link to it, but
+ * for its feature's card on the landing.
  * Every other page exists in English first.
  */
 const countryLanguages = { UA: 'uk' } as const satisfies Record<string, LocaleCode>;

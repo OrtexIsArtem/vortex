@@ -9,15 +9,15 @@ import CopyCommand from './CopyCommand.astro';
 import Icon from './Icon.astro';
 
 interface Props {
-  /** On a guide: its feature's demo on the landing, offered beside the download. */
-  demo?: { href: string; label: string } | undefined;
+  /** On a guide: its feature on film, on the landing, offered beside the download. */
+  film?: { href: string; label: string } | undefined;
   /** On a page for people at home in a terminal, about one feature: the one-line install stands first, and over the
    * permissions what the feature needs of them. The words over the line, over the steps and over the permissions; how
    * they look is that page's own (components/agents/agents.css). */
   feature?: { terminal: string; byHand: string; needs: string } | undefined;
 }
 
-const { demo, feature } = Astro.props;
+const { film, feature } = Astro.props;
 const copy = copyFor(Astro.url);
 const gap = headingGap(Astro.url.pathname);
 
@@ -30,14 +30,14 @@ const d = copy.download;
       <h2 class="h2" id="dl-title">{d.title}{gap}<span>{d.titleQuiet}</span></h2>
       <div class="dl__mac">
         {
-          demo ? (
+          film ? (
             <div class="dl__actions">
               <a class="btn btn--primary dl__button" href={downloadUrl} data-page-action>
                 <Icon name="download" size={18} />
                 {d.button(appVersion)}
               </a>
-              <a class="btn btn--quiet dl__button" href={demo.href}>
-                {demo.label}
+              <a class="btn btn--quiet dl__button" href={film.href}>
+                {film.label}
               </a>
             </div>
           ) : (
@@ -57,9 +57,9 @@ const d = copy.download;
             <span data-share-label>{d.phone.share}</span>
           </button>
           {
-            demo ? (
-              <a class="btn btn--quiet" href={demo.href}>
-                {demo.label}
+            film ? (
+              <a class="btn btn--quiet" href={film.href}>
+                {film.label}
               </a>
             ) : (
               <a class="btn btn--quiet" href={repoUrl}>

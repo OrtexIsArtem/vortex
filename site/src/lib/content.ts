@@ -5,7 +5,8 @@ import { defaultLocale, type LocaleCode } from '../copy/locales';
 import { countryOf, groupPages, pageKey, pagePath, versionFor } from './pages';
 
 export type Page = CollectionEntry<'pages'>;
-export type ChapterId = NonNullable<Page['data']['chapter']>;
+/** The landing's features that have guides. */
+export type GuidedFeature = NonNullable<Page['data']['feature']>;
 
 /** Every guide, by slug, with its versions by language. */
 export async function pageGroups(): Promise<Map<string, Map<LocaleCode, Page>>> {
@@ -29,9 +30,9 @@ export interface GuideLink {
   label: string;
   heading: string;
   description: string;
-  /** Its language when the page linking to it is in another: the guide exists only in English so far. */
+  /** Its language when the page linking to it is in another: the guide exists only in English so far, or in its country's. */
   lang: LocaleCode | undefined;
-  chapter: ChapterId | undefined;
+  feature: GuidedFeature | undefined;
   /** The line that leads to it from the landing in its language. */
   landingLine: string | undefined;
 }
@@ -44,7 +45,7 @@ function guideLink(code: LocaleCode, slug: string, lang: LocaleCode, { data }: P
     heading: data.heading,
     description: data.description,
     lang: lang === code ? undefined : lang,
-    chapter: data.chapter,
+    feature: data.feature,
     landingLine: lang === code ? data.landingLine : undefined,
   };
 }
@@ -73,18 +74,18 @@ export async function countryGuides(): Promise<(GuideLink & { lang: LocaleCode }
 /** The way from the landing in `code` to a feature's own page: in that language, else in English, else in the one language
  * the page exists in, as Ukraine's. */
 export async function featurePage(code: LocaleCode, slug: string): Promise<GuideLink> {
-  const versions = (await pageGroups()).get(slug);
-  if (!versions) throw new Error(`[pages] the landing leads to ${slug}, which src/content/pages doesn't have`);
+  const versions = (await pageGroups()).get(slug) ?? new Map<LocaleCode, Page>();
   const [only] = [...versions].map(([lang, entry]) => ({ lang, entry }));
-  const { lang, entry } = versionFor(versions, code, countryOf(versions)) ?? only!;
+  if (!only) throw new Error(`[pages] the landing leads to ${slug}, which src/content/pages doesn't have`);
+  const { lang, entry } = versionFor(versions, code, countryOf(versions)) ?? only;
   return guideLink(code, slug, lang, entry);
 }
 
-/** The guides each landing chapter ends with, for the landing in `code`. */
-export async function chapterGuides(code: LocaleCode): Promise<Map<ChapterId, GuideLink[]>> {
-  const chapters = new Map<ChapterId, GuideLink[]>();
+/** The guides each of the landing's features ends with, for the landing in `code`. */
+export async function featureGuides(code: LocaleCode): Promise<Map<string, GuideLink[]>> {
+  const features = new Map<string, GuideLink[]>();
   for (const guide of await guidesFor(code)) {
-    if (guide.chapter) chapters.set(guide.chapter, [...(chapters.get(guide.chapter) ?? []), guide]);
+    if (guide.feature) features.set(guide.feature, [...(features.get(guide.feature) ?? []), guide]);
   }
-  return chapters;
+  return features;
 }

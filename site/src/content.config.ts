@@ -26,8 +26,8 @@ const pages = defineCollection({
     published: z.coerce.date(),
     /** When the page last changed in substance; search engines and the page itself show it. */
     updated: z.coerce.date(),
-    /** The landing chapter the page belongs to: that chapter links to it at its end. */
-    chapter: z.enum(['timer', 'clipboard', 'shelf', 'tasks', 'keys', 'keyboard']).optional(),
+    /** The landing's feature the page is about: its card there ends with a link to the page (lib/features.ts). */
+    feature: z.enum(['timer', 'clipboard', 'shelf', 'tasks', 'keys', 'keyboard']).optional(),
     /** The one country the page is for, as `UA`: it exists in that country's language alone (lib/pages.ts). */
     country: z.enum(countryCodes).optional(),
     /** The line that leads here from the landing in the page's language, under its download button. */

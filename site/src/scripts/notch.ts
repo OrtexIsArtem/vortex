@@ -1,6 +1,6 @@
 // The page's notch, which behaves as the app's does (Packages/Shell/docs/behavior.md): hover opens it after 0.3 s,
-// leaving closes it after 0.5 s, a click opens or closes it, Esc and a click outside close it. Scenes further down
-// the page show their state in its ears and flash it.
+// leaving closes it after 0.5 s, a click opens or closes it, Esc and a click outside close it. The visitor's timer and
+// shelf show their state in its ears and flash it.
 import { iconSvg, type IconName } from '../lib/icons';
 import { closedNotch, hangingPath, metrics, windowScale as fitWindow, type Outline } from '../lib/shape';
 import { SpringGroup, springs } from './spring';
@@ -8,7 +8,7 @@ import { SpringGroup, springs } from './spring';
 export type EarItem =
   | { kind: 'ring'; value: number }
   | { kind: 'icon'; name: IconName }
-  | { kind: 'text'; text: string; mono?: boolean };
+  | { kind: 'text'; text: string };
 
 export type FlashColor = 'glow-1' | 'glow-2' | 'white' | 'alarm';
 
@@ -19,7 +19,7 @@ export interface Indicator {
   priority: number;
 }
 
-type OpenReason = 'hover' | 'click' | 'scroll';
+type OpenReason = 'hover' | 'click';
 
 /** While something is dragged over the page the notch opens into a drop zone, brighter with the drag over it. */
 export type DropState = 'off' | 'shown' | 'hover';
@@ -121,10 +121,8 @@ function readSizes(): void {
   const style = getComputedStyle(root!);
   notchW = parseFloat(style.getPropertyValue('--notch-w')) || 186;
   notchH = parseFloat(style.getPropertyValue('--notch-h')) || 32;
-  // Narrow screens scale the window to fit; short ones too, leaving room for the text under it.
+  // Narrow screens scale the window to fit; short ones too, so the page still shows under it.
   windowScale = fitWindow(window.innerWidth, window.innerHeight);
-  // On the page's root too: the section that opens the window pins its text just under it.
-  document.documentElement.style.setProperty('--window-scale', String(windowScale));
   root!.style.setProperty('--drop-scale', String(dropScale()));
 }
 
@@ -222,10 +220,7 @@ function renderEar(ear: HTMLElement, items: EarItem[], separateAt = -1): number 
     cell.className = 'vx-ear__item';
     if (item.kind === 'ring') cell.innerHTML = ringSvg(item.value);
     else if (item.kind === 'icon') cell.innerHTML = iconSvg(item.name, 16);
-    else {
-      cell.textContent = item.text;
-      if (item.mono) cell.classList.add('is-mono');
-    }
+    else cell.textContent = item.text;
     row.append(cell);
   }
   ear.replaceChildren(row);
@@ -356,10 +351,8 @@ export function open(reason: OpenReason): void {
   window.clearTimeout(hoverTimer);
   window.clearTimeout(leaveTimer);
   if (isOpen) {
-    // A click on a window that opened by hover keeps it open, as if the click had opened it; a scroll scene takes
-    // the window over, so the scrolling it is made of doesn't close it.
+    // A click on a window that opened by hover keeps it open, as if the click had opened it.
     if (reason === 'click' && openedBy === 'hover') openedBy = 'click';
-    if (reason === 'scroll') openedBy = 'scroll';
     return;
   }
   isOpen = true;
@@ -482,11 +475,6 @@ export function inDropZone(x: number, y: number): boolean {
   return Math.abs(x - window.innerWidth / 2) <= zone.width / 2 + 24 && y <= zone.height + 32;
 }
 
-/** Where things dropped on the notch fly to: its middle, in the viewport. */
-export function dropPoint(): { x: number; y: number } {
-  return { x: window.innerWidth / 2, y: notchH / 2 };
-}
-
 /** The window waits `ms` instead of the usual leave delay the next time the pointer leaves it. */
 export function holdOpen(ms: number): void {
   leaveOverride = ms;
@@ -517,11 +505,6 @@ export function onEscapeInside(handler: () => boolean): void {
 
 export function isWindowOpen(): boolean {
   return isOpen;
-}
-
-/** Who opened the window, or null while it is shut. */
-export function windowOpenedBy(): OpenReason | null {
-  return openedBy;
 }
 
 /** The intro's progress, 0 to 1: the notch fades in over its last stretch, as in the app's welcome. */
@@ -588,7 +571,7 @@ document.addEventListener('pointerdown', (event) => {
 window.addEventListener(
   'scroll',
   () => {
-    if (isOpen && openedBy !== 'scroll' && Math.abs(window.scrollY - scrollAtOpen) > scrollToClose) close();
+    if (isOpen && Math.abs(window.scrollY - scrollAtOpen) > scrollToClose) close();
   },
   { passive: true },
 );

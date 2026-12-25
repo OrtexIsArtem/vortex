@@ -53,11 +53,6 @@ export function untilNextSecond(run: Run, now: number): number {
   return fraction < 0.001 ? 1 : fraction;
 }
 
-/** The total in whole minutes, for "of 25 min". */
-export function totalMinutes(run: Run): number {
-  return Math.round(run.total / 60);
-}
-
 export function pause(run: Run, now: number): Run {
   return isPaused(run) ? run : { ...run, phase: { kind: 'paused', remaining: remaining(run, now) } };
 }

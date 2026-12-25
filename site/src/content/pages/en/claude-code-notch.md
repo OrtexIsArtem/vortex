@@ -1,7 +1,7 @@
 ---
 # Claude Code's landing: src/pages/claude-code-notch.astro draws it, with its words in src/copy/claude-code-notch. Every line is
 # true by the docs of the app's Agents (Packages/Features/Agents/docs): answering is tried in the Claude app and in a terminal,
-# VS Code is only heard. It is no guide to Keys, so no chapter of the landing ends with it.
+# VS Code is only heard. The landing's card on Agents leads to it (src/lib/features.ts).
 title: 'Notch App for Claude Code: Know When It Needs You · Vortex'
 description: Get notified when Claude Code is done or needs your input, and answer questions and permission prompts from your MacBook’s notch. Free and open source.
 heading: Claude Code asks. Answer from the notch.

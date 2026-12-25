@@ -5,7 +5,6 @@
 // right.
 import { copyFor } from '../copy';
 import { appLangOf, localeOf } from '../copy/locales';
-import { frame, homeWidgets, initialLayout } from '../lib/home-layout';
 import type { IconName } from '../lib/icons';
 import Icon from './Icon.astro';
 
@@ -22,17 +21,8 @@ const features: { icon: IconName; label: string; href: string }[] = [
   { icon: 'checklist', label: d.sidebar[4], href: '#tasks' },
   { icon: 'key', label: d.sidebar[5], href: '#keys' },
 ];
-// Home as the app lays it out for a new Mac (HomeLayout.initial): Timer in the notch row, Clipboard's history and the
-// shelf's files on cards of their own on the 4×2 grid, as the Home chapter shows them.
-const home = initialLayout(homeWidgets);
-const cardBox = (widget: string) => {
-  const placement = home.placed.find((item) => item.widget === widget);
-  if (!placement) return undefined;
-  const box = frame(placement.column, placement.row, placement.size);
-  return `left: ${box.x}px; top: ${box.y}px; width: ${box.width}px; height: ${box.height}px`;
-};
 // The strip's buttons, in the app's order: the utilities' actions, then, set apart, Home's own pencil. Here each leads to
-// its chapter, as the sidebar's icons do.
+// its feature on the page, as the sidebar's icons do.
 const utilities: { icon: IconName; size: number; label: string; href: string }[] = [
   { icon: 'keyboard', size: 17, label: d.lockKeyboard, href: '#keyboard' },
   { icon: 'textViewfinder', size: 17, label: d.copyText, href: '#screentext' },
@@ -104,13 +94,14 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
   {/* While the strip is out, a click anywhere else on Home only puts it away, as in the app. */}
   <span class="dw-catch" aria-hidden="true" data-strip-catch></span>
 
-  {/* Home's grid: each widget on its own card, where a new Mac's Home has it. */}
+  {/* Home's grid as the app lays it out for a new Mac (HomeLayout.initial): the clipboard's history and the shelf's files,
+     each on a card of 2×2 cells. */}
   <div class="dw-grid">
-    <section class="dw-card" aria-label={d.clipboard} style={cardBox('clipboard.history')}>
+    <section class="dw-card" aria-label={d.clipboard}>
       <p class="dw-title">{d.clipboard}</p>
       <ul class="dw-rows" data-dw-rows></ul>
     </section>
-    <section class="dw-card" aria-label={d.shelf} style={cardBox('shelf.files')}>
+    <section class="dw-card dw-card--second" aria-label={d.shelf}>
       <p class="dw-title">{d.shelf} <span data-dw-shelf-count>{d.files.length}</span></p>
       <ul class="dw-tiles" data-dw-tiles>
         {
@@ -135,7 +126,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
         <li class="dw-tile dw-tile--drop" aria-hidden="true">
           <span class="dw-tile__preview">
             <Icon name="download" size={15} />
-            <span>{copy.homeChapter.app.dropHere}</span>
+            <span>{d.dropHere}</span>
           </span>
         </li>
       </ul>
@@ -370,8 +361,8 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     display: block;
   }
 
-  /* Home's grid under the notch row: the cards of the app's widgets, 18 pt round on the dock's shade, padded as the
-     app's homeWidgetCard. */
+  /* Home's grid under the notch row, 8 pt in from its sides: the cards of the app's widgets, 12 pt apart, 18 pt round on
+     the dock's shade, padded as the app's homeWidgetCard. */
   .dw-grid {
     position: absolute;
     top: 52px;
@@ -382,10 +373,18 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
 
   .dw-card {
     position: absolute;
+    top: 0;
+    left: 8px;
+    width: 298px;
+    height: 376px;
     overflow: hidden;
     padding: 14px 16px;
     border-radius: 18px;
     background: var(--dock);
+  }
+
+  .dw-card--second {
+    left: 318px;
   }
 
   .dw-title {
@@ -587,7 +586,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
 <script>
   import { copy } from '../scripts/copy';
   import { clockText, defaultMinutes, isPaused, remaining, secondsLeft } from '../lib/timer-run';
-  import { DrumControl, drumStyles } from '../scripts/drum';
+  import { DrumControl } from '../scripts/drum';
   import { iconSvg } from '../lib/icons';
   import { copyAgain, onClipboard } from '../scripts/clipboard';
   import '../scripts/file-drop';
@@ -606,7 +605,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
     const showMinutes = (minutes: number) => {
       minutesLabel.innerHTML = `<b>${minutes}</b> ${copy.demo.minutes}`;
     };
-    const drum = new DrumControl(canvas, drumStyles.home, {
+    const drum = new DrumControl(canvas, {
       label: copy.demo.drum,
       unit: copy.demo.minutes,
       onChange: (minutes) => {
@@ -672,7 +671,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
       utilitiesButton.addEventListener('click', () => setStrip(!stripOut));
       catcher.addEventListener('click', () => setStrip(false));
       sidebar.addEventListener('pointerdown', () => setStrip(false));
-      // A button of the strip puts it away, then its link leads to its chapter.
+      // A button of the strip puts it away, then its link leads to its feature.
       strip.addEventListener('click', (event) => {
         if ((event.target as Element).closest('a')) setStrip(false);
       });

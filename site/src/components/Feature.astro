@@ -2,52 +2,65 @@
 // One of the landing's features: the app at work on film, and under it the feature's icon and name, what it gives, and the
 // way to its own page or to the guides about it.
 import { copyFor } from '../copy';
-import { en } from '../copy/en';
 import { appLangOf, headingGap, localeByCode, localeOf } from '../copy/locales';
 import type { GuideLink } from '../lib/content';
+import type { FeatureId } from '../lib/features';
 import type { Film } from '../lib/films';
 import type { IconName } from '../lib/icons';
 import Clip from './Clip.astro';
 import Icon from './Icon.astro';
 
 interface Props {
-  id: string;
+  id: FeatureId;
   icon: IconName;
   label: string;
-  /** Whether the label is the page's own words, and not the feature's name in the app, in the app's language. */
-  ownLabel?: boolean;
   title: string;
   body: string;
   film: Film;
+  /** What the film shows, for whoever doesn't see it. */
   alt: string;
+  /** On a phone, the film's frame and how far along the film's width it stands; the whole film where left out. */
+  near?: [frame: string, along: string] | undefined;
   /** The feature's own page. */
-  page?: GuideLink;
+  page?: GuideLink | undefined;
   /** The guides about this feature (src/content/pages), linked quietly at the end. */
   guides?: readonly GuideLink[] | undefined;
 }
 
-const { id, icon, label, ownLabel = false, title, body, film, alt, page, guides = [] } = Astro.props;
+const { id, icon, label, title, body, film, alt, near, page, guides = [] } = Astro.props;
 const copy = copyFor(Astro.url);
-const words = copy.features ?? en.features;
 const gap = headingGap(Astro.url.pathname);
-const appLang = appLangOf(localeOf(Astro.url.pathname));
+// The label is the feature's name in the app, in the app's language; Ukraine's is the page's own.
+const labelLang = id === 'ukraine' ? undefined : appLangOf(localeOf(Astro.url.pathname));
 const tagOf = (link: GuideLink) => link.lang && localeByCode(link.lang).tag;
 /** Said after a link that leads to another language. */
-const hintOf = (link: GuideLink) => (link.lang === 'uk' ? words.inUkrainian : link.lang ? copy.guides.inEnglish : undefined);
+const hintOf = (link: GuideLink) => (link.lang === 'uk' ? copy.guides.inUkrainian : link.lang ? copy.guides.inEnglish : undefined);
 ---
 
-<article class="feature" id={id} aria-labelledby={`${id}-title`}>
-  <Clip {...film} alt={alt} quiet />
-  <p class="feature__label" lang={ownLabel ? undefined : appLang}><Icon name={icon} size={16} />{label}</p>
-  <h3 class="feature__title" id={`${id}-title`}>{title}</h3>
-  <p class="feature__body">{body}</p>
+<article
+  class="feature"
+  id={id}
+  aria-labelledby={`${id}-title`}
+  style={near && `--clip-near: ${near[0]}; --clip-along: ${near[1]}`}
+>
+  <Clip {...film} alt={alt} quiet={`${id}-title`} />
+  <p class="feature__label" lang={labelLang}><Icon name={icon} size={16} />{label}</p>
+  <div>
+    <h3 class="feature__title" id={`${id}-title`}>{title}</h3>
+    <p class="feature__body">{body}</p>
+  </div>
   <div class="feature__links">
     {
       page && (
         <a class="btn btn--quiet feature__page" href={page.href} hreflang={tagOf(page)} aria-describedby={`${id}-title`}>
           <span>
-            {words.more}
-            {hintOf(page) && <span class="feature__hint"> {hintOf(page)}</span>}
+            {copy.features.more}
+            {hintOf(page) && (
+              <span class="feature__hint">
+                {gap}
+                {hintOf(page)}
+              </span>
+            )}
           </span>
           <span aria-hidden="true">→</span>
         </a>
@@ -79,26 +92,16 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? words.inUkrainian : li
 </article>
 
 <style>
-  /* The two in a row share its lines, so headings and words stand level whatever their length. */
+  /* The two in a row share its lines, so what is under their words stands level whatever the words' length. */
   .feature {
     --clip-radius: clamp(16px, 1.8vw, 24px);
+    /* One shape for all films, so a new take of another height changes nothing around it. */
+    --clip-frame: 8 / 5;
     display: grid;
     grid-template-rows: subgrid;
-    grid-row: span 5;
+    grid-row: span 4;
     row-gap: 0;
     align-content: start;
-  }
-
-  /* One shape for all films, so a new take of another height changes nothing around it. */
-  .feature :global(.clip__poster) {
-    aspect-ratio: 8 / 5;
-    object-fit: cover;
-    object-position: 50% 0;
-  }
-
-  .feature :global(.clip__video) {
-    object-fit: cover;
-    object-position: 50% 0;
   }
 
   .feature__label {
@@ -140,6 +143,7 @@ const hintOf = (link: GuideLink) => (link.lang === 'uk' ? words.inUkrainian : li
   .feature__hint {
     color: var(--text-3);
     font-weight: 400;
+    white-space: nowrap;
   }
 
   .feature__guide {

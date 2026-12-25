@@ -20,7 +20,7 @@ const f = o.figure;
   <div class="container oss__grid">
     <div class="oss__copy" data-reveal>
       <h2 class="h2" id="oss-title">{o.title}{gap}<span>{o.titleQuiet}</span></h2>
-      <p class="lead">{o.body}</p>
+      <p class="lead">{o.body(f.modules.length)}</p>
       <div class="oss__build">
         <CopyCommand lines={o.commands} />
         <p class="oss__note rich" set:html={inlineHtml(o.note(buildUrl))} />
@@ -310,8 +310,8 @@ const f = o.figure;
   if (figure && text && !reduceMotion) {
     const f = copy.openSource.figure;
     const tiles = new Map([...figure.querySelectorAll<HTMLElement>('[data-module]')].map((tile) => [tile.dataset.module, tile]));
-    // Which modules leave, in turn; Keys and Home stay, the ones a visitor would miss least go, the utilities too.
-    const order = ['Timer', 'Screen Text', 'Shelf', 'Keyboard Cleaning', 'Tasks', 'Clipboard'];
+    // Which modules leave, in turn: one from each row, so the whole figure takes part.
+    const order = ['Timer', 'Screen Text', 'Stay Awake', 'Shelf', 'Keyboard Cleaning', 'Power Outages'];
     let round = 0;
     let run = 0;
     const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
