@@ -14,7 +14,7 @@ permissions:
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - name: Use the newest released Xcode
@@ -25,7 +25,7 @@ jobs:
       - name: The network and processes only where they are allowed
         run: make check
       - name: Package tests
-        run: swift test --package-path Packages
+        run: scripts/test-in-parts.sh
       - name: Release build, unsigned
         run: >
           xcodebuild -project Vortex.xcodeproj -scheme Vortex -configuration Release

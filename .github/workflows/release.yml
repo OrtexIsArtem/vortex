@@ -11,7 +11,7 @@ permissions:
 jobs:
   release:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - name: Use the newest released Xcode
@@ -20,7 +20,7 @@ jobs:
           sudo xcode-select -s "${XCODE:-/Applications/Xcode.app}"
           xcodebuild -version
       - name: Checks and tests
-        run: make check && swift test --package-path Packages
+        run: make check && scripts/test-in-parts.sh
       - name: Build, versioned by the tag
         # Signed ad hoc here, then with the Vortex certificate below. Not notarized: that needs a paid Apple Developer
         # account. See "Install" in README.md.

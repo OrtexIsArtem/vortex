@@ -223,6 +223,7 @@ Add a line about the widget to two of the feature's docs:
 - `make test` runs every package's tests. Use a `TestStore` with substituted clients for reducers.
 - A test tells what happens in which order, not how soon: a run of every suite at once keeps the threads busy for seconds. A time limit that only a Mac with nothing else running holds goes in a performance test, a suite named `…PerformanceTests` and skipped unless `VORTEX_PERFORMANCE_TESTS` is set: `VORTEX_PERFORMANCE_TESTS=1 swift test --package-path Packages --filter PerformanceTests`.
 - A test that has Apple Vision read a picture carries `.liveVision` (Platform's tests), and CI skips it: on CI's virtual Macs Vision has only the CPU, so it reads slowly and reads otherwise. `make test` and the pre-push hook run it on your Mac.
+- CI compiles with the newest released Xcode on GitHub's runners, which may be older than yours, and runs the tests in parts, each in a process of its own (`scripts/test-in-parts.sh`): in one, all of them share one main thread.
 - QA mode runs an isolated copy of a debug build next to your own Vortex:
   - it has its own data folder and port;
   - macOS permissions and other system services are simulated;

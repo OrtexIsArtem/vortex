@@ -144,8 +144,10 @@ struct WelcomeGalaxyTests {
   }
 }
 
-/// The page itself, in a window off the displays.
+/// The page itself, in a window off the displays. One at a time, and still wherever it can be: a page that plays takes much
+/// of the main thread from the tests beside it.
 @MainActor
+@Suite(.serialized)
 struct WelcomePageTests {
   /// The window with the page, and what the page has asked for.
   @MainActor
@@ -170,6 +172,11 @@ struct WelcomePageTests {
       window.contentView = NSHostingView(rootView: page.environment(\.isReduceMotionForced, reduceMotion))
       window.orderFrontRegardless()
       window.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    /// macOS tells that something about a window's being seen has changed. None of a test's is ever seen.
+    func hide(_ window: NSWindow) {
+      NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
     }
 
     func click() throws {
@@ -216,6 +223,7 @@ struct WelcomePageTests {
   func theNextPageComesAfterTheGalaxyHasGone(reduceMotion: Bool) async throws {
     let page = Shown(reduceMotion: reduceMotion), clicked = ContinuousClock.now
     defer { page.window.close() }
+    page.hide(OnboardingWindow(content: EmptyView()))
     try page.click()
     #expect(page.asked.all.isEmpty != reduceMotion)
     #expect(await page.asked.next(timeout: .seconds(300)) == "next page")
@@ -228,14 +236,11 @@ struct WelcomePageTests {
   func theGalaxyStandsStillOutOfSight() async throws {
     let page = Shown()
     defer { page.window.close() }
-    func hides(_ window: NSWindow) {
-      NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
-    }
     #expect(try await page.moves())
-    // Neither window is on a display, so macOS says that nobody sees it; only the onboarding's own counts.
-    hides(page.window)
+    // Only the onboarding's own window counts.
+    page.hide(page.window)
     #expect(try await page.moves())
-    hides(OnboardingWindow(content: EmptyView()))
+    page.hide(OnboardingWindow(content: EmptyView()))
     #expect(try await page.standsStill())
   }
 
