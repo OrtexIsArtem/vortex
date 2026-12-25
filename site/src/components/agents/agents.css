@@ -2,8 +2,9 @@
    the top of the screen, and light falls from there. The site's own styles come after these, so what overrides one of them
    names its class too. */
 :root:root {
-  /* What a point of the first screen's card is worth: it fills the top of the screen, whatever that is. */
-  --hero-u: clamp(1px, min(0.115vw, 0.19vh), 2px);
+  /* What a point of the first screen's card is worth: it fills the top of the screen, whatever that is, and from 1440 px on
+     leaves room beside it for all of the bar's links. */
+  --hero-u: clamp(1px, min(0.113vw, 0.19vh), 2px);
   /* The bar's items keep clear of that card, as they do of the notch's ears (MenuBar.astro). */
   --ear-w: calc(230 * var(--hero-u) - var(--notch-w) / 2);
   /* The edge things hang from. */
