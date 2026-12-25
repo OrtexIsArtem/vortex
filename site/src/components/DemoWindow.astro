@@ -573,6 +573,7 @@ const utilities: { icon: IconName; label: string; href: string }[] = [
   import { clockText, defaultMinutes, isPaused, remaining, secondsLeft } from '../lib/timer-run';
   import { DrumControl } from '../scripts/drum';
   import { iconSvg } from '../lib/icons';
+  import { escape } from '../lib/inline';
   import { copyAgain, onClipboard } from '../scripts/clipboard';
   import '../scripts/file-drop';
   import { metrics } from '../lib/shape';
@@ -669,9 +670,6 @@ const utilities: { icon: IconName; label: string; href: string }[] = [
       });
       document.addEventListener('vx:close', () => setStrip(false));
     }
-
-    const escape = (text: string) =>
-      text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
     // The shelf's card shows the visitor's files once there are any; until then, a few samples.
     const tiles = root.querySelector<HTMLElement>('[data-dw-tiles]');

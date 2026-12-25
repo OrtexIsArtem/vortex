@@ -1,7 +1,8 @@
 // Copy with a little markup, `code`, [a link](https://…) and **what matters**: HTML for the page, plain text for structured
 // data, so one sentence serves both.
 
-const escape = (text: string) =>
+/** `text` for HTML, where it is only text. */
+export const escape = (text: string) =>
   text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
 const marks = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;

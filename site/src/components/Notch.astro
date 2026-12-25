@@ -1,7 +1,7 @@
 ---
 import { copyFor } from '../copy';
 import { appLangOf, localeOf } from '../copy/locales';
-import { hangingPath, metrics } from '../lib/shape';
+import { closedNotch, hangingPath, metrics } from '../lib/shape';
 import DemoWindow from './DemoWindow.astro';
 import Icon from './Icon.astro';
 
@@ -9,7 +9,7 @@ const copy = copyFor(Astro.url);
 const appLang = appLangOf(localeOf(Astro.url.pathname));
 
 // The closed notch as the page first paints it; the script takes over from here.
-const notch = { width: 186, height: 32, radius: metrics.notchRadius, shoulder: 0 };
+const notch = closedNotch(metrics.notch, 0);
 const shape = hangingPath(notch);
 const outline = hangingPath(notch, false);
 ---
