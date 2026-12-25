@@ -21,6 +21,8 @@ interface Opening {
   settle(): void;
   /** Where the pointer is on the screen, or null once it has left. */
   point(at: { x: number; y: number } | null): void;
+  /** The page has been scrolled, whether it moves now or stands still. */
+  follow(): void;
   /** Whether anything of it can be seen now. */
   isSeen(): boolean;
 }
@@ -63,6 +65,9 @@ class GalaxyOpening implements Opening {
   point(at: { x: number; y: number } | null): void {
     this.pointer = at && { x: (at.x - innerWidth / 2) / this.scale, y: (at.y + scrollY - this.canvas.offsetTop) / this.scale, since: this.time };
   }
+
+  /** It is a part of the page and goes with it. */
+  follow(): void {}
 
   isSeen(): boolean {
     return scrollY < this.bottom;
@@ -128,6 +133,10 @@ class LinesOpening implements Opening {
     return 1 - clamp(scrollY / (innerHeight * 0.7));
   }
 
+  follow(): void {
+    this.canvas.style.setProperty('--fade', this.fade.toFixed(3));
+  }
+
   isSeen(): boolean {
     return this.fade > 0;
   }
@@ -138,7 +147,6 @@ class LinesOpening implements Opening {
     const wanted = LinesOpening.rest + (1 - LinesOpening.rest) * this.pull;
     this.strength += (wanted - this.strength) * (1 - Math.exp(-seconds * 1.8));
     this.phase += seconds * ease(this.time / 3) * (0.05 + 0.45 * this.pull);
-    this.canvas.style.setProperty('--fade', this.fade.toFixed(3));
     this.context.clearRect(0, 0, this.width, this.height);
     drawStreaks(
       this.context,
@@ -204,6 +212,7 @@ if (hero && canvas && opening) {
   };
 
   size();
+  opening.follow();
   if (reduced.matches || window.scrollY > 40) opening.settle();
   if (reduced.matches) opening.draw(0);
   go();
@@ -212,7 +221,14 @@ if (hero && canvas && opening) {
     size();
     opening.draw(0);
   });
-  window.addEventListener('scroll', go, { passive: true });
+  window.addEventListener(
+    'scroll',
+    () => {
+      opening.follow();
+      go();
+    },
+    { passive: true },
+  );
   reduced.addEventListener('change', () => {
     if (reduced.matches) {
       opening.settle();
