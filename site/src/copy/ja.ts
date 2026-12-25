@@ -35,7 +35,7 @@ export const ja: Copy = {
     ...en.hero,
     about: '無料・オープンソースのMacBookノッチ活用アプリ · macOS 14以降 · Appleシリコン',
     tagline: 'MacBookのノッチを、仕事道具に。',
-    lead: 'タイマー、クリップボード履歴、ファイルの一時置き場、画面から作るタスク、画面の文字のコピー、そしてClaude Codeが値を見ないまま使えるキー。必要な機能だけを追加して、Homeも好きな配置に。ポインタを合わせるだけで開きます。',
+    lead: '便利なツールをひとつの場所に。タイマー、クリップボード履歴、ファイルの一時置き場、ノッチから答えられるClaude Codeなど。必要なものだけを選べます。選ばなかったものは動かないので、邪魔にならず、Macも重くなりません。',
     download: 'Mac版をダウンロード',
     star: 'GitHubでスターを付ける',
     note: (version: string) => `バージョン${version} · 無料 · GPLv3ライセンス`,
@@ -56,15 +56,15 @@ export const ja: Copy = {
   open: {
     title: 'ノッチにポインタを合わせる。',
     titleQuiet: 'Vortexが開く。',
-    body: 'ポインタがノッチに来ると、そこからウインドウが広がります。上にはタイマー、その下にはコピーした項目とファイル。ポインタを離せば、ノッチに戻ります。',
+    body: 'クリックは不要です。ポインタを離せば、Vortexはノッチに戻ります。',
   },
   features: {
-    title: '必要なものだけを。',
-    titleQuiet: 'いつでも変えられる。',
-    text: '使う機能はセットアップのときに選び、あとから追加も削除もできます。**追加していない機能は動作せず**、Vortexがその機能のために許可を求めることもありません。',
+    title: '自分仕様に。',
+    titleQuiet: '機能も、ウィジェットも、サイズも。',
+    text: '**ウィジェットはサイズを選べます**。Homeに好きなように並べてください。機能の追加や削除も、いつでもできます。',
     more: '詳しく見る',
     agents: {
-      ...en.features.agents,
+      label: 'Claude Code向け',
       title: 'Claude Codeへの返事は、ノッチから。',
       body: 'Claudeが質問したり、許可を求めたりすると、ノッチからカードが出てきます。答えをクリックすれば、Claudeは作業に戻ります。',
     },
@@ -191,7 +191,7 @@ export const ja: Copy = {
   openSource: {
     ...en.openSource,
     title: '無料で、オープンソース。',
-    titleQuiet: 'GPLv3。読んで、ビルドして、書き換えて。共有するものはオープンなまま。',
+    titleQuiet: 'GPLv3。読んで、ビルドして、書き換えて。',
     body: (features: number) => `VortexはSwift 6とSwiftUIで書かれたネイティブのMacアプリで、The Composable Architectureをベースにしています。${features}個の機能はそれぞれモジュールになっていて、自分のタブ（ユーティリティならHomeのユーティリティにあるボタン）、ウィジェット、設定、データベースのテーブル、ドキュメントを持っています。ある機能のフォルダと、それを登録している数行を削除しても、残りはそのままビルドできます。`,
     note: (readme: string) => `Xcodeが必要です。ビルドし直しても許可を保つ方法は[README](${readme})で説明しています。`,
     code: 'GitHubでコードを読む',

@@ -34,7 +34,7 @@ export const ptBr: Copy = {
     ...en.hero,
     about: 'App grátis e de código\u00a0aberto para o notch do\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     tagline: 'O notch do seu MacBook, trabalhando por você.',
-    lead: 'Um timer, um histórico da área de transferência, uma prateleira para arquivos, tarefas e texto a partir da tela e chaves que o Claude Code usa sem vê-las. Adicione só o que você precisa e organize a Home do seu jeito. Tudo ao alcance do ponteiro.',
+    lead: 'Muitas ferramentas úteis em um só lugar: timer, histórico da área de transferência, uma prateleira para arquivos, Claude Code no notch e mais. Escolha só o que você precisa. O resto não roda, então não atrapalha nem deixa o Mac lento.',
     download: 'Baixar para Mac',
     star: 'Dar estrela no GitHub',
     note: (version: string) => `Versão ${version} · Grátis · Licença GPLv3`,
@@ -55,15 +55,15 @@ export const ptBr: Copy = {
   open: {
     title: 'Aponte para o notch.',
     titleQuiet: 'O Vortex se abre.',
-    body: 'A janela surge do notch quando o ponteiro chega lá: o timer em cima, a área de transferência e seus arquivos logo abaixo. Afaste o ponteiro, e ela se recolhe.',
+    body: 'Nem precisa clicar. Afaste o ponteiro, e o Vortex se recolhe no notch.',
   },
   features: {
-    title: 'Só o que você precisa.',
-    titleQuiet: 'Mude quando quiser.',
-    text: 'Você escolhe seus recursos na configuração e, depois, adiciona ou remove qualquer um. **O que você não adicionou não roda**, e o Vortex não pede nenhuma permissão para isso.',
+    title: 'Deixe com a sua cara.',
+    titleQuiet: 'Seus recursos, seus widgets, seus tamanhos.',
+    text: '**Os widgets vêm em vários tamanhos**: organize-os na Home como preferir. Adicione ou remova recursos quando quiser.',
     more: 'Veja como funciona',
     agents: {
-      ...en.features.agents,
+      label: 'Para o Claude Code',
       title: 'Responda ao Claude Code direto do notch.',
       body: 'Quando o Claude faz uma pergunta ou precisa da sua permissão, um cartão sai do notch. Clique em uma resposta, e o Claude volta ao trabalho.',
     },
@@ -189,7 +189,7 @@ export const ptBr: Copy = {
   openSource: {
     ...en.openSource,
     title: 'Grátis e de código aberto.',
-    titleQuiet: 'GPLv3. Leia, compile e modifique. O que você compartilhar continua aberto.',
+    titleQuiet: 'GPLv3. Leia, compile e modifique.',
     body: (features: number) => `O Vortex é um app nativo para Mac em Swift 6 e SwiftUI, baseado em The Composable Architecture. Cada um dos ${features} recursos é um módulo com tudo o que é seu: a sua aba ou o seu botão entre os utilitários da Home, widgets, ajustes, tabelas e documentação. Apague a pasta de um recurso e as linhas que o listam, e o resto continua compilando.`,
     note: (readme: string) => `Você precisa do Xcode. [O README](${readme}) mostra como manter as permissões entre recompilações.`,
     code: 'Leia o código no GitHub',

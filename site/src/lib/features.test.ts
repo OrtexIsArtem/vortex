@@ -39,7 +39,7 @@ describe('featuresOf', () => {
 describe('featureList', () => {
   it('names every feature the page shows, in its order', () => {
     expect(featureList(en)).toEqual([
-      'Agents · Beta: Answer Claude Code from the notch.',
+      'For Claude Code: Answer Claude Code from the notch.',
       'For Ukraine: Air alerts and power outages.',
       'Timer: A focus timer in your notch.',
       'Shelf: A shelf for files.',

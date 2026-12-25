@@ -37,7 +37,7 @@ export const en = {
     about: 'Free, open-source notch app for\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: 'Vortex',
     tagline,
-    lead: 'A timer, clipboard history, a shelf for files, tasks and text from your screen, and keys Claude Code can use without seeing them. Add only what you need and lay out Home your way. One hover away.',
+    lead: "Many useful tools in one place: a timer, clipboard history, a shelf for files, Claude Code in the notch and more. Pick only the ones you need. The rest don't run, so they don't get in your way or slow your Mac down.",
     download: 'Download for Mac',
     star: 'Star on GitHub',
     note: (version: string) => `Version ${version} · Free · GPLv3 license`,
@@ -104,18 +104,18 @@ export const en = {
   open: {
     title: 'Point at the notch.',
     titleQuiet: 'Vortex\u00a0opens.',
-    body: 'It grows out of the notch when your pointer gets there: the timer up top, your clipboard and files below. Move on, and it tucks itself back in.',
+    body: 'No click needed. Move the pointer away, and Vortex slips back into the notch.',
   },
   /** The landing's features, two in a row: the section's heading and line, a card each, and what its film shows, for whoever
-   * doesn't see it. A label is the feature's name in the app, in the app's language; only Ukraine's is the page's own. */
+   * doesn't see it. A label is the feature's name in the app, in the app's language; the first two say whom they are for. */
   features: {
-    title: 'Only what you need.',
-    titleQuiet: 'Change it anytime.',
-    text: "You pick your features when you set Vortex up, and can add or remove any later. **A feature you haven't added doesn't run**, and Vortex asks for no permission on its behalf.",
+    title: 'Make it yours.',
+    titleQuiet: 'Your features, your widgets, your sizes.',
+    text: '**Widgets come in several sizes**: lay them out on Home the way that suits you. Add or remove features anytime.',
     /** From a card to the feature's own page. */
     more: 'See how it works',
     agents: {
-      label: 'Agents · Beta',
+      label: 'For Claude Code',
       title: 'Answer Claude Code from the notch.',
       body: 'When Claude asks a question or needs your permission, a card comes out of the notch. Click an answer, and Claude gets back to work.',
     },
@@ -239,7 +239,7 @@ export const en = {
   },
   openSource: {
     title: 'Free and open source.',
-    titleQuiet: 'GPLv3. Read it, build it, change it. What you share stays open.',
+    titleQuiet: 'GPLv3. Read it, build it, change it.',
     body: (features: number) => `Vortex is a native Mac app in Swift 6 and SwiftUI, built on The Composable Architecture. Each of its ${features} features is a module with everything of its own: its tab or its button among Home's utilities, widgets, settings, tables and docs. Delete a feature's folder and the lines that list it, and the rest still builds.`,
     commands: ['brew install xcodegen', 'git clone https://github.com/OrtexIsArtem/vortex.git', 'cd vortex', 'make install'],
     note: (readme: string) => `You need Xcode. [The README](${readme}) shows how to keep the permissions across rebuilds.`,

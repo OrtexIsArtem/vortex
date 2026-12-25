@@ -35,7 +35,7 @@ export const zh: Copy = {
     about: '免费开源的 Mac 刘海软件 · macOS 14+ · Apple 芯片',
     wordmark: en.hero.wordmark,
     tagline: '让 MacBook 的刘海派上用场。',
-    lead: '计时器、剪贴板历史、文件暂存架、从屏幕截取的任务和文字，还有 Claude Code 能用却看不到的密钥。只添加你需要的功能，按你的方式布置 Home。悬停即开。',
+    lead: '许多实用工具，集中在一处：计时器、剪贴板历史、文件暂存架、刘海上的 Claude Code 等。只选你需要的。其余的不会运行，既不碍事，也不拖慢 Mac。',
     download: '下载 Mac 版',
     star: '在 GitHub 上加星标',
     note: (version: string) => `版本 ${version} · 免费 · GPLv3 许可证`,
@@ -56,15 +56,15 @@ export const zh: Copy = {
   open: {
     title: '指向刘海。',
     titleQuiet: 'Vortex 随即打开。',
-    body: '指针一到刘海，窗口就从中展开：上方是计时器，下面是复制的内容和文件。指针移开，它又自己收回去。',
+    body: '无需点按。指针移开，Vortex 就收回刘海里。',
   },
   features: {
-    title: '只选你需要的。',
-    titleQuiet: '随时可以更改。',
-    text: '设置时由你挑选功能，之后还能添加或移除。**没有添加的功能不会运行**，Vortex 也不会为它请求任何权限。',
+    title: '随你定制。',
+    titleQuiet: '功能、小组件、尺寸，都由你定。',
+    text: '**小组件有多种尺寸**：在 Home 上按你喜欢的方式摆放。功能也可以随时添加或移除。',
     more: '了解详情',
     agents: {
-      ...en.features.agents,
+      label: '面向 Claude Code',
       title: '在刘海上回复 Claude Code。',
       body: 'Claude 提问或需要你批准时，刘海里会弹出一张卡片。点按一个答案，Claude 就继续工作。',
     },
@@ -186,7 +186,7 @@ export const zh: Copy = {
   },
   openSource: {
     title: '免费开源。',
-    titleQuiet: 'GPLv3。随你阅读、构建和修改。你分享的版本也保持开源。',
+    titleQuiet: 'GPLv3。随你阅读、构建和修改。',
     body: (features: number) => `Vortex 是用 Swift 6 和 SwiftUI 编写的原生 Mac App，基于 The Composable Architecture 构建。${features} 个功能各是一个模块，自带标签页（实用工具则是 Home 实用工具里的按钮）、小组件、设置、数据表和文档。删掉某个功能的文件夹和登记它的那几行代码，其余部分照样能构建。`,
     commands: en.openSource.commands,
     note: (readme: string) => `需要 Xcode。如何让权限在重新构建后保留下来，请参阅 [README](${readme})。`,

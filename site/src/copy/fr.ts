@@ -35,7 +35,7 @@ export const fr: Copy = {
     about: 'App gratuite et open\u00a0source pour l’encoche du\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: en.hero.wordmark,
     tagline: 'L’encoche de votre MacBook se met au travail.',
-    lead: 'Un minuteur, l’historique du presse-papiers, une étagère pour vos fichiers, des tâches et du texte tirés de l’écran, et des clés que Claude Code peut utiliser sans les voir. N’ajoutez que ce qui vous sert et disposez Home à votre façon. Un survol suffit.',
+    lead: 'De nombreux outils utiles au même endroit\u00a0: minuteur, historique du presse-papiers, étagère pour vos fichiers, Claude Code dans l’encoche, et plus encore. Choisissez seulement ceux qu’il vous faut. Les autres ne tournent pas\u00a0: ni gêne, ni Mac ralenti.',
     download: 'Télécharger pour Mac',
     star: 'Mettre une étoile sur GitHub',
     note: (version: string) => `Version ${version} · Gratuit · Licence GPLv3`,
@@ -56,15 +56,15 @@ export const fr: Copy = {
   open: {
     title: 'Survolez l’encoche.',
     titleQuiet: 'Vortex s’ouvre.',
-    body: 'La fenêtre se déploie hors de l’encoche dès que votre pointeur l’atteint\u00a0: le minuteur en haut, le presse-papiers et vos fichiers dessous. Passez à autre chose, et elle s’y replie.',
+    body: 'Pas besoin de cliquer. Éloignez le pointeur, et Vortex se replie dans l’encoche.',
   },
   features: {
-    title: 'Seulement ce qu’il vous faut.',
-    titleQuiet: 'Modifiable à tout moment.',
-    text: 'Vous choisissez vos fonctionnalités lors de la configuration, puis vous pouvez en ajouter ou en retirer. **Une fonctionnalité non ajoutée ne tourne pas**, et Vortex ne demande aucune autorisation pour elle.',
+    title: 'Un Vortex à votre image.',
+    titleQuiet: 'Vos fonctionnalités, vos widgets, vos tailles.',
+    text: '**Les widgets existent en plusieurs tailles**\u00a0: disposez-les dans Home comme bon vous semble. Ajoutez ou retirez des fonctionnalités à tout moment.',
     more: 'Voir comment ça marche',
     agents: {
-      ...en.features.agents,
+      label: 'Pour Claude Code',
       title: 'Répondez à Claude Code depuis l’encoche.',
       body: 'Quand Claude pose une question ou a besoin de votre autorisation, une carte sort de l’encoche. Cliquez sur une réponse, et Claude se remet au travail.',
     },
@@ -186,7 +186,7 @@ export const fr: Copy = {
   },
   openSource: {
     title: 'Gratuit et open source.',
-    titleQuiet: 'GPLv3. Lisez le code, compilez-le, modifiez-le. Ce que vous partagez reste ouvert.',
+    titleQuiet: 'GPLv3. Lisez le code, compilez-le, modifiez-le.',
     body: (features: number) => `Vortex est une app Mac native en Swift\u00a06 et SwiftUI, bâtie sur The Composable Architecture. Chacune de ses ${features} fonctionnalités est un module qui apporte tout ce qui lui est propre\u00a0: son onglet ou son bouton parmi les utilitaires de Home, ses widgets, ses réglages, ses tables et sa documentation. Supprimez le dossier d’une fonctionnalité et les lignes qui la déclarent\u00a0: le reste compile toujours.`,
     commands: en.openSource.commands,
     note: (readme: string) =>
