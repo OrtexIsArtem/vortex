@@ -33,8 +33,6 @@ export interface GuideLink {
   /** Its language when the page linking to it is in another: the guide exists only in English so far, or in its country's. */
   lang: LocaleCode | undefined;
   feature: GuidedFeature | undefined;
-  /** The line that leads to it from the landing in its language. */
-  landingLine: string | undefined;
 }
 
 /** A link from a page in `code` to a guide's version in `lang`. */
@@ -46,7 +44,6 @@ function guideLink(code: LocaleCode, slug: string, lang: LocaleCode, { data }: P
     description: data.description,
     lang: lang === code ? undefined : lang,
     feature: data.feature,
-    landingLine: lang === code ? data.landingLine : undefined,
   };
 }
 

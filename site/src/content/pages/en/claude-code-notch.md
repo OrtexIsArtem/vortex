@@ -9,7 +9,6 @@ label: Claude Code at the notch
 published: 2026-12-25
 updated: 2026-12-25
 ownRoute: true
-landingLine: 'For Claude Code: answer its questions from the notch'
 preview:
   image: og-claude-code-notch.png
   alt: 'A card hanging from a MacBook’s notch: “Push two commits?”, with the answers “Not yet” and “Yes, push”, and the line “Claude Code asks. Answer from the notch.”'

@@ -9,7 +9,6 @@ published: 2026-12-21
 updated: 2026-12-21
 country: UA
 ownRoute: true
-landingLine: 'Для України: повітряні тривоги та графік відключень світла'
 preview:
   image: og-tryvohy-i-svitlo.png
   alt: 'Карта повітряних тривог України під вирізом MacBook і напис «Тривоги і світло на Mac»'
