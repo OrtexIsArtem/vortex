@@ -43,7 +43,7 @@ const told = before.lanes
         <div class="hour__wait">
           <p class="hour__small" data-label>{t.waits}</p>
           <div class="hour__number" data-number>{before.waits}</div>
-          <p class="hour__small">{t.unit}</p>
+          <p class="hour__small" data-unit>{t.unit}</p>
         </div>
         <div class="hour__now" data-now>
           <div class="hour__clock" data-time>{clock(0)}</div>
@@ -320,6 +320,7 @@ const told = before.lanes
     }
 
     .hour__what {
+      min-height: 2.8em;
       margin-top: 4px;
       font-size: clamp(13px, 2vw, 16px);
     }
@@ -350,6 +351,10 @@ const told = before.lanes
   @media (max-width: 599px) {
     .hour {
       --u: 1px;
+    }
+
+    .hour__what {
+      min-height: 4.2em;
     }
 
     .hour__number {

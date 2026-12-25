@@ -17,7 +17,7 @@ function part<T extends HTMLElement = HTMLElement>(name: string): T {
   return element;
 }
 
-const [track, stage, strip, read, label] = [part('track'), part('stage'), part('strip'), part('read'), part('label')];
+const [track, stage, strip, read, label, unit] = [part('track'), part('stage'), part('strip'), part('read'), part('label'), part('unit')];
 const lanes = strip.querySelector<HTMLElement>('[data-lanes]')!;
 const [number, time, what, markTime, again, live] = [part('number'), part('time'), part('what'), part('mark-time'), part('again'), part('live')];
 const marks = [...part('scale').children];
@@ -189,15 +189,22 @@ let width = window.innerWidth;
 
 /** Whether its words have room on the screen, whichever of them stand there: the visitor may have set them wider or larger. */
 function fits(): boolean {
-  const room = read.getBoundingClientRect().top + parseFloat(getComputedStyle(read).paddingTop);
+  const { top, bottom } = read.getBoundingClientRect();
+  const from = top + parseFloat(getComputedStyle(read).paddingTop);
   const said = what.textContent;
-  const all = [what.dataset.start, what.dataset.answered, what.dataset.over, ...saysOf];
-  const tops = all.map((words) => {
+  const above = [what.dataset.start, what.dataset.answered, what.dataset.over, ...saysOf].every((words) => {
     what.textContent = words ?? '';
-    return Math.min(label.getBoundingClientRect().top, part('now').getBoundingClientRect().top);
+    return [label, unit, part('now')].map((words) => words.getBoundingClientRect()).every((box) => box.top > from - 6 && box.bottom < bottom + 1);
   });
   what.textContent = said;
-  return Math.min(...tops) > room - 6;
+  // A chat's name stands at the top of its lane, and how long it waits at the bottom; a line is some pixels higher than its
+  // letters.
+  const inLanes = chats.every(({ lane }) => {
+    const room = lane.getBoundingClientRect();
+    const words = [...lane.querySelectorAll('.lane__name, .lane__gap .lane__word')].map((word) => word.getBoundingClientRect());
+    return words.every((box) => box.top > room.top - 5 && box.bottom < room.bottom + 5);
+  });
+  return above && inLanes;
 }
 
 /** It moves where it may and has the room. Otherwise it stands there as it went, and under it once more, answered. */

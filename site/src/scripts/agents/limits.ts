@@ -68,7 +68,7 @@ if (meters && number && bar && tick && speaks && root && mark && !reduced.matche
       } else if (!hasClimbed) climb();
       else if (hasSpoken && !line.isOut) mark.classList.add('is-on');
     },
-    // Once they are in the upper half its line doesn't lie on the two above them.
-    { rootMargin: '0px 0px -58% 0px' },
+    // Once the numbers are in the upper half the two lines above them have gone, and this one lies on neither.
+    { rootMargin: '0px 0px -70% 0px' },
   );
 }

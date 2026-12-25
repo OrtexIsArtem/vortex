@@ -127,7 +127,8 @@ const strip = past.map((part) => {
     display: flex;
     flex-direction: column;
     min-height: max(100svh, 620px);
-    padding-bottom: clamp(28px, 6svh, 60px);
+    /* The lower the window, the closer all of it, here and below: the headline stands on the first screen. */
+    padding-bottom: clamp(18px, 14svh - 74px, 56px);
   }
 
   .hero::before {
@@ -235,8 +236,7 @@ const strip = past.map((part) => {
     flex: 1;
     flex-direction: column;
     justify-content: flex-end;
-    min-height: 110px;
-    margin-bottom: clamp(10px, 4svh, 44px);
+    margin-bottom: clamp(8px, 12svh - 72px, 44px);
   }
 
   .hero__below {
@@ -355,7 +355,7 @@ const strip = past.map((part) => {
     flex-wrap: wrap;
     align-items: center;
     gap: 12px 16px;
-    margin-top: 20px;
+    margin-top: clamp(14px, 10svh - 52px, 20px);
   }
 
   .hero__share {
@@ -525,14 +525,8 @@ const strip = past.map((part) => {
 
   @media (max-width: 599px), (max-height: 760px) {
     .tape {
-      --row: 7px;
-      --pen: 1.5px;
-    }
-  }
-
-  @media (max-width: 599px) {
-    .tape {
       --row: clamp(5px, 1.25svh - 3px, 7px);
+      --pen: 1.5px;
     }
 
     @supports (height: round(down, 1px, 1px)) {

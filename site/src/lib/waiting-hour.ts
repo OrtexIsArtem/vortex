@@ -83,7 +83,7 @@ export const ride = { lead: 0.16, out: 0.7, steps: 4.4, step: 22 } as const;
  * other or, on a narrow one, under each other: also between the bars of a phone's browser, which leave 635 px of an iPhone's
  * 812. Elsewhere it stands still. */
 export const canRide =
-  '(prefers-reduced-motion: no-preference) and (min-width: 900px) and (min-height: 560px), (prefers-reduced-motion: no-preference) and (min-height: 620px)';
+  '(prefers-reduced-motion: no-preference) and (min-width: 900px) and (min-height: 600px), (prefers-reduced-motion: no-preference) and (min-height: 620px)';
 
 export interface HourMoment {
   /** How many questions are answered. */
