@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export type Point = [number, number];
+type Point = [number, number];
 
 /** What the map reads of a TopoJSON: borders as arcs of steps on a grid, each once, and shapes that name their arcs. */
 export interface Topology {
@@ -60,7 +60,7 @@ function pathOf(points: readonly Point[], isRing = false): string {
   return isRing ? `${d}z` : d;
 }
 
-export interface City {
+interface City {
   name: string;
   /** The side of its dot the name goes to, as on the app's map. */
   side: string;
@@ -68,7 +68,7 @@ export interface City {
   y: number;
 }
 
-export interface DrawnMap {
+interface DrawnMap {
   width: number;
   height: number;
   raions: { id: string; d: string }[];
@@ -137,7 +137,7 @@ export function drawMap(topology: Topology, { width, tolerance }: { width: numbe
 }
 
 /** The app's levels: drones, missiles, a day or more; `part`, an alert over a part of the raion, is hatched. */
-export type AlertLevel = 'yellow' | 'red' | 'day' | 'part';
+type AlertLevel = 'yellow' | 'red' | 'day' | 'part';
 
 /** The oblast the page's example lives in: Poltava oblast, outlined as the app outlines the person's own. */
 export const ownOblast = 'UA53';
@@ -180,7 +180,7 @@ export function levelOf(raion: string): AlertLevel | null {
   return code === undefined ? null : (alerts[code] ?? null);
 }
 
-export interface AlertArea {
+interface AlertArea {
   /** The oblast's or the raion's code. */
   code: string;
   level: AlertLevel;

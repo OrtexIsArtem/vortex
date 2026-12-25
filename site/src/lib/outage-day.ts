@@ -4,7 +4,7 @@
 // it adds the later time the power may come, until that time has come. Pure: the page draws one moment of it, and its
 // script and the tests the rest.
 
-export type SlotState = 'on' | 'off' | 'maybe';
+type SlotState = 'on' | 'off' | 'maybe';
 
 /** A day as the app's tests write one, a character per half-hour from midnight: "." on, "X" off, "~" maybe. */
 export function slotsOf(pattern: string): SlotState[] {
@@ -22,7 +22,7 @@ export const lastMinute = day.length * slotLength - step;
 /** Where the day stands before the page moves it, without scripts and with Reduce Motion: 12:20, the light off. */
 export const restingMinute = 12 * 60 + 20;
 
-export interface Moment {
+interface Moment {
   /** The half-hour's colour. */
   state: SlotState;
   /** Whether the light is on: the yellow counts as on. */
@@ -86,7 +86,7 @@ export const clock = (minute: number) => `${pad(Math.floor(minute / 60))}:${pad(
 /** Time left, as the app counts it down: 3:10. */
 const left = (minutes: number) => `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`;
 
-export interface Readout {
+interface Readout {
   label: string;
   count: string;
   possibly: string | null;

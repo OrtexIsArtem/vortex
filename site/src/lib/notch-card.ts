@@ -8,7 +8,7 @@ export interface CardButton {
   title: string;
 }
 
-export interface CardRow {
+interface CardRow {
   id: string;
   title: string;
   /** What the answer means, under its title. */
@@ -24,7 +24,7 @@ export interface CardRow {
   isOn?: boolean;
 }
 
-export interface CardLine {
+interface CardLine {
   kind?: 'removed' | 'added';
   text: string;
 }
@@ -56,7 +56,7 @@ export interface NotchLine {
   text: string;
 }
 
-export interface OrderedButtons {
+interface OrderedButtons {
   main: CardButton | undefined;
   others: readonly CardButton[];
   /** Bare words: own words at the answers, and the way to the chat at the left. */

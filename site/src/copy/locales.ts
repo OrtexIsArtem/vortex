@@ -12,7 +12,7 @@ export const locales = [
   { code: 'zh', tag: 'zh-Hans', og: 'zh_CN', name: '简体中文' },
 ] as const;
 
-export type Locale = (typeof locales)[number];
+type Locale = (typeof locales)[number];
 export type LocaleCode = Locale['code'];
 
 export const defaultLocale: LocaleCode = 'en';

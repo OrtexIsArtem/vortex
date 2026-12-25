@@ -1,7 +1,7 @@
 // Claude at work, drawn on Claude Code's page: lines of code as one sees them from afar, in columns, one after another. Always
 // the same for the same `seed`. Pure: components/agents/Code.astro puts it on the page.
 
-export interface CodeLines {
+interface CodeLines {
   /** Paths for a round pen, from the brightest to the dimmest: what a glance catches, the rest, and the punctuation. */
   bright: string;
   plain: string;

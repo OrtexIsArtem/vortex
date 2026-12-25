@@ -201,6 +201,9 @@ const utilities: { icon: IconName; label: string; href: string }[] = [
   .dw-drum {
     width: 116px;
     height: 34px;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
   }
 
   .dw-minutes {
@@ -285,12 +288,6 @@ const utilities: { icon: IconName; label: string; href: string }[] = [
 
   .dw-round.is-paused :global(.dw-when-paused) {
     display: block;
-  }
-
-  .dw-drum {
-    cursor: grab;
-    touch-action: none;
-    border-radius: 6px;
   }
 
   .dw-drum:active {
