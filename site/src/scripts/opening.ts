@@ -9,8 +9,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 /** What it keeps from frame to frame: its own time, and where the eyes look, which comes after the pointer as on a spring. */
 class Show {
-  /** The pointer is on the main button: the eyes look down at it and smile, as in the app. */
-  isOnButton = false;
+  /** The button the pointer is on: the eyes look down at it. Over the main one they smile, as in the app, and over the star
+   *  for GitHub they are hearts. */
+  button: 'download' | 'star' | null = null;
 
   private readonly art: Galaxy;
   /** So many pixels of the page is one point of the app, and so much room there is on each side, in those points. */
@@ -22,6 +23,7 @@ class Show {
   private look: Look = { x: 0, y: 0 };
   private speed: Look = { x: 0, y: 0 };
   private glad = 0;
+  private love = 0;
   private pointer: { x: number; y: number; since: number } | null = null;
 
   constructor(
@@ -69,15 +71,16 @@ class Show {
     this.time += seconds;
     // A pointer at rest is of no interest any more after a while.
     const { time, pointer, look, speed } = this;
-    const target = this.isOnButton ? { x: 0, y: 1 } : pointer && time - pointer.since < 3 ? lookAt(pointer.x, pointer.y) : idleLook(time);
+    const target = this.button ? { x: 0, y: 1 } : pointer && time - pointer.since < 3 ? lookAt(pointer.x, pointer.y) : idleLook(time);
     for (const axis of ['x', 'y'] as const) {
       speed[axis] += ((target[axis] - look[axis]) * 190 - speed[axis] * 21) * seconds;
       look[axis] += speed[axis] * seconds;
     }
-    this.glad += ((this.isOnButton ? 1 : 0) - this.glad) * Math.min(1, 16 * seconds);
+    this.glad += ((this.button === 'download' ? 1 : 0) - this.glad) * Math.min(1, 16 * seconds);
+    this.love += ((this.button === 'star' ? 1 : 0) - this.love) * Math.min(1, 8 * seconds);
     // The notch gives as the spark leaves it.
     if (seconds > 0 && time < 1.5) setGulp(wobble(time) * Math.exp(-time));
-    this.dots.draw(this.art.dots, this.art.picture(time, look, this.glad, this.half, this.notch));
+    this.dots.draw(this.art.dots, this.art.picture(time, look, this.glad, this.half, this.notch, this.love));
   }
 }
 
@@ -154,9 +157,11 @@ if (hero && canvas && toggle && dots) {
   window.addEventListener('pointermove', point, { passive: true });
   window.addEventListener('pointerdown', point, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => show.point(null));
-  const button = hero.querySelector<HTMLElement>('.hero__download');
-  button?.addEventListener('pointerenter', () => (show.isOnButton = true));
-  button?.addEventListener('pointerleave', () => (show.isOnButton = false));
+  for (const name of ['download', 'star'] as const) {
+    const button = hero.querySelector<HTMLElement>(`.hero__${name}`);
+    button?.addEventListener('pointerenter', () => (show.button = name));
+    button?.addEventListener('pointerleave', () => (show.button = null));
+  }
 
   document.addEventListener('vx:open', () => {
     isBehind = true;

@@ -5,6 +5,8 @@
 //
 // A picture is a function of the time, of where the eyes look and of how glad they are. The galaxy minds nobody, only the
 // eyes follow the pointer. Everything is in the app's points: `x` is counted from the notch's middle, `y` from the top edge.
+//
+// Only the hearts the eyes become are the page's own.
 
 export interface Look {
   x: number;
@@ -151,6 +153,30 @@ function eyePlaces(count: number): { along: Float32Array; down: Float32Array } {
   return { along, down };
 }
 
+/** Where the same dots stand in a heart, as close to each other as in the eye: x, y, x, y… from its middle. */
+function heartPlaces({ along, down }: ReturnType<typeof eyePlaces>): Float32Array {
+  // x = 16 sin³ t, y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t: how high the heart's middle is at `x`, and how far from it
+  // both its edges are.
+  const at = (x: number) => {
+    const t = Math.asin(Math.cbrt(Math.abs(x)));
+    return { middle: 5 * Math.cos(2 * t) + Math.cos(4 * t) - 2.5, half: 13 * Math.cos(t) - 2 * Math.cos(3 * t) };
+  };
+  // As much of the heart is to the left of a dot as there was of the eye.
+  const parts = 400;
+  const toLeft = [0];
+  for (let i = 0; i < parts; i++) toLeft.push(toLeft[i]! + at((2 * i + 1) / parts - 1).half);
+  const places = new Float32Array(2 * along.length);
+  along.forEach((u, i) => {
+    const share = u * u * u * (6 * u * u - 15 * u + 10) * toLeft[parts]!;
+    const part = toLeft.findIndex((left) => left >= share);
+    const x = (2 * part - 1) / parts - 1;
+    const { middle, half } = at(x);
+    places[2 * i] = 6 * x;
+    places[2 * i + 1] = 0.42 * (middle + half * (2 * down[i]! - 1));
+  });
+  return places;
+}
+
 // ---- How it moves
 
 /** A point of the disc as one sees it, from a little above and leaning to the left. `project` leaves it here: hundreds of
@@ -256,6 +282,7 @@ export class Galaxy {
   private readonly eyeLight = new Float32Array(eyeCount);
   private readonly eyeAside = new Float32Array(eyeCount);
   private readonly eyeLife = new Float32Array(eyeCount);
+  private readonly hearts: Float32Array;
 
   private readonly things = outlines.map(dotsAlong);
 
@@ -276,6 +303,7 @@ export class Galaxy {
     this.height = own((i) => bell(i + 501));
 
     const places = eyePlaces(eyeCount / 2);
+    this.hearts = heartPlaces(places);
     for (let i = 0; i < eyeCount; i++) {
       const u = places.along[i >> 1]!;
       const rest = 1 - u;
@@ -295,9 +323,9 @@ export class Galaxy {
   /**
    * Puts the picture at `time` into `dots`, in the app's points around the notch's middle, and answers how many there are.
    * `look`: from -1 to 1, to the right and down. `glad`: from 0 to 1, how much the eyes smile. `half`: how much room there is
-   * on each side. `notch`: how far down the notch reaches.
+   * on each side. `notch`: how far down the notch reaches. `love`: from 0 to 1, how much the eyes are hearts.
    */
-  picture(time: number, look: Look, glad: number, half: number, notch: number): number {
+  picture(time: number, look: Look, glad: number, half: number, notch: number, love = 0): number {
     this.count = 0;
     const age = time - galaxy.burst;
     if (age <= 0) {
@@ -310,7 +338,7 @@ export class Galaxy {
     this.addStars(time, age, next, since, half);
     this.addLine(time, last, since);
     this.addThings(time, next);
-    this.addEyes(time, age, next, since, look, glad);
+    this.addEyes(time, age, next, since, look, glad, love);
     // A ring goes out from the spark as it bursts, and a small one from each thing.
     if (age < 0.7) this.addRing(0, galaxy.middle, 330 * slowing(age / 0.7), 0.39, 0.7 * Math.pow(1 - age / 0.7, 2));
     if (since < 0.55) {
@@ -467,7 +495,7 @@ export class Galaxy {
 
   // ---- The eyes
 
-  private addEyes(time: number, age: number, next: number, since: number, look: Look, glad: number): void {
+  private addEyes(time: number, age: number, next: number, since: number, look: Look, glad: number, love: number): void {
     const last = next - 1;
     // They light up as the dots of a thing reach them, wince as it bursts, and blink as they turn to the next one.
     const power = last >= 0 ? smooth(2.4, 3.4, since) * (1 - smooth(3.5, 4.4, since)) : 0;
@@ -480,7 +508,8 @@ export class Galaxy {
     const line = 2.4 - 6.9 * glad;
     const upper = shut * (line + 8.2) - 8.2;
     const lower = shut * (line - 8.2) + 8.2;
-    const apart = 6.4 + 0.7 * shut - 0.4 * Math.abs(look.x);
+    const apart = 6.4 + 0.7 * Math.max(shut, love) - 0.4 * Math.abs(look.x);
+    const beat = 1 + 0.08 * Math.pow(Math.max(0, Math.sin(5.6 * time)), 4);
 
     const hungry = next === 0 ? 2.9 : arrival(last) + 1.6;
     const fed = arrival(next) - 0.5;
@@ -503,8 +532,11 @@ export class Galaxy {
       const far = Math.max(0, look.x * side);
       const inX = (half * this.eyeCubic[i]! + soft * this.eyeSoft[i]!) * 1.32 * (1 - 0.16 * far);
       const inY = (bend * mix(upper, lower, this.eyeDown[i]!) * 1.13 + this.eyeThick[i]! * 3 * shut) * (1 - 0.05 * far);
-      const x = (side * apart + inX + look.x * 2.8) * 4.6;
-      const y = galaxy.middle + (inY + look.y * 2.3) * 4.6 * stretch;
+      // Into the heart one dot goes after another.
+      const heart = 2 * (i >> 1);
+      const part = smooth(0.4 * late, 0.6 + 0.4 * late, love);
+      const x = (side * apart + mix(inX, this.hearts[heart]! * beat, part) + look.x * 2.8) * 4.6;
+      const y = galaxy.middle + (mix(inY, this.hearts[heart + 1]! * beat, part) + look.y * 2.3) * 4.6 * stretch;
 
       // Before a thing comes its places become empty, one after another, and wait for its dots: each thing fills every
       // ninth, not those of the one before it.
