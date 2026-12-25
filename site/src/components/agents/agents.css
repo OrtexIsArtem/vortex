@@ -261,11 +261,52 @@ html:has(.hour.is-pinned) {
   }
 }
 
-/* MARK: The site's download block, as close to the rest as the page's own sections are to each other */
+/* MARK: The site's download block, as close to the rest as the page's own sections are to each other. For whoever comes for
+   Agents it begins with the one-line install, and none of the permissions is Agents' (components/Download.astro). */
 .section.dl {
   padding-block: var(--between);
 }
 
 .section.dl .dl__grid {
   margin-top: clamp(34px, 3.2vw, 46px);
+}
+
+.dl__first {
+  margin-top: 18px;
+}
+
+.dl__needs {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* On a phone their names are enough. */
+@media (max-width: 599px) {
+  .section.dl .dl__perms {
+    margin-top: 8px;
+    color: var(--text-2);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .section.dl .dl__perm {
+    display: inline;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .section.dl .dl__perm dt {
+    display: inline;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .section.dl .dl__perm:not(:last-child) dt::after {
+    content: ', ';
+  }
+
+  .section.dl :is(.dl__perm dd, .dl__note) {
+    display: none;
+  }
 }
