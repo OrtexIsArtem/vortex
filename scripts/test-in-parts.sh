@@ -5,22 +5,28 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
-swift build --build-tests --package-path Packages "$@"
+swift build --build-tests --package-path Packages
 
 part() {
   echo "=== swift test $*"
   swift test --skip-build --package-path Packages "$@" > tests.log 2>&1 || failed=1
-  # What failed, and the count; a part that ran nothing is a mistake in its name.
-  grep -E '✘|error:|Fatal|Test run with' tests.log || true
+  # What failed, and the count. Without a count it crashed: its last words. One that ran nothing has a mistake in its name.
+  grep -E '✘|↳|error:|Fatal|Test run with' tests.log || true
+  grep -q 'Test run with' tests.log || tail -40 tests.log
   grep -qE 'Test run with [1-9]' tests.log || failed=1
 }
 
 failed=0
 rest=""
-for name in 'VortexShellTests\.[A-L]' 'VortexShellTests\.[M-O]' 'VortexShellTests\.[P-Z]' 'VortexPlatformTests\.' \
-  'FeatureAgentsTests\.' 'FeatureAirAlertsTests\.' 'FeatureHomeTests\.'; do
-  part --filter "^$name"
-  rest="$rest --skip ^$name"
+own() {
+  part --filter "^$1"
+  rest="$rest --skip ^$1"
+}
+for names in A-L M-O P-Z; do own "VortexShellTests\.[$names]"; done
+own 'VortexPlatformTests\.'
+# A feature that is gone has no part.
+for feature in Agents AirAlerts Home; do
+  if [ -d "Packages/Features/$feature" ]; then own "Feature${feature}Tests\."; fi
 done
 # shellcheck disable=SC2086
 part $rest

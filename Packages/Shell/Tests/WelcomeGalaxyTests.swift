@@ -221,9 +221,10 @@ struct WelcomePageTests {
   /// moves, so nobody waits.
   @Test(arguments: [false, true])
   func theNextPageComesAfterTheGalaxyHasGone(reduceMotion: Bool) async throws {
-    let page = Shown(reduceMotion: reduceMotion), clicked = ContinuousClock.now
+    let page = Shown(reduceMotion: reduceMotion)
     defer { page.window.close() }
     page.hide(OnboardingWindow(content: EmptyView()))
+    let clicked = ContinuousClock.now
     try page.click()
     #expect(page.asked.all.isEmpty != reduceMotion)
     #expect(await page.asked.next(timeout: .seconds(300)) == "next page")
