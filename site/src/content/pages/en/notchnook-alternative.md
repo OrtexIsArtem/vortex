@@ -4,7 +4,7 @@ description: A free, open-source NotchNook alternative for Mac. Vortex, NotchNoo
 heading: 'A free NotchNook alternative: Vortex, NotchNook and Boring Notch compared'
 label: NotchNook alternative
 published: 2026-11-01
-updated: 2026-12-03
+updated: 2026-12-25
 faq:
   - q: Is there a free NotchNook alternative?
     a: >-
@@ -66,7 +66,7 @@ As checked on 24 November 2026: NotchNook’s facts are from its official page a
 | Camera mirror | No | Yes | Yes |
 | Tasks from a screenshot, with OCR | Yes, on your Mac | Not listed; Pro lists to-dos | Not listed |
 | Copying text off the screen, with OCR | Yes, on your Mac: Screen Text | Not listed | Not listed |
-| Claude Code | Uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
+| Claude Code | Answer it from the notch, in beta; it uses your keys without seeing them | Approve Claude Code and Codex from the notch, in Pro | Not listed |
 | Keyboard-cleaning lock | Yes | Not listed | Not listed |
 | Macs without a notch | Yes, under the menu bar icon | Yes, external displays too | Yes, at a height you set |
 
@@ -81,7 +81,7 @@ Sources:
 - **You want music in the notch.** NotchNook has music controls with artwork, and synced lyrics in Pro. Vortex has no media controls.
 - **You want your calendar there.** NotchNook shows your next meeting, with join buttons for Meet, Zoom, Teams and Webex. Vortex has no calendar.
 - **You want more in the notch:** notes, a camera mirror, your Shortcuts, AirDrop from the Tray and, in Pro, a file converter. Vortex has none of these.
-- **You want to approve Claude Code and Codex from the notch.** NotchNook Pro lists it. Vortex asks only about your keys: the first time a Claude Code session uses each one.
+- **You want to approve Codex from the notch.** NotchNook Pro lists it, with Claude Code. Vortex answers Claude Code there, in beta, but not Codex.
 - **You have an Intel Mac.** NotchNook Classic runs on Intel too; Vortex needs Apple silicon.
 
 NotchNook is paid: a monthly plan or a lifetime license, each for 2 Macs, after a free trial of 48 hours.
@@ -110,4 +110,4 @@ Of the three, only Vortex lists these:
 
 ## Try Vortex in your browser
 
-Every feature has a live demo on [the home page](../): [the timer](../#timer), [clipboard](../#clipboard), [shelf](../#shelf), [tasks](../#tasks), [keys](../#keys), [keyboard cleaning](../#keyboard), [Screen Text](../#screentext) and [your own Home](../#home). When you’re ready, [download Vortex](#download): it’s free, for macOS 14 or later on Apple silicon.
+Most features have a live demo on [the home page](../): [the timer](../#timer), [clipboard](../#clipboard), [shelf](../#shelf), [tasks](../#tasks), [keys](../#keys), [keyboard cleaning](../#keyboard), [Screen Text](../#screentext) and [your own Home](../#home). When you’re ready, [download Vortex](#download): it’s free, for macOS 14 or later on Apple silicon.
