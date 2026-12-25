@@ -28,8 +28,10 @@ function stringsOf(value: unknown): string[] {
   return typeof value === 'object' && value !== null ? Object.values(value).flatMap(stringsOf) : [];
 }
 
-/** The page's file among the guides, without its comments. */
-const guide = readFileSync(resolve(process.cwd(), 'src/content/pages/en/claude-code-notch.md'), 'utf8').replace(/^#.*\n/gm, '');
+/** The page's file among the guides, without its comments, on one line. */
+const guide = readFileSync(resolve(process.cwd(), 'src/content/pages/en/claude-code-notch.md'), 'utf8')
+  .replace(/^#.*\n/gm, '')
+  .replace(/\s+/g, ' ');
 const { app: appWords, ...pageWords } = en;
 const all = [...stringsOf(en), guide].map(inlineText);
 /** The page's sentences, for what may never stand in one. */
@@ -76,7 +78,7 @@ describe('the numbers', () => {
   it('are the app’s: from how much on the notch speaks up', () => {
     expect(settings).toContain(`fiveHour = Limit(threshold: ${thresholds.fiveHours})`);
     expect(settings).toContain(`week = Limit(threshold: ${thresholds.week})`);
-    expect(guide).toMatch(new RegExp(`${thresholds.fiveHours}% of the 5 hours or ${thresholds.week}% of the week`));
+    expect(guide).toContain(`at ${thresholds.fiveHours}% of the 5-hour limit and at ${thresholds.week}% of the weekly one`);
     expect(en.news.limit.text).toContain(`At ${thresholds.fiveHours}% of the 5-hour limit and at ${thresholds.week}% of the weekly one`);
   });
 

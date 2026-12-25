@@ -107,12 +107,12 @@ export function cardsOf({ app, cards }: AgentsCopy) {
         { id: 'week', title: cards.layout.topic, place: cards.layout.place, note: app.waits, opens: 'layout' },
         { id: 'login', title: cards.login.topic, place: cards.login.place, note: app.waitsFor(cards.minutes(3)), opens: 'push' },
         { id: 'dark', title: cards.dark.topic, place: cards.dark.place, note: app.worksFor(cards.minutes(12)) },
-        { id: 'docs', title: cards.docs.topic, place: cards.docs.place, note: app.doneAt('14:05') },
-        { id: 'search', title: cards.search.topic, place: cards.search.place, note: app.stoppedAt('13:52') },
+        { id: 'docs', title: cards.docs.topic, place: cards.docs.place, note: app.doneAt('2:05 PM') },
+        { id: 'search', title: cards.search.topic, place: cards.search.place, note: app.stoppedAt('1:52 PM') },
       ],
       meters: [
-        { title: app.fiveHours, value: example.fiveHours / 100, note: app.resetsAt('16:27') },
-        { title: app.week, value: example.week / 100, note: app.resetsOn('28 December at 10:00') },
+        { title: app.fiveHours, value: example.fiveHours / 100, note: app.resetsAt('4:27 PM') },
+        { title: app.week, value: example.week / 100, note: app.resetsOn('December 28 at 10:00 AM') },
       ],
     },
   } satisfies Record<string, NotchCard>;
@@ -122,6 +122,6 @@ export function linesOf({ app, cards }: AgentsCopy) {
   return {
     done: { title: `${app.doneIn(cards.minutes(12))} · ${cards.login.topic}`, text: cards.done },
     stopped: { title: app.signInAgain, text: cards.docs.topic },
-    limit: { title: app.limitUsed(example.fiveHours), text: app.resetsAt('16:27') },
+    limit: { title: app.limitUsed(example.fiveHours), text: app.resetsAt('4:27 PM') },
   } satisfies Record<string, NotchLine>;
 }

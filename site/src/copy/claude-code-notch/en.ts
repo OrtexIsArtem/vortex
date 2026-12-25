@@ -75,7 +75,7 @@ export const en = {
       title: 'What should run before each release?',
       types: { title: 'Types', detail: 'tsc over the whole project' },
       tests: { title: 'Tests', detail: 'All of them, about four minutes' },
-      size: { title: 'Bundle size', detail: 'Stops at 180 KB' },
+      size: { title: 'Bundle size', detail: 'Fails above 180 KB' },
       /** What the page writes there itself: it goes to the chat with the ticks. */
       draft: 'also a spell check',
     },
@@ -86,7 +86,7 @@ export const en = {
   /** What the page says once a card is answered: what the chat gets, and what Claude does then. */
   gets: {
     answer: (words: string) => `The chat gets “${words}” and goes on.`,
-    allow: 'Allowed, this once. Claude runs it.',
+    allow: 'Allowed, just this once. Claude runs it.',
     deny: 'Denied. Claude is told not to try another way, and to ask what you want.',
     open: 'This opens the chat.',
     hide: 'Put away. It waits in the notch.',
@@ -102,8 +102,8 @@ export const en = {
   ],
 
   hero: {
-    sub: 'When Claude Code needs your input or a permission, **a card comes out of your MacBook’s notch**. Read it, click an answer, and Claude gets back to work.',
-    meta: 'For Claude Code in the Claude app and in a terminal. Part of Vortex, a free, open-source notch app for Mac. macOS\u00a014 or later, Apple\u00a0silicon.',
+    sub: 'When Claude Code needs your input or permission, **a card comes out of your MacBook’s notch**. Read it, click an answer, and Claude gets back to work.',
+    meta: 'For Claude Code in the Claude desktop app and in a terminal. Part of Vortex, a free, open-source notch app for Mac. macOS\u00a014 or later, Apple\u00a0silicon.',
   },
 
   /** The cards, two in a row: each plays once, as the visitor comes to it, what one does with it. */
@@ -111,7 +111,7 @@ export const en = {
     whole: {
       title: 'The whole question is on the card.',
       titleQuiet: 'The answer goes to the chat.',
-      text: 'A notification only tells you that Claude is waiting. **On the card, you can answer.**',
+      text: 'A terminal notification only tells you that Claude is waiting. **On the card, you can answer.**',
     },
     read: {
       title: 'Read all of it. Then allow.',
@@ -128,7 +128,7 @@ export const en = {
     },
     change: {
       title: 'See every changed line.',
-      text: 'A minus marks what goes, a plus marks what’s new. **Allow counts for this one change only.**',
+      text: 'A minus marks what’s removed, a plus what’s added. **Allow counts for this one change only.**',
     },
     look: {
       title: 'Point at an option to see it.',
@@ -141,49 +141,49 @@ export const en = {
     titleRest: 'It waits.',
     facts: [
       {
-        title: 'It puts itself away.',
+        title: 'It gets out of your way.',
         text: 'After 20 seconds, or when you press Hide. **Two eyes stay in the notch: click them to bring the card back.**',
       },
-      { title: 'It lets you type.', text: 'The card comes out when you pause, and **your cursor stays where it is**.' },
+      { title: 'It lets you finish typing.', text: 'The card comes out when you pause, and **your cursor stays where it is**.' },
       { title: 'It waits for you.', text: 'Away from your Mac? **The card comes out once you’re back.**' },
     ],
   },
 
   chats: {
-    title: 'Several Claude Code sessions?',
+    title: 'Multiple Claude Code sessions?',
     titleQuiet: 'See which one is waiting.',
-    text: 'One card lists your open chats, **the ones waiting for you first**. Click one of those, and its question comes out. Click any other, and its app comes to the front.',
+    text: 'A button in Vortex lists your open chats, **with the ones waiting for you on top**. Click one of those, and its question comes out. Click any other, and its app comes to the front.',
   },
 
   news: {
     title: 'Know when Claude Code is done.',
     titleQuiet: 'One line, and it’s gone.',
-    text: '**None of these needs an answer**, so the line goes away by itself.',
+    text: '**Some news needs no answer**, just a quiet notification at the notch.',
     done: { title: 'A long task is finished.', text: 'After any task that took over 5 minutes, or the time you choose. **It makes no sound.**' },
-    stopped: { title: 'Something stopped it.', text: '**The line says what happened**: a sign-in, a payment, busy servers.' },
+    stopped: { title: 'Something stopped it.', text: '**The line says why**: a sign-in or payment problem, or overloaded servers.' },
     limit: { title: 'You’re close to a limit.', text: 'At 70% of the 5-hour limit and at 90% of the weekly one. **You can change both.**' },
   },
 
   setup: {
     title: 'Set up in one click.',
-    titleQuiet: 'Vortex keeps it to itself.',
+    titleQuiet: 'Vortex keeps your chats to itself.',
     /** Where the chats run, and what is between them and Vortex. */
     homes: ['Claude app', 'Terminal', 'VS\u00a0Code'],
     socket: 'a file only your account can open',
     mac: 'Your Mac',
-    figure: 'Your Mac: chats in the Claude app, in a terminal and in VS Code reach Vortex at the notch through a file on the Mac. Vortex sends none of it on.',
+    figure: 'Your Mac: chats in the Claude app, in a terminal and in VS Code reach Vortex at the notch through a file on the Mac. Vortex passes none of it on.',
     /** `docs`: the feature's own, among its source; `privacy`: the landing's section on it. */
     facts: (docs: string, privacy: string) => [
       {
-        title: 'Add Agents',
-        text: 'Choose Agents during setup, or later in Features. **Vortex connects to Claude Code by itself**, and needs no macOS permission for it.',
+        title: 'Add Agents.',
+        text: 'This feature is called Agents: choose it during setup, or later in Features. **Vortex then adds a small plugin to Claude Code for you.** It needs no macOS permission. Chats already open may join only after Claude restarts.',
       },
       {
-        title: 'Kept in memory only',
+        title: 'Kept in memory only.',
         text: `Vortex keeps what your chats say **in memory, never in a file or a log**, and sends it nowhere. Claude Code itself goes online, as it does without Vortex. [More on privacy](${privacy}).`,
       },
       {
-        title: 'Remove it any time',
+        title: 'Remove it any time.',
         text: `Remove Agents in Features, and **its plugin goes with it**. The source is open under GPL\u20113.0, so you can [read what it does](${docs}).`,
       },
     ],
@@ -195,7 +195,7 @@ export const en = {
   /** In the site's own download block, for whoever comes for Agents. */
   download: {
     terminal: 'One line in Terminal installs it',
-    byHand: 'Or open the download by hand:',
+    byHand: 'Or install from the zip:',
     needs: 'Agents needs none of these.',
   },
 } as const;
