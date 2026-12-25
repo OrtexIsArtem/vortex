@@ -35,7 +35,7 @@ export const es: Copy = {
     about: 'App gratis y de código\u00a0abierto para el notch del\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: en.hero.wordmark,
     tagline: 'Pon a trabajar el notch de tu MacBook.',
-    lead: 'Muchas herramientas útiles en un solo lugar: temporizador, historial del portapapeles, un estante para archivos, Claude Code en el notch y más. Elige solo las que necesites. El resto no se ejecuta, así que ni estorba ni ralentiza tu Mac.',
+    lead: 'Muchas herramientas útiles en un solo lugar: temporizador, historial del portapapeles, estante para archivos, Claude Code en el notch y más. Elige solo las que necesites. El resto no se ejecuta, así que ni estorba ni ralentiza tu Mac.',
     download: 'Descargar para Mac',
     star: 'Dar estrella en GitHub',
     note: (version: string) => `Versión ${version} · Gratis · Licencia GPLv3`,
@@ -60,7 +60,7 @@ export const es: Copy = {
   },
   features: {
     title: 'Hazlo tuyo.',
-    titleQuiet: 'Tus funciones, tus widgets, tus tamaños.',
+    titleQuiet: 'Tus funciones, tus widgets, a tu medida.',
     text: '**Los widgets vienen en varios tamaños**: colócalos en Home como más te convenga. Añade o quita funciones cuando quieras.',
     more: 'Ver cómo funciona',
     read: 'Leer la guía',

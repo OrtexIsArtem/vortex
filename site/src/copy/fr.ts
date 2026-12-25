@@ -35,7 +35,7 @@ export const fr: Copy = {
     about: 'App gratuite et open\u00a0source pour l’encoche du\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: en.hero.wordmark,
     tagline: 'L’encoche de votre MacBook se met au travail.',
-    lead: 'De nombreux outils utiles au même endroit\u00a0: minuteur, historique du presse-papiers, étagère pour vos fichiers, Claude Code dans l’encoche, et plus encore. Choisissez seulement ceux qu’il vous faut. Les autres ne tournent pas\u00a0: ni gêne, ni Mac ralenti.',
+    lead: 'Une foule d’outils utiles au même endroit\u00a0: minuteur, historique du presse-papiers, étagère à fichiers, Claude Code dans l’encoche et bien d’autres. Choisissez ceux qu’il vous faut. Les autres ne tournent pas\u00a0: ils ne gênent pas et ne ralentissent pas votre Mac.',
     download: 'Télécharger pour Mac',
     star: 'Mettre une étoile sur GitHub',
     note: (version: string) => `Version ${version} · Gratuit · Licence GPLv3`,
@@ -60,7 +60,7 @@ export const fr: Copy = {
   },
   features: {
     title: 'Un Vortex à votre image.',
-    titleQuiet: 'Vos fonctionnalités, vos widgets, vos tailles.',
+    titleQuiet: 'Vos fonctionnalités, vos widgets, sur mesure.',
     text: '**Les widgets existent en plusieurs tailles**\u00a0: disposez-les dans Home comme bon vous semble. Ajoutez ou retirez des fonctionnalités à tout moment.',
     more: 'Voir comment ça marche',
     read: 'Lire le guide',

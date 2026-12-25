@@ -35,7 +35,7 @@ export const zh: Copy = {
     about: '免费开源的 Mac 刘海软件 · macOS 14+ · Apple 芯片',
     wordmark: en.hero.wordmark,
     tagline: '让 MacBook 的刘海派上用场。',
-    lead: '许多实用工具，集中在一处：计时器、剪贴板历史、文件暂存架、刘海上的 Claude Code 等。只选你需要的。其余的不会运行，既不碍事，也不拖慢 Mac。',
+    lead: '许多实用工具，都在一个地方：计时器、剪贴板历史、文件暂存架、刘海上的 Claude Code 等等。只选你需要的，其余的不会运行，既不碍事，也不拖慢 Mac。',
     download: '下载 Mac 版',
     star: '在 GitHub 上加星标',
     note: (version: string) => `版本 ${version} · 免费 · GPLv3 许可证`,

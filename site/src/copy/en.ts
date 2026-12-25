@@ -37,7 +37,7 @@ export const en = {
     about: 'Free, open-source notch app for\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     wordmark: 'Vortex',
     tagline,
-    lead: "Many useful tools in one place: a timer, clipboard history, a shelf for files, Claude Code in the notch and more. Pick only the ones you need. The rest don't run, so they don't get in your way or slow your Mac down.",
+    lead: "Lots of useful tools in one place: a timer, clipboard history, a shelf for files, Claude Code in the notch and more. Pick only the ones you need. The rest don't run, so they won't get in your way or slow your Mac down.",
     download: 'Download for Mac',
     star: 'Star on GitHub',
     note: (version: string) => `Version ${version} · Free · GPLv3 license`,

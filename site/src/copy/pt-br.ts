@@ -34,7 +34,7 @@ export const ptBr: Copy = {
     ...en.hero,
     about: 'App grátis e de código\u00a0aberto para o notch do\u00a0Mac · macOS\u00a014+ · Apple\u00a0silicon',
     tagline: 'O notch do seu MacBook, trabalhando por você.',
-    lead: 'Muitas ferramentas úteis em um só lugar: timer, histórico da área de transferência, uma prateleira para arquivos, Claude Code no notch e mais. Escolha só o que você precisa. O resto não roda, então não atrapalha nem deixa o Mac lento.',
+    lead: 'Muitas ferramentas úteis em um só lugar: timer, histórico da área de transferência, prateleira para arquivos, Claude Code no notch e mais. Escolha só o que você precisa. O resto não roda, então não atrapalha nem deixa o Mac lento.',
     download: 'Baixar para Mac',
     star: 'Dar estrela no GitHub',
     note: (version: string) => `Versão ${version} · Grátis · Licença GPLv3`,
@@ -59,10 +59,10 @@ export const ptBr: Copy = {
   },
   features: {
     title: 'Deixe com a sua cara.',
-    titleQuiet: 'Seus recursos, seus widgets, seus tamanhos.',
+    titleQuiet: 'Seus recursos, seus widgets, sob medida.',
     text: '**Os widgets vêm em vários tamanhos**: organize-os na Home como preferir. Adicione ou remova recursos quando quiser.',
     more: 'Veja como funciona',
-    read: 'Ler o guia',
+    read: 'Leia o guia',
     agents: {
       label: 'Para o Claude Code',
       title: 'Responda ao Claude Code direto do notch.',
