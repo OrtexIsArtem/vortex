@@ -55,6 +55,8 @@ export const icons = {
   command: '<path d="M9 9V6.5A2.5 2.5 0 1 0 6.5 9zM15 9V6.5A2.5 2.5 0 1 1 17.5 9zM15 15v2.5a2.5 2.5 0 1 0 2.5-2.5zM9 15v2.5A2.5 2.5 0 1 1 6.5 15zM9 9h6v6H9z"/>',
   toggle: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="7.5" cy="12" r="2.6"/>',
   appearance: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+  /** Agents: ellipsis.bubble. */
+  chat: '<path d="M7 4.5h10A3.5 3.5 0 0 1 20.5 8v6a3.5 3.5 0 0 1-3.5 3.5h-5.4l-3.8 3a.6.6 0 0 1-1-.5v-2.5A3.5 3.5 0 0 1 3.5 14V8A3.5 3.5 0 0 1 7 4.5z"/><path d="M8.3 11h.01M12 11h.01M15.7 11h.01" stroke-width="2.2"/>',
   /** Air Alerts: megaphone.fill. */
   megaphone:
     '<g transform="translate(1 1)" fill="currentColor" stroke="none"><path d="M6 5.25H4.5a4.5 4.5 0 0 0 0 9H6zM7.4 5.25Q12 4.8 16.4 2.9V17Q12 14.7 7.4 14.25zM4.2 15.9h3.7a1.9 1.9 0 0 1 1.85 1.9v1.6a1.9 1.9 0 0 1-3.7.7z"/><rect x="17.5" width="4.2" height="19.5" rx="2.1"/></g>',

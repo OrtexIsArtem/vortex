@@ -70,6 +70,16 @@ export async function countryGuides(): Promise<(GuideLink & { lang: LocaleCode }
   );
 }
 
+/** The way from the landing in `code` to a feature's own page: in that language, else in English, else in the one language
+ * the page exists in, as Ukraine's. */
+export async function featurePage(code: LocaleCode, slug: string): Promise<GuideLink> {
+  const versions = (await pageGroups()).get(slug);
+  if (!versions) throw new Error(`[pages] the landing leads to ${slug}, which src/content/pages doesn't have`);
+  const [only] = [...versions].map(([lang, entry]) => ({ lang, entry }));
+  const { lang, entry } = versionFor(versions, code, countryOf(versions)) ?? only!;
+  return guideLink(code, slug, lang, entry);
+}
+
 /** The guides each landing chapter ends with, for the landing in `code`. */
 export async function chapterGuides(code: LocaleCode): Promise<Map<ChapterId, GuideLink[]>> {
   const chapters = new Map<ChapterId, GuideLink[]>();

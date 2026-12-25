@@ -225,6 +225,48 @@ button {
   color: var(--text-2);
 }
 
+/* A section's heading at the left, each half on its own line, and what it means beside the last one. */
+.section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 372px);
+  align-items: end;
+  gap: 22px 56px;
+  margin-bottom: clamp(28px, 3.6vw, 52px);
+}
+
+.section-head .h2 {
+  font-size: clamp(32px, 3.6vw, 52px);
+  line-height: 1.07;
+}
+
+.section-head .h2 span {
+  display: block;
+}
+
+.section-head > p {
+  margin: 0;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.section-head b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+@media (max-width: 899px) {
+  .section-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .section-head > p {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+}
+
 .lead {
   max-width: 560px;
   margin: 22px 0 0;

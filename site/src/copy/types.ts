@@ -12,4 +12,5 @@ export type Widen<T> = T extends string
         ? { readonly [K in keyof T]: K extends 'icon' | 'kind' ? T[K] : Widen<T[K]> }
         : T;
 
-export type Copy = Widen<typeof en>;
+// PROVISIONAL, until the first cut is agreed on: the new words stand in English alone (copy/en.ts, `features`).
+export type Copy = Omit<Widen<typeof en>, 'features'> & { readonly features?: Widen<(typeof en)['features']> };

@@ -1,0 +1,75 @@
+---
+// The landing's features, two in a row, all in one form: first those with a page of their own, then the rest. In Ukrainian
+// the alerts and outages come first.
+import { copyFor } from '../copy';
+import { en } from '../copy/en';
+import { headingGap, localeOf } from '../copy/locales';
+import { chapterGuides, featurePage } from '../lib/content';
+import { filmOf } from '../lib/films';
+import { inlineHtml } from '../lib/inline';
+import Feature from './Feature.astro';
+
+const copy = copyFor(Astro.url);
+const words = copy.features ?? en.features;
+const code = localeOf(Astro.url.pathname);
+const gap = headingGap(Astro.url.pathname);
+// The guides about a feature stand at its end, in this page's language or else in English.
+const guides = await chapterGuides(code);
+
+const agents = { id: 'agents', icon: 'chat', ...words.agents, page: await featurePage(code, 'claude-code-notch') } as const;
+const ukraine = { id: 'ukraine', icon: 'megaphone', ...words.ukraine, ownLabel: true, page: await featurePage(code, 'tryvohy-i-svitlo') } as const;
+const wordsOf = ({ label, title, body }: { label: string; title: string; body: string }) => ({ label, title, body });
+
+const features = [
+  ...(code === 'uk' ? [ukraine, agents] : [agents, ukraine]),
+  { id: 'timer', icon: 'timer', ...wordsOf(copy.timerChapter), guides: guides.get('timer') },
+  { id: 'shelf', icon: 'tray', ...wordsOf(copy.shelfChapter), guides: guides.get('shelf') },
+  { id: 'clipboard', icon: 'clipboard', ...wordsOf(copy.clipboardChapter), guides: guides.get('clipboard') },
+  { id: 'screentext', icon: 'textViewfinder', ...wordsOf(copy.screenTextChapter) },
+  { id: 'tasks', icon: 'checklist', ...wordsOf(copy.tasksChapter), guides: guides.get('tasks') },
+  { id: 'keys', icon: 'key', ...wordsOf(copy.keysChapter), guides: guides.get('keys') },
+  { id: 'keyboard', icon: 'keyboard', ...wordsOf(copy.keyboardChapter), guides: guides.get('keyboard') },
+  { id: 'home', icon: 'grid', ...wordsOf(copy.homeChapter) },
+] as const;
+---
+
+<section class="features" id="features" aria-labelledby="features-title">
+  <div class="container">
+    <header class="section-head" data-reveal>
+      <h2 class="h2" id="features-title">{copy.choose.title}{gap}<span>{copy.choose.titleQuiet}</span></h2>
+      <p class="rich" set:html={inlineHtml(words.text)} />
+    </header>
+    <div class="features__grid">
+      {features.map((feature) => <Feature {...feature} film={filmOf(feature.id)} alt={words.films[feature.id]} />)}
+    </div>
+  </div>
+</section>
+
+<style>
+  .features {
+    position: relative;
+    z-index: 1;
+    padding-top: clamp(96px, 11vw, 160px);
+  }
+
+  .features__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+  }
+
+  /* From one row to the next: the rows share the grid with what is in them, so the room is each card's own. */
+  .features__grid > :global(.feature:nth-child(n + 3)) {
+    margin-top: clamp(56px, 6.4vw, 92px);
+  }
+
+  @media (max-width: 899px) {
+    .features__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .features__grid > :global(.feature + .feature) {
+      margin-top: 56px;
+    }
+  }
+</style>

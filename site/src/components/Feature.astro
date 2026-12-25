@@ -1,0 +1,192 @@
+---
+// One of the landing's features: the app at work on film, and under it the feature's icon and name, what it gives, and the
+// way to its own page or to the guides about it.
+import { copyFor } from '../copy';
+import { en } from '../copy/en';
+import { appLangOf, headingGap, localeByCode, localeOf } from '../copy/locales';
+import type { GuideLink } from '../lib/content';
+import type { Film } from '../lib/films';
+import type { IconName } from '../lib/icons';
+import Clip from './Clip.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  icon: IconName;
+  label: string;
+  /** Whether the label is the page's own words, and not the feature's name in the app, in the app's language. */
+  ownLabel?: boolean;
+  title: string;
+  body: string;
+  film: Film;
+  alt: string;
+  /** The feature's own page. */
+  page?: GuideLink;
+  /** The guides about this feature (src/content/pages), linked quietly at the end. */
+  guides?: readonly GuideLink[] | undefined;
+}
+
+const { id, icon, label, ownLabel = false, title, body, film, alt, page, guides = [] } = Astro.props;
+const copy = copyFor(Astro.url);
+const words = copy.features ?? en.features;
+const gap = headingGap(Astro.url.pathname);
+const appLang = appLangOf(localeOf(Astro.url.pathname));
+const tagOf = (link: GuideLink) => link.lang && localeByCode(link.lang).tag;
+/** Said after a link that leads to another language. */
+const hintOf = (link: GuideLink) => (link.lang === 'uk' ? words.inUkrainian : link.lang ? copy.guides.inEnglish : undefined);
+---
+
+<article class="feature" id={id} aria-labelledby={`${id}-title`}>
+  <Clip {...film} alt={alt} quiet />
+  <p class="feature__label" lang={ownLabel ? undefined : appLang}><Icon name={icon} size={16} />{label}</p>
+  <h3 class="feature__title" id={`${id}-title`}>{title}</h3>
+  <p class="feature__body">{body}</p>
+  <div class="feature__links">
+    {
+      page && (
+        <a class="btn btn--quiet feature__page" href={page.href} hreflang={tagOf(page)} aria-describedby={`${id}-title`}>
+          <span>
+            {words.more}
+            {hintOf(page) && <span class="feature__hint"> {hintOf(page)}</span>}
+          </span>
+          <span aria-hidden="true">→</span>
+        </a>
+      )
+    }
+    {
+      guides.map((guide) => (
+        <a class="feature__guide" href={guide.href} hreflang={tagOf(guide)}>
+          <Icon name="book" size={15} />
+          <span>
+            {copy.guides.read}
+            {gap}
+            <span class="feature__guide-title" lang={tagOf(guide)}>
+              {guide.heading}
+            </span>
+            {hintOf(guide) && (
+              <span class="feature__hint">
+                {gap}
+                {hintOf(guide)}
+              </span>
+            )}
+            {/* The arrow is drawn, not read, and keeps to the last word's line. */}
+            <span aria-hidden="true">{'\u00a0→'}</span>
+          </span>
+        </a>
+      ))
+    }
+  </div>
+</article>
+
+<style>
+  /* The two in a row share its lines, so headings and words stand level whatever their length. */
+  .feature {
+    --clip-radius: clamp(16px, 1.8vw, 24px);
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 5;
+    row-gap: 0;
+    align-content: start;
+  }
+
+  /* One shape for all films, so a new take of another height changes nothing around it. */
+  .feature :global(.clip__poster) {
+    aspect-ratio: 8 / 5;
+    object-fit: cover;
+    object-position: 50% 0;
+  }
+
+  .feature :global(.clip__video) {
+    object-fit: cover;
+    object-position: 50% 0;
+  }
+
+  .feature__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 24px 0 0;
+    color: var(--text-2);
+    font: 500 13px/1.3 var(--mono);
+  }
+
+  .feature__title {
+    margin: 12px 0 0;
+    font: 600 clamp(22px, 2vw, 28px) / 1.2 var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .feature__body {
+    max-width: 32em;
+    margin: 12px 0 0;
+    color: var(--text-2);
+    text-wrap: pretty;
+  }
+
+  .feature__links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .feature__page {
+    height: 44px;
+    margin-top: 20px;
+    padding: 0 20px;
+  }
+
+  .feature__hint {
+    color: var(--text-3);
+    font-weight: 400;
+  }
+
+  .feature__guide {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 9px;
+    max-width: 34em;
+    margin-top: 16px;
+    color: var(--text-2);
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  .feature__guide :global(svg) {
+    flex: none;
+    margin-top: 3px;
+  }
+
+  .feature__guide-title {
+    color: var(--text-1);
+    text-decoration: underline;
+    text-decoration-color: var(--track);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 200ms linear;
+  }
+
+  .feature__guide:hover .feature__guide-title {
+    text-decoration-color: var(--text-1);
+  }
+
+  @media (max-width: 899px) {
+    .feature {
+      display: block;
+    }
+
+    .feature__label {
+      margin-top: 18px;
+    }
+
+    .feature__title {
+      margin-top: 10px;
+    }
+
+    .feature__body {
+      margin-top: 10px;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+  }
+</style>

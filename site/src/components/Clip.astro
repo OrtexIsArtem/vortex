@@ -1,7 +1,8 @@
 ---
 // The app at work in a short silent clip that loops. Under the clip lies its first frame, a picture: it shows before the
 // clip has loaded, without scripts and with Reduce Motion, and it is what search engines see. The clip loads only near
-// the screen, plays only there, and stops when the visitor presses Pause, in its corner.
+// the screen, plays only there, and stops when the visitor presses Pause, in its corner. One of many on its page (`quiet`)
+// waits until most of it is in view, and shows its button only under the pointer, to the keyboard and while it stands.
 import type { ImageMetadata } from 'astro';
 import { copyFor } from '../copy';
 import Icon from './Icon.astro';
@@ -12,15 +13,25 @@ interface Props {
   /** Its first frame, the page's largest picture on its first screen. */
   poster: ImageMetadata;
   alt: string;
+  quiet?: boolean;
 }
 
-const { clip, poster, alt } = Astro.props;
+const { clip, poster, alt, quiet = false } = Astro.props;
 const { width, height } = poster;
 const copy = copyFor(Astro.url);
 ---
 
-<div class="clip">
-  <img class="clip__poster" src={poster.src} width={width} height={height} alt={alt} fetchpriority="high" />
+<div class:list={['clip', { 'clip--quiet': quiet }]} data-clip-root>
+  <img
+    class="clip__poster"
+    src={poster.src}
+    width={width}
+    height={height}
+    alt={alt}
+    fetchpriority={quiet ? undefined : 'high'}
+    loading={quiet ? 'lazy' : undefined}
+    decoding={quiet ? 'async' : undefined}
+  />
   <video
     class="clip__video"
     width={width}
@@ -52,7 +63,7 @@ const copy = copyFor(Astro.url);
   .clip {
     position: relative;
     overflow: hidden;
-    border-radius: clamp(18px, 3.4vw, 40px);
+    border-radius: var(--clip-radius, clamp(18px, 3.4vw, 40px));
     background: var(--window);
   }
 
@@ -101,6 +112,19 @@ const copy = copyFor(Astro.url);
     }
   }
 
+  /* One of many: its button keeps out of the picture until somebody may want it. A finger has nothing to point with, so
+     there it stays. */
+  @media (hover: hover) {
+    .clip--quiet .clip__toggle:not(.is-paused, :focus-visible) {
+      opacity: 0;
+      transition: opacity 200ms linear;
+    }
+
+    .clip--quiet:hover .clip__toggle {
+      opacity: 1;
+    }
+  }
+
   /* The ring goes round the disc, wherever it lies in its target. */
   .clip__toggle:focus-visible {
     outline: none;
@@ -118,14 +142,19 @@ const copy = copyFor(Astro.url);
 </style>
 
 <script>
-  const clip = document.querySelector<HTMLVideoElement>('[data-clip]');
-  const toggle = document.querySelector<HTMLButtonElement>('[data-clip-toggle]');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (clip && toggle) {
+  for (const root of document.querySelectorAll<HTMLElement>('[data-clip-root]')) {
+    const clip = root.querySelector<HTMLVideoElement>('[data-clip]');
+    const toggle = root.querySelector<HTMLButtonElement>('[data-clip-toggle]');
+    if (clip && toggle) mount(clip, toggle, root.classList.contains('clip--quiet'));
+  }
+
+  function mount(clip: HTMLVideoElement, toggle: HTMLButtonElement, quiet: boolean): void {
     /** Whether the clip goes round: by itself, unless the visitor asked their system for less motion, until they press
      * the button. */
-    let playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let near = false;
+    let playing = !calm;
+    let inView = false;
 
     const label = () => {
       toggle.classList.toggle('is-paused', !playing);
@@ -133,13 +162,16 @@ const copy = copyFor(Astro.url);
       toggle.setAttribute('aria-label', toggle.title);
     };
 
+    const load = () => {
+      if (!clip.src) clip.src = clip.dataset.clip ?? '';
+    };
+
     const sync = async () => {
-      if (!playing || !near) {
+      if (!playing || !inView) {
         clip.pause();
         return;
       }
-      // The first time, this loads it.
-      if (!clip.src) clip.src = clip.dataset.clip ?? '';
+      load();
       try {
         await clip.play();
       } catch (error) {
@@ -157,13 +189,30 @@ const copy = copyFor(Astro.url);
       label();
       void sync();
     });
-    new IntersectionObserver(
-      (entries) => {
-        near = entries.at(-1)?.isIntersecting ?? false;
+
+    const see = (entries: IntersectionObserverEntry[]) => {
+      inView = entries.at(-1)?.isIntersecting ?? false;
+      void sync();
+    };
+    if (quiet) {
+      new IntersectionObserver(
+        (entries, near) => {
+          if (!playing || !entries.at(-1)?.isIntersecting) return;
+          clip.preload = 'auto';
+          load();
+          near.disconnect();
+        },
+        { rootMargin: '400px 0px' },
+      ).observe(clip);
+      new IntersectionObserver((entries) => {
+        // Of a clip taller than the screen, half the screen is most of what can be seen.
+        const entry = entries.at(-1);
+        inView = entry !== undefined && (entry.intersectionRatio >= 0.55 || entry.intersectionRect.height >= window.innerHeight * 0.55);
         void sync();
-      },
-      { rootMargin: '200px 0px' },
-    ).observe(clip);
+      }, { threshold: [0, 0.25, 0.4, 0.55, 0.7] }).observe(clip);
+    } else {
+      new IntersectionObserver(see, { rootMargin: '200px 0px' }).observe(clip);
+    }
 
     label();
     toggle.hidden = false;

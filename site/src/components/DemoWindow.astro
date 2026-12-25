@@ -48,7 +48,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
         </a>
       ))
     }
-    <a class="dw-side__item dw-side__catalog" href="#choose" aria-label={d.features} title={d.features}>
+    <a class="dw-side__item dw-side__catalog" href="#features" aria-label={d.features} title={d.features}>
       <Icon name="puzzle" size={17} />
     </a>
     <span class="dw-side__item" title={d.settings}>
@@ -590,6 +590,7 @@ const utilities: { icon: IconName; size: number; label: string; href: string }[]
   import { DrumControl, drumStyles } from '../scripts/drum';
   import { iconSvg } from '../lib/icons';
   import { copyAgain, onClipboard } from '../scripts/clipboard';
+  import '../scripts/file-drop';
   import { metrics } from '../lib/shape';
   import { holdOpen, isWindowOpen, onEscapeInside, setExtraWidth } from '../scripts/notch';
   import { extension, onShelf } from '../scripts/shelf';
