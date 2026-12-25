@@ -12,9 +12,8 @@ export interface Look {
 }
 
 export const galaxy = {
-  /** How far down the picture reaches, and how wide it is at most. */
+  /** How far down the picture reaches. */
   height: 340,
-  width: 620,
   /** The middle of the disc and of the eyes, and how far around it the line is. */
   middle: 170,
   line: 120,
@@ -48,6 +47,16 @@ const fraction = (x: number) => x - Math.floor(x);
 const chance = (n: number) => fraction(Math.sin(n * 127.1 + 3.7) * 43758.5453);
 /** From -1 to 1, mostly near 0. */
 const bell = (n: number) => (chance(n) + chance(n + 0.31) + chance(n + 0.67)) / 1.5 - 1;
+
+/** Sines in a table, as fine as a tenth of a pixel at the galaxy's rim: thousands are asked for in every frame. */
+const around = 16384;
+const sines = Float32Array.from({ length: around }, (_, i) => Math.sin((i / around) * TAU));
+const perRadian = around / TAU;
+const quarter = around / 4;
+const wrap = around - 1;
+const sine = (angle: number) => sines[(angle * perRadian) & wrap]!;
+const cosine = (angle: number) => sines[(angle * perRadian + quarter) & wrap]!;
+
 /** How the notch gives as the spark leaves it, `seconds` ago. */
 export const wobble = (seconds: number) => (seconds < 0 ? 0 : Math.exp(-7 * seconds) * Math.sin(22 * seconds));
 
@@ -142,22 +151,19 @@ function eyePlaces(count: number): { along: Float32Array; down: Float32Array } {
 
 // ---- How it moves
 
-/** A point of the disc as one sees it, from a little above and leaning to the left. `project` leaves it here: thousands of
+/** A point of the disc as one sees it, from a little above and leaning to the left. `project` leaves it here: hundreds of
  *  them in a frame, and none is kept. */
-let spotX = 0;
-let spotY = 0;
-let spotDepth = 0;
-let spotScale = 1;
+const spot = { x: 0.5, y: 0.5, depth: 0.5, scale: 1.5 };
 
 function project(radius: number, angle: number, height = 0): void {
-  const across = Math.cos(angle) * radius;
-  const deep = Math.sin(angle) * radius;
-  spotDepth = deep * 0.921 - height * 0.39;
-  spotScale = 760 / (760 - spotDepth);
-  const x = across * spotScale;
-  const y = (deep * 0.39 - height * 0.921) * spotScale;
-  spotX = x * 0.9916 + y * 0.1296;
-  spotY = galaxy.middle - x * 0.1296 + y * 0.9916;
+  const across = cosine(angle) * radius;
+  const deep = sine(angle) * radius;
+  spot.depth = deep * 0.921 - height * 0.39;
+  spot.scale = 760 / (760 - spot.depth);
+  const x = across * spot.scale;
+  const y = (deep * 0.39 - height * 0.921) * spot.scale;
+  spot.x = x * 0.9916 + y * 0.1296;
+  spot.y = galaxy.middle - x * 0.1296 + y * 0.9916;
 }
 
 /** How far the galaxy has turned: fast at first. */
@@ -189,7 +195,7 @@ export function idleLook(time: number): Look {
   const since = time - arrival(last);
   const toward = (thing: number): Look => {
     placeThing(thing, time);
-    return { x: clamp(spotX / 210 + 0.5) * 2 - 1, y: clamp((spotY - galaxy.middle) / 150 + 0.5) * 2 - 1 };
+    return { x: clamp(spot.x / 210 + 0.5) * 2 - 1, y: clamp((spot.y - galaxy.middle) / 150 + 0.5) * 2 - 1 };
   };
   if (last >= 0 && since < 0.4) return toward(last);
   if (time > 2.7 && since > galaxy.gap - 2.1) return toward(next);
@@ -208,15 +214,25 @@ const blink = (since: number) => (since < 0 ? 0 : since < 0.06 ? since / 0.06 : 
 /** So long after a thing has burst its `number`th dot is in its place. */
 const landsAfter = (number: number) => 2.4 + 1.3 * chance(number + 19);
 
-// ---- The drawing
+// ---- The picture
 
-/** The layers, from the back to the front: `loose` are the dots on their way to the eyes and from them. */
-const back = 0;
-const front = 1;
-const loose = 2;
-const eyes = 3;
-/** Light in ten steps: a picture is a few dozen changes of ink, not thousands. */
-const inks = Array.from({ length: 10 }, (_, step) => `rgba(255, 255, 255, ${(step + 1) / 10})`);
+/** Of a star that has so much of its way left, in fine steps: how far from the middle it is, how far back along its arm, and
+ *  how bright. What takes a power and a logarithm is looked up, thousands of times a frame. */
+const steps = 8192;
+const radiusOf = new Float32Array(steps);
+const backOf = new Float32Array(steps);
+const fadeOf = new Float32Array(steps);
+for (let i = 0; i < steps; i++) {
+  const left = (i + 0.5) / steps;
+  radiusOf[i] = 74 + 184 * Math.pow(left, 1.1);
+  backOf[i] = Math.log(radiusOf[i]! / 74) * 2.5;
+  fadeOf[i] = smooth(1, 0.9, left) * mix(0.12, 1, smooth(0, 0.16, left));
+}
+
+/** Below so much light nobody sees a dot. */
+const faint = 0.05;
+/** The most dots a picture has: the stars, the eyes and what is on its way to them, the things, and the lines. */
+export const mostDots = starCount + 2 * eyeCount + 5 * (thingDots + 5) + 3600;
 
 export class Galaxy {
   // The stars.
@@ -241,14 +257,10 @@ export class Galaxy {
 
   private readonly things = outlines.map(dotsAlong);
 
-  // The dots of the picture being drawn, and how many there are of each layer and light.
-  private readonly xs: Float32Array;
-  private readonly ys: Float32Array;
-  private readonly sizes: Float32Array;
-  private readonly keys: Uint8Array;
-  private readonly order: Uint16Array;
-  private readonly tally = new Uint16Array(41);
+  /** The dots of the last picture, as `DotCanvas` draws them. All are white, so it doesn't matter which one is drawn first. */
+  readonly dots = new Float32Array(mostDots * 4);
   private count = 0;
+  private readonly shades = new Float64Array(4 * 6);
 
   /** `share`: how many of the app's stars there are, for a smaller picture. */
   constructor(share = 1) {
@@ -276,84 +288,56 @@ export class Galaxy {
       this.eyeAside[i] = bell(i + 7);
       this.eyeLife[i] = 16 + 12 * chance(i + 211);
     }
-
-    const most = stars + 2 * eyeCount + 5 * (thingDots + 5);
-    this.xs = new Float32Array(most);
-    this.ys = new Float32Array(most);
-    this.sizes = new Float32Array(most);
-    this.keys = new Uint8Array(most);
-    this.order = new Uint16Array(most);
   }
 
   /**
-   * Draws the picture at `time`, in the app's points around the notch's middle. `look`: from -1 to 1, to the right and down.
-   * `glad`: from 0 to 1, how much the eyes smile. `half`: how much room there is on each side.
+   * Puts the picture at `time` into `dots`, in the app's points around the notch's middle, and answers how many there are.
+   * `look`: from -1 to 1, to the right and down. `glad`: from 0 to 1, how much the eyes smile. `half`: how much room there is
+   * on each side. `notch`: how far down the notch reaches.
    */
-  draw(context: CanvasRenderingContext2D, time: number, look: Look, glad: number, half: number): void {
+  picture(time: number, look: Look, glad: number, half: number, notch: number): number {
+    this.count = 0;
     const age = time - galaxy.burst;
     if (age <= 0) {
-      this.drawSpark(context, time);
-      return;
+      this.addSpark(time, notch - 8);
+      return this.count;
     }
     const next = nextAt(time);
     const last = next - 1;
     const since = last >= 0 ? time - arrival(last) : Infinity;
-    this.count = 0;
-    this.tally.fill(0);
     this.addStars(time, age, next, since, half);
+    this.addLine(time, last, since);
     this.addThings(time, next);
     this.addEyes(time, age, next, since, look, glad);
-    this.sort();
-
-    this.drawLayer(context, back);
-    this.drawLine(context, time, last, since, back);
-    this.drawLine(context, time, last, since, front);
-    this.drawLayer(context, front);
-    this.drawLayer(context, loose);
-    this.drawLayer(context, eyes);
-
     // A ring goes out from the spark as it bursts, and a small one from each thing.
-    if (age < 0.7) this.drawRing(context, 0, galaxy.middle, 330 * slowing(age / 0.7), 0.39, 0.7 * Math.pow(1 - age / 0.7, 2));
+    if (age < 0.7) this.addRing(0, galaxy.middle, 330 * slowing(age / 0.7), 0.39, 0.7 * Math.pow(1 - age / 0.7, 2));
     if (since < 0.55) {
       placeThing(last, arrival(last));
-      this.drawRing(context, spotX, spotY, 6 + 38 * slowing(since / 0.55), 0.7, 0.9 * Math.pow(1 - since / 0.55, 2));
+      this.addRing(spot.x, spot.y, 6 + 38 * slowing(since / 0.55), 0.7, 0.9 * Math.pow(1 - since / 0.55, 2));
     }
+    return this.count;
   }
 
-  // ---- Dots by layer and light
-
-  private dot(layer: number, x: number, y: number, size: number, light: number): void {
-    const step = Math.round(clamp(light) * 10) - 1;
-    if (step < 0) return;
-    const at = this.count++;
-    const key = layer * 10 + step;
-    this.xs[at] = x;
-    this.ys[at] = y;
-    this.sizes[at] = size;
-    this.keys[at] = key;
-    this.tally[key + 1]!++;
+  private dot(x: number, y: number, size: number, light: number): void {
+    if (light < faint || this.count >= mostDots) return;
+    const at = 4 * this.count++;
+    this.dots[at] = x;
+    this.dots[at + 1] = y;
+    this.dots[at + 2] = size;
+    this.dots[at + 3] = light > 1 ? 1 : light;
   }
 
-  /** Puts the dots in the order they are drawn in; `tally` then says where each layer's light begins. */
-  private sort(): void {
-    const { tally, keys, order, count } = this;
-    for (let key = 1; key <= 40; key++) tally[key]! += tally[key - 1]!;
-    const at = tally.slice();
-    for (let i = 0; i < count; i++) order[at[keys[i]!]!++] = i;
-  }
-
-  private drawLayer(context: CanvasRenderingContext2D, layer: number): void {
-    const { xs, ys, sizes, order, tally } = this;
-    for (let step = 0; step < 10; step++) {
-      const from = tally[layer * 10 + step]!;
-      const to = tally[layer * 10 + step + 1]!;
-      if (from === to) continue;
-      context.fillStyle = inks[step]!;
-      for (let i = from; i < to; i++) {
-        const at = order[i]!;
-        const size = sizes[at]!;
-        context.fillRect(xs[at]! - size, ys[at]! - size, 2 * size, 2 * size);
-      }
+  /** A line is a row of round dots, each half over the one before it. */
+  private line(x0: number, y0: number, x1: number, y1: number, width: number, light: number): void {
+    if (light < 0.02) return;
+    const count = Math.max(1, Math.ceil((2 * Math.hypot(x1 - x0, y1 - y0)) / width));
+    const each = 1 - Math.sqrt(1 - Math.min(1, light));
+    for (let i = 0; i < count && this.count < mostDots; i++) {
+      const at = 4 * this.count++;
+      this.dots[at] = mix(x0, x1, i / count);
+      this.dots[at + 1] = mix(y0, y1, i / count);
+      this.dots[at + 2] = -width / 2;
+      this.dots[at + 3] = each;
     }
   }
 
@@ -365,83 +349,99 @@ export class Galaxy {
   }
 
   private addStars(time: number, age: number, next: number, since: number, half: number): void {
-    // They keep off a thing, so that one can read it.
+    // They keep off a thing, so that one can read it: where it is, how big, and how much of it is there.
     const born = Galaxy.born(time);
-    const shades: { x: number; y: number; scale: number; there: number }[] = [];
-    for (let thing = next; thing < next + 5; thing++) {
-      const there = smooth(0, 0.09, placeThing(thing, time)) * born;
-      if (there > 0) shades.push({ x: spotX, y: spotY, scale: spotScale, there });
-    }
+    const { shades } = this;
+    let shadeCount = 0;
+    const shade = (there: number) => {
+      if (there <= 0) return;
+      shades.set([spot.x, spot.y, 1 / spot.scale, 0.88 * there], 4 * shadeCount++);
+    };
+    for (let thing = next; thing < next + 5; thing++) shade(smooth(0, 0.09, placeThing(thing, time)) * born);
     if (since < 0.5) {
       placeThing(next - 1, arrival(next - 1));
-      shades.push({ x: spotX, y: spotY, scale: spotScale, there: (1 - smooth(0, 0.5, since)) * born });
+      shade((1 - smooth(0, 0.5, since)) * born);
     }
 
     const turn = turnAt(time);
     const flash = 0.5 * Math.exp(-3.4 * age);
     const spring = springing(age);
     const run = Math.max(0, age - 0.8);
+    const armRun = run / 18;
+    const lonerRun = run / 25;
     // The burst is over once every star has got to its place.
     const settled = age > 6;
-    for (let i = 0; i < this.stars; i++) {
+    const { late: lates, light: lights, size: sizes, way: ways, aside: asides, height: heights, dots, stars } = this;
+    let at = 4 * this.count;
+    for (let i = 0; i < stars; i++) {
       const index = firstStar + i;
       const isLoner = index % 5 === 0;
-      const late = this.late[i]!;
-      const left = fraction(this.way[i]! - run / (isLoner ? 25 : 18));
+      const late = lates[i]!;
+      let left = ways[i]! - (isLoner ? lonerRun : armRun);
+      left -= Math.floor(left);
+      const step = (left * steps) | 0;
       const out = settled ? 1 : mix(slowing(age / (0.9 + 0.7 * late)), spring, 0.35);
-      const radius = isLoner ? 84 + 184 * left : 74 + 184 * Math.pow(left, 1.1);
+      const radius = (isLoner ? 84 + 184 * left : radiusOf[step]!) * out;
       const angle = isLoner
         ? late * TAU + 1.4 * (1 - left) + turn * 0.8
-        : (index % 2) * Math.PI - Math.log(radius / 74) * 2.5 + this.aside[i]! * (0.62 - 0.3 * left) + turn;
-      project(radius * out, angle, this.height[i]! * mix(15, 4, left) * out);
-      const near = clamp(0.5 + spotDepth / 420);
-      const shine = 0.82 + 0.18 * Math.sin(time * (1.5 + 3 * late) + late * 40);
-      let light = this.light[i]! * shine * mix(0.34, 1, near) * smooth(1, 0.9, left) * mix(0.12, 1, smooth(0, 0.16, left));
-      light = light * (isLoner ? 0.55 : 1) + flash;
-      for (const thing of shades) {
-        const dx = spotX - thing.x;
-        if (dx > 45 || dx < -45) continue;
-        const far = Math.hypot(dx, spotY - thing.y) / thing.scale;
-        if (far < 30) light *= 1 - 0.88 * thing.there * smooth(30, 17, far);
+        : (index & 1) * Math.PI - backOf[step]! + asides[i]! * (0.62 - 0.3 * left) + turn;
+      const height = heights[i]! * (15 - 11 * left) * out;
+
+      // As `project` has it, but for thousands: nothing leaves this loop but the dot.
+      const around = angle * perRadian;
+      const across = sines[(around + quarter) & wrap]! * radius;
+      const deep = sines[around & wrap]! * radius;
+      const depth = deep * 0.921 - height * 0.39;
+      const scale = 760 / (760 - depth);
+      const flatX = across * scale;
+      const flatY = (deep * 0.39 - height * 0.921) * scale;
+      const x = flatX * 0.9916 + flatY * 0.1296;
+      const y = galaxy.middle - flatX * 0.1296 + flatY * 0.9916;
+
+      let near = 0.5 + depth / 420;
+      near = near < 0 ? 0 : near > 1 ? 1 : near;
+      const shine = 0.82 + 0.18 * sines[((time * (1.5 + 3 * late) + late * 40) * perRadian) & wrap]!;
+      let light = lights[i]! * shine * (0.34 + 0.66 * near) * fadeOf[step]!;
+      light = (isLoner ? light * 0.55 : light) + flash;
+      if (light < faint) continue;
+      for (let k = 0; k < 4 * shadeCount; k += 4) {
+        const dx = (x - shades[k]!) * shades[k + 2]!;
+        if (dx > 30 || dx < -30) continue;
+        const dy = (y - shades[k + 1]!) * shades[k + 2]!;
+        const far = dx * dx + dy * dy;
+        if (far < 900) light *= 1 - shades[k + 3]! * smooth(30, 17, Math.sqrt(far));
       }
       // By the screen's sides they fade, so those never cut the galaxy.
-      const room = half - Math.abs(spotX);
+      const room = half - (x < 0 ? -x : x);
       if (room < 34) light *= smooth(2, 34, room);
-      const size = this.size[i]! * mix(0.62, 1.25, near) * spotScale * (isLoner ? 0.9 : 1);
-      this.dot(spotDepth < 0 ? back : front, spotX, spotY, size, light);
+      if (light < faint) continue;
+      dots[at] = x;
+      dots[at + 1] = y;
+      dots[at + 2] = sizes[i]! * (0.62 + 0.63 * near) * scale * (isLoner ? 0.9 : 1);
+      dots[at + 3] = light > 1 ? 1 : light;
+      at += 4;
     }
+    this.count = at / 4;
   }
 
-  /** The line, and the light that runs round it from where a thing has burst: its far half behind the eyes, its near half
-   *  before them. */
-  private drawLine(context: CanvasRenderingContext2D, time: number, last: number, since: number, layer: number): void {
+  /** The line, and the light that runs round it from where a thing has burst. */
+  private addLine(time: number, last: number, since: number): void {
     const there = smooth(2.2, 3.2, time);
     if (there <= 0) return;
-    context.lineWidth = 1.1;
-    context.lineCap = 'round';
     project(galaxy.line, 0);
-    let x = spotX;
-    let y = spotY;
+    let x = spot.x;
+    let y = spot.y;
     for (let part = 1; part <= 72; part++) {
       const angle = (part / 72) * TAU;
       project(galaxy.line, angle);
-      if (spotDepth < 0 === (layer === back)) {
-        let light = mix(0.07, 0.2, 0.5 + 0.5 * Math.sin(angle));
-        if (since < 2.2) {
-          const far = Math.abs(((angle - landings[last % 5]! + 3 * Math.PI) % TAU) - Math.PI);
-          light += 0.9 * (Math.exp(-5 * Math.pow(far - since * 2.1, 2)) * (1 - since / 2.2) + Math.exp(-9 * far * far - 4 * since));
-        }
-        const step = Math.round(clamp(light * there) * 10) - 1;
-        if (step >= 0) {
-          context.strokeStyle = inks[step]!;
-          context.beginPath();
-          context.moveTo(x, y);
-          context.lineTo(spotX, spotY);
-          context.stroke();
-        }
+      let light = 0.135 + 0.065 * Math.sin(angle);
+      if (since < 2.2) {
+        const far = Math.abs(((angle - landings[last % 5]! + 3 * Math.PI) % TAU) - Math.PI);
+        light += 0.9 * (Math.exp(-5 * Math.pow(far - since * 2.1, 2)) * (1 - since / 2.2) + Math.exp(-9 * far * far - 4 * since));
       }
-      x = spotX;
-      y = spotY;
+      this.line(x, y, spot.x, spot.y, 1.1, light * there);
+      x = spot.x;
+      y = spot.y;
     }
   }
 
@@ -452,14 +452,13 @@ export class Galaxy {
       const there = smooth(0, 0.09, gone) * born;
       if (there <= 0.01) continue;
       // The nearer it comes, the brighter it is.
-      const light = there * mix(0.5, 1, clamp(0.5 + spotDepth / 420)) * mix(0.85, 1, smooth(0.7, 1, gone));
-      const size = mix(1.42, 1.62, smooth(0.6, 1, gone)) * spotScale;
+      const light = there * mix(0.5, 1, clamp(0.5 + spot.depth / 420)) * mix(0.85, 1, smooth(0.7, 1, gone));
+      const size = mix(1.42, 1.62, smooth(0.6, 1, gone)) * spot.scale;
       const apart = 34 * (1 - there);
-      const layer = spotDepth < 0 ? back : front;
       const dots = this.things[thing % 5]!;
       for (let i = 0; i < dots.length; i += 2) {
         const angle = (i / 2) * 2.4;
-        this.dot(layer, spotX + dots[i]! * size + Math.cos(angle) * apart, spotY + dots[i + 1]! * size + Math.sin(angle) * apart, 0.84, light);
+        this.dot(spot.x + dots[i]! * size + Math.cos(angle) * apart, spot.y + dots[i + 1]! * size + Math.sin(angle) * apart, 0.84, light);
       }
     }
   }
@@ -489,9 +488,9 @@ export class Galaxy {
     let hitScale = 1;
     if (last >= 0) {
       placeThing(last, arrival(last));
-      hitX = spotX;
-      hitY = spotY;
-      hitScale = spotScale;
+      hitX = spot.x;
+      hitY = spot.y;
+      hitScale = spot.scale;
     }
 
     for (let i = 0; i < eyeCount; i++) {
@@ -524,7 +523,7 @@ export class Galaxy {
         this.addGathering(time, age, late, this.eyeLight[i]!, x, y, gathered);
         continue;
       }
-      this.dot(eyes, x, y, 1 + 0.1 * power, 0.62 + 0.38 * this.eyeLight[i]! + 0.3 * power);
+      this.dot(x, y, 1 + 0.1 * power, 0.62 + 0.38 * this.eyeLight[i]! + 0.3 * power);
 
       // In the others a new dot is there before the old one goes: it comes along the arm.
       if (time <= 2.9) continue;
@@ -535,7 +534,7 @@ export class Galaxy {
         const radius = galaxy.line * mix(1, 0.38, gone);
         project(radius, (i % 2) * Math.PI - Math.log(radius / 74) * 2.5 + 0.55 * this.eyeAside[i]! + turn);
         const near = smooth(0.3, 1, gone);
-        this.dot(loose, mix(spotX, x, near), mix(spotY, y, near), 0.85, smooth(0, 0.2, gone) * mix(0.35, 0.95, gone) * smooth(2.9, 4.6, time));
+        this.dot(mix(spot.x, x, near), mix(spot.y, y, near), 0.85, smooth(0, 0.2, gone) * mix(0.35, 0.95, gone) * smooth(2.9, 4.6, time));
       } else if (time - old > 3.2) {
         this.addLeaving(x, y, old);
       }
@@ -550,7 +549,6 @@ export class Galaxy {
     const far = 1 + 0.42 * gone;
     const up = y - galaxy.middle;
     this.dot(
-      loose,
       (x * Math.cos(angle) - up * Math.sin(angle)) * far,
       galaxy.middle + (x * Math.sin(angle) + up * Math.cos(angle)) * far * mix(1, 0.8, gone),
       mix(1, 0.5, gone),
@@ -565,7 +563,6 @@ export class Galaxy {
     const own = late * 50 + time;
     const swarm = (70 * slowing(age / 1.2) + 30 * late) * (1 - gathered);
     this.dot(
-      eyes,
       x * Math.cos(angle) - up * Math.sin(angle) + Math.cos(own) * swarm,
       galaxy.middle + (x * Math.sin(angle) + up * Math.cos(angle)) * mix(0.5, 1, gathered) + Math.sin(own) * swarm * 0.45,
       mix(0.7, 1, gathered),
@@ -589,7 +586,6 @@ export class Galaxy {
     const px = mix(hitX + fromX * size + Math.cos(angle) * far, x, way);
     const py = (mix(hitY + fromY * size + Math.sin(angle) * far * 0.72, y, way) - galaxy.middle) / 0.55;
     this.dot(
-      eyes,
       px * Math.cos(turn) - py * Math.sin(turn),
       galaxy.middle + (px * Math.sin(turn) + py * Math.cos(turn)) * 0.55,
       mix(1.45 - 0.3 * apart, 1, way),
@@ -599,29 +595,25 @@ export class Galaxy {
 
   // ---- The spark, and the rings
 
-  private drawSpark(context: CanvasRenderingContext2D, time: number): void {
+  /** It falls from `top`, inside the notch. */
+  private addSpark(time: number, top: number): void {
     const part = clamp(time / galaxy.burst);
-    const y = mix(20, galaxy.middle, part * part);
-    const tail = context.createLinearGradient(0, y - 60 * part, 0, y);
-    tail.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    tail.addColorStop(1, 'rgba(255, 255, 255, 0.8)');
-    context.strokeStyle = tail;
-    context.lineWidth = 1.6;
-    context.beginPath();
-    context.moveTo(0, y - 60 * part);
-    context.lineTo(0, y);
-    context.stroke();
-    context.fillStyle = '#fff';
-    context.beginPath();
-    context.arc(0, y, 1.6 + 1.4 * part, 0, TAU);
-    context.fill();
+    const y = mix(top, galaxy.middle, part * part);
+    const pieces = 12;
+    for (let i = 0; i < pieces; i++) {
+      this.line(0, y - 60 * part * (1 - i / pieces), 0, y - 60 * part * (1 - (i + 1) / pieces), 1.6, (0.8 * (i + 0.5)) / pieces);
+    }
+    this.dot(0, y, -(1.6 + 1.4 * part), 1);
   }
 
-  private drawRing(context: CanvasRenderingContext2D, x: number, y: number, radius: number, flat: number, light: number): void {
-    context.strokeStyle = `rgba(255, 255, 255, ${light.toFixed(3)})`;
-    context.lineWidth = 1.2;
-    context.beginPath();
-    context.ellipse(x, y, radius, radius * flat, -0.13, 0, TAU);
-    context.stroke();
+  private addRing(x: number, y: number, radius: number, flat: number, light: number): void {
+    const parts = 96;
+    const lean = -0.13;
+    const at = (part: number): [number, number] => {
+      const across = Math.cos((part / parts) * TAU) * radius;
+      const down = Math.sin((part / parts) * TAU) * radius * flat;
+      return [x + across * Math.cos(lean) - down * Math.sin(lean), y + across * Math.sin(lean) + down * Math.cos(lean)];
+    };
+    for (let part = 0; part < parts; part++) this.line(...at(part), ...at(part + 1), 1.2, light);
   }
 }
