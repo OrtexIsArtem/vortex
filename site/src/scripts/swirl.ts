@@ -1,4 +1,4 @@
-// The hero's vortex: thin curves spiral into the notch, as in the app's welcome (WelcomePage.swift, SpiralCurve), then
+// The hero's vortex: thin curves spiral into the notch, as in the app's welcome until 0.3.0, then
 // light comes on from the notch and the text appears. Afterwards the notch pulls: as the pointer comes near it, thin
 // streaks spiral down into it, faster the closer the pointer is. Nothing is drawn while the pointer is away or the
 // window is open.

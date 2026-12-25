@@ -1,4 +1,4 @@
-// The vortex the page draws: curves that wind into the notch (the app's welcome, WelcomePage.swift's SpiralCurve) and
+// The vortex the page draws: curves that wind into the notch (the app's welcome until 0.3.0) and
 // streaks that run down spirals into it. Both are drawn around a point, the notch's middle, on a 2D canvas.
 
 export interface Funnel {

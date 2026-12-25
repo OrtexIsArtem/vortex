@@ -29,6 +29,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
   /// When the onboarding's window last went, in the system's uptime: see `WindowController.isOutsideClick`.
   private(set) var hiddenAt = -TimeInterval.infinity
   private let isQA: Bool
+  /// Whether anybody can see the window. A QA run's stays off the displays and counts as seen.
+  var isSeen: Bool { isQA || window?.occlusionState.contains(.visible) != false }
 
   override private init() {
     #if DEBUG

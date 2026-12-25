@@ -23,7 +23,7 @@ struct WelcomePage: View {
         .ignoresSafeArea()
       // The notch hangs from the window's top edge.
       TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || !isSeen)) { timeline in
-        let moment = reduceMotion ? .init(at: 12, look: .zero) : show.moment(at: timeline.date, isLeaving: isLeaving)
+        let moment = reduceMotion ? .init(at: 12) : show.moment(at: timeline.date, isLeaving: isLeaving)
         Canvas { canvas, size in moment.draw(in: canvas, size) }
       }
       .frame(height: 340)
@@ -74,10 +74,18 @@ struct WelcomePage: View {
     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { change in
       if let window = change.object as? OnboardingWindow { isSeen = window.occlusionState.contains(.visible) }
     }
+    // It tells of changes alone: of a window that came up behind the lock screen nobody hears that it isn't seen. There
+    // the galaxy begins anew once it is.
+    .task {
+      guard (try? await Task.sleep(for: .seconds(5))) != nil, isSeen, !OnboardingWindowController.shared.isSeen else { return }
+      (isSeen, show) = (false, WelcomeShow())
+    }
     .onAppear(perform: play)
     .task(id: isLeaving) {
       guard isLeaving, (try? await Task.sleep(for: .seconds(0.85))) != nil else { return }
       store.send(.getStartedTapped)
+      // Should this page stay after all, it is whole again.
+      isLeaving = false
     }
   }
 
@@ -123,7 +131,7 @@ final class WelcomeShow {
 
   func moment(at date: Date, isLeaving: Bool) -> WelcomeGalaxy.Moment {
     goOn(to: date)
-    if isLeaving { left = left ?? time }
+    left = isLeaving ? left ?? time : nil
     return WelcomeGalaxy.Moment(at: time, look: look, glad: glad, away: left.map { time - $0 })
   }
 

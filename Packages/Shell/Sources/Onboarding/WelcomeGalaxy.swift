@@ -17,7 +17,7 @@ struct WelcomeGalaxy: Sendable {
   /// A thing comes to the line every `gap` seconds, the first one at `first`; five are on their way at a time.
   static let first = 4.3
   static let gap = 4.4
-  /// So many seconds a dot goes from the line to its place in an eye. Nothing in the middle hurries more than the galaxy.
+  /// So many seconds a dot goes along its arm from the line to its place in an eye, no faster than the stars.
   static let inward = 5.0
 
   let stars = (1_400..<6_200).map(Star.init)
@@ -282,8 +282,8 @@ extension WelcomeGalaxy {
     /// The eyes light up as the dots of a thing reach them.
     private let power: Double
 
-    /// `look`: from -1 to 1 to the right and down; nil: at what comes. `glad`: from 0 to 1, how much the eyes smile.
-    init(at time: Double, look: SIMD2<Double>? = nil, glad: Double = 0, away: Double? = nil) {
+    /// `look`: from -1 to 1, to the right and down. `glad`: from 0 to 1, how much the eyes smile.
+    init(at time: Double, look: SIMD2<Double> = .zero, glad: Double = 0, away: Double? = nil) {
       (self.time, self.away) = (time, away)
       (back, front, loose, eyes) = (Ink(away: away), Ink(away: away), Ink(away: away), Ink(away: away))
       next = WelcomeGalaxy.next(at: time)
@@ -293,7 +293,7 @@ extension WelcomeGalaxy {
       power = last >= 0 ? smooth(2.4, 3.4, since) * (1 - smooth(3.5, 4.4, since)) : 0
       // They wince as a thing bursts, blink as they turn to the next one, and smile once the button is clicked.
       let smile = away == nil ? glad : 1, shut = max(Self.blink(since - 0.03), Self.blink(since - 2.28), smile)
-      places = EyePlaces(look: look ?? WelcomeGalaxy.idleLook(at: time), shut: shut, smile: smile, stretch: 1 + 0.035 * power)
+      places = EyePlaces(look: look, shut: shut, smile: smile, stretch: 1 + 0.035 * power)
       guard age > 0 else { return }
       addStars()
       addLine()

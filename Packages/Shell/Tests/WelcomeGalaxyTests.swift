@@ -46,7 +46,7 @@ struct WelcomeGalaxyTests {
     }
   }
 
-  /// Nothing in the middle hurries more than the galaxy, whose stars make up to a hundred points a second.
+  /// Along the arms they come no faster than the stars go, which make about a hundred points a second.
   @Test
   func theDotsComeToTheEyesCalmly() {
     let places = WelcomeGalaxy.EyePlaces(look: .zero, shut: 0, smile: 0, stretch: 1)
@@ -97,6 +97,24 @@ struct WelcomeGalaxyTests {
     #expect(show.time > 0 && show.time < 0.1)
   }
 
+  /// The click takes the running galaxy along; should the page stay after all, it is whole again.
+  @Test @MainActor
+  func theClickTakesTheGalaxyAlong() {
+    let show = WelcomeShow()
+    var date = Date.now
+    func moment(after seconds: Double, isLeaving: Bool) -> Moment {
+      for _ in 0..<Int(seconds * 60) {
+        date += 1.0 / 60
+        show.goOn(to: date)
+      }
+      return show.moment(at: date, isLeaving: isLeaving)
+    }
+    #expect(!isEmpty(moment(after: 5, isLeaving: false)))
+    #expect(!isEmpty(moment(after: 0, isLeaving: true)))
+    #expect(isEmpty(moment(after: 0.9, isLeaving: true)))
+    #expect(!isEmpty(moment(after: 0, isLeaving: false)))
+  }
+
   @Test @MainActor
   func theEyesFollowThePointerUntilItRests() {
     let show = WelcomeShow(), left = CGPoint(x: -270, y: WelcomeGalaxy.middle)
@@ -125,11 +143,11 @@ struct WelcomeGalaxyTests {
 /// The page itself, in a window off the displays.
 @MainActor
 struct WelcomePageTests {
-  /// The window with the page, and how often it has asked for the next one.
+  /// The window with the page, and what the page has asked for.
   @MainActor
   final class Shown {
     let window: NSWindow
-    let asked = LockIsolated(0)
+    let asked = CallLog()
     private let size = OnboardingWindowController.windowSize
 
     init(reduceMotion: Bool = false) {
@@ -137,7 +155,7 @@ struct WelcomePageTests {
       state.presentation = .flow(.window)
       let store = StoreOf<OnboardingFeature>(initialState: state) { [asked] in
         Reduce { _, action in
-          if case .getStartedTapped = action { asked.withValue { $0 += 1 } }
+          if case .getStartedTapped = action { asked.record("next page") }
           return .none
         }
       }
@@ -167,6 +185,25 @@ struct WelcomePageTests {
       view.cacheDisplay(in: area, to: bitmap)
       return try #require(bitmap.tiffRepresentation)
     }
+
+    /// Beside the other tests the main thread may be busy for a minute.
+    func moves() async throws -> Bool {
+      let began = ContinuousClock.now, first = try picture()
+      while try picture() == first, began.duration(to: .now) < .seconds(300) { try await Task.sleep(for: .milliseconds(20)) }
+      return try picture() != first
+    }
+
+    /// On a busy machine a last frame may still be on its way.
+    func standsStill() async throws -> Bool {
+      var last = try picture()
+      for _ in 0..<20 {
+        try await Task.sleep(for: .milliseconds(200))
+        let now = try picture()
+        if now == last { return true }
+        last = now
+      }
+      return false
+    }
   }
 
   /// "Get started" takes the galaxy back into the notch, and only then asks for the next page. With Reduce Motion nothing
@@ -176,25 +213,36 @@ struct WelcomePageTests {
     let page = Shown(reduceMotion: reduceMotion), clicked = ContinuousClock.now
     defer { page.window.close() }
     try page.click()
-    #expect(page.asked.value == (reduceMotion ? 1 : 0))
-    while page.asked.value == 0, clicked.duration(to: .now) < .seconds(10) { try await Task.sleep(for: .milliseconds(20)) }
-    #expect(page.asked.value == 1)
+    #expect(page.asked.all.isEmpty != reduceMotion)
+    #expect(await page.asked.next(timeout: .seconds(300)) == "next page")
     if !reduceMotion { #expect(clicked.duration(to: .now) >= .seconds(0.85)) }
+    #expect(page.asked.untaken.isEmpty)
   }
 
   /// Behind other windows it costs nothing.
   @Test
   func theGalaxyStandsStillOutOfSight() async throws {
-    let page = Shown(), began = ContinuousClock.now, first = try page.picture()
+    let page = Shown()
     defer { page.window.close() }
-    while try page.picture() == first, began.duration(to: .now) < .seconds(10) { try await Task.sleep(for: .milliseconds(20)) }
-    #expect(try page.picture() != first, "it moves while it is seen")
-    // Never ordered in, so macOS says nobody sees it.
-    let hidden = OnboardingWindow(content: EmptyView())
-    NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: hidden)
-    try await Task.sleep(for: .milliseconds(100))
-    let stopped = try page.picture()
-    try await Task.sleep(for: .milliseconds(300))
-    #expect(try page.picture() == stopped)
+    func hides(_ window: NSWindow) {
+      NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+    }
+    #expect(try await page.moves())
+    // Neither window is on a display, so macOS says that nobody sees it; only the onboarding's own counts.
+    hides(page.window)
+    #expect(try await page.moves())
+    hides(OnboardingWindow(content: EmptyView()))
+    #expect(try await page.standsStill())
+  }
+
+  /// With Reduce Motion the whole galaxy is there at once, and never moves.
+  @Test
+  func withReduceMotionItIsAStillPicture() async throws {
+    let page = Shown(reduceMotion: true)
+    defer { page.window.close() }
+    let bitmap = try #require(NSBitmapImageRep(data: page.picture())), data = try #require(bitmap.bitmapData)
+    let light = UnsafeBufferPointer(start: data, count: bitmap.bytesPerPlane).count { $0 > 150 && $0 < 255 }
+    #expect(light > 5_000, "\(light) points of light")
+    #expect(try await page.standsStill())
   }
 }
