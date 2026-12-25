@@ -2,7 +2,7 @@
 // exact, since components draw by them.
 import type { en } from './en';
 
-type Widen<T> = T extends string
+export type Widen<T> = T extends string
   ? string
   : T extends (...args: infer A) => infer R
     ? (...args: A) => Widen<R>
