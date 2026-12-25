@@ -39,7 +39,6 @@ export const en = {
     limitUsed: (percent: number | string) => `${percent}% of the 5-hour limit used`,
     /** The feature's page in the app, where it is added. */
     agents: 'Agents',
-    beta: 'Beta',
     forClaude: 'For Claude',
     summary: 'Answer Claude Code right from the notch',
     keeps: 'Your settings; nothing your chats say.',
@@ -189,7 +188,7 @@ export const en = {
     ],
     /** `keys`: the guide on keys that Claude uses without seeing them. */
     note: (issues: string, keys: string) =>
-      `Agents is in beta. Found a problem? [Tell us on GitHub](${issues}). Vortex can also let Claude [use your keys without seeing them](${keys}). Vortex isn’t made by Anthropic.`,
+      `Found a problem? [Tell us on GitHub](${issues}). Vortex can also let Claude [use your keys without seeing them](${keys}). Vortex isn’t made by Anthropic.`,
   },
 
   /** In the site's own download block, for whoever comes for Agents. */
