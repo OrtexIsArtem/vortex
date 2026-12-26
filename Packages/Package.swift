@@ -16,8 +16,10 @@ let composableArchitecture: Target.Dependency = .product(
 )
 let keyboardShortcuts: Target.Dependency = .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts")
 let grdb: Target.Dependency = .product(name: "GRDB", package: "GRDB.swift")
-/// For tests alone: without it every read of a `@Dependency` in a test looks for it in all loaded libraries, twice.
-let testSupport: Target.Dependency = .product(name: "IssueReportingTestSupport", package: "swift-issue-reporting")
+/// For tests alone: it brings IssueReportingTestSupport, without which every read of a `@Dependency` in a test looks for it in
+/// all loaded libraries, twice. Its own package, swift-issue-reporting, can't be named here: for Xcode 26 the other libraries
+/// take it as xctest-dynamic-overlay, and the two names at once don't resolve.
+let testSupport: Target.Dependency = .product(name: "DependenciesTestSupport", package: "swift-dependencies")
 
 /// Every feature depends on this base and nothing else — never on another feature.
 let featureBase: [Target.Dependency] = ["VortexCore", "VortexPlatform", composableArchitecture, grdb]
@@ -49,7 +51,7 @@ let package = Package(
     .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.26.2"),
     .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "3.1.0"),
     .package(url: "https://github.com/groue/GRDB.swift", from: "7.11.1"),
-    .package(url: "https://github.com/pointfreeco/swift-issue-reporting", from: "2.1.2"),
+    .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.1"),
   ],
   targets: [
     .target(
