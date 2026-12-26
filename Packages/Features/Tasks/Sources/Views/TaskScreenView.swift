@@ -67,7 +67,7 @@ struct TaskScreenView: View {
           // As dim as the screen was while the frame was drawn, from the first frame: dimmed a moment later, the screen
           // flashed bright first.
           .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
-          FrameOutline(frame: isMarked || reduceMotion ? part : part.insetBy(dx: -24, dy: -24), showsSize: false)
+          FrameOutline(isMarked || reduceMotion ? part : part.insetBy(dx: -24, dy: -24))
             .opacity(isMarked ? 1 : 0)
         }
         NotchPill(notch: notch, screenWidth: proxy.size.width, label: Text(verbatim: TaskItem.defaultTitle(number: number)))

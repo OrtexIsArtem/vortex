@@ -16,5 +16,6 @@
   - `FrontWindowClient`: the app in front, its window title, the page in a browser;
   - `TextRecognitionClient`: text on the pictures;
   - `ScreenOverlay`: the frozen screen above everything, with the standard editing shortcuts (`EditingShortcuts`); a task's whole screen with `showKeepingFront`;
+  - `ScreenFraming`, `FrameOutline`, `NotchPill`: drawing the frame, its outline on the whole screen, and the notch over both;
   - `ScreenImage`: the pictures, cropped, encoded and read back decoded;
   - `FileClient`, `AppsClient` (`AppIcon`, open an app or a page in it), `HotkeyClient`/`HotkeyRecorder`, `FileThumbnail`.

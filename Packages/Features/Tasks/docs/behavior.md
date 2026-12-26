@@ -4,7 +4,7 @@
 - The shortcut (none by default, set in Settings › Features › Tasks) or + in the tab starts a capture; Esc cancels it at any step.
 - First the app in front (the one behind Vortex's window when Vortex itself is in front), its window title and, in a browser, the page address are noted (a browser's one-time Automation prompt is answered first); then the display under the pointer is taken and freezes.
 - Vortex's own windows are not on the frozen screen; the notch shows "Freeze frame · Esc", later "New task · Esc"; "Frame an area · Esc to cancel" shows above the Dock.
-- Dragging draws the frame, with a crosshair pointer (macOS 15+); outside it the screen dims; its size shows under it. A frame under 8 pt is taken for a click and ignored.
+- Dragging draws the frame, with a crosshair pointer; outside it the screen dims; its size shows under it. A frame under 8 pt is taken for a click and ignored.
 - Once drawn, the framed part moves to the left, the rest blurs, and the fields show: title, priority, source, retake, Cancel, Save.
 - The title is "Task N", selected, so typing replaces it, also right after a frame drawn with the mouse; ⌘V, ⌘C, ⌘X, ⌘A and ⌘Z work in it, also under a Cyrillic layout; "Use" puts the first line of text found in the frame instead and hides once it is the title.
 - Priority is Low by default; Low, Medium or High.

@@ -20,7 +20,15 @@ struct CaptureView: View {
       if store.isFramed, let frame = store.frame {
         CaptureDetails(store: store, frame: frame)
       } else {
-        Framing(store: store)
+        ScreenFraming(
+          store.screenshot,
+          frame: store.frame,
+          showsSize: true,
+          hint: Text("Frame an area", bundle: .module),
+          escape: Text("Esc to cancel", bundle: .module),
+          onChange: { store.send(.frameChanged($0)) },
+          onEnd: { store.send(.frameEnded($0)) }
+        )
       }
       NotchPill(
         notch: store.screenshot.notch,
@@ -34,60 +42,9 @@ struct CaptureView: View {
   }
 }
 
-/// Drawing the frame: the screen dims except inside it.
-private struct Framing: View {
-  let store: StoreOf<CaptureFeature>
-  @State private var start: CGPoint?
-
-  var body: some View {
-    let size = store.screenshot.image.size
-    ZStack(alignment: .topLeading) {
-      Path { path in
-        path.addRect(CGRect(origin: .zero, size: size))
-        if let frame = store.frame { path.addRect(frame) }
-      }
-      .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
-
-      if let frame = store.frame {
-        FrameOutline(frame: frame)
-      }
-
-      // Above the Dock, which shows on the frozen screen too.
-      Hint()
-        .frame(width: size.width, height: size.height - store.screenshot.bottomInset - 28, alignment: .bottom)
-        .allowsHitTesting(false)
-    }
-    .frame(width: size.width, height: size.height, alignment: .topLeading)
-    .contentShape(Rectangle())
-    .modifier(AreaPointer(kind: .selecting))
-    .gesture(
-      DragGesture(minimumDistance: 0, coordinateSpace: .local)
-        .onChanged { value in
-          let start = start ?? value.startLocation
-          self.start = start
-          store.send(.frameChanged(Self.frame(from: start, to: value.location)))
-        }
-        .onEnded { value in
-          let start = start ?? value.startLocation
-          self.start = nil
-          store.send(.frameEnded(Self.frame(from: start, to: value.location)))
-        }
-    )
-  }
-}
-
-extension Framing {
-  /// The rectangle between where the drag began and where the pointer is, whichever way it went.
-  static func frame(from start: CGPoint, to end: CGPoint) -> CGRect {
-    CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
-  }
-}
-
-/// The system's pointers, on macOS 15 and later: for selecting an area while the frame is drawn, the usual one once
-/// the fields show, the text one over the title.
+/// The system's pointers once the fields show, on macOS 15 and later: the usual one, and the text one over the title.
 private struct AreaPointer: ViewModifier {
   enum Kind {
-    case selecting
     case usual
     case text
   }
@@ -97,115 +54,12 @@ private struct AreaPointer: ViewModifier {
   func body(content: Content) -> some View {
     if #available(macOS 15, *) {
       switch kind {
-      case .selecting: content.pointerStyle(.rectSelection)
       case .usual: content.pointerStyle(.default)
       case .text: content.pointerStyle(.horizontalText)
       }
     } else {
       content
     }
-  }
-}
-
-/// A thin line around the frame, marks at its corners and its size under it.
-struct FrameOutline: View {
-  let frame: CGRect
-  var showsSize = true
-
-  var body: some View {
-    ZStack(alignment: .topLeading) {
-      Rectangle()
-        .strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
-        .frame(width: frame.width, height: frame.height)
-        .offset(x: frame.minX, y: frame.minY)
-      CornerMarks()
-        .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .square))
-        .frame(width: frame.width, height: frame.height)
-        .offset(x: frame.minX, y: frame.minY)
-      if showsSize {
-        Text(verbatim: "\(Int(frame.width.rounded())) × \(Int(frame.height.rounded()))")
-          .font(.system(size: 11, weight: .medium).monospacedDigit())
-          .foregroundStyle(Color.white)
-          .padding(.horizontal, 6)
-          .padding(.vertical, 3)
-          .background(Capsule().fill(Color.black.opacity(0.7)))
-          .fixedSize()
-          .offset(x: frame.minX, y: frame.maxY + 6)
-      }
-    }
-    .allowsHitTesting(false)
-  }
-}
-
-/// Short strokes along each corner.
-private struct CornerMarks: Shape {
-  func path(in rect: CGRect) -> Path {
-    let length = min(12, rect.width / 3, rect.height / 3)
-    var path = Path()
-    for (corner, dx, dy) in [
-      (CGPoint(x: rect.minX, y: rect.minY), 1.0, 1.0),
-      (CGPoint(x: rect.maxX, y: rect.minY), -1.0, 1.0),
-      (CGPoint(x: rect.minX, y: rect.maxY), 1.0, -1.0),
-      (CGPoint(x: rect.maxX, y: rect.maxY), -1.0, -1.0),
-    ] {
-      path.move(to: CGPoint(x: corner.x + dx * length, y: corner.y))
-      path.addLine(to: corner)
-      path.addLine(to: CGPoint(x: corner.x, y: corner.y + dy * length))
-    }
-    return path
-  }
-}
-
-/// "Frame an area · Esc to cancel", at the bottom.
-private struct Hint: View {
-  var body: some View {
-    HStack(spacing: 14) {
-      Text("Frame an area", bundle: .module)
-        .foregroundStyle(Color.white)
-      Text("Esc to cancel", bundle: .module)
-        .foregroundStyle(Color.white.opacity(0.55))
-    }
-    .font(.system(size: 12.5, weight: .medium))
-    .padding(.horizontal, 16)
-    .frame(height: 34)
-    .background(Capsule().fill(Color.black.opacity(0.75)))
-    .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
-  }
-}
-
-/// The notch, grown a little to the sides like its ears: what is going on, and that Esc leaves.
-struct NotchPill: View {
-  let notch: CGRect?
-  let screenWidth: CGFloat
-  let label: Text
-
-  var body: some View {
-    let ear: CGFloat = 112
-    let notch = notch ?? CGRect(x: (screenWidth - 180) / 2, y: 0, width: 180, height: 30)
-    let width = notch.width + (ear + 14) * 2
-    HStack(spacing: 0) {
-      HStack(spacing: 7) {
-        Circle()
-          .fill(VortexColor.notchText)
-          .frame(width: 6, height: 6)
-        label
-      }
-      .frame(width: ear, alignment: .leading)
-      .padding(.leading, 14)
-      Spacer(minLength: notch.width)
-      Text(verbatim: "Esc")
-        .foregroundStyle(VortexColor.notchText.opacity(0.55))
-        .frame(width: ear, alignment: .trailing)
-        .padding(.trailing, 14)
-    }
-    .font(.system(size: 11.5, weight: .medium))
-    .foregroundStyle(VortexColor.notchText)
-    .frame(width: width, height: notch.height)
-    // Rounded like the ears of the closed notch.
-    .background(UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14).fill(VortexColor.notch))
-    .offset(x: notch.midX - width / 2, y: 0)
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
   }
 }
 
