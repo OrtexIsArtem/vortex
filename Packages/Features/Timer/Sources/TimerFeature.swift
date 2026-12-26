@@ -46,12 +46,12 @@ public struct TimerFeature: Sendable {
       guard isEnabled else { return nil }
       let alarm = isAlarming ? alarms : nil
       guard let run else {
-        return NotchIndicator(leading: [], trailing: [], priority: 10, flashColor: settings.flashColor, alarm: alarm)
+        return NotchIndicator(leading: [], trailing: [], priority: .underway, flashColor: settings.flashColor, alarm: alarm)
       }
       return NotchIndicator(
         leading: [run.isPaused ? .symbol("pause.fill") : .progress(run.fractionLeft(at: now))],
         trailing: [.text(TimerRun.clockText(seconds: run.secondsLeft(at: now)))],
-        priority: 10,
+        priority: .underway,
         flashColor: settings.flashColor,
         alarm: alarm
       )

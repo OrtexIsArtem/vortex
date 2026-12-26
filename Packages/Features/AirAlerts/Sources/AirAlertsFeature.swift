@@ -137,7 +137,7 @@ struct AirAlertsFeature: Sendable {
       if areaIsGone {
         guard settings.showsInNotch || settings.notifies else { return nil }
         // The flash keeps its number, so the notch doesn't flash when the area's indicator comes back.
-        return NotchIndicator(leading: [.symbol("megaphone")], trailing: [.text("?")], priority: 25, flash: endFlashes)
+        return NotchIndicator(leading: [.symbol("megaphone")], trailing: [.text("?")], priority: .danger, flash: endFlashes)
       }
       guard settings.showsInNotch, area != nil else { return nil }
       let alert = notchAlert
@@ -150,7 +150,7 @@ struct AirAlertsFeature: Sendable {
       return NotchIndicator(
         leading: items.leading,
         trailing: items.trailing,
-        priority: 25,
+        priority: .danger,
         flash: endFlashes,
         flashColor: news.alarmLevel?.colorValue ?? AirAlertsFeature.allClear,
         alarm: news.alarmLevel == nil ? nil : alarms,

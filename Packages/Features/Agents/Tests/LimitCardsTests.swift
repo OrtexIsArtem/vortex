@@ -35,7 +35,7 @@ struct LimitCardsTests {
 
   private func marker(_ left: String?, _ right: String?, inOneEar: String) -> NotchIndicator {
     func items(_ text: String?) -> [NotchIndicator.Item] { text.map { [.text($0)] } ?? [] }
-    return NotchIndicator(leading: items(left), trailing: items(right), inOneEar: items(inOneEar), priority: -1)
+    return NotchIndicator(leading: items(left), trailing: items(right), inOneEar: items(inOneEar), priority: .gauge)
   }
 
   // MARK: On the cards

@@ -30,7 +30,7 @@
 ## The notch's message
 - It shows about 1.5 s in the closed notch's ears, then goes; nothing opens and nothing flashes.
 - A new message takes the place of the one showing, with its own 1.5 s.
-- It comes before Timer's and the shelf's ears, after Keys' waiting approval.
+- It comes before Timer's and the shelf's ears, after an air alert's and the mark of requests that wait for an answer.
 - Where no display has a notch, it is the menu bar icon's text.
 - Its ear opens the window on the last tab: Screen Text has none.
 - Stopping the feature, as Remove does, takes it away; it never comes back after Undo.

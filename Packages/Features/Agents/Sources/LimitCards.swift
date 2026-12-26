@@ -120,7 +120,7 @@ extension AgentsFeature.State {
       told.filter { $0.window == window }.map { .text(window.marker($0.percent)) }
     }
     return NotchIndicator(
-      leading: marker(of: .fiveHour), trailing: marker(of: .week), inOneEar: marker(of: larger.window), priority: -1
+      leading: marker(of: .fiveHour), trailing: marker(of: .week), inOneEar: marker(of: larger.window), priority: .gauge
     )
   }
 

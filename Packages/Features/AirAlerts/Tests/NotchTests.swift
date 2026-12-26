@@ -21,7 +21,7 @@ struct NotchTests {
 
     await store.send(.notchToggled(true))
     let indicator = indicators[AirAlertsFeature.id]
-    #expect(indicator?.priority == 25)
+    #expect(indicator?.priority == .danger)
     #expect(indicator?.leading == [.symbol("megaphone.fill")])
     #expect(indicator?.tint == AirLevel.yellow.colorValue)
     // Poltava raion's alert began at 10:15:22; it is 10:16: under a minute.

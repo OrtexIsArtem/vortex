@@ -63,8 +63,6 @@ public struct ScreenTextFeature: Sendable {
   static let smallestFrame: CGFloat = 8
   /// How long the notch says what was copied.
   static let messageTime: Duration = .milliseconds(1_500)
-  /// Over Timer's ear (10) and the shelf's (0), under Keys' waiting approval (20).
-  static let messagePriority = 15
 
   public enum Phase: Equatable, Sendable {
     case idle
@@ -341,7 +339,7 @@ public struct ScreenTextFeature: Sendable {
     case .readFailed:
       leading = String(localized: "Couldn't read the text", bundle: .module)
     }
-    return NotchIndicator(leading: [.text(leading)], trailing: trailing.map { [.text($0)] } ?? [], priority: messagePriority)
+    return NotchIndicator(leading: [.text(leading)], trailing: trailing.map { [.text($0)] } ?? [], priority: .outcome)
   }
 
   /// The lines of a reading, top to bottom: spaces around each go, and so do blank ones.

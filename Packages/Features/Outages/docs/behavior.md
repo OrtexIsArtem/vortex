@@ -54,7 +54,7 @@
 - Without a queue both widgets say what to choose in the tab (`State.prompt`): the region and the queue before a region, then the queue, or another for a gone one.
 
 ## Warnings, both off at first
-- The notch, priority 5: while the schedule says off, a slashed bolt and "until 17:00".
+- The notch, priority `.situation`: while the schedule says off, a slashed bolt and "until 17:00".
 - The notch flashes 10 minutes before each off.
 - A notification `outages.off` 10 minutes before each off, once each, a relaunch included.
 - While possible outages show, both come 10 minutes before the yellow just before an off: "…, possibly from 12:30".

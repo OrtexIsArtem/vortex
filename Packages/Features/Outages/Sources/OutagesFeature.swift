@@ -182,7 +182,7 @@ struct OutagesFeature: Sendable {
     /// While the schedule says off, a slashed bolt and until when; a flash at each warning.
     var indicator: NotchIndicator? {
       guard isEnabled, settings.showsInNotch else { return nil }
-      var indicator = NotchIndicator(leading: [], trailing: [], priority: 5, flash: flashes, flashColor: OutagesFeature.flashColor)
+      var indicator = NotchIndicator(leading: [], trailing: [], priority: .situation, flash: flashes, flashColor: OutagesFeature.flashColor)
       if let period = schedule?.periods(from: now).first, period.state == .off {
         let end = period.end.kyivEnd(seenAt: now)
         indicator.leading = [.symbol("bolt.slash")]

@@ -5,7 +5,7 @@
 - The catalog's description: one line, details, author; Recommended; keeps nothing; media in Resources/Catalog: a looping preview of a frame copying a build log off a chat, and its still.
 - One utility action, `screentext.copy` ("Copy Text", help "Copy text from the screen", `text.viewfinder`): window `.closed`, permission Screen Recording, shortcut `copyScreenText`; it sends `captureRequested`.
 - Its own shortcut `Hotkey.copyScreenText`, which the shell records on its page in Settings › Features and listens for, through the utility action.
-- Its notch indicator `screentext`, priority 15, while a message shows: its words as text items.
+- Its notch indicator `screentext`, priority `.outcome`, while a message shows: its words as text items.
 - `permissionNeeds`: Screen Recording, "Reads the text in a frame you draw on the screen."
 - QA mode (debug builds, ScreenTextQA.swift): the command `screentext capture|drag|frame x= y= w= h=|release|cancel|fixture [background=]|press=turnOn|restart`, the state section `screentext` and the windows `screentext` (the frozen screen) and `screentext-settings`.
 

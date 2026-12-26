@@ -124,7 +124,7 @@ struct NotchCardsShellTests {
   @Test
   func aClickOnTheMarkRightAfterHoveringItOpensNothing() {
     $indicators.withLock {
-      $0["timer"] = NotchIndicator(leading: [.progress(0.5)], trailing: [.text("8:42")], priority: 10)
+      $0["timer"] = NotchIndicator(leading: [.progress(0.5)], trailing: [.text("8:42")], priority: .underway)
     }
     fold()
     #expect(NotchEars(indicators: indicators).leftFeature == NotchCardsFeature.Mark.ear)

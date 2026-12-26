@@ -60,7 +60,7 @@ struct TimerFeatureTests {
     @Shared(.notchIndicators) var indicators
     #expect(indicators[TimerFeature.id]?.leading == [.progress(1)])
     #expect(indicators[TimerFeature.id]?.trailing == [.text("25:00")])
-    #expect(indicators[TimerFeature.id]?.priority == 10)
+    #expect(indicators[TimerFeature.id]?.priority == .underway)
     await pass(1)
     await store.receive(\.tick)
     #expect(indicators[TimerFeature.id]?.trailing == [.text("24:59")])
@@ -99,7 +99,7 @@ struct TimerFeatureTests {
     #expect(store.state.run == nil)
     @Shared(.notchIndicators) var indicators
     #expect(indicators[TimerFeature.id] == NotchIndicator(
-      leading: [], trailing: [], priority: 10, flashColor: TimerSettings.defaultFlashColor
+      leading: [], trailing: [], priority: .underway, flashColor: TimerSettings.defaultFlashColor
     ))
     await pass(600)
     #expect(played.value.isEmpty)
@@ -116,7 +116,7 @@ struct TimerFeatureTests {
     #expect(store.state.run == nil)
     @Shared(.notchIndicators) var indicators
     #expect(indicators[TimerFeature.id] == NotchIndicator(
-      leading: [], trailing: [], priority: 10, flashColor: TimerSettings.defaultFlashColor, alarm: 1
+      leading: [], trailing: [], priority: .underway, flashColor: TimerSettings.defaultFlashColor, alarm: 1
     ))
     // The shell flashes the notch until the user sees it; the next run ends the alarm either way.
     await startRun(store, minutes: 5)
@@ -181,7 +181,7 @@ struct TimerFeatureTests {
     await store.receive(\.runChanged)
     @Shared(.notchIndicators) var indicators
     #expect(indicators[TimerFeature.id] == NotchIndicator(
-      leading: [], trailing: [], priority: 10, flashColor: TimerSettings.defaultFlashColor
+      leading: [], trailing: [], priority: .underway, flashColor: TimerSettings.defaultFlashColor
     ))
     // No tick comes any more: each would move the time on.
     let stoppedAt = store.state.now

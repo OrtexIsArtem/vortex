@@ -268,11 +268,11 @@ struct ScreenTextFeatureTests {
     await store.send(.stop)
   }
 
-  /// The message shows over Timer's and the shelf's ears, but not over Keys' waiting approval.
+  /// The message shows over a running countdown and new files, but not over a request that waits for an answer.
   @Test
-  func theMessageOutranksTimerAndShelfButNotKeys() {
+  func theMessageOutranksACountdownButNotARequest() {
     let indicator = ScreenTextFeature.indicator(.copiedLines(2))
-    #expect(indicator.priority > 10 && indicator.priority < 20)
+    #expect(indicator.priority > .underway && indicator.priority < .request)
   }
 
   /// The host the notch names: without "www.", in lower case, and cut in the middle past 24 characters.

@@ -302,7 +302,7 @@ struct NotchCardsFeature {
       return NotchIndicator(
         leading: [.symbol(mark.mood.rawValue)] + (mark.count > 1 ? [.text("\(mark.count)")] : []),
         trailing: [],
-        priority: 18,
+        priority: .request,
         word: String(localized: "Waiting", bundle: .module),
         insteadOf: mark.owner
       )

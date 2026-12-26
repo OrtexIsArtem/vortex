@@ -46,7 +46,7 @@
 - Both widgets head "Air Alerts" and, while the data isn't live, say how fresh it is, as `WidgetHeader` tells.
 
 ## Notch and notifications (both off at first)
-- In the notch, priority 25: the megaphone in the level's colour and how long the alert has run, as the area's status reads them.
+- In the notch, priority `.danger`: the megaphone in the level's colour and how long the alert has run, as the area's status reads them.
 - Late data never clears a known alert: at No data, or once the data shows it no more, "?" takes its time.
 - Without one, Delayed and No data show a grey megaphone and "?", never "no alert".
 - So does a saved area the region list no longer has, while the notch or notifications are on.

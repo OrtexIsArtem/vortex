@@ -3,8 +3,8 @@ import Testing
 import VortexCore
 
 struct NotchEarsTests {
-  let timer = NotchIndicator(leading: [.progress(0.7)], trailing: [.text("8:42")], priority: 10)
-  let shelf = NotchIndicator(leading: [.symbol("tray")], trailing: [.text("2")], priority: 5)
+  let timer = NotchIndicator(leading: [.progress(0.7)], trailing: [.text("8:42")], priority: .underway)
+  let shelf = NotchIndicator(leading: [.symbol("tray")], trailing: [.text("2")], priority: .arrival)
 
   @Test
   func noIndicatorsMeansNoEars() {
@@ -39,10 +39,24 @@ struct NotchEarsTests {
     #expect(ears.menuBarText == "8:42  2")
   }
 
+  /// Every entry gives the left ear to the next in this order, whatever their features' names: a limit to new files, those to
+  /// the power being off, that to a countdown, that to what a press has just brought, that to a request, that to danger.
+  @Test
+  func eachRankGivesWayToTheNext() {
+    let ranks: [NotchIndicator.Priority] = [.gauge, .arrival, .situation, .underway, .outcome, .request, .danger]
+    for (rank, next) in zip(ranks, ranks.dropFirst()) {
+      let ears = NotchEars(indicators: [
+        "a": NotchIndicator(leading: [.text("1")], trailing: [], priority: rank),
+        "b": NotchIndicator(leading: [.text("2")], trailing: [], priority: next),
+      ])
+      #expect(ears.leftFeature == "b" && ears.rightFeature == "a", "\(rank), \(next)")
+    }
+  }
+
   /// A word says in the menu bar what an entry's symbols say in the ears, once, before the entry's own texts.
   @Test
   func aWordStandsForItsSymbolsInTheMenuBar() {
-    let mark = NotchIndicator(leading: [.symbol("ellipsis.bubble"), .text("2")], trailing: [], priority: 18, word: "Waiting")
+    let mark = NotchIndicator(leading: [.symbol("ellipsis.bubble"), .text("2")], trailing: [], priority: .request, word: "Waiting")
     #expect(NotchEars(indicators: ["claude": mark, "timer": timer]).menuBarText == "Waiting  2  8:42")
     #expect(NotchEars(indicators: ["claude": mark]).menuBarText == "Waiting  2")
   }
@@ -51,7 +65,7 @@ struct NotchEarsTests {
 
   /// Each on a side of its own, and what is left of them in one ear: the larger.
   let limits = NotchIndicator(
-    leading: [.text("5h 72%")], trailing: [.text("w 91%")], inOneEar: [.text("w 91%")], priority: -1
+    leading: [.text("5h 72%")], trailing: [.text("w 91%")], inOneEar: [.text("w 91%")], priority: .gauge
   )
 
   @Test
@@ -68,7 +82,7 @@ struct NotchEarsTests {
     #expect(ears.leftFeature == "timer" && ears.rightFeature == "agents")
     // Also at the left, over an entry that matters less.
     var first = limits
-    first.priority = 20
+    first.priority = .danger
     #expect(NotchEars(indicators: ["agents": first, "timer": timer]).left == [.text("w 91%")])
   }
 
@@ -81,7 +95,7 @@ struct NotchEarsTests {
   /// A request of the same feature waits, or its card is out: that says more.
   @Test(arguments: [[NotchIndicator.Item.symbol("ellipsis.bubble")], []])
   func theMarkTakesItsPlace(items: [NotchIndicator.Item]) {
-    let mark = NotchIndicator(leading: items, trailing: [], priority: 18, insteadOf: "agents")
+    let mark = NotchIndicator(leading: items, trailing: [], priority: .request, insteadOf: "agents")
     #expect(NotchEars(indicators: ["agents": limits, "mark": mark]) == NotchEars(indicators: ["mark": mark]))
     let ears = NotchEars(indicators: ["agents": limits, "mark": mark, "timer": timer])
     #expect(ears == NotchEars(indicators: ["mark": mark, "timer": timer]))
@@ -97,7 +111,7 @@ struct NotchEarsTests {
     // The gap goes with what it follows, and so does the rest of the button.
     #expect(feature(at: 5.9) == "timer" && feature(at: 40) == "agents")
     #expect(feature(at: -0.1) == nil && NotchEars().feature(inMenuBarAt: 3) { _ in 1 } == nil)
-    let mark = NotchIndicator(leading: [.symbol("ellipsis.bubble"), .text("2")], trailing: [], priority: 18, word: "Waiting")
+    let mark = NotchIndicator(leading: [.symbol("ellipsis.bubble"), .text("2")], trailing: [], priority: .request, word: "Waiting")
     let both = NotchEars(indicators: ["mark": mark, "timer": timer])
     #expect(both.feature(inMenuBarAt: 8) { CGFloat($0.count) } == "mark")
     #expect(both.feature(inMenuBarAt: 12) { CGFloat($0.count) } == "timer")
@@ -107,8 +121,8 @@ struct NotchEarsTests {
   /// own entry still flashes and alarms.
   @Test(arguments: [[NotchIndicator.Item.symbol("ellipsis.bubble")], []])
   func anEntryTakesTheEarsOfTheFeatureItStandsFor(items: [NotchIndicator.Item]) {
-    let own = NotchIndicator(leading: [.symbol("sparkles")], trailing: [.text("2")], priority: 30, flash: 1, alarm: 1)
-    let mark = NotchIndicator(leading: items, trailing: [], priority: 18, insteadOf: "claude")
+    let own = NotchIndicator(leading: [.symbol("sparkles")], trailing: [.text("2")], priority: .danger, flash: 1, alarm: 1)
+    let mark = NotchIndicator(leading: items, trailing: [], priority: .request, insteadOf: "claude")
     let indicators = ["claude": own, "mark": mark, "timer": timer]
     let ears = NotchEars(indicators: indicators)
     #expect(ears.leftFeature == (items.isEmpty ? "timer" : "mark") && ears.rightFeature == "timer")
@@ -152,7 +166,7 @@ struct NotchEarsTests {
 
   @Test
   func indicatorsWithoutItemsShowNoEars() {
-    let flashOnly = NotchIndicator(leading: [], trailing: [], priority: 20, flash: 3)
+    let flashOnly = NotchIndicator(leading: [], trailing: [], priority: .danger, flash: 3)
     #expect(NotchEars(indicators: ["shelf": flashOnly]).isEmpty)
     let ears = NotchEars(indicators: ["shelf": flashOnly, "timer": timer])
     #expect(ears.left == [.progress(0.7)])
@@ -161,7 +175,7 @@ struct NotchEarsTests {
 
   @Test
   func earsKnowTheirFeatures() {
-    let timer = NotchIndicator(leading: [.progress(0.5)], trailing: [.text("8:42")], priority: 10)
+    let timer = NotchIndicator(leading: [.progress(0.5)], trailing: [.text("8:42")], priority: .underway)
     let shelf = NotchIndicator(leading: [.symbol("tray.full")], trailing: [.text("2")])
     let one = NotchEars(indicators: ["timer": timer])
     #expect(one.leftFeature == "timer")
@@ -177,7 +191,7 @@ struct NotchEarsTests {
   @Test
   func earsDrawSymbolsInTheIndicatorsTint() {
     let red = ColorValue(hex: 0xE5484D)
-    let alert = NotchIndicator(leading: [.symbol("megaphone.fill")], trailing: [.text("14 min")], priority: 25, tint: red)
+    let alert = NotchIndicator(leading: [.symbol("megaphone.fill")], trailing: [.text("14 min")], priority: .danger, tint: red)
     let one = NotchEars(indicators: ["airalerts": alert])
     #expect(one.leftTint == red && one.rightTint == red)
     let two = NotchEars(indicators: ["airalerts": alert, "timer": timer])

@@ -12,12 +12,31 @@ public struct NotchIndicator: Equatable, Sendable {
     case progress(Double)
   }
 
+  /// What an entry means to the person, from what can wait the longest to what can't wait at all. When several features show
+  /// something, the one furthest down this list takes the left ear and the next one the right: a feature says what its entry
+  /// is, never whose ear it takes.
+  public enum Priority: Comparable, Sendable {
+    /// A number to keep an eye on, as how much of a limit is used.
+    case gauge
+    /// Something that came by itself and can wait, as new files; also an entry that doesn't say what it is.
+    case arrival
+    /// How things are around the person for a while, as the power being off.
+    case situation
+    /// What the person has set going, as a countdown.
+    case underway
+    /// What came of the person's press a moment ago, gone again in a moment.
+    case outcome
+    /// Somebody waits for the person's answer.
+    case request
+    /// The person may be in danger.
+    case danger
+  }
+
   public var leading: [Item]
   public var trailing: [Item]
   /// What it shows while another entry has the other ear; nil: `leading` and `trailing` together.
   public var inOneEar: [Item]?
-  /// Higher priority wins the left ear when several features show something.
-  public var priority: Int
+  public var priority: Priority
   /// Add one to make the notch flash once, e.g. when a new file lands on the shelf. Only growth counts:
   /// an indicator that is removed and comes back with the same number does not flash.
   public var flash: Int
@@ -41,7 +60,7 @@ public struct NotchIndicator: Equatable, Sendable {
     leading: [Item],
     trailing: [Item],
     inOneEar: [Item]? = nil,
-    priority: Int = 0,
+    priority: Priority = .arrival,
     flash: Int = 0,
     flashColor: ColorValue = .white,
     alarm: Int? = nil,

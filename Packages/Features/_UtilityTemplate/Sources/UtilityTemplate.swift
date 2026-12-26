@@ -59,7 +59,7 @@ public struct UtilityTemplateFeature: Sendable {
   /// How long the hello shows.
   static let moment: Duration = .milliseconds(1500)
   /// What the notch shows meanwhile.
-  static let hello = NotchIndicator(leading: [.symbol("hand.wave")], trailing: [.text("Hello")])
+  static let hello = NotchIndicator(leading: [.symbol("hand.wave")], trailing: [.text("Hello")], priority: .outcome)
 
   @ObservableState
   public struct State: Equatable {

@@ -311,7 +311,7 @@
         byFeature[id] = [
           "leading": indicator.leading.map(describe),
           "trailing": indicator.trailing.map(describe),
-          "priority": indicator.priority,
+          "priority": "\(indicator.priority)",
           "flash": indicator.flash,
           "flashColor": hex(indicator.flashColor),
           "alarm": indicator.alarm.map { $0 as Any } ?? NSNull(),

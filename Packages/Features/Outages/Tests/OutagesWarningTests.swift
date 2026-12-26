@@ -27,7 +27,7 @@ struct OutagesWarningTests {
     @Shared(.notchIndicators) var indicators
     #expect(indicators[OutagesFeature.id]?.leading == [.symbol("bolt.slash")])
     #expect(indicators[OutagesFeature.id]?.trailing.first.map(Self.text)?.contains("15:30") == true)
-    #expect(indicators[OutagesFeature.id]?.priority == 5)
+    #expect(indicators[OutagesFeature.id]?.priority == .situation)
 
     // 17:50, ten minutes before the next outage: one flash, and no ears while the power is on.
     await harness.pass(minutes: 5 * 60 + 30)
