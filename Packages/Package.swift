@@ -16,6 +16,8 @@ let composableArchitecture: Target.Dependency = .product(
 )
 let keyboardShortcuts: Target.Dependency = .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts")
 let grdb: Target.Dependency = .product(name: "GRDB", package: "GRDB.swift")
+/// For tests alone: without it every read of a `@Dependency` in a test looks for it in all loaded libraries, twice.
+let testSupport: Target.Dependency = .product(name: "IssueReportingTestSupport", package: "swift-issue-reporting")
 
 /// Every feature depends on this base and nothing else — never on another feature.
 let featureBase: [Target.Dependency] = ["VortexCore", "VortexPlatform", composableArchitecture, grdb]
@@ -30,7 +32,7 @@ let featureTargets: [Target] = features.flatMap { name -> [Target] in
     ),
     .testTarget(
       name: "Feature\(name)Tests",
-      dependencies: [.target(name: "Feature\(name)")] + featureBase,
+      dependencies: [.target(name: "Feature\(name)"), testSupport] + featureBase,
       path: "Features/\(name)/Tests"
     ),
   ]
@@ -47,6 +49,7 @@ let package = Package(
     .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.26.2"),
     .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "3.1.0"),
     .package(url: "https://github.com/groue/GRDB.swift", from: "7.11.1"),
+    .package(url: "https://github.com/pointfreeco/swift-issue-reporting", from: "2.1.2"),
   ],
   targets: [
     .target(
@@ -57,7 +60,7 @@ let package = Package(
     ),
     .testTarget(
       name: "VortexCoreTests",
-      dependencies: ["VortexCore", grdb],
+      dependencies: ["VortexCore", grdb, testSupport],
       path: "Core/Tests"
     ),
     .target(
@@ -67,7 +70,7 @@ let package = Package(
     ),
     .testTarget(
       name: "VortexPlatformTests",
-      dependencies: ["VortexPlatform", composableArchitecture],
+      dependencies: ["VortexPlatform", composableArchitecture, testSupport],
       path: "Platform/Tests",
       // Pictures the reading tests read, crops of the screens QA's tester drew.
       resources: [.copy("Fixtures")]
@@ -80,7 +83,7 @@ let package = Package(
     ),
     .testTarget(
       name: "VortexShellTests",
-      dependencies: ["VortexShell", "FeatureRegistry", composableArchitecture],
+      dependencies: ["VortexShell", "FeatureRegistry", composableArchitecture, testSupport],
       path: "Shell/Tests"
     ),
     .target(
@@ -96,7 +99,7 @@ let package = Package(
     ),
     .testTarget(
       name: "FeatureTemplateTests",
-      dependencies: ["FeatureTemplate"] + featureBase,
+      dependencies: ["FeatureTemplate", testSupport] + featureBase,
       path: "Features/_Template/Tests"
     ),
     // The template for a utility: one clear action and no tab. Not registered, as the feature template isn't.
@@ -108,7 +111,7 @@ let package = Package(
     ),
     .testTarget(
       name: "FeatureUtilityTemplateTests",
-      dependencies: ["FeatureUtilityTemplate"] + featureBase,
+      dependencies: ["FeatureUtilityTemplate", testSupport] + featureBase,
       path: "Features/_UtilityTemplate/Tests"
     ),
   ] + featureTargets

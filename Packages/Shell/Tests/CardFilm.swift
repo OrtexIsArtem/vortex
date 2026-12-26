@@ -82,7 +82,17 @@ final class CardFilm {
     // But for the paws of the one who closes it: they hang below the edge, and go a little to the side as the card goes.
     let width = Int(panel.bounds.width), grip = Int(model.stage.grip) + (width - Int(model.stage.size.width)) / 2
     let reach = model.stage.closing == nil ? 0 : model.stage.closing == .folds ? 24 : 12, paws = grip - reach..<grip + reach
-    return all.indices.count { Int(all[$0]) - Int(black[$0]) > 12 && !paws.contains($0 % width) }
+    // By hand: a closure for each of 200,000 points takes a debug build 20 ms a frame.
+    return all.withUnsafeBufferPointer { all in
+      black.withUnsafeBufferPointer { black in
+        var (count, index) = (0, 0)
+        while index < all.count {
+          if all[index] > 12, Int(all[index]) - Int(black[index]) > 12, !paws.contains(index % width) { count += 1 }
+          index += 1
+        }
+        return count
+      }
+    }
   }
 
   /// What a view draws, a byte for a point from the top left corner: its light, or with `alphaOnly` how much it covers.

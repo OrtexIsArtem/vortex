@@ -1,3 +1,4 @@
+import ComposableArchitecture
 import Foundation
 import Testing
 
@@ -45,4 +46,13 @@ enum Fixture {
     }
     return try! JSONSerialization.data(withJSONObject: entries)
   }
+}
+
+/// A test store writes out every action it skips, even while it shows none of them: 1,605 places and 139 shapes take a second.
+extension RegionTree: CustomDumpStringConvertible {
+  public var customDumpDescription: String { "RegionTree(\(regions.count) places)" }
+}
+
+extension UkraineMap: CustomDumpStringConvertible {
+  public var customDumpDescription: String { "UkraineMap(\(shapes.count) shapes)" }
 }
