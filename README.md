@@ -127,6 +127,8 @@ claude mcp remove --scope user vortex
 claude plugin marketplace remove vortex-local
 ```
 
+**Stay Awake** leaves something too, if you gave it the administrator password: a small file that lets sleep be turned on and off without one. **Remove permission** in its settings deletes it; without Vortex, run `sudo rm /etc/sudoers.d/vortex-stay-awake-$(id -u)` in Terminal.
+
 ## License
 Copyright © 2026 Artem Pronenko.
 

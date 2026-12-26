@@ -113,6 +113,8 @@ struct KeepAwakeFeature: Sendable {
     @Shared(.utilityButtons) var buttons
     /// The cover over the window: the countdown. Only this feature writes its own.
     @Shared(.windowCover) var cover
+    /// What stays on the Mac once it has stopped: the rule. Only this feature writes its own.
+    @Shared(.leftovers) var leftovers
 
     /// The mode the cup shows: a function of macOS's SleepDisabled and Vortex's assertion.
     var mode: Mode {
@@ -192,6 +194,7 @@ struct KeepAwakeFeature: Sendable {
       case .stopped:
         guard state.isRunning else { return .none }
         state.isRunning = false
+        state.hasRule = system.hasSleepRule()
         state.showsCaption = false
         // A switch under way ends here; one that still turns SleepDisabled on is undone as it lands.
         state.isSwitching = false
@@ -390,7 +393,8 @@ struct KeepAwakeFeature: Sendable {
         return set(sleepDisabled: system.isSleepDisabled(), &state)
       }
     }
-    // The cup in the strip follows the state: its look, its caption's words, whether the caption shows.
+    // The cup in the strip follows the state: its look, its caption's words, whether the caption shows. So does what its
+    // catalog page says once it has stopped: that the rule stays, while it does, and how to delete it.
     Reduce { state, _ in
       let words = state.words
       let button = state.isRunning
@@ -398,6 +402,13 @@ struct KeepAwakeFeature: Sendable {
         : nil
       if state.buttons[Self.actionID] != button {
         state.$buttons.withLock { $0[Self.actionID] = button }
+      }
+      let leftover = state.isRunning || !state.hasRule ? nil : Leftover(
+        text: String(localized: "The administrator permission stays on this Mac: a small file that lets sleep be turned on and off without a password. To delete it, run this in Terminal:", bundle: .module),
+        command: SystemClient.sleepRuleRemoval
+      )
+      if state.leftovers[Self.id] != leftover {
+        state.$leftovers.withLock { $0[Self.id] = leftover }
       }
       return .none
     }

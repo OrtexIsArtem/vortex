@@ -166,6 +166,17 @@
         }
       }
     },
+    "The administrator permission stays on this Mac: a small file that lets sleep be turned on and off without a password. To delete it, run this in Terminal:" : {
+      "comment" : "On its page in Features once it is removed, above the command: `sudo rm` and the file",
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дозвіл адміністратора лишається на цьому Mac: це файл, який дає змогу вмикати й вимикати сон без пароля. Щоб видалити його, виконайте це в Терміналі:"
+          }
+        }
+      }
+    },
     "The password wasn't entered, so your Mac still sleeps when the lid closes." : {
       "comment" : "Under mode 2's name: the password prompt was cancelled",
       "localizations" : {

@@ -203,6 +203,12 @@ extension SystemClient: DependencyKey {
   }()
 }
 
+extension SystemClient {
+  /// The command that deletes this user's rule by hand, in Terminal, once nothing in Vortex offers to (`setSleepRule`).
+  /// It says /etc, macOS's link to /private/etc, as people do.
+  public static let sleepRuleRemoval = "sudo rm \(SleepRule.path(uid: getuid()).trimmingPrefix("/private"))"
+}
+
 /// The sudoers rule that lets this user turn SleepDisabled on and off without a password, and nothing else: a file in
 /// /etc/sudoers.d for this user only, the two exact commands, owned by root:wheel with mode 0440, checked by visudo
 /// before it is moved in place. macOS's administrator prompt installs it and removes it, through AppleScript's shell

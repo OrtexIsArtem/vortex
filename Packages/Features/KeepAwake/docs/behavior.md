@@ -34,6 +34,7 @@
 - Cancelled or failed, the cup stays filled, the caption says the password wasn't entered or it couldn't be turned off, and the next click asks the same way. Either prompt's landing reads macOS again: changed meanwhile to what the prompt asked for, the cup shows that mode, with its caption.
 - When `sudo -n` can't turn SleepDisabled off, the cup stays filled and the caption says it still won't sleep; the next click asks for the password, the same way.
 - While the prompt shows, a click there puts neither the strip nor the window away.
+- Removed with the rule in place, its catalog page says that the administrator permission stays on this Mac, and shows the command that deletes it, with Copy.
 
 ## Low battery
 - On battery at 15% or less, in Stay awake or with the lid closed, the countdown covers the window; the shell opens the window for it.

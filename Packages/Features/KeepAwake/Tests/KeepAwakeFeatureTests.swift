@@ -940,6 +940,41 @@ struct KeepAwakeFeatureTests {
     #expect(calls.value.isEmpty)
   }
 
+  /// Stopped, as Remove does, it says that the rule stays on the Mac and which command deletes it, until it starts again.
+  /// Without the rule nothing stays, and nothing is said.
+  @Test
+  func stoppedItSaysThatTheRuleStays() async {
+    @Shared(.leftovers) var leftovers
+    let store = await start()
+    await stop(store)
+    #expect(leftovers.isEmpty)
+    await store.send(.started)
+    hasRule.setValue(true)
+    await stop(store)
+    #expect(leftovers[Feature.id]?.command == "sudo rm /etc/sudoers.d/vortex-stay-awake-\(getuid())")
+    #expect(leftovers[Feature.id]?.text.isEmpty == false)
+    await store.send(.started)
+    #expect(leftovers.isEmpty)
+    await stop(store)
+  }
+
+  /// «Remove permission»'s prompt, answered once the utility has stopped, takes the rule, and what was said of it.
+  @Test
+  func thePermissionRemovedAfterTheStopLeavesNothingToSay() async {
+    @Shared(.leftovers) var leftovers
+    hasRule.setValue(true)
+    promptTime.setValue(.seconds(5))
+    let store = await start()
+    await store.send(.settingsShown)
+    await store.send(.removeRuleTapped)
+    await store.send(.stopped)
+    #expect(leftovers[Feature.id] != nil)
+    await clock.advance(by: .seconds(5))
+    await store.receive(\.ruleRemoved)
+    #expect(leftovers.isEmpty)
+    await store.finish()
+  }
+
   /// A switch that lands after the utility stopped turns SleepDisabled off again, and changes nothing else. Stopping
   /// outside lid-closed mode leaves SleepDisabled alone, as Vortex didn't turn it on.
   @Test
