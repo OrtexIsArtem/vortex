@@ -305,7 +305,8 @@ const d = copy.download;
     if (!label) return;
     let timer = 0;
     button.addEventListener('click', async () => {
-      const url = `${location.origin}${location.pathname}`;
+      // The page's address for good, also when it was opened at the old one.
+      const url = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href;
       if (navigator.share) {
         try {
           await navigator.share({ title: p.shareTitle, url });
