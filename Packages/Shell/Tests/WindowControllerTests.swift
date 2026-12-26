@@ -44,6 +44,42 @@ struct WindowControllerTests {
     #expect(store.state.windowSize == .large && window.qaContentSize == WindowSize.large.size)
   }
 
+  /// Its content hears that the window opens or closes as it does, not later, with the next change of what it shows: that
+  /// one may be a reducer's.
+  @Test
+  func theContentHearsAtOnceThatTheWindowOpensAndCloses() {
+    struct Listener: View {
+      let hear: (Bool) -> Void
+      @Environment(\.isWindowOpen) private var isWindowOpen
+      var body: some View { Color.clear.onChange(of: isWindowOpen) { hear($1) } }
+    }
+    var (heard, isOpen) = ([Bool](), true)
+    window.install(content: Listener { heard.append($0) }, menu: NSMenu()) { (isOpen, .regular) }
+    defer { window.qaPanel?.close() }
+    window.present(.hotkey)
+    #expect(heard == [true])
+    isOpen = false
+    window.dismiss()
+    #expect(heard == [true, false])
+  }
+
+  /// So what the settings page sends as it shows never comes in the middle of another action, which the library reports and
+  /// a later version of it won't allow. On macOS 27 it did: SwiftUI starts a view's task at once there.
+  @Test
+  func theSettingsPageSendsNothingInTheMiddleOfAnotherAction() {
+    let state = ShellFeature.State(settings: ShellSettings(), features: [.home], onboarding: .finished)
+    let store = Store(initialState: state) {
+      ShellFeature()
+    } withDependencies: {
+      $0 = ShellFeatureTests().makeStore().dependencies
+      $0.launchAtLoginClient.status = { .enabled }
+    }
+    window.install(content: SettingsView(store: store), menu: NSMenu()) { (true, .regular) }
+    defer { window.qaPanel?.close() }
+    window.present(.hotkey)
+    store.send(.launchAtLoginStatusLoaded(.requiresApproval))
+  }
+
   private func makeStore() -> TestStoreOf<ShellFeature> {
     let store = ShellFeatureTests().makeStore()
     store.exhaustivity = .off

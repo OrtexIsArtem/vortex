@@ -3,7 +3,7 @@
 ## Provides
 - `ShellController` — created by App at launch: `start()`, `receiveFiles(_:)` for files opened with Vortex, `shouldTerminate()`, the answer when the app is asked to quit (it waits for a feature's settings write, data.md; a quit System Settings asked for reopens Vortex: `QuitRequest`, `SystemClient.reopenAfterQuit`), and `saveSettings()` when it quits.
 - `ShellController.moveToApplicationsIfAccepted()`, which App calls before creating the shell: in a release build it may offer the move to /Applications (App/docs/README.md); true when Vortex moved and quits, so App starts nothing.
-- To feature tabs: `notchCutout` and `isWindowOpen` in the SwiftUI environment.
+- To feature tabs: `notchCutout` and `isWindowOpen` in the SwiftUI environment. The content hears at once that the window opens or closes, so what a view sends then never comes in the middle of another action.
 - Puts the Home widgets of running features, in sidebar order, into the environment of the tab content (`homeWidgets`).
 - Tells Home the same widgets as `HomeWidgetInfo` through `@Shared(.runningHomeWidgets)`: at launch once every feature has started, even none (safe mode), then whenever the running features or their order change; written in the reducer, in order; only the shell writes it.
 - Tells Home its first layout through `@Shared(.homeFirstLayout)`: on a first run, a fresh install or settings whose features aren't chosen yet, FeatureRegistry's `countryHomeLayouts` entry for the Mac's country (`State.macCountry`); else its `defaultHomeLayout`, which an update from a release that kept no Home layout gets too, so its Home stays as it was; written in the reducer at launch, before any feature starts; only the shell writes it.

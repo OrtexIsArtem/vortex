@@ -274,6 +274,7 @@ final class WindowController: NSObject {
         panel.hasShadow = true
         panel.invalidateShadow()
       }
+      tellContent(of: panel)
     }
   }
 
@@ -285,6 +286,7 @@ final class WindowController: NSObject {
     let current = generation
     if isOffscreenQA {
       withoutAnimation { presentation.isExpanded = false }
+      tellContent(of: panel)
       panel.orderOut(nil)
       return
     }
@@ -296,6 +298,14 @@ final class WindowController: NSObject {
       panel.orderOut(nil)
       self.resetNotchHover()
     }
+    tellContent(of: panel)
+  }
+
+  /// The content hears at once that the window has opened, or closes. Left to itself SwiftUI tells it at the end of the
+  /// turn, or before that with the next change of anything the content shows. That one is often a reducer's, and what the
+  /// views then send (`.task(id: isWindowOpen)`, which macOS 27 starts at once, `.onChange`) comes in the middle of it.
+  private func tellContent(of panel: NSPanel) {
+    panel.contentView?.layoutSubtreeIfNeeded()
   }
 
   // MARK: - Size
@@ -583,6 +593,7 @@ final class WindowController: NSObject {
     panel.orderFrontRegardless()
     reportPointer()
     withoutAnimation { presentation.isExpanded = true }
+    tellContent(of: panel)
   }
 
   private func withoutAnimation(_ change: () -> Void) {
