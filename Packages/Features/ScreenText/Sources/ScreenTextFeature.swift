@@ -118,12 +118,6 @@ public struct ScreenTextFeature: Sendable {
     /// Esc, or another app coming to the front.
     case cancelTapped
     case messageExpired
-    /// The settings page appeared: the statuses are read again.
-    case settingsShown
-    /// "Turn on" in the settings row of a permission that is off: the shell's page.
-    case turnOnTapped(Permission)
-    /// "Restart Vortex" in the row of a permission that works after a relaunch.
-    case restartTapped
   }
 
   @Dependency(\.activeAppClient) var activeApp
@@ -131,9 +125,7 @@ public struct ScreenTextFeature: Sendable {
   @Dependency(\.date.now) var now
   @Dependency(\.pasteboardClient) var pasteboard
   @Dependency(\.permissionPage) var permissionPage
-  @Dependency(\.permissionsClient) var permissions
   @Dependency(\.screenCaptureClient) var screenCapture
-  @Dependency(\.systemClient) var system
   @Dependency(\.textRecognitionClient) var recognition
   @Dependency(\.uuid) var uuid
 
@@ -276,15 +268,6 @@ public struct ScreenTextFeature: Sendable {
 
       case .messageExpired:
         return show(nil, &state)
-
-      case .settingsShown:
-        return .run { _ in await permissions.refresh() }
-
-      case let .turnOnTapped(permission):
-        return openPage(permission)
-
-      case .restartTapped:
-        return .run { _ in await system.relaunch() }
       }
     }
   }

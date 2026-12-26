@@ -8,5 +8,5 @@
 - Screen Recording off: a row "⚠ Screen Recording · Reads the text in a frame you draw on the screen." with "Turn on", which opens the shell's page.
 - Screen Recording granted for the next launch: the row reads "Works after restart" with "Restart Vortex", without yellow.
 - Granted, not needed, or not read yet: no row.
-- The page re-reads the statuses when it appears (`PermissionsClient.refresh`).
+- The page re-reads the statuses when it appears (`PermissionRows`).
 - A line under it says that text and QR codes are read on this Mac and that Vortex keeps none of it.

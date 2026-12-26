@@ -15,9 +15,8 @@
 - VortexCore: `FeatureModule`, `Country`, `InternetAccess`, `HomeWidget`, `NotchIndicator`, `PermissionNeed`, the design
   system, `isWindowOpen`.
 - VortexPlatform: `InternetClient.get` for every request, under the feature's id; `FileClient` for the saved answers
-  and for the pages opened in the browser; `NotificationClient.post`; `PermissionPage.open`; `SystemClient.powerEvents`
-  and `relaunch`; `PermissionsClient.refresh`; `reduceMotion`. QA: `QA`, `QAPermissions`, `sim internet`, `sim sleep`,
-  `sim wake`.
+  and for the pages opened in the browser; `NotificationClient.post`; `PermissionPage.open`; `PermissionRows`;
+  `SystemClient.powerEvents`; `reduceMotion`. QA: `QA`, `sim internet`, `sim sleep`, `sim wake`.
 
 ## Sources (Registry/)
 - Each region's operators, each with its schedule page, its "find your queue" page, its numbering and its sources in order.

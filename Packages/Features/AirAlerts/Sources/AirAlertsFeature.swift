@@ -194,10 +194,6 @@ struct AirAlertsFeature: Sendable {
     case notificationsToggled(Bool)
     case cityNamesToggled(Bool)
     case linkTapped(URL)
-    case settingsShown
-    /// "Turn on" in the Notifications row: the shell's page.
-    case turnOnTapped(Permission)
-    case restartTapped
   }
 
   @Dependency(\.continuousClock) var clock
@@ -207,7 +203,6 @@ struct AirAlertsFeature: Sendable {
   @Dependency(\.internetClient) var internet
   @Dependency(\.notificationClient) var notifications
   @Dependency(\.permissionPage) var permissionPage
-  @Dependency(\.permissionsClient) var permissions
   @Dependency(\.systemClient) var system
   @Dependency(\.withRandomNumberGenerator) var random
 
@@ -357,16 +352,6 @@ struct AirAlertsFeature: Sendable {
 
       case let .linkTapped(url):
         return .run { _ in await files.open(url) }
-
-      case .settingsShown:
-        // The Notifications row shows what macOS says now.
-        return .run { _ in await permissions.refresh() }
-
-      case let .turnOnTapped(permission):
-        return .run { _ in await permissionPage.open(permission) }
-
-      case .restartTapped:
-        return .run { _ in await system.relaunch() }
       }
     }
     .onChange(of: \.indicator) { _, indicator in

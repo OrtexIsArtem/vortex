@@ -100,12 +100,7 @@ struct ClipboardSettingsView: View {
         }
       }
 
-      PermissionRows(
-        ClipboardModule.permissionNeeds,
-        statuses: store.permissionStatuses,
-        turnOn: { store.send(.turnOnTapped($0)) },
-        restart: { store.send(.restartTapped) }
-      )
+      PermissionRows(ClipboardModule.permissionNeeds)
     }
     .animation(.snappy(duration: 0.22), value: store.pendingRemoval != nil)
     .task(id: isWindowOpen) {

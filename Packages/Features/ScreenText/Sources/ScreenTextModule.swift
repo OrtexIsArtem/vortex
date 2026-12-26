@@ -34,7 +34,7 @@ public enum ScreenTextModule: UtilityModule {
   private static var overlay: ScreenTextOverlay?
 
   public static func makeSettings() -> AnyView? {
-    AnyView(ScreenTextSettingsView(store: store))
+    AnyView(ScreenTextSettingsView())
   }
 
   /// Freezing the screen to copy the text in a frame. It works on the screen, so the shell closes its window first; its

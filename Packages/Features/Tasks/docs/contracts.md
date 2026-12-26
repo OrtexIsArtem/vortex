@@ -8,11 +8,10 @@
 - `permissionNeeds`: Screen Recording, "Turns a screenshot into a new task."
 
 ## Uses
-- VortexCore: `FeatureModule`, `DataFolder`, `database`, `databaseIsOnDisk`, design system (`SegmentedPicker`, `SettingsRow`, `PermissionRows`, `WarningMark`, capsule buttons, `Hairline`).
+- VortexCore: `FeatureModule`, `DataFolder`, `database`, `databaseIsOnDisk`, design system (`SegmentedPicker`, `SettingsRow`, `WarningMark`, capsule buttons, `Hairline`).
 - VortexCore permissions: `@SharedReader(.permissionStatuses)` and `@SharedReader(.appBlocked)`, written by the shell; `permissionPage.open(.screenRecording)` instead of asking macOS.
 - VortexPlatform:
-  - `PermissionsClient`: `refresh()` when the settings section appears;
-  - `SystemClient.relaunch`: "Restart Vortex" in the settings row;
+  - `PermissionRows`: the Screen Recording row in the settings;
   - `ScreenCaptureClient`: the display under the pointer, without Vortex's windows;
   - `FrontWindowClient`: the app in front, its window title, the page in a browser;
   - `TextRecognitionClient`: text on the pictures;

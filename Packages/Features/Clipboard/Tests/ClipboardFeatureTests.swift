@@ -48,7 +48,6 @@ struct ClipboardFeatureTests {
         writes.withValue { $0.append(Write(content: content, isConcealed: isConcealed, source: source)) }
       }
       $0.appsClient.running = { [] }
-      $0.permissionsClient.refresh = {}
       $0.fileClient.write = { [savedFiles, fileContents] data, url in
         savedFiles.withValue { $0.append(url) }
         fileContents.withValue { $0[url] = data }

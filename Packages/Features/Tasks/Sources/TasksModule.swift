@@ -40,7 +40,7 @@ public enum TasksModule: FeatureModule {
   }
 
   public static func makeSettings() -> AnyView? {
-    AnyView(TasksSettingsView(store: store))
+    AnyView(TasksSettingsView())
   }
 
   /// Erase Data: forgets the "New task" shortcut, kept in the shared defaults rather than the data folder. The shell
@@ -62,23 +62,12 @@ public enum TasksModule: FeatureModule {
   }
 
   #if DEBUG
-    /// QA mode: `tasks press=plus` clicks «+» (or the "New task" shortcut: `entry kind=hotkey id=captureTask`), and
-    /// `press=turnOn|restart` presses the Screen Recording row in the settings.
+    /// QA mode: `tasks press=plus` clicks «+» (or the "New task" shortcut: `entry kind=hotkey id=captureTask`).
     private static func registerQACommands() {
       QA.register(command: "tasks") { arguments in
-        if arguments["press"] == "plus" {
-          guard QA.isShowing(.tab(id)) else { throw QAError("«+» is on the Tasks tab, in the open window") }
-          store.send(.captureRequested)
-          return
-        }
-        let pressed = try QAPermissions.pressRow(
-          arguments,
-          needs: permissionNeeds,
-          statuses: store.permissionStatuses,
-          turnOn: { store.send(.turnOnTapped($0)) },
-          restart: { store.send(.restartTapped) }
-        )
-        guard pressed else { throw QAError("tasks takes press=plus, press=turnOn or press=restart") }
+        guard arguments["press"] == "plus" else { throw QAError("tasks takes press=plus") }
+        guard QA.isShowing(.tab(id)) else { throw QAError("«+» is on the Tasks tab, in the open window") }
+        store.send(.captureRequested)
       }
     }
   #endif

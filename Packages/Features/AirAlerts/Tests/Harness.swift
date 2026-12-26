@@ -62,7 +62,6 @@ final class Harness {
       }
       $0.notificationClient.post = { [posted] id, title, body, _ in posted.withValue { $0.append("\(id) \(title) · \(body)") } }
       $0.permissionPage.open = { [pages] permission in pages.withValue { $0.append(permission) } }
-      $0.permissionsClient.refresh = {}
       $0.systemClient.powerEvents = { [powerEvents] in
         let (stream, continuation) = AsyncStream.makeStream(of: PowerEvent.self)
         powerEvents.setValue(continuation)

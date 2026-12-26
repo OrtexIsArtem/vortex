@@ -24,8 +24,7 @@
     /// - `cancel`: Esc on the frozen screen, refused while none shows;
     /// - `fixture [background=<png>]`: draws fixtures/screen.png, what a capture sees: lines of text in a chat window and
     ///   three QR codes (a link, some text, a Wi-Fi network), over a dark screen or the picture given; their frames go
-    ///   in the state section;
-    /// - `press=turnOn|restart`: the Screen Recording row on the settings page.
+    ///   in the state section.
     /// The state section `screentext` has the phase, the frame, the app in front, the message showing and the last
     /// one with when it showed and went (seconds since the run started), and the fixture's frames. The windows
     /// `screentext` (the frozen screen) and `screentext-settings` (the settings page, off every display) draw them.
@@ -38,14 +37,6 @@
       }
       QA.registerWindow(id: "screentext-settings") { qaSettingsWindow() }
       QA.register(command: "screentext") { arguments in
-        let pressedRow = try QAPermissions.pressRow(
-          arguments,
-          needs: permissionNeeds,
-          statuses: store.permissionStatuses,
-          turnOn: { store.send(.turnOnTapped($0)) },
-          restart: { store.send(.restartTapped) }
-        )
-        if pressedRow { return }
         if arguments["capture"] != nil {
           guard QA.pressHotkey(Hotkey.copyScreenText.name) > 0 else {
             throw QAError("nobody listens for the shortcut \(Hotkey.copyScreenText.name): the feature doesn't run")
@@ -69,7 +60,7 @@
         } else if arguments["fixture"] != nil {
           try await drawFixture(background: arguments["background"])
         } else {
-          throw QAError("screentext takes capture, drag|frame x= y= w= h=, release, cancel, fixture [background=], press=turnOn|restart")
+          throw QAError("screentext takes capture, drag|frame x= y= w= h=, release, cancel, fixture [background=]")
         }
       }
     }
@@ -142,7 +133,7 @@
       let window = settingsWindow ?? {
         // The window's width less the sidebar and the paddings of the settings' scroll view (SettingsView).
         let width = VortexMetrics.windowSize.width - VortexMetrics.sidebarWidth - 10 - 18
-        let content = ScreenTextSettingsView(store: store)
+        let content = ScreenTextSettingsView()
           .frame(width: width)
           .padding(.vertical, 6)
           .font(.system(size: 13))

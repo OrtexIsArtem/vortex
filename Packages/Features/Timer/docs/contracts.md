@@ -11,9 +11,9 @@
 - `permissionNeeds`: notifications, "Tells you when a timer ends."
 
 ## Uses
-- VortexCore: `FeatureModule`, `HomeWidget`, `notchCutout`, `notchIndicators`, `ColorValue`, `DataFolder`, design system (`PermissionRows`); `@SharedReader(.permissionStatuses)` and `permissionPage.open` for the Notifications row.
-- VortexPlatform: `PermissionsClient.refresh` when the settings section appears, `SystemClient.relaunch` for "Restart Vortex".
+- VortexCore: `FeatureModule`, `HomeWidget`, `notchCutout`, `notchIndicators`, `ColorValue`, `DataFolder`, design system.
 - VortexPlatform:
+  - `PermissionRows`: the Notifications row in the settings;
   - `SoundClient`: the system sounds;
   - `NotificationClient`: the notification with "+5 min" and its button presses;
   - `ScrollDragArea`: scrolls, drags and clicks on the drum;

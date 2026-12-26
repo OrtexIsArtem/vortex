@@ -32,8 +32,6 @@ struct TasksFeatureTests {
   let posted = LockIsolated<[String]>([])
   /// The pages features asked the shell for.
   let pages = LockIsolated<[Permission]>([])
-  let refreshes = LockIsolated(0)
-  let relaunches = LockIsolated(0)
   /// macOS as the tests set it: Screen Recording granted unless a test says otherwise.
   let simulated: SimulatedPermissions = {
     let simulated = SimulatedPermissions()
@@ -67,11 +65,6 @@ struct TasksFeatureTests {
       }
       $0.permissionPage.open = { [pages] permission in pages.withValue { $0.append(permission) } }
       $0.permissionsClient = .simulated(simulated)
-      $0.permissionsClient.refresh = { [simulated, refreshes] in
-        refreshes.withValue { $0 += 1 }
-        simulated.refresh()
-      }
-      $0.systemClient.relaunch = { [relaunches] in relaunches.withValue { $0 += 1 } }
       $0.screenCaptureClient.captureScreenUnderPointer = { [screenshots] in
         screenshots.withValue { $0 += 1 }
         return testScreenshot()
@@ -395,19 +388,6 @@ struct TasksFeatureTests {
     #expect(screenshots.value == 1)
     #expect(pages.value.isEmpty)
     await store.send(.stop)
-  }
-
-  /// The settings row: "Turn on" opens the page, "Restart Vortex" relaunches, and the section re-reads.
-  @Test
-  func theSettingsRowOpensThePageRestartsAndReadsAgain() async {
-    let store = makeStore()
-    await store.send(.settingsShown).finish()
-    #expect(refreshes.value == 1)
-    await store.send(.turnOnTapped(.screenRecording)).finish()
-    #expect(pages.value == [.screenRecording])
-    await store.send(.restartTapped).finish()
-    #expect(relaunches.value == 1)
-    #expect(simulated.state.events.isEmpty)
   }
 
   /// The mark on «+» follows the status: only `notGranted` is yellow.

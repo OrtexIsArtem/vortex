@@ -5,7 +5,7 @@
 
   @testable import VortexPlatform
 
-  /// The `perm` command on the simulated macOS of a QA run, and presses on a feature's permission row.
+  /// The `perm` command on the simulated macOS of a QA run.
   @MainActor
   struct QAPermissionsTests {
     @Test
@@ -47,30 +47,6 @@
       let restored = SimulatedPermissions(try JSONDecoder().decode(SimulatedPermissions.State.self, from: data))
       restored.relaunch()
       #expect(restored.statuses[.screenRecording] == .granted)
-    }
-
-    @Test
-    func aRowIsPressedOnlyWhileItShowsThatButton() throws {
-      let needs = [PermissionNeed(.notifications, reason: "Tells you when a timer ends.")]
-      var opened: [Permission] = []
-      var restarts = 0
-      func press(_ arguments: [String: String], _ statuses: [Permission: PermissionStatus], showing: Bool = true) throws -> Bool {
-        try QAPermissions.pressRow(arguments, needs: needs, statuses: statuses, showing: showing, turnOn: { opened.append($0) }, restart: { restarts += 1 })
-      }
-      #expect(try press(["press": "turnOn"], [.notifications: .notGranted]))
-      #expect(opened == [.notifications])
-      #expect(throws: QAError.self) { try press(["press": "turnOn"], [.notifications: .granted]) }
-      #expect(throws: QAError.self) { try press(["press": "turnOn"], [:]) }
-      #expect(throws: QAError.self) { try press(["press": "restart"], [.notifications: .notGranted]) }
-      #expect(try press(["press": "restart"], [.notifications: .grantedAfterRestart]))
-      #expect(restarts == 1)
-      #expect(throws: QAError.self) { try press(["press": "turnOn", "permission": "accessibility"], [.accessibility: .notGranted]) }
-      #expect(try press(["press": "other"], [:]) == false)
-      // Settings › Features isn't showing: refused, whatever the row would show.
-      #expect(throws: QAError.self) { try press(["press": "turnOn"], [.notifications: .notGranted], showing: false) }
-      #expect(opened == [.notifications])
-      // Before the shell says what shows, nothing does.
-      #expect(!QA.isShowing(.featureSettings))
     }
   }
 #endif

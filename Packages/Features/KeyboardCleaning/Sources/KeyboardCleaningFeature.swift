@@ -59,18 +59,10 @@ struct KeyboardCleaningFeature: Sendable {
     case keyPressed(KeyboardKey)
     /// The utility stops, as Remove stops it: a lock under way ends.
     case stopped
-    /// Its settings page showed: the statuses are read again.
-    case settingsShown
-    /// "Turn on" in its settings: the shell's page.
-    case turnOnTapped(Permission)
-    /// "Restart Vortex" in its settings, once macOS granted Accessibility to the next launch.
-    case restartTapped
   }
 
   @Dependency(\.keyboardLockClient) var keyboardLock
   @Dependency(\.permissionPage) var permissionPage
-  @Dependency(\.permissionsClient) var permissions
-  @Dependency(\.systemClient) var system
 
   private enum CancelID {
     case lock
@@ -151,15 +143,6 @@ struct KeyboardCleaningFeature: Sendable {
             }
           }
         )
-
-      case .settingsShown:
-        return .run { _ in await permissions.refresh() }
-
-      case let .turnOnTapped(permission):
-        return .run { _ in await permissionPage.open(permission) }
-
-      case .restartTapped:
-        return .run { _ in await system.relaunch() }
       }
     }
   }

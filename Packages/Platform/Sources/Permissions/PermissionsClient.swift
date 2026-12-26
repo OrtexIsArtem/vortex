@@ -4,7 +4,7 @@ import VortexCore
 
 /// The macOS permissions Vortex needs: what macOS says about each, live, and asking for one. The shell reads and asks;
 /// features read the statuses from `@Shared(.permissionStatuses)`, open the shell's page with
-/// `@Dependency(\.permissionPage)`, and may call `refresh()` when a row about a permission appears.
+/// `@Dependency(\.permissionPage)`, and show what isn't working yet with `PermissionRows`.
 ///
 /// - Notifications: `getNotificationSettings`; authorized or provisional is `granted`.
 /// - Accessibility: `AXIsProcessTrusted()`, read again 250 ms after macOS's `com.apple.accessibility.api`.
@@ -39,7 +39,7 @@ public struct PermissionsClient: Sendable {
   /// Opens the permission's pane in System Settings.
   public var openSettings: @Sendable (_ permission: Permission) async -> Void
   /// Reads every status again now; `updates` tells of a change. Notifications have no change signal, so the shell
-  /// calls it when the notch window opens. Not polling.
+  /// calls it when the notch window opens, and `PermissionRows` as they appear in it. Not polling.
   public var refresh: @Sendable () async -> Void
   /// What Vortex has ever asked macOS for, as DataFolder/permissions.json keeps it (never the pasteboard, which has
   /// nothing to ask). The shell reads it once at launch: a release that kept no grants counts these as granted before.

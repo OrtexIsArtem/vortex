@@ -6,7 +6,7 @@
 
   @testable import VortexShell
 
-  /// The marks QA's state lists per feature: control, sidebar dot and settings rows.
+  /// The marks QA's state lists per feature, control, sidebar dot and settings rows, and the press of such a row.
   struct PermissionsQATests {
     static let home = FeatureDescriptor(id: "home", title: "Home", symbol: "house")
     static let tasks = FeatureDescriptor(
@@ -67,6 +67,41 @@
       state.settingsSection = .features
       $cover.withLock { $0 = WindowCover(feature: "keyboard", holdsKeyboard: true) }
       #expect(!PermissionsQA.isShowing(.featureSettings, in: state))
+    }
+
+    /// `perm press=` presses a row of the feature whose page shows, and only a button that is there.
+    @Test
+    @MainActor
+    func aRowIsPressedOnlyWhileItShowsThatButton() async throws {
+      let pressed = LockIsolated<[String]>([])
+      @Shared(.permissionStatuses) var statuses
+      func press(_ button: String, on page: FeatureID?, _ status: PermissionStatus?) async throws -> [String] {
+        $statuses.withLock { $0 = status.map { [.notifications: $0] } ?? [:] }
+        pressed.setValue([])
+        var state = ShellFeature.State(features: [Self.home, Self.tasks, Self.timer])
+        state.openReason = .click
+        state.selectedTab = .settings
+        state.settingsSection = .features
+        state.settingsFeature = page
+        try await withDependencies {
+          $0.permissionPage.open = { permission in pressed.withValue { $0.append("page \(permission)") } }
+          $0.systemClient.relaunch = { pressed.withValue { $0.append("relaunch") } }
+        } operation: {
+          try await PermissionsQA.pressRow(button, store: Store(initialState: state) { EmptyReducer() })
+        }
+        return pressed.value
+      }
+      #expect(try await press("turnOn", on: "timer", .notGranted) == ["page notifications"])
+      #expect(try await press("restart", on: "timer", .grantedAfterRestart) == ["relaunch"])
+      for (button, page, status) in [
+        ("turnOn", "timer", .granted), ("turnOn", "timer", nil), ("turnOn", "timer", .grantedAfterRestart),
+        ("restart", "timer", .notGranted), ("sideways", "timer", .notGranted),
+        // Another feature's page, and the list.
+        ("turnOn", "tasks", .notGranted), ("turnOn", nil, .notGranted),
+      ] as [(String, FeatureID?, PermissionStatus?)] {
+        await #expect(throws: QAError.self) { try await press(button, on: page, status) }
+        #expect(pressed.value.isEmpty)
+      }
     }
 
     /// A feature without a tab has no sidebar icon to put a dot on; its settings rows mark the permission all the same.

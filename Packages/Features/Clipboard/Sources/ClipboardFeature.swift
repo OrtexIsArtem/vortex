@@ -199,10 +199,6 @@ public struct ClipboardFeature: Sendable {
     case chooseAppTapped
     case appChosen(AppInfo?)
     case stopIgnoringAppTapped(bundleID: String)
-    /// "Turn on" in the settings row of a permission that is off: the shell's page.
-    case turnOnTapped(Permission)
-    /// "Restart Vortex" in the row of a permission that works after a relaunch.
-    case restartTapped
   }
 
   @Dependency(\.appsClient) var apps
@@ -212,10 +208,7 @@ public struct ClipboardFeature: Sendable {
   @Dependency(\.date.now) var now
   @Dependency(\.fileClient) var files
   @Dependency(\.pasteboardClient) var pasteboard
-  @Dependency(\.permissionPage) var permissionPage
-  @Dependency(\.permissionsClient) var permissions
   @Dependency(\.quickLookClient) var quickLook
-  @Dependency(\.systemClient) var system
   @Dependency(\.textRecognitionClient) var textRecognition
   @Dependency(\.uuid) var uuid
 
@@ -589,17 +582,7 @@ public struct ClipboardFeature: Sendable {
         return .none
 
       case .settingsShown:
-        return .merge(
-          .run { send in await send(.runningAppsLoaded(apps.running())) },
-          // The permission row shows what macOS says now.
-          .run { _ in await permissions.refresh() }
-        )
-
-      case let .turnOnTapped(permission):
-        return .run { _ in await permissionPage.open(permission) }
-
-      case .restartTapped:
-        return .run { _ in await system.relaunch() }
+        return .run { send in await send(.runningAppsLoaded(apps.running())) }
 
       case let .runningAppsLoaded(apps):
         state.runningApps = apps

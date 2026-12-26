@@ -17,4 +17,4 @@
 - Its "Turn on" opens the shell's page.
 - ↻ shows "Works after restart" with "Restart Vortex".
 - `notNeeded` (macOS 26.4) shows no row.
-- The section re-reads the statuses when it appears (`PermissionsClient.refresh`).
+- The section re-reads the statuses when it appears (`PermissionRows`).

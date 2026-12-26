@@ -23,41 +23,7 @@ extension Collection<PermissionNeed> {
   }
 }
 
-/// A feature's settings rows for the permissions it needs, one per permission that isn't working yet:
-/// - off: the title with a warning, the reason, and "Turn on", which opens the shell's page;
-/// - granted for the next launch: "Works after restart" and "Restart Vortex", without yellow.
-///
-/// The feature re-reads the statuses when its section appears. A feature's page in the catalog shows its permissions
-/// with the same pieces: `PermissionNeed.title(_:)`, `caption(_:)`, `PermissionButton` and `permissionHelp(_:_:)`.
-public struct PermissionRows: View {
-  private let needs: [PermissionNeed]
-  private let statuses: [Permission: PermissionStatus]
-  private let turnOn: (Permission) -> Void
-  private let restart: () -> Void
-
-  public init(
-    _ needs: [PermissionNeed],
-    statuses: [Permission: PermissionStatus],
-    turnOn: @escaping (Permission) -> Void,
-    restart: @escaping () -> Void
-  ) {
-    self.needs = needs
-    self.statuses = statuses
-    self.turnOn = turnOn
-    self.restart = restart
-  }
-
-  public var body: some View {
-    ForEach(needs, id: \.permission) { need in
-      if let mark = PermissionMark(statuses[need.permission]) {
-        SettingsRow(title: need.title(mark), caption: need.caption(mark)) {
-          PermissionButton(need.permission, mark: mark, turnOn: turnOn, restart: restart)
-        }
-        .permissionHelp(need, mark)
-      }
-    }
-  }
-}
+// What the rows of a feature's settings (Platform's `PermissionRows`) and its page in the catalog are both made of.
 
 extension PermissionNeed {
   /// The permission's name as a feature's rows show it, after a yellow warning while it is off.

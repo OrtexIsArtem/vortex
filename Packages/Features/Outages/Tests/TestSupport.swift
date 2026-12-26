@@ -73,7 +73,6 @@ final class Harness {
       $0.fileClient.open = { url in opened.withValue { $0.append(url) } }
       $0.notificationClient.post = { id, title, body, _ in posted.withValue { $0.append("\(id): \(title), \(body)") } }
       $0.permissionPage.open = { permission in permissionPages.withValue { $0.append(permission) } }
-      $0.permissionsClient.refresh = {}
       $0.systemClient.powerEvents = { power.stream }
     }
     store.exhaustivity = .off

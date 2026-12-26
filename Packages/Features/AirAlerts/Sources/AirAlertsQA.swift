@@ -10,8 +10,7 @@
     /// QA mode's `airalerts` command, which stands for the person in the tab and the settings:
     /// - `area id=<region id>` chooses the area: a hromada (`1060` is Poltava's), a raion (`109`) or an oblast (`19`);
     /// - `query=<text>` types into the picker's search, which the window `airalerts-picker` draws as its popover does;
-    /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches;
-    /// - `press=turnOn|restart`, alone, presses the Notifications row in the settings.
+    /// - `notch=on|off`, `notify=on|off` and `cities=on|off` flip the switches.
     /// The state section `airalerts` has the freshness, the area's status, whether siren.pp.ua is silent and whether
     /// anything shows the alerts; the requests are in the system events log. The windows `airalerts` (the tab)
     /// and `airalerts-settings` draw them, off every display, as a closed window does: kept for the next snapshot, they
@@ -34,41 +33,20 @@
         PlacePicker(store: store) {}
       }
       QA.register(command: "airalerts") { arguments in
-        for action in try qaActions(arguments, regions: store.regions, statuses: store.permissionStatuses) {
+        for action in try qaActions(arguments, regions: store.regions) {
           store.send(action)
         }
       }
     }
 
     /// What an `airalerts` command sends, in order. Every argument is checked before any is sent, so a refused command
-    /// changes nothing: `press=`, a click on one row, goes alone, as beside it another argument would go unchecked or
-    /// unsent. `showing`: Settings › Features shows, where the Notifications row is.
+    /// changes nothing.
     @MainActor
-    static func qaActions(
-      _ arguments: [String: String],
-      regions: RegionTree?,
-      statuses: [Permission: PermissionStatus],
-      showing: Bool = QA.isShowing(.featureSettings)
-    ) throws -> [AirAlertsFeature.Action] {
-      let usage = "airalerts takes area id=, query=<text>, notch=on|off, notify=on|off, cities=on|off, or press=turnOn|restart alone"
-      if arguments["press"] != nil {
-        guard arguments.keys.allSatisfy(["press", "permission"].contains) else { throw QAError(usage) }
-        var pressed: [AirAlertsFeature.Action] = []
-        let pressedRow = try QAPermissions.pressRow(
-          arguments,
-          needs: permissionNeeds,
-          statuses: statuses,
-          showing: showing,
-          turnOn: { pressed.append(.turnOnTapped($0)) },
-          restart: { pressed.append(.restartTapped) }
-        )
-        guard pressedRow else { throw QAError(usage) }
-        return pressed
-      }
+    static func qaActions(_ arguments: [String: String], regions: RegionTree?) throws -> [AirAlertsFeature.Action] {
       let actions = ["area", "query", "notch", "notify", "cities"]
       guard arguments.keys.contains(where: actions.contains),
             arguments.keys.allSatisfy((actions + ["id"]).contains)
-      else { throw QAError(usage) }
+      else { throw QAError("airalerts takes area id=, query=<text>, notch=on|off, notify=on|off, cities=on|off") }
       let area: RegionID? = arguments["area"] == nil ? nil : arguments["id"] ?? ""
       if let area, regions?.regions[area] == nil { throw QAError("area takes id=<a region id>") }
       let notch = try QA.onOff("notch", in: arguments)

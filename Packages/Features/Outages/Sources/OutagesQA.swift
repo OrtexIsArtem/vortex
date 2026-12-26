@@ -16,8 +16,7 @@
     /// - `possible=on|off`, `notch=on|off`, `notify=on|off`: the switches of possible outages and of the two warnings,
     ///   as the settings flip them;
     /// - `now=<ISO 8601>|clear`: the feature's time, as when the fixtures were recorded, then a tick;
-    /// - `refresh`: a round now, against `sim internet`'s answers;
-    /// - `press=turnOn|restart`: the notifications row on the settings page.
+    /// - `refresh`: a round now, against `sim internet`'s answers.
     /// The state section `outages` has the choice, the switches, the source in use, the days shown, the next change and
     /// the notch; the windows `outages` (the tab) and `outages-settings` draw them, off every display, as a closed
     /// window does: kept for the next snapshot, they never count as on screen, so a snapshot asks for no round.
@@ -36,18 +35,10 @@
           .padding(.vertical, 6)
       }
       QA.register(command: "outages") { arguments in
-        let pressed = try QAPermissions.pressRow(
-          arguments,
-          needs: permissionNeeds,
-          statuses: store.permissionStatuses,
-          turnOn: { store.send(.turnOnTapped($0)) },
-          restart: { store.send(.restartTapped) }
-        )
-        if pressed { return }
         let known = ["region", "operator", "queue", "day", "possible", "notch", "notify", "now", "refresh"]
         guard !arguments.isEmpty, arguments.keys.allSatisfy(known.contains) else {
           throw QAError(
-            "outages takes region= operator= queue= day=today|tomorrow possible=on|off notch=on|off notify=on|off now=<ISO 8601>|clear refresh, press=turnOn|restart"
+            "outages takes region= operator= queue= day=today|tomorrow possible=on|off notch=on|off notify=on|off now=<ISO 8601>|clear refresh"
           )
         }
         // Every argument is checked before any applies, so a refused command changes nothing.

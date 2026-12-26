@@ -1,6 +1,7 @@
 import ComposableArchitecture
 import SwiftUI
 import VortexCore
+import VortexPlatform
 
 /// Air Alerts in Settings › Features: the person's area, the notch and notifications, the city names on the map, and
 /// where the data comes from.
@@ -35,14 +36,8 @@ struct AirAlertsSettingsView: View {
         isOn: Binding(get: { store.settings.notifies }, set: { store.send(.notificationsToggled($0)) })
       )
 
-      if store.settings.notifies {
-        PermissionRows(
-          AirAlertsModule.permissionNeeds,
-          statuses: store.permissionStatuses,
-          turnOn: { store.send(.turnOnTapped($0)) },
-          restart: { store.send(.restartTapped) }
-        )
-      }
+      // Needed only while notifications are on; on the page all the same, as it reads what macOS says when the page appears.
+      PermissionRows(store.settings.notifies ? AirAlertsModule.permissionNeeds : [])
 
       SettingsRow(
         title: Text("City names on the map", bundle: .module),
@@ -65,7 +60,6 @@ struct AirAlertsSettingsView: View {
       }
     }
     .toggleStyle(.vortex)
-    .onAppear { store.send(.settingsShown) }
     .showsAlerts(store)
   }
 

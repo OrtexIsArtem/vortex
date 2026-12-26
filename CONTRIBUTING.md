@@ -75,7 +75,7 @@ Read the module's README first. When a change contradicts a line in these docs, 
 5. System APIs (pasteboard, screenshots, files, keychain, hotkeys, permissions) are reached only through clients in VortexPlatform, so every feature can be tested with substituted clients.
 6. The notch window and the menu bar icon belong to the shell. A feature shows status in the notch by writing its own entry to `@Shared(.notchIndicators)`, whose `priority` names what it means to the person. A question to the person goes to `@Shared(.notchCards)`, and the shell decides when it shows.
 7. A feature starts and stops its background work in `FeatureModule.setEnabled`.
-8. A feature asks for a macOS permission through `PermissionPage`, never by itself, and declares what it needs in `permissionNeeds`.
+8. A feature asks for a macOS permission through `PermissionPage`, never by itself, and declares what it needs in `permissionNeeds`. Its settings show the row of each that isn't working yet with one line, as `PermissionRows(TimerModule.permissionNeeds)`: Platform's view follows macOS and does what the row's button says.
 9. Data lives in `~/Library/Application Support/Vortex`:
    - a feature's tables go in the shared database, named `<id>_…`, with migrations `<id>.v1`, `<id>.v2`…; a test in the feature proves it (`migrator.names()`, see `_Template`), as Erase Data finds them by the id;
    - its settings go in `<id>.json`, its files in its folder (`dataFolder`);

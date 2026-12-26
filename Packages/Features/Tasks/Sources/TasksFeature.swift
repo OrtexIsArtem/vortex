@@ -176,12 +176,6 @@ public struct TasksFeature: Sendable {
     case queryChanged(String)
     /// The tab became visible: the window opened on it, or the user switched to it.
     case tabShown
-    /// The section in Settings › Features appeared: the statuses are read again.
-    case settingsShown
-    /// "Turn on" in the settings row of a permission that is off: the shell's page.
-    case turnOnTapped(Permission)
-    /// "Restart Vortex" in the row of a permission that works after a relaunch.
-    case restartTapped
   }
 
   @Dependency(\.appsClient) var apps
@@ -194,9 +188,7 @@ public struct TasksFeature: Sendable {
   @Dependency(\.frontWindowClient) var frontWindow
   @Dependency(\.hotkeyClient) var hotkeys
   @Dependency(\.permissionPage) var permissionPage
-  @Dependency(\.permissionsClient) var permissions
   @Dependency(\.screenCaptureClient) var screenCapture
-  @Dependency(\.systemClient) var system
   @Dependency(\.textRecognitionClient) var textRecognition
   @Dependency(\.uuid) var uuid
 
@@ -442,15 +434,6 @@ public struct TasksFeature: Sendable {
 
       case .tabShown:
         return purgeOld(&state)
-
-      case .settingsShown:
-        return .run { _ in await permissions.refresh() }
-
-      case let .turnOnTapped(permission):
-        return openPage(permission)
-
-      case .restartTapped:
-        return .run { _ in await system.relaunch() }
       }
     }
     .ifLet(\.capture, action: \.capture) {

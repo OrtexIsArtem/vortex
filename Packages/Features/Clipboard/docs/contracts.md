@@ -7,8 +7,8 @@
 - `permissionNeeds`: Paste from Other Apps, "Keeps your clipboard history." It shows only where macOS enforces pasteboard privacy and asks or denies: on macOS 26.4 it reads `notNeeded`, as do apps macOS never asked (`.default`); revisit on macOS 27.
 
 ## Uses
-- VortexCore: `FeatureModule`, `@Dependency(\.database)`, `databaseIsOnDisk` with its own migrator (`clipboard.v1`, `clipboard.v2`), `DataFolder`, design system, `SettingsRow`, `PermissionRows`; `@SharedReader(.permissionStatuses)` (the row, and recording nothing while Paste from Other Apps reads `notGranted`) and `permissionPage.open`.
-- VortexPlatform permissions: `PermissionsClient.refresh` when the settings section appears, `SystemClient.relaunch` for "Restart Vortex".
+- VortexCore: `FeatureModule`, `@Dependency(\.database)`, `databaseIsOnDisk` with its own migrator (`clipboard.v1`, `clipboard.v2`), `DataFolder`, design system, `SettingsRow`; `@SharedReader(.permissionStatuses)` (recording nothing while Paste from Other Apps reads `notGranted`).
+- VortexPlatform permissions: `PermissionRows`, the Paste from Other Apps row in the settings.
 - VortexPlatform: `PasteboardClient` (copies and writing), `FileClient` (image files and their sizes, missing files, Show in Finder, the texts Quick Look shows), `QuickLookClient` (an item in Quick Look, which keeps the shell's window open while it shows), `TextRecognitionClient.recognizeForSearch` (the text on a new image, for search), `FileName` (the names search looks through), `AppsClient` and `AppIcon` (sources, ignored apps), `DragSourceArea` (dragging cards and rows out, and the hover that shows their buttons), `dropTarget` (drops on the Home widget), `FileThumbnail`, `FileIcon`.
 
 ## Not yet

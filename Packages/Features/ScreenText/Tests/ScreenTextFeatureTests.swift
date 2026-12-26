@@ -37,8 +37,6 @@ struct ScreenTextFeatureTests {
   let readSizes = LockIsolated<[CGSize]>([])
   let recognized = LockIsolated("Fix the pay button\nsecond line")
   let qrCode = LockIsolated<String?>(nil)
-  let refreshes = LockIsolated(0)
-  let relaunches = LockIsolated(0)
   /// How many times Vision was warmed up.
   let warmUps = LockIsolated(0)
   /// macOS as the tests set it: Screen Recording granted unless a test says otherwise.
@@ -82,11 +80,6 @@ struct ScreenTextFeatureTests {
       $0.pasteboardClient.write = { _, _, _ in Issue.record("Screen Text copies for the user, never as Vortex's own write") }
       $0.permissionPage.open = { [pages] permission in pages.withValue { $0.append(permission) } }
       $0.permissionsClient = .simulated(simulated)
-      $0.permissionsClient.refresh = { [simulated, refreshes] in
-        refreshes.withValue { $0 += 1 }
-        simulated.refresh()
-      }
-      $0.systemClient.relaunch = { [relaunches] in relaunches.withValue { $0 += 1 } }
     }
     store.exhaustivity = .off
     return store
@@ -451,18 +444,5 @@ struct ScreenTextFeatureTests {
     #expect(screenshots.value == 1)
     #expect(pages.value.isEmpty)
     await store.send(.stop)
-  }
-
-  /// The settings: "Turn on" opens the page, "Restart Vortex" relaunches, and the section reads the statuses again.
-  @Test
-  func theSettingsRowOpensThePageRestartsAndReadsAgain() async {
-    let store = makeStore()
-    await store.send(.settingsShown).finish()
-    #expect(refreshes.value == 1)
-    await store.send(.turnOnTapped(.screenRecording)).finish()
-    #expect(pages.value == [.screenRecording])
-    await store.send(.restartTapped).finish()
-    #expect(relaunches.value == 1)
-    #expect(simulated.state.events.isEmpty)
   }
 }

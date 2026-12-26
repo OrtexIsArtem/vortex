@@ -11,8 +11,7 @@
     ///   button in Home's dock is `utilities press id=keyboard.lock`);
     /// - `press=stop`: «Turn the keyboard back on» on the lock screen;
     /// - `key=<name>`: a key of the locked keyboard going down, by its `KeyboardKey` name (a, digit1, f1, leftShift,
-    ///   return, upArrow, section…);
-    /// - `press=turnOn|restart`: the Accessibility row on its settings page.
+    ///   return, upArrow, section…).
     /// The state section `keyboard` has whether the keys are locked, the board the lock screen draws and how washed each
     /// pressed key looks.
     static func registerQACommands() {
@@ -20,14 +19,6 @@
       isRegistered = true
       QA.registerState(section: "keyboard") { QAState(store.state) }
       QA.register(command: "keyboard") { arguments in
-        let pressedRow = try QAPermissions.pressRow(
-          arguments,
-          needs: permissionNeeds,
-          statuses: store.statuses,
-          turnOn: { store.send(.turnOnTapped($0)) },
-          restart: { store.send(.restartTapped) }
-        )
-        if pressedRow { return }
         if let name = arguments["key"] {
           guard store.isLocked else { throw QAError("the keyboard is not locked") }
           guard let key = KeyboardKey.allCases.first(where: { "\($0)" == name }) else {
@@ -45,7 +36,7 @@
           guard store.isLocked else { throw QAError("the keyboard is not locked") }
           store.send(.stopTapped)
         default:
-          throw QAError("keyboard takes press=start|stop|turnOn|restart or key=<name>")
+          throw QAError("keyboard takes press=start|stop or key=<name>")
         }
       }
     }

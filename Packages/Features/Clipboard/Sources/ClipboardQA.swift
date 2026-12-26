@@ -14,7 +14,6 @@
     private static var settingsWindow: NSWindow?
 
     /// QA mode's `clipboard` command:
-    /// - `press=turnOn|restart` presses the Paste from Other Apps row in the settings;
     /// - `press=clear|undo` presses Clear or Undo, refused while it doesn't show (nothing unpinned, no Undo);
     /// - `keep=week|month|threeMonths|year|forever` chooses Keep history;
     /// - `search text=<query>` types the query (empty: no search);
@@ -35,14 +34,6 @@
       QA.registerState(section: "clipboard") { QAState(store.state, lastSeed: lastSeed) }
       QA.registerWindow(id: "clipboard-settings") { qaSettingsWindow() }
       QA.register(command: "clipboard") { arguments in
-        let pressedRow = try QAPermissions.pressRow(
-          arguments,
-          needs: permissionNeeds,
-          statuses: store.permissionStatuses,
-          turnOn: { store.send(.turnOnTapped($0)) },
-          restart: { store.send(.restartTapped) }
-        )
-        if pressedRow { return }
         if arguments["seed"] != nil {
           guard let count = Int(arguments["count"] ?? ""), count > 0 else { throw QAError("seed takes count=<n>") }
           try await seed(count: count, images: Int(arguments["images"] ?? "") ?? count / 20)
@@ -75,7 +66,7 @@
             store.send(.undoTapped)
           default:
             throw QAError("""
-              clipboard takes seed count= [images=], keep=, search text=, card n= do=, press=clear|undo|turnOn|restart
+              clipboard takes seed count= [images=], keep=, search text=, card n= do=, press=clear|undo
               """)
           }
         }

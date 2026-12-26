@@ -259,10 +259,6 @@ struct OutagesFeature: Sendable {
     case tabShown
     case notchToggled(Bool)
     case notificationsToggled(Bool)
-    case settingsShown
-    /// "Turn on" in the notifications row of the settings: the shell's page.
-    case turnOnTapped(Permission)
-    case restartTapped
     /// A round now: the poll's time, or QA's `outages refresh`.
     case refresh
     case lastGoodLoaded(OutageSchedule?)
@@ -278,7 +274,6 @@ struct OutagesFeature: Sendable {
   @Dependency(\.internetClient) var internet
   @Dependency(\.notificationClient) var notifications
   @Dependency(\.permissionPage) var permissionPage
-  @Dependency(\.permissionsClient) var permissions
   @Dependency(\.systemClient) var system
   @Dependency(\.timeZone) var timeZone
   @Dependency(\.withRandomNumberGenerator) var withRandomNumberGenerator
@@ -358,16 +353,6 @@ struct OutagesFeature: Sendable {
         state.$settings.withLock { $0.notifies = isOn }
         guard isOn, state.permissionStatuses[.notifications]?.isOn != true else { return .none }
         return .run { _ in await permissionPage.open(.notifications) }
-
-      case .settingsShown:
-        // The notifications row shows what macOS says now.
-        return .run { _ in await permissions.refresh() }
-
-      case let .turnOnTapped(permission):
-        return .run { _ in await permissionPage.open(permission) }
-
-      case .restartTapped:
-        return .run { _ in await system.relaunch() }
 
       case .refresh:
         return refresh(&state)

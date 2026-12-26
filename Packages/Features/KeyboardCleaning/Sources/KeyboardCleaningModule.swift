@@ -56,7 +56,7 @@ public enum KeyboardCleaningModule: UtilityModule {
   }
 
   public static func makeSettings() -> AnyView? {
-    AnyView(KeyboardCleaningSettingsView(store: store))
+    AnyView(KeyboardCleaningSettingsView())
   }
 
   public static func setEnabled(_ isEnabled: Bool) {

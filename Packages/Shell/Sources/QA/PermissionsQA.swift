@@ -19,7 +19,11 @@
       QA.isShowing = { place in isShowing(place, in: store.state) }
       QA.registerState(section: "permissions") { State(store: store) }
       QA.register(command: "perm") { arguments in
-        try perform(arguments, store: store)
+        if let button = arguments["press"], arguments.count == 1 {
+          try await pressRow(button, store: store)
+        } else {
+          try perform(arguments, store: store)
+        }
       }
     }
 
@@ -56,6 +60,25 @@
       }
       if arguments["quitReopen"] != nil {
         QA.relaunch()
+      }
+    }
+
+    /// `perm press=turnOn|restart`, alone: the button in a permission's row (`PermissionRows`) on the feature's page that
+    /// shows in Settings › Features. Refused while no row there has it, as a user couldn't press it; an optional one's row
+    /// shows only while its switch is on, which the shell doesn't know.
+    static func pressRow(_ button: String, store: StoreOf<ShellFeature>) async throws {
+      guard isShowing(.featureSettings, in: store.state), let page = store.settingsPage else {
+        throw QAError("the rows are on a feature's page in Settings › Features, in the open window")
+      }
+      let rows = marks(of: page, store.permissionStatuses).settings
+      if button == "turnOn", let off = rows.first(where: { $0.value == .warning }) {
+        @Dependency(\.permissionPage) var permissionPage
+        await permissionPage.open(off.key)
+      } else if button == "restart", rows.values.contains(.afterRestart) {
+        @Dependency(\.systemClient) var system
+        await system.relaunch()
+      } else {
+        throw QAError("\(page.id)'s page has no row with that button now: press= takes turnOn or restart")
       }
     }
 

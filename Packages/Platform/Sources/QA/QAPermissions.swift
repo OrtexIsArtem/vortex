@@ -85,7 +85,7 @@
 
     /// `perm set=<p>:<notAsked|denied|granted>[,…]`, `answer=<p>:<allow|deny|ignore>[,…]`, `toggle=<p>:<on|off>[,…]`,
     /// `liveScreenRecording=<bool>`, `pasteboardAsks=<bool>`, `refresh`; several at once apply in that order. Checks
-    /// every argument before changing anything. `quitReopen` and `required=` are the shell's.
+    /// every argument before changing anything. `quitReopen`, `required=` and `press=` are the shell's.
     public static func apply(_ arguments: [String: String], to simulated: SimulatedPermissions = simulated) throws {
       var changes: [@Sendable () -> Void] = []
       func pairs(_ key: String) throws -> [(Permission, String)] {
@@ -140,42 +140,6 @@
     }
 
     static var names: String { Permission.allCases.map(\.rawValue).joined(separator: ", ") }
-
-    /// `press=turnOn [permission=]` or `press=restart` on a feature's permission settings row (`PermissionRows`).
-    /// Refused while Settings › Features isn't showing (`showing`) or the row doesn't show that button, as a user
-    /// couldn't press it; returns false for other presses.
-    @MainActor
-    public static func pressRow(
-      _ arguments: [String: String],
-      needs: [PermissionNeed],
-      statuses: [Permission: PermissionStatus],
-      showing: Bool = QA.isShowing(.featureSettings),
-      turnOn: (Permission) -> Void,
-      restart: () -> Void
-    ) throws -> Bool {
-      let wanted: PermissionMark
-      switch arguments["press"] {
-      case "turnOn": wanted = .warning
-      case "restart": wanted = .afterRestart
-      default: return false
-      }
-      guard showing else { throw QAError("the row is in Settings › Features, in the open window") }
-      let permission: Permission
-      if let name = arguments["permission"] {
-        guard let named = Permission(rawValue: name) else { throw QAError("permission= takes one of \(names), not \(name)") }
-        permission = named
-      } else {
-        guard let first = needs.first?.permission else { throw QAError("this feature has no permission row") }
-        permission = first
-      }
-      guard needs.contains(where: { $0.permission == permission }),
-            PermissionMark(statuses[permission]) == wanted
-      else {
-        throw QAError("no \(wanted == .warning ? "Turn on" : "Restart Vortex") shows in the \(permission.rawValue) row now")
-      }
-      if wanted == .warning { turnOn(permission) } else { restart() }
-      return true
-    }
 
     /// What the state dump shows: what the app read, what System Settings holds, the answers and flags, and the
     /// prompts and panes macOS showed.

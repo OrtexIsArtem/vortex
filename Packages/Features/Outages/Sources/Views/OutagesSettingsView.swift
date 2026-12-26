@@ -1,6 +1,7 @@
 import ComposableArchitecture
 import SwiftUI
 import VortexCore
+import VortexPlatform
 
 /// Power Outages in Settings › Features: the region, its operator and the queue, whether possible outages show, on at
 /// first, and the warnings before an outage, in the notch and as a notification, both off at first.
@@ -45,17 +46,9 @@ struct OutagesSettingsView: View {
         caption: Text("10 minutes before the power goes off, by the schedule.", bundle: .module),
         isOn: Binding(get: { store.settings.notifies }, set: { store.send(.notificationsToggled($0)) })
       )
-      // The permission is needed only while notifications are on.
-      if store.settings.notifies {
-        PermissionRows(
-          OutagesModule.permissionNeeds,
-          statuses: store.permissionStatuses,
-          turnOn: { store.send(.turnOnTapped($0)) },
-          restart: { store.send(.restartTapped) }
-        )
-      }
+      // Needed only while notifications are on; on the page all the same, as it reads what macOS says when the page appears.
+      PermissionRows(store.settings.notifies ? OutagesModule.permissionNeeds : [])
     }
     .toggleStyle(.vortex)
-    .onAppear { store.send(.settingsShown) }
   }
 }

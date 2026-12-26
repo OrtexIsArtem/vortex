@@ -6,12 +6,9 @@ import VortexPlatform
 
 @testable import FeatureClipboard
 
-/// Paste from Other Apps: the settings row and nothing read or recorded while it is off.
+/// Paste from Other Apps: nothing read or recorded while it is off.
 @MainActor
 struct ClipboardPermissionTests {
-  let pages = LockIsolated<[Permission]>([])
-  let refreshes = LockIsolated(0)
-  let relaunches = LockIsolated(0)
   /// How often the pasteboard was watched, and the copies made in other apps while it was.
   let watches = LockIsolated(0)
   let copies = LockIsolated<AsyncStream<PasteboardCopy>.Continuation?>(nil)
@@ -33,9 +30,6 @@ struct ClipboardPermissionTests {
       }
       $0.fileClient.contents = { _ in [] }
       $0.appsClient.running = { [] }
-      $0.permissionPage.open = { [pages] permission in pages.withValue { $0.append(permission) } }
-      $0.permissionsClient.refresh = { [refreshes] in refreshes.withValue { $0 += 1 } }
-      $0.systemClient.relaunch = { [relaunches] in relaunches.withValue { $0 += 1 } }
     }
     store.exhaustivity = .off
     return store
@@ -91,16 +85,5 @@ struct ClipboardPermissionTests {
     #expect(ClipboardFeature.mayReadPasteboard([.pasteboard: .granted]))
     #expect(ClipboardFeature.mayReadPasteboard([.pasteboard: .grantedAfterRestart]))
     #expect(!ClipboardFeature.mayReadPasteboard([.pasteboard: .notGranted]))
-  }
-
-  @Test
-  func theSettingsRowOpensThePageRestartsAndReadsAgain() async {
-    let store = makeStore()
-    await store.send(.settingsShown).finish()
-    #expect(refreshes.value == 1)
-    await store.send(.turnOnTapped(.pasteboard)).finish()
-    #expect(pages.value == [.pasteboard])
-    await store.send(.restartTapped).finish()
-    #expect(relaunches.value == 1)
   }
 }

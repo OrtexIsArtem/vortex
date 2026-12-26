@@ -42,12 +42,7 @@ struct TimerSettingsView: View {
         }
       }
 
-      PermissionRows(
-        TimerModule.permissionNeeds,
-        statuses: store.permissionStatuses,
-        turnOn: { store.send(.turnOnTapped($0)) },
-        restart: { store.send(.restartTapped) }
-      )
+      PermissionRows(TimerModule.permissionNeeds)
     }
     .onAppear { store.send(.settingsShown) }
   }
