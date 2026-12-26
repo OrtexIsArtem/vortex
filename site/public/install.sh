@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs Vortex, or updates it, from its latest GitHub release:
 #
-#   curl -fsSL https://vortex-notch.web.app/install.sh | sh
+#   curl -fsSL https://vortexnotch.app/install.sh | sh
 #
 # Downloaded by curl, the app carries no quarantine, so macOS opens it without the "Open Anyway" step. Before it
 # touches Applications, the script checks that the download is Vortex signed with the project's certificate, the one

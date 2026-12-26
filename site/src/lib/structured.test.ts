@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { articleGraph, landingGraph, productGraph, serializeGraph } from './structured';
 
-const home = 'https://vortex-notch.web.app/';
+const home = 'https://vortexnotch.app/';
 const tags = ['en', 'uk', 'de'];
 
 const article = {

@@ -83,7 +83,7 @@ jobs:
         run: npm run build
         env:
           # Canonical links, hreflang, the sitemap and social previews point here, previews included.
-          SITE_URL: https://vortex-notch.web.app
+          SITE_URL: https://vortexnotch.app
       - name: Preview
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: FirebaseExtended/action-hosting-deploy@v0.11.0

@@ -3,7 +3,7 @@ import { idOf, sectionAt } from './section-spy';
 
 describe('idOf', () => {
   /** A link's hash as the browser gives it (`HTMLAnchorElement.hash`), percent-encoded as a URL's is. */
-  const hashOf = (href: string) => new URL(href, 'https://vortex-notch.web.app/de/lock-keyboard-for-cleaning/').hash;
+  const hashOf = (href: string) => new URL(href, 'https://vortexnotch.app/de/lock-keyboard-for-cleaning/').hash;
 
   it('finds a German heading, with letters outside ASCII', () => {
     expect(hashOf('#die-möglichkeiten-im-überblick')).toBe('#die-m%C3%B6glichkeiten-im-%C3%BCberblick');

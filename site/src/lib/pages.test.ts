@@ -30,7 +30,7 @@ describe('pagePath', () => {
 
 describe('absolute', () => {
   it('is absolute once the site has an address, a path before', () => {
-    expect(absolute('/de/x/', new URL('https://vortex-notch.web.app'))).toBe('https://vortex-notch.web.app/de/x/');
+    expect(absolute('/de/x/', new URL('https://vortexnotch.app'))).toBe('https://vortexnotch.app/de/x/');
     expect(absolute('/de/x/', undefined)).toBe('/de/x/');
   });
 });

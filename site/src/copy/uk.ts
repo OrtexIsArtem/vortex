@@ -265,7 +265,7 @@ export const uk: Copy = {
       'Погодьтеся перемістити Vortex у «Програми». Далі він усе покаже сам.',
     ],
     terminal: 'Або встановіть його в Терміналі, без цих кроків:',
-    install: 'curl -fsSL https://vortex-notch.web.app/install.sh | sh',
+    install: 'curl -fsSL https://vortexnotch.app/install.sh | sh',
     permissionsTitle: 'Усі дозволи необовʼязкові',
     permissions: [
       { name: 'Сповіщення', use: 'кінець таймера, тривоги й відключення світла' },

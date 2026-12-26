@@ -278,7 +278,7 @@ export const en = {
       'Vortex offers to move itself to Applications, then walks you through its setup.',
     ],
     terminal: 'Or install it in Terminal, without these steps:',
-    install: 'curl -fsSL https://vortex-notch.web.app/install.sh | sh',
+    install: 'curl -fsSL https://vortexnotch.app/install.sh | sh',
     permissionsTitle: 'Every permission is optional',
     permissions: [
       { name: 'Notifications', use: "the timer's end, air alerts and power outages in Ukraine" },
