@@ -17,6 +17,8 @@ struct UtilityTemplateTests {
     } withDependencies: {
       $0.continuousClock = clock
     }
+    // How long an effect may take: the library's own second runs out on a slow Mac, as GitHub's are.
+    store.timeout = .seconds(60)
     await store.send(.sayHello) {
       $0.$indicators.withLock { $0[UtilityTemplateModule.id] = UtilityTemplateFeature.hello }
     }

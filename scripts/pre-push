@@ -1,8 +1,8 @@
 #!/bin/sh
-# Before every push: the network check and the package tests. Installed by `make hooks`.
+# Before every push: `make check` and the package tests. Installed by `make hooks`.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-./scripts/check-no-network.sh
+make check
 # In a linked worktree git hands the hook GIT_DIR and the like, which would send SwiftPM's own git to this repository.
 unset $(git rev-parse --local-env-vars)
 swift test --package-path Packages --quiet

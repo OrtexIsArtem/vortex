@@ -91,7 +91,7 @@ struct MainMenuTests {
     return selection.sent
   }
 
-  @Test
+  @Test(.unlockedScreen)
   func theEditingShortcutsReachAWindowVortexDoesntMake() throws {
     _ = NSApplication.shared
     let (panel, selection) = systemPanel()
@@ -106,7 +106,7 @@ struct MainMenuTests {
 
   /// Under a Cyrillic layout a key means what it types in the Latin layout the Mac uses for shortcuts, as in Vortex's
   /// panels (`EditingShortcuts`): ⌘С is ⌘C on QWERTY, QWERTZ and AZERTY, whichever of them this Mac has.
-  @Test
+  @Test(.unlockedScreen)
   func underACyrillicLayoutTheKeysMeanTheirLatinOnes() throws {
     _ = NSApplication.shared
     let (panel, selection) = systemPanel()
@@ -121,7 +121,7 @@ struct MainMenuTests {
 
   /// The menu sends an action only where it can be done now, as any Mac app's Edit menu: a refused one is a key no one
   /// takes, where AppKit beeps.
-  @Test
+  @Test(.unlockedScreen)
   func anActionTheWindowCantDoNowIsNotSent() throws {
     _ = NSApplication.shared
     let (panel, selection) = systemPanel()
@@ -133,7 +133,7 @@ struct MainMenuTests {
 
   /// ⌘Q is as before the menu: Vortex's panels quit, through their own shortcuts, by Vortex's own quit (`OwnQuit`); a
   /// system panel such as Quick Look's takes no ⌘Q.
-  @Test
+  @Test(.unlockedScreen)
   func commandQIsAsItWas() throws {
     _ = NSApplication.shared
     let (system, inSystem) = systemPanel()
@@ -153,7 +153,7 @@ struct MainMenuTests {
 
   /// Vortex's own panels send the shortcuts themselves, first: with the menu there too, each press does its action
   /// once, also under a Cyrillic layout.
-  @Test
+  @Test(.unlockedScreen)
   func vortexPanelsStillSendEachShortcutOnce() throws {
     _ = NSApplication.shared
     let root = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
@@ -181,5 +181,14 @@ struct MainMenuTests {
     // No Quit: ⌘Q stays the panels'.
     let quits = [#selector(NSApplication.terminate(_:)), #selector(NSApplication.quitVortex(_:))]
     #expect(!menu.items.flatMap { $0.submenu?.items ?? [] }.contains { $0.action.map(quits.contains) == true })
+  }
+}
+
+extension Trait where Self == ConditionTrait {
+  /// A test that gives its window the keyboard, which macOS lets no app do while the screen is locked. The session says
+  /// that it is, under a key Apple doesn't document: should it go, the tests just run.
+  fileprivate static var unlockedScreen: Self {
+    let isLocked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+    return .disabled(if: isLocked, "While the screen is locked no window gets the keyboard")
   }
 }
