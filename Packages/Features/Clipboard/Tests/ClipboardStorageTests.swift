@@ -273,9 +273,12 @@ extension ClipboardFeatureTests {
     let (y, x) = (store.state.items[0], store.state.items[1])
     await store.send(.itemHovered(x.id))
     await store.receive(\.wholeTextRead)
-    // The pointer goes over Y, whose read starts, and back to X before it ends.
+    // The pointer goes over Y, whose read starts, and back to X before it ends: the database is busy meanwhile.
+    let isFree = DispatchSemaphore(value: 0)
+    database.asyncRead { _ in isFree.wait() }
     await store.send(.itemHovered(y.id))
     await store.send(.itemHovered(x.id))
+    isFree.signal()
     await store.send(.wholeTextRead(y.id, other))
     #expect(store.state.wholeText?.id == x.id)
     #expect(x.dragItems(isRevealed: false, wholeText: store.state.wholeText?.text) == [.text(Self.longText)])
