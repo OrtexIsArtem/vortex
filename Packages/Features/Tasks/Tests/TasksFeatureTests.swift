@@ -186,7 +186,7 @@ struct TasksFeatureTests {
     #expect(task.title == TaskItem.defaultTitle(number: 1))
     #expect(task.source == telegram)
     #expect(task.cropWidth == 20)
-    #expect(task.text == "Fix the pay button\nsecond line\nwhole screen #mobile-team")
+    #expect(task.text?.rawValue == "Fix the pay button\nsecond line\nwhole screen #mobile-team")
     #expect(written.value.keys.map(\.lastPathComponent).sorted() == ["crop.png", "screen.heic"])
     let saved = try await database.read { db in try TaskItem.fetchAllReadable(db) }
     #expect(saved == [task])
@@ -223,7 +223,7 @@ struct TasksFeatureTests {
     relaunched.dependencies.textRecognitionClient.recognize = recognize(failing: [])
     await relaunched.send(.start)
     await relaunched.receive(\.textRecognized, timeout: .seconds(60))
-    #expect(relaunched.state.tasks.map(\.text) == ["pay button\nwhole screen"])
+    #expect(relaunched.state.tasks.map(\.text?.rawValue) == ["pay button\nwhole screen"])
     #expect(try await database.read { db in try TaskItem.fetchAllReadable(db) } == relaunched.state.tasks.elements)
     await relaunched.send(.stop)
   }
@@ -246,7 +246,7 @@ struct TasksFeatureTests {
     await store.send(.capture(.saveTapped))
     #expect(store.state.capture?.suggestion == nil)
     await store.receive(\.textRecognized, timeout: .seconds(60))
-    #expect(store.state.tasks.map(\.text) == ["pay button\nwhole screen"])
+    #expect(store.state.tasks.map(\.text?.rawValue) == ["pay button\nwhole screen"])
     await store.send(.stop)
   }
 
@@ -492,9 +492,9 @@ struct TasksFeatureTests {
     await store.send(.deleteTapped(task.id))
     await store.send(.textRecognized(task.id, "read late"))
     await store.send(.undoTapped)
-    #expect(store.state.tasks[id: task.id]?.text == "read late")
+    #expect(store.state.tasks[id: task.id]?.text?.rawValue == "read late")
     try await eventually {
-      try await self.database.read { db in try TaskItem.fetchAllReadable(db) }.map(\.text) == ["read late"]
+      try await self.database.read { db in try TaskItem.fetchAllReadable(db) }.map(\.text?.rawValue) == ["read late"]
     }
     await store.send(.stop)
   }
@@ -563,6 +563,33 @@ struct TasksFeatureTests {
       #expect(store.state.visibleTasks(now: now.value, calendar: .current).count == found, "\(query)")
     }
     await store.send(.stop)
+  }
+
+  /// The recognized text is folded as it comes and then only compared. That finds what a search passing over case and accents
+  /// finds in the text itself, however the word and the text are spelled.
+  @Test
+  func searchFindsInTheRecognizedTextWhatItWouldFindAsItWasRead() {
+    let words = [
+      "Київ", "київ", "КИЇВ", "Киів", "Їжак", "їжак", "іжак", "Ґанок", "ґанок", "ганок", "Єдність", "єдність", "щойно", "Щойно",
+      "Ёлка", "ёлка", "ЁЛКА", "елка", "объём", "объем", "Подъезд", "Йод", "йод", "иод", "ЙОД", "й", "и", "ї", "і", "ё", "е", "ы", "ь",
+      "п'ять", "п’ять", "пʼять", "пять", "Об'єкт", "об’єкт", "don't", "don’t", "DONT", "'", "’", "ʼ",
+      "Café", "CAFÉ", "cafe", "naïve", "naive", "Résumé", "resume", "Zoë", "piñata", "pinata", "Ångström", "angstrom", "é", "e",
+      "Fix", "fix", "I", "i", "#mobile-team", "Main.swift:42", "main.swift", "№42", "₴", "…", "—", "-",
+    ]
+    // Also as macOS spells the names of files, an accent apart from its letter.
+    let spelled = words + words.map(\.decomposedStringWithCanonicalMapping)
+    var different: [String] = []
+    for text in spelled.map({ "до \($0)\nafter" }) {
+      let task = TaskItem(
+        id: UUID(), number: 1, title: "·", priority: .low, createdAt: now.value, completedAt: nil,
+        source: FrontWindow(app: nil, windowTitle: nil), cropWidth: 1, cropHeight: 1, text: .init(rawValue: text)
+      )
+      for word in spelled {
+        let isThere = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        if TasksFeature.State.matches(task, [word[...]]) != isThere { different.append("«\(word)» in «\(text)»") }
+      }
+    }
+    #expect(different.isEmpty)
   }
 
   @Test

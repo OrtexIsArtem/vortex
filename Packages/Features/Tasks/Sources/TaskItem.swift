@@ -33,7 +33,7 @@ public struct TaskItem: Identifiable, Equatable, Sendable {
   public var screenWidth: Double?
   public var screenHeight: Double?
   /// The text recognized on both pictures, for search; nil until both were read, empty when they hold none.
-  public var text: String?
+  public var text: RecognizedText?
 
   public var isDone: Bool { completedAt != nil }
 
@@ -74,6 +74,31 @@ public struct TaskItem: Identifiable, Equatable, Sendable {
   /// "Task 13", the title a new task gets.
   static func defaultTitle(number: Int) -> String {
     String(localized: "Task \(number)", bundle: .module)
+  }
+}
+
+// MARK: - Search
+
+extension TaskItem {
+  /// Search passes over case and accents.
+  static let searchOptions: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+
+  /// The text recognized on a task's pictures. The row keeps it as it was read, `rawValue`. For search it is folded once, as
+  /// it comes, and then only compared: passing over case and accents in it anew at each letter typed took a quarter of a
+  /// second with 300 tasks.
+  public struct RecognizedText: RawRepresentable, Codable, Equatable, Sendable {
+    public let rawValue: String
+    private let folded: String
+
+    public init(rawValue: String) {
+      self.rawValue = rawValue
+      folded = rawValue.folding(options: searchOptions, locale: nil)
+    }
+
+    /// Whether the word is in it, whatever the case and accents of either.
+    func contains(_ word: some StringProtocol) -> Bool {
+      folded.range(of: word.folding(options: searchOptions, locale: nil), options: .literal) != nil
+    }
   }
 }
 

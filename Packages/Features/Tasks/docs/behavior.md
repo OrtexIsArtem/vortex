@@ -21,7 +21,7 @@
 ## The list
 - Filters: Active or Done; every priority or one; today, yesterday, the last 7 days or all.
 - Active tasks: high priority first, newest first within a priority; done tasks: the last done first.
-- Search finds every word of the query in the title, the recognized text, the app, the window title or the page address, ignoring case.
+- Search finds every word of the query in the title, the recognized text, the app, the window title or the page address, ignoring case and accents.
 - A row shows the done mark, the picture, title, source, priority and time ("14:21", "Yesterday", "6 Oct"), kept current past midnight.
 - The done mark finishes a task in one click: it leaves the active list and "Task done · Undo" shows for 5 s under the list; in Done it brings the task back.
 - Hovering a row shows a bin in place of its time: a click deletes the task, and "Task deleted · Undo" shows for 5 s under the list.

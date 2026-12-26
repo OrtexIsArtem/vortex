@@ -131,10 +131,10 @@ public struct TasksFeature: Sendable {
 
     /// Every word is found in the title, the recognized text, the app, the window title or the page address.
     static func matches(_ task: TaskItem, _ words: [Substring]) -> Bool {
-      let fields = [task.displayTitle, task.text, task.source.app?.name, task.source.windowTitle, task.source.url?.absoluteString]
+      let fields = [task.displayTitle, task.source.app?.name, task.source.windowTitle, task.source.url?.absoluteString]
         .compactMap { $0 }
       return words.allSatisfy { word in
-        fields.contains { $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        fields.contains { $0.range(of: word, options: TaskItem.searchOptions) != nil } || task.text?.contains(word) == true
       }
     }
   }
@@ -300,6 +300,7 @@ public struct TasksFeature: Sendable {
         return .none
 
       case let .textRecognized(id, text):
+        let text = TaskItem.RecognizedText(rawValue: text)
         state.tasks[id: id]?.text = text
         // Deleted meanwhile: it comes back with its text.
         if case var .deleted(tasks) = state.undoable, let index = tasks.firstIndex(where: { $0.id == id }) {

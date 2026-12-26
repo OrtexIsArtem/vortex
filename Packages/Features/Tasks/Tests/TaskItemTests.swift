@@ -140,9 +140,11 @@ struct TaskItemTests {
     try await database.migrate(TaskItem.migrator)
     var saved = task(number: 1)
     saved.source.url = URL(string: "https://example.com/page")
-    saved.text = "hello"
+    saved.text = .init(rawValue: "Київ, Café")
     let inserted = try await database.write { [saved] db in try TaskItem.insertNew(saved, db) }
     let read = try await database.read { db in try TaskItem.fetchAllReadable(db) }
     #expect(read == [inserted])
+    // The text as it was read, with its case and accents.
+    #expect(try await database.read { db in try String.fetchOne(db, sql: "SELECT text FROM tasks_task") } == "Київ, Café")
   }
 }
