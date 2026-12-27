@@ -81,12 +81,17 @@ main() {
     fail "can't put the new Vortex in Applications, so the old one stays."
   fi
 
-  # The new Vortex asks a running one to quit, which saves its settings; the old copy goes once that one is gone.
-  open "$app"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    [ -n "$running" ] && kill -0 $running 2>/dev/null || break
+  # -n starts the new Vortex even while the old one runs: without it macOS may only wake the old one. The new one asks
+  # the old one to quit, which saves its settings; the old copy goes once that one is gone.
+  open -n "$app"
+  for _ in $(seq 20); do
+    [ -n "$running" ] && kill -0 $running 2>/dev/null || { running=""; break; }
     sleep 1
   done
+  if [ -n "$running" ]; then
+    printf 'Vortex %s is in Applications, but the old one is still open: quit it, then open Vortex again.\n' "$version"
+    exit 0
+  fi
   rm -rf "$app.old" 2>/dev/null || true
   printf 'Vortex %s is in Applications and open.\n' "$version"
   if [ -e "$app.old" ]; then
